@@ -91,7 +91,7 @@ func (w *World) resetPlayer(p *Player) {
 	p.Gear = [NumGear]uint8{}
 	p.Medkits, p.Heal = 1, 0
 	p.Goggles = false
-	p.MaxHP = 100
+	p.MaxHP = p.baseHP()
 	p.Kills, p.Damage, p.Tally = 0, 0, Tally{}
 	p.Ready = false
 	p.Abil = [NumAbilities]AbilityState{}
@@ -231,8 +231,8 @@ func (w *World) BuyMedkit(p *Player) error {
 	if !w.atArmory(p) {
 		return errNotAtArmory
 	}
-	if p.Medkits >= medkitMax {
-		return fmt.Errorf("you carry %d medkits already, as many as fit", medkitMax)
+	if p.Medkits >= p.MedkitMax() {
+		return fmt.Errorf("you carry %d medkits already, as many as fit", p.MedkitMax())
 	}
 	if err := w.pay(p, medkitCost); err != nil {
 		return err
@@ -295,7 +295,7 @@ func (w *World) Select(p *Player, k WeaponKind) error {
 func (w *World) Reload(p *Player) {
 	ws := &p.Weapons[p.Cur]
 	if st := ws.Stats(p.Cur); ws.Reload <= 0 && ws.Ammo < st.Mag {
-		ws.Reload = tunedTimer(st.Reload)
+		ws.Reload = tunedTimer(st.Reload * p.reloadMul())
 	}
 }
 
@@ -370,8 +370,8 @@ func (w *World) canBuild(p *Player, k StructKind, x, y int, near bool) error {
 	if d.Tier > w.Tier {
 		return fmt.Errorf("the %s needs the generator at tier %s", d.Name, TierNames[d.Tier])
 	}
-	if p.Gold < d.Price {
-		return fmt.Errorf("%w: need %d, have %d", errBroke, d.Price, p.Gold)
+	if price := p.Price(k); p.Gold < price {
+		return fmt.Errorf("%w: need %d, have %d", errBroke, price, p.Gold)
 	}
 	return nil
 }
@@ -388,7 +388,7 @@ func (w *World) BuildFacing(p *Player, k StructKind, x, y int, facing uint8) err
 	if err := w.CanBuild(p, k, x, y); err != nil {
 		return err
 	}
-	p.Gold -= Structs[k].Price
+	p.Gold -= p.Price(k)
 	si := w.place(k, x, y, int8(p.ID))
 	if Structs[k].Facing {
 		w.Structs[si].Facing = facing & 7
@@ -425,7 +425,7 @@ func (w *World) FixAll(p *Player) (rebuilt, mended int, err error) {
 			continue
 		}
 		s.Ghost = false
-		p.Gold -= Structs[k].Price
+		p.Gold -= p.Price(k)
 		w.Structs[w.place(k, x, y, owner)].Open = open // a gate comes back as it stood
 		p.Tally.Built++
 		rebuilt++
@@ -578,7 +578,7 @@ func (w *World) Restart(seed uint64) *World {
 	nw.Mode = w.Mode
 	nw.LastWave = w.LastWave
 	for _, p := range w.Players {
-		np := &Player{ID: p.ID, Name: p.Name, Login: p.Login, Connected: p.Connected}
+		np := &Player{ID: p.ID, Name: p.Name, Login: p.Login, Connected: p.Connected, Look: p.Look}
 		nw.resetPlayer(np)
 		nw.Players = append(nw.Players, np)
 	}

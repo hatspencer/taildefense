@@ -859,7 +859,7 @@ func (w *World) respawn(p *Player) {
 // scratch costs a scratch's worth and not a coin a tick.
 func (w *World) repair(p *Player, si int) bool {
 	s := &w.Structs[si]
-	hp := min(80*Dt*float32(1+p.Gear[GearVitamins]/2), s.MaxHP-s.HP)
+	hp := min(80*Dt*float32(1+p.Gear[GearVitamins]/2)*p.repairMul(), s.MaxHP-s.HP)
 	owed := p.repairOwed + hp*RepairRate(s)
 	if float32(p.Gold) < owed {
 		return false
@@ -1702,7 +1702,7 @@ func (w *World) reap() {
 			if g := int32(float32(Creeps[c.Kind].Bounty) * mult); c.Shared {
 				w.share(g)
 			} else {
-				p.Gold += g
+				p.Gold += p.bounty(g)
 			}
 			p.Kills++
 			if c.Kind.Boss() {

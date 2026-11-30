@@ -228,7 +228,7 @@ type Tally struct {
 }
 
 // Speed is the player's move speed in tiles per second.
-func (p *Player) Speed() float32 { return 6 * (1 + .08*float32(p.Gear[GearBoots])) }
+func (p *Player) Speed() float32 { return 6 * (1 + .08*float32(p.Gear[GearBoots]) + p.speedBonus()) }
 
 // Tracer is a visible shot for one frame.
 type Tracer struct {

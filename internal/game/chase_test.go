@@ -82,7 +82,7 @@ func TestChasersHitASurvivorOnTheMove(t *testing.T) {
 			w.Terrain[y*w.W+x] = TGrass
 		}
 	}
-	p, _ := w.Join("ana", "ana@example")
+	p := roled(t, w, "ana", RoleParamedic) // at the plain speed: a biker outwalks a walker
 	p.HP, p.MaxHP = 1e6, 1e6
 	p.X, p.Y = 40, float32(oy)+.5
 	w.SpawnCreep(CWalker, p.X-2, p.Y)

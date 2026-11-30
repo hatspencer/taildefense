@@ -101,7 +101,7 @@ func TestABuildOrderWalksThereAndBuilds(t *testing.T) {
 	if !run(w, TickRate*10, func() bool { return w.StructKindAt(x, y) == STurretGun }) {
 		t.Fatalf("not built; at %.1f,%.1f, order %v, toasts %v", p.X, p.Y, p.Order.Kind, w.Toasts)
 	}
-	if p.Gold != 1000-Structs[STurretGun].Price {
+	if p.Gold != 1000-p.Price(STurretGun) {
 		t.Errorf("gold %d", p.Gold)
 	}
 	if err := w.OrderBuild(p, STurretGun, int(w.CoreX)+60, int(w.CoreY)); err == nil {

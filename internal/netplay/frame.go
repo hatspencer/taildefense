@@ -708,8 +708,7 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 		case p.Order.Kind == game.OrderLoot && p.Order.Site < len(w.Sites):
 			channel = uint8(min(p.Search/game.SiteDefs[w.Sites[p.Order.Site].Kind].Search, 1) * 255)
 		case p.Order.Kind == game.OrderRevive:
-			_, t, _ := game.ReviveInfo()
-			channel = uint8(min(p.Search/t, 1) * 255)
+			channel = uint8(min(p.Search/p.ReviveTime(), 1) * 255)
 		case p.Order.Kind == game.OrderPickup:
 			channel = uint8(min(p.Search/game.GunPickupTime(), 1) * 255)
 		case p.Order.Kind == game.OrderBoard:

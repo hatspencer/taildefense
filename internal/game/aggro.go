@@ -121,8 +121,8 @@ func (w *World) actRevive(p *Player, o *Order) bool {
 		return true
 	}
 	p.Search += Dt
-	m.Revived = max(m.Revived, min(p.Search/reviveTime, 1))
-	if p.Search < reviveTime {
+	m.Revived = max(m.Revived, min(p.Search/p.ReviveTime(), 1))
+	if p.Search < p.ReviveTime() {
 		return true
 	}
 	p.Search = 0

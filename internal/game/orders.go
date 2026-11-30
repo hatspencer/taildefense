@@ -295,7 +295,7 @@ func (w *World) stepPlayers() {
 			regen += coreHeal
 		}
 		if p.Heal > 0 {
-			regen += p.MaxHP * medkitHeal / medkitTime
+			regen += p.MaxHP * p.medkitHeal() / medkitTime
 			p.Heal = max(p.Heal-Dt, 0)
 		}
 		p.HP = min(p.MaxHP, p.HP+regen*Dt)

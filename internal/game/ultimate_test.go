@@ -185,8 +185,8 @@ func TestFixAllRebuildsAndRepairs(t *testing.T) {
 	if s := &w.Structs[wall]; s.Alive || !s.Ghost {
 		t.Fatalf("destroyed wall: alive %v ghost %v", s.Alive, s.Ghost)
 	}
-	cost := w.FixCost()
-	if cost <= Structs[SWall].Price {
+	cost := w.FixCost(p)
+	if cost <= p.Price(SWall) {
 		t.Fatalf("fix cost %d", cost)
 	}
 	p.Gold = 1000
@@ -299,14 +299,14 @@ func TestUltimateMeterGrowsSlowerLate(t *testing.T) {
 	}
 }
 
-// FixCost is what FixAll would cost now: every ghost rebuilt and every damaged structure
+// FixCost is what FixAll would cost p now: every ghost rebuilt and every damaged structure
 // mended, at the price building and repairing them one by one would take.
-func (w *World) FixCost() int32 {
+func (w *World) FixCost(p *Player) int32 {
 	var cost int32
 	for i := range w.Structs {
 		s := &w.Structs[i]
 		if s.Ghost {
-			cost += Structs[s.Kind].Price
+			cost += p.Price(s.Kind)
 		} else if s.Alive && !s.mended() {
 			cost += repairCost(s)
 		}
