@@ -39,7 +39,7 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 // The joints, in metres: hip, knee, the waist the torso turns at, shoulder, elbow, the middle
 // of the hand hanging, and the neck the head turns on.
 const GROUP = 1.15;
-export const K = 1 / GROUP;
+const K = 1 / GROUP;
 const J_HIP = 0.93, J_KNEE = 0.48, J_WAIST = 1.0, J_SHOULDER = 1.455, J_ELBOW = 1.165, J_HAND = 0.9, J_NECK = 1.52;
 const WAIST = J_WAIST * K, HIP = J_HIP * K, THIGH = (J_HIP - J_KNEE) * K;
 const UPPER = (J_SHOULDER - J_ELBOW) * K, FORE = (J_ELBOW - J_HAND) * K;
@@ -51,7 +51,7 @@ const armZ = (b: Body) => (b === Body.Masc ? 0.207 : b === Body.Fem ? 0.186 : 0.
 const HEAD = 1.08;
 const hy = (y: number) => J_NECK + (y - J_NECK) * HEAD;
 // Where the hair that swings (a ponytail, braids) hangs from: the back of the head.
-export const TAIL = [-0.1 * HEAD * K, hy(1.74) * K];
+const TAIL = [-0.1 * HEAD * K, hy(1.74) * K];
 
 // How each weapon is carried: where it sits in the torso's space (origin at the waist, +x the
 // way the hero faces), where each hand holds it in its own, and where its muzzle is. A gun's
@@ -418,7 +418,7 @@ export class Heroes {
     head.position.set(0, NECK - WAIST, 0);
     head.rotation.order = 'YXZ';
     torso.add(head);
-    this.mesh([...F.head, ...F.eyes, ...F.mouth], head, 0, NECK);
+    this.mesh(F.head, head, 0, NECK);
     // Night vision goggles, shown once bought.
     const goggles = new THREE.Group();
     goggles.visible = false;
@@ -1019,14 +1019,12 @@ function reachFore(out: THREE.Vector3, g: THREE.Object3D, hd: Hold, sh: THREE.Ve
 
 // The player's colour as a survivor wears it: muted, worn and a good deal darker, as deep as the
 // picture's teal shirt and denim, so the lit side reads against the dark and the skin stands out.
-export function garment(id: number): number {
+function garment(id: number): number {
   return darker(mute(playerColor(id), 0.6, 0.1), 0.66);
 }
 
-// Where the face is, in the hero's units (and the portraits'): the front of the face, the eyes'
-// height and how far apart, the brows and the mouth. The head turns on the neck at NECK.
-export const NECK = J_NECK * K;
-export const FACE = { x: 0.097 * HEAD * K, eyeY: hy(1.672) * K, eyeZ: 0.034 * HEAD * K, browY: hy(1.692) * K, mouthY: hy(1.6) * K, cheekY: hy(1.635) * K };
+// The head turns on the neck at NECK, in the hero's units.
+const NECK = J_NECK * K;
 // Head parts built at true size, made big about the neck.
 function bigHead(ps: Part[]): Part[] {
   for (const p of ps) { p.geo.translate(0, -J_NECK, 0); p.geo.scale(HEAD, HEAD, HEAD); p.geo.translate(0, J_NECK, 0); }
@@ -1034,9 +1032,9 @@ function bigHead(ps: Part[]): Part[] {
 }
 
 // Night vision goggles: a strap round the head, a mount on the brow and twin tubes over the
-// eyes, and their green lenses. The portraits wear them too.
-export const LENSES: Part[] = toScale(bigHead([part(box(0.01, 0.034, 0.034), 0x8cff6a, 0.177, 1.675, 0.036), part(box(0.01, 0.034, 0.034), 0x8cff6a, 0.177, 1.675, -0.036)]));
-export const GOGGLES: Part[] = toScale(bigHead([
+// eyes, and their green lenses.
+const LENSES: Part[] = toScale(bigHead([part(box(0.01, 0.034, 0.034), 0x8cff6a, 0.177, 1.675, 0.036), part(box(0.01, 0.034, 0.034), 0x8cff6a, 0.177, 1.675, -0.036)]));
+const GOGGLES: Part[] = toScale(bigHead([
   part(taper(0.205, 0.175, 0.2, 0.17, 0.03), 0x1c1e1a, -0.008, 1.715),
   part(box(0.04, 0.03, 0.05), 0x2c302a, 0.1, 1.72),
   part(box(0.04, 0.06, 0.13), 0x2c302a, 0.12, 1.69),
@@ -1046,11 +1044,10 @@ export const GOGGLES: Part[] = toScale(bigHead([
 
 type Pair = [Part[], Part[]];
 // A figure in pieces, by the joint each hangs from: torso, hips, head (with the hair that
-// swings as tail and, for the portraits, the eyes that blink and the mouth that shouts), the
-// pack that bounces on the torso, and each limb's pieces, [+z side, -z side]. The hands are
+// swings as tail), the pack that bounces on the torso, and each limb's pieces, [+z side, -z side]. The hands are
 // apart from their forearms so the taunt can swap one for a finger.
-export interface Figure {
-  torso: Part[]; hips: Part[]; head: Part[]; tail: Part[]; pack: Part[]; eyes: Part[]; mouth: Part[];
+interface Figure {
+  torso: Part[]; hips: Part[]; head: Part[]; tail: Part[]; pack: Part[];
   upper: Pair; fore: Pair; hand: Pair; thigh: Pair; shin: Pair;
 }
 
@@ -1058,10 +1055,10 @@ export interface Figure {
 // heads wide, hands and boots a little big), the archetype's clothes and kit over it, the
 // player's colour on the biggest garment, and a face with a brow, nose and ears under hair or a
 // hat. Built in metres standing, scaled to the hero's units.
-export function figure(L: Look, c: number): Figure {
+function figure(L: Look, c: number): Figure {
   const A = L.arch, skin = L.skin, hair = L.hair;
   const fem = L.body === Body.Fem, masc = L.body === Body.Masc;
-  const F: Figure = { torso: [], hips: [], head: [], tail: [], pack: [], eyes: [], mouth: [], upper: [[], []], fore: [[], []], hand: [[], []], thigh: [[], []], shin: [[], []] };
+  const F: Figure = { torso: [], hips: [], head: [], tail: [], pack: [], upper: [[], []], fore: [[], []], hand: [[], []], thigh: [[], []], shin: [[], []] };
   const k = new Kit();
 
   // The body's measures: half the chest's width, half the hips', the chest's depth.
@@ -1418,9 +1415,9 @@ export function figure(L: Look, c: number): Figure {
   k.b(0.012, 0.024, 0.12, darker(skin, 0.52), 0.088, 1.673);
   k.b(0.03, 0.045, 0.026, lighter(skin, 0.05), 0.103, 1.642);
   for (const z of [0.083, -0.083]) k.b(0.035, 0.05, 0.02, darker(skin, 0.85), -0.012, 1.665, z);
-  k.to = F.eyes;
+  const face: Part[] = [];
+  k.to = face;
   for (const z of [0.034, -0.034]) k.b(0.008, 0.012, 0.022, 0x1e1812, 0.095, 1.672, z);
-  k.to = F.mouth;
   k.b(0.008, 0.012, 0.045, darker(skin, 0.5), 0.093, 1.6);
   k.to = F.head;
   if (L.beard === 1) k.t(0.115, 0.095, 0.172, 0.143, 0.06, blend(skin, hair, 0.4), 0.014, 1.553);
@@ -1507,7 +1504,9 @@ export function figure(L: Look, c: number): Figure {
       break;
   }
 
-  for (const ps of [F.head, F.tail, F.eyes, F.mouth]) bigHead(ps);
-  for (const ps of [F.torso, F.hips, F.head, F.tail, F.pack, F.eyes, F.mouth, ...F.upper, ...F.fore, ...F.hand, ...F.thigh, ...F.shin]) toScale(ps);
+  // The eyes and the mouth go on over everything else of the head.
+  F.head.push(...face);
+  for (const ps of [F.head, F.tail]) bigHead(ps);
+  for (const ps of [F.torso, F.hips, F.head, F.tail, F.pack, ...F.upper, ...F.fore, ...F.hand, ...F.thigh, ...F.shin]) toScale(ps);
   return F;
 }

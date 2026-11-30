@@ -761,7 +761,7 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
   rocket launcher, for daytime sight (12, the rifle's scope doubles it) at night, worn instead
   of brutal's flashlight, so all round, not just ahead. Sold only on hard and brutal, where
   there is a night. Bought once and kept through being downed, like the gear. At night they show on
-  the survivor and their portrait, green lenses over the eyes, so the team knows whose eyes to trust in the dark,
+  the survivor, green lenses over the eyes, so the team knows whose eyes to trust in the dark,
   and their sight is everyone's, as any survivor's is.
 - **The generator heals, slowly.** Standing right by it (within a step and a half of its
   sides) gives back 2 HP a second, mid-wave too: a place to catch your breath, not to stand
@@ -1166,11 +1166,6 @@ choice, not a cheat guard.
   cosmetic. No archetype plays differently, so nobody feels stuck with a bad pick.
 - **Assignment.** A new player is dealt one of the least-used archetypes, so a team is varied
   by default. A player who reconnects keeps their look.
-- **Portraits.** Your survivor's portrait in the console, and each teammate's in a frame down
-  the left, is their own model from the chest up, rendered live and pixelated like the world.
-  It shows how they are doing at a glance: breathing (hard when sprinting or hurt), blinking,
-  looking the way they aim, flinching red when hit, cut and bloodied as health drops, a plaster
-  while a medkit works, eyes down to reload or search, mouth open in a taunt, slumped when down.
 
 ## Puppets: how bodies move
 
@@ -1250,9 +1245,12 @@ choice, not a cheat guard.
   number the game is lost on, so nobody should have to go looking for it. It is a segmented bar
   and a percentage: moss, then amber below 60%, rust and pulsing below 30%. It flashes when the
   generator takes a hit. Clicking it looks at the base.
-- **Teammates down the left**, one frame each: portrait, name, health and what they are doing.
-  One who is down turns red with their respawn countdown and where they fell, and the bar
-  fills as someone revives them. Clicking a frame looks at that teammate, or revives them if
+- **Your name in your colour** heads the console, over your gold, health and stamina; the
+  survivor in the world is the only picture of you, so the HUD draws no face of its own and
+  spends none of the renderer on one.
+- **Teammates down the left**, one frame each: name in their colour beside a stripe of it,
+  health and what they are doing. One who is down turns red with where they fell and their
+  respawn countdown at the frame's right, and the bar fills as someone revives them. Clicking a frame looks at that teammate, or revives them if
   they are down.
 
 ## Sound

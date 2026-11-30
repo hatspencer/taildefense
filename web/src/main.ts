@@ -17,7 +17,6 @@ import { Wasteland } from './scene/wasteland';
 import { Effects } from './scene/effects';
 import { Helis } from './scene/heli';
 import { Heroes } from './scene/heroes';
-import { Portraits } from './scene/portraits';
 import { stage } from './scene/stage';
 import { Guns } from './scene/guns';
 import { Loot } from './scene/loot';
@@ -178,8 +177,6 @@ async function main(): Promise<void> {
   hud.leaving = () => helis.leaving(game);
   // Reloading from the cover is the player's choice: no leave prompt for it.
   hud.cover.onReload = () => { if (kiosk) kiosk.armed = false; location.reload(); };
-  const portraits = new Portraits(world.renderer, world.backend === 'WebGL2');
-  hud.setPortraits(portraits);
   // Silent until the welcome says this machine's VOLUME; the demo takes #vol=N, else 70.
   const sound = new Sound(0);
   // The demo and the lab leave the sound engine where a browser test can read it.
@@ -503,8 +500,6 @@ async function main(): Promise<void> {
         creepTop: (k) => creeps.top(k),
       }, now, rig.dist, (x, z) => fow.clarity(x, z));
       hud.minimap.draw(now, W, H);
-      // The portraits share the renderer, which the shader warm-up has to itself.
-      if (warm === 2) portraits.update(game, now, dt, rig.yaw);
       hud.update(now);
     }
     const ms = performance.now() - real;

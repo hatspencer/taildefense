@@ -103,7 +103,7 @@ The demo and the lab are a bundle of their own, `demo.js`, which the page fetche
 F3's first line is the renderer, and on WebGL2 why: `forced: #webgl`, `forced: GPU device lost
 earlier`, `no navigator.gpu` (the browser has no WebGPU), `no adapter` (it has, but gives none:
 turned off or a blocklisted GPU) or `WebGPU failed: …`. `draws` and `tris` count every pass
-of the frame, the sun's shadow and the portraits included. The `detail` line is the detail
+of the frame, the sun's shadow included. The `detail` line is the detail
 governor: its level of 5, `auto` or `pinned`, what its last step did, and the creeps drawn in
 the near and the far model and where the far one starts. `#demo&detail=N` pins a level (0 is
 full detail); `#demo&creeps=8000&cam=a,a,a,60` is a big horde from far up to measure with.

@@ -175,28 +175,23 @@ kbd { display: inline-block; min-width: 15px; text-align: center; font: 13px/12p
 
 .team { position: absolute; top: 58px; left: 12px; display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
 .team:empty { display: none; }
-.mate { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 6px; width: 170px; padding: 2px 5px 2px 2px;
+.mate { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 6px; width: 170px; padding: 3px 6px 4px 10px;
   background: var(--grain), rgba(42, 38, 21, 0.86); border: 2px solid var(--black); box-shadow: inset 3px 0 0 var(--pc); }
 .mate:hover { background: var(--grain), rgba(62, 55, 30, 0.92); }
-.mate .av { position: relative; width: 30px; height: 30px; flex: none; margin-left: 3px; box-shadow: 0 0 0 2px var(--black); }
-.mate .av canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-.mate .av .resp { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 17px/1 var(--crt); color: #f08a64; text-shadow: var(--hard); background: rgba(40, 10, 6, 0.35); }
-.mate .av .resp:empty { display: none; }
 .mate .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mate .resp { flex: none; font: 20px/1 var(--crt); color: #f08a64; text-shadow: var(--hard); }
+.mate .resp:empty { display: none; }
 .mate .nm { font: 700 14px/1.1 var(--small); color: var(--pc); text-shadow: var(--hard); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mate .mbar { position: relative; height: 6px; background: #2a1810; box-shadow: 0 0 0 1px var(--black); }
 .mate .mbar i { position: absolute; inset: 0; transform-origin: left; background: var(--moss); transition: transform 0.15s steps(3); }
 .mate .what { font-family: var(--small); font-size: 14px; line-height: 1.1; color: var(--khaki); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mate.low .mbar i { background: var(--rust); }
-.mate.low .av { box-shadow: 0 0 0 2px var(--rust); }
 .mate.dead { background: var(--grain), rgba(66, 28, 18, 0.9); box-shadow: inset 3px 0 0 var(--rust); animation: matedown 1.2s steps(2) infinite; }
 .mate.dead:hover { background: var(--grain), rgba(82, 36, 22, 0.94); }
 @keyframes matedown { 50% { box-shadow: inset 3px 0 0 #5a1c12; } }
-.mate.dead .av canvas { filter: grayscale(1) brightness(0.7) sepia(0.6) hue-rotate(-30deg); }
 .mate.dead .mbar i { background: #4fb890; }
 .mate.dead .what { color: #f0c8b0; }
 .mate.away { opacity: 0.55; }
-.mate.away .av canvas { filter: grayscale(1) brightness(0.7); }
 
 /* ---------- you are down ---------- */
 
@@ -258,18 +253,7 @@ kbd { display: inline-block; min-width: 15px; text-align: center; font: 13px/12p
 
 .console { flex: 0 1 auto; display: flex; gap: 12px; padding: 8px 12px 8px 10px; min-width: 0; align-self: flex-end; }
 .hero { width: var(--hero-w); flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.hero .row { display: flex; align-items: center; gap: 9px; }
-.hero .namecol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.portrait { width: 56px; height: 56px; border: 2px solid var(--black); box-shadow: 0 0 0 2px var(--line); flex: none; position: relative; overflow: hidden; image-rendering: pixelated;
-  background: #2e2a18; }
-.portrait canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-.portrait::after { content: ""; position: absolute; inset: 0; background: var(--scan); pointer-events: none; }
-.portrait.dead { filter: grayscale(1) brightness(0.7) sepia(0.6) hue-rotate(-30deg); }
-.portrait.low { box-shadow: 0 0 0 2px var(--rust); animation: lowpulse 0.9s steps(2) infinite; }
-@keyframes lowpulse { 50% { box-shadow: 0 0 0 2px #5a1c12; } }
-.portrait .resp { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 23px/1 var(--crt); color: #f08a64; text-shadow: var(--hard); background: rgba(40, 10, 6, 0.35); }
-.portrait .resp:empty { display: none; }
-.hero .name { font: 700 17px/1.15 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero .name { font: 700 17px/1.15 var(--font); text-shadow: var(--hard); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero .goldline { font: 17px/1 var(--crt); }
 .hero .goldline::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: var(--amber); box-shadow: 0 0 0 2px var(--black); vertical-align: 2px; }
 
@@ -615,9 +599,7 @@ canvas, .hud img, .hud svg { image-rendering: pixelated; }
   .status { top: 52px; }
   .team { top: 74px; }
   .mate { width: 230px; }
-  .mate .av { width: 42px; height: 42px; }
   .mate .nm { font-size: 15px; }
-  .portrait { width: 84px; height: 84px; }
   .hero .name { font-size: 19px; }
   .hero .goldline { font-size: 20px; }
   .bar { height: 18px; }
@@ -646,6 +628,6 @@ canvas, .hud img, .hud svg { image-rendering: pixelated; }
 @media (prefers-reduced-motion: reduce) {
   body.cine::before, body.cine::after, .over .stamp, .cover .spin, .top .chip.base.low, .wslot.reloading::after { animation: none; }
   /* The in-game warnings hold still: the hatching, words and edge still say them. */
-  .hurt.low::before, .hero .gun .ammo.low, .portrait.low, .mate.dead, .slot.full, .slot.ready-flash, .bar .stam.winded, .countdown .cn.tick { animation: none; }
+  .hurt.low::before, .hero .gun .ammo.low, .mate.dead, .slot.full, .slot.ready-flash, .bar .stam.winded, .countdown .cn.tick { animation: none; }
   .hurt::before, .hurt::after, .top .chip.base .bbar i, .mate .mbar i, .chat .log div { transition: none; }
 }

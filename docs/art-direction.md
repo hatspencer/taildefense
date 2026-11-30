@@ -277,7 +277,6 @@ use, so every animation and hold still fits it; `K` turns metres into the group'
   thing has one (`gunParts`). The held AWM is 1.2 m long.
 - **Budget**: at most 2500 triangles per survivor with the held weapon; they come to about
   1500-2200.
-- **Portraits** use the same figure from the chest up, with the face placed from `FACE`.
 
 ## The ground and what grows on it
 
