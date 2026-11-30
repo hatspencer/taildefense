@@ -1178,14 +1178,12 @@ function bell(sr: number, r: R): Buf {
   return b.normalize(0.9).fadeOut(0.5);
 }
 
+// An ambush bursting out of the wreckage: the crash alone. The dead's voices over it are the
+// alert's growls, played with it (sound.ts).
 function ambush(sr: number, r: R): Buf {
   const b = new Buf(sr, 2);
   thud(b, r, 0, 90, 40, 0.1, 0.8, 0.7, 600);
   debris(b, r, 0, 0.4, 10, 700, 2500, 0.3);
-  creepVoice(b, r, 0.05, 1);
-  creepVoice(b, r, 0.2, 0, 0.9);
-  creepVoice(b, r, 0.35, 1, 0.8);
-  creepVoice(b, r, 0.5, 0);
   return b.normalize(0.85).fadeOut(0.1);
 }
 

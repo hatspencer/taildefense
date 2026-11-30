@@ -375,7 +375,13 @@ export class Sound {
         case BlastKind.Frost: at('frost', 0.8); break;
         case BlastKind.Concussion: at('concussion', 1, 1.8); break;
         case BlastKind.Loot: loot = true; at(r <= 1.01 ? 'jackpot' : 'lootFound', 0.7); break;
-        case BlastKind.Ambush: at('ambush', 1, 2); break;
+        case BlastKind.Ambush: {
+          at('ambush', 1, 2);
+          // The dead that burst out: the three alert growls, one after another, from a random one.
+          const p = this.place(x, y, 0.9, 2), k = Math.floor(Math.random() * 3);
+          if (p) for (let j = 0; j < 3; j++) this.synth.play('alert', { ...p, vol: p.vol * (1 - 0.12 * j) }, t0 + 0.05 + j * 0.24 + Math.random() * 0.04, 1, undefined, 'auto', (k + j) % 3);
+          break;
+        }
         // A taunt's shout comes of the survivor's taunt count moving (playerSounds), not its blast.
         case BlastKind.Lightning: at('thunder', 1.1, 8); break;
         case BlastKind.Revived: at('revived_' + this.voiceOf(f.players, f.nPlayers, x, y), 0.7); break;

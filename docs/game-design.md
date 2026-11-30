@@ -1396,7 +1396,9 @@ about -29, ambience -32 to -42, footsteps under -45.
   heard "Hey!" in two of its three variants). They stay a signal apart from the groans by a
   fast attack (50 to 70 ms to half their peak, where the groans take 140 to 310),
   a rough body rather than a held note, and their level (-11 to -12.5 LUFS, 4 to 7 dB over
-  any small kind's groan).
+  any small kind's groan). An ambush is the crash of the wreckage with all three growls over
+  it, one after another from a random one; its recipe used to carry four of the same "hey"
+  voices.
 - **Explosions throw things.** A shock front, a pressure pulse longer for a bigger charge; the
   fireball a band of driven noise rolling down and darkening, a whump of gas under it,
   crackling as it burns off; the ground torn up, then what was thrown up raining back down for
