@@ -1,7 +1,7 @@
 import { box, cyl, part, type Part, sphere } from './util';
 
-// The green AWM: the sniper tower's rifle, and a hero's Rifle once every one of its tracks is
-// bought (awmFull). Built facing +x with the bore at y = 0 and the action's middle at x = 0;
+// The green AWM: the sniper tower's rifle, and a hero's Rifle once it has evolved into
+// Anti-Materiel (internal/game/gunevo.go). Built facing +x with the bore at y = 0 and the action's middle at x = 0;
 // the muzzle is AWM_MUZZLE along it and the laser sight's lens at AWM_LENS.
 export const AWM_MUZZLE = 1.3;
 export const AWM_LENS: [number, number, number] = [0.6, 0.06, -0.1];
@@ -10,13 +10,6 @@ export const AWM_LENS: [number, number, number] = [0.6, 0.06, -0.1];
 // the hand holds a gun (the grip in its hold) and the muzzle AWM_HELD_MUZZLE out in front of it.
 export const AWM_HELD = { scale: 0.5, x: 0.1, y: 0.035 };
 export const AWM_HELD_MUZZLE = AWM_MUZZLE * AWM_HELD.scale + AWM_HELD.x;
-
-// Whether a weapon's four track levels, from lv[o], are all at the top: the last thing the
-// armory sells for a gun that does not evolve.
-export function awmFull(lv: ArrayLike<number>, o: number, max: number): boolean {
-  for (let t = 0; t < 4; t++) if (lv[o + t] < max) return false;
-  return true;
-}
 
 // A huge bolt-action rifle, far bigger than life so it reads from the camera: a long, heavy
 // fluted barrel with a big slotted muzzle brake, an olive chassis with a thumbhole stock, cheek

@@ -182,6 +182,9 @@ func (w *World) playerStats(p *Player) Stats {
 	if p.Cur == WMinigun {
 		st.Rate *= p.spinRate()
 	}
+	if p.Cur == WSMG && p.evo(WSMG) == 2 {
+		st.Rate *= p.frenzyMul() // Frenzy (gunevo.go)
+	}
 	if p.ulting(p.Cur) {
 		switch p.Cur {
 		case WShotgun:
@@ -221,7 +224,7 @@ func (w *World) Cast(p *Player, slot int, x, y float32) error {
 	if w.Phase == PhaseOver {
 		return errOver
 	}
-	if slot == AbDash && p.Cur.Evolves() {
+	if slot == AbDash && p.Cur.HasArt() {
 		// A legendary or the crowbar in hand: F is its weapon art, not the dash.
 		w.shooter = int8(p.ID)
 		defer func() { w.shooter = -1 }()

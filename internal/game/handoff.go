@@ -27,7 +27,7 @@ type Gun struct {
 	ID   uint16 // names it in a pickup order; never reused within a game
 	Kind WeaponKind
 	Lv   [NumTracks]uint8
-	Evo  uint8 // a legendary's evolution
+	Evo  uint8 // its evolution
 	// A greatsword's temper and its Worldbreaker go with it.
 	Tempered, Breaker bool
 	Ammo              int16 // rounds left in the magazine

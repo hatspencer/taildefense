@@ -43,7 +43,7 @@ type weaponDef struct {
 	Ult     ultDef     `json:"ult"`
 	Legend  bool       `json:"legend,omitempty"` // a legendary blade: found, never sold
 	Art     *artDef    `json:"art,omitempty"`    // a legendary's weapon art, on F
-	Evolve  []evoDef   `json:"evolve,omitempty"` // a legendary's two evolutions
+	Evolve  []evoDef   `json:"evolve,omitempty"` // a weapon's two evolutions
 	EvoCost int32      `json:"evoCost,omitempty"`
 	Breaker *buyDef    `json:"breaker,omitempty"` // the greatsword's Worldbreaker, bought once at the armory
 }
@@ -290,10 +290,14 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 			target = "point"
 		}
 		wd.Ult = ultDef{u.Name, u.Desc, u.Time, u.Range, u.Radius, target}
-		if wk.Evolves() {
+		wd.Legend = d.Legend
+		if wk.HasArt() {
 			a := game.Arts[k]
-			wd.Legend, wd.Art, wd.EvoCost = d.Legend, &artDef{a.Name, a.Desc, a.Range, a.Cool}, game.LegendEvoCost
-			for _, e := range game.LegendEvos[k] {
+			wd.Art = &artDef{a.Name, a.Desc, a.Range, a.Cool}
+		}
+		if wk.Evolves() {
+			wd.EvoCost = game.EvoCost(wk)
+			for _, e := range game.WeaponEvos[k] {
 				wd.Evolve = append(wd.Evolve, evoDef{Name: e.Name, Desc: e.Desc, Range: 1})
 			}
 			if wk == game.WGreat {

@@ -416,8 +416,13 @@ func (w *World) stepCreeps() {
 		}
 		c.stepBleed()
 		c.stepSunder()
+		if c.crack > 0 {
+			c.crack -= Dt
+		}
 		if c.Burn > 0 {
-			c.Burn -= Dt
+			if c.Burn -= Dt; c.Burn <= 0 {
+				c.hell = 0
+			}
 			c.HP -= c.BurnDPS * w.burnMul() * Dt
 			if c.HP <= 0 {
 				continue
@@ -980,8 +985,10 @@ func (w *World) shoot(p *Player, st Stats, ang float32) {
 	case FireRocket:
 		a := ang + (w.rng.Float32()*2-1)*st.Spread
 		const speed = 22
-		w.Rockets = append(w.Rockets, Projectile{X: p.X, Y: p.Y, VX: float32(math.Cos(float64(a))) * speed, VY: float32(math.Sin(float64(a))) * speed,
-			TTL: st.Range / speed, Damage: st.Damage, Blast: st.Blast, Owner: owner})
+		r := Projectile{X: p.X, Y: p.Y, VX: float32(math.Cos(float64(a))) * speed, VY: float32(math.Sin(float64(a))) * speed,
+			TTL: st.Range / speed, Damage: st.Damage, Blast: st.Blast, Owner: owner}
+		rocketEvo(p, &r)
+		w.Rockets = append(w.Rockets, r)
 	default:
 		sh := shot{stun: st.Stun, shove: st.Shove}
 		// Dragon's breath burns as hot at the end of its reach as at the muzzle.
@@ -991,6 +998,7 @@ func (w *World) shoot(p *Player, st Stats, ang float32) {
 		if ult && p.Cur == WShotgun {
 			sh.shoveFar = shoveStep
 		}
+		w.gunShot(p, &st, &sh, &kind, ult)
 		for k := 0; k < st.Pellets; k++ {
 			a := ang + (w.rng.Float32()*2-1)*st.Spread
 			w.hitscan(owner, p.X, p.Y, a, st.Range, st.Damage, st.Pierce, st.Burn, kind, sh)
@@ -1004,6 +1012,9 @@ type shot struct {
 	shove    float32 // how far it pushes a creep back up close (shoveAt)
 	shoveFar float32 // and how far at any distance, under Dragon's breath
 	fall     float32 // the share of its damage it has lost by the end of its range (fallAt)
+	// A gun's evolution (gunevo.go): Armour Piercing, Frenzy's kills, Anti-Materiel's share,
+	// Hellfire's mark, Suppressor's slow.
+	noArmor, frenzy, share, hell, suppress bool
 }
 
 // A shotgun pellet hits full out to shotNear tiles, then loses its damage evenly until, at
@@ -1109,10 +1120,16 @@ func (w *World) hitscan(owner int8, x, y, ang, rng, dmg float32, pierce int, bur
 	endT := maxT
 	n := min(len(cands), pierce+1)
 	for k := 0; k < n; k++ {
+		alive := w.Creeps[cands[k].i].HP > 0
+		w.noArmor = w.noArmor || sh.noArmor
 		w.hit(cands[k].i, dmg*sh.fallAt(cands[k].t, rng), owner, sh.stun)
+		if sh.noArmor {
+			w.noArmor = false
+		}
 		if burn > 0 {
 			w.ignite(cands[k].i, burn)
 		}
+		w.gunHit(cands[k].i, owner, sh, alive)
 		if d := sh.shoveAt(cands[k].t); d > 0 {
 			w.push(cands[k].i, dx, dy, d)
 		}
@@ -1246,7 +1263,7 @@ func (w *World) hit(i int32, dmg float32, owner int8, stun float32) {
 	}
 	d := dmg
 	if !w.noArmor {
-		a := c.armor() * c.sunderArmor()
+		a := c.armor() * c.sunderArmor() * c.crackArmorMul()
 		if w.dotting {
 			a *= dotArmor
 		}
@@ -1547,7 +1564,7 @@ func (w *World) stepRockets() {
 		r.Y += r.VY * Dt
 		r.TTL -= Dt
 		r.ticks++
-		boom := false
+		boom, struck := false, int32(-1)
 		// A cluster rocket flies over the crowd to its point, and a turret's missile to where
 		// it was sent.
 		if r.Cluster == 0 && !r.Turret {
@@ -1557,7 +1574,7 @@ func (w *World) stepRockets() {
 				x, y := r.X-r.VX*back, r.Y-r.VY*back
 				// A rocket flies on through what nobody can see.
 				if t := w.nearestCreep(x, y, rocketFuse); t >= 0 && !w.hidden(&w.Creeps[t]) {
-					r.X, r.Y, boom = x, y, true
+					r.X, r.Y, boom, struck = x, y, true, t
 				}
 			}
 		}
@@ -1574,8 +1591,15 @@ func (w *World) stepRockets() {
 				w.shooter = r.Owner
 			}
 			w.turretFire = r.Turret
-			w.explode(r.X, r.Y, r.Blast, r.Damage, r.Owner, 0)
-			if !r.Turret && r.Cluster == 0 {
+			if r.Buster {
+				// A Tank Buster cracks what it strikes first, so its own blast finds the armour gone.
+				w.burstEvo(&r, struck)
+				w.explode(r.X, r.Y, r.Blast, r.Damage, r.Owner, BlastBuster)
+			} else {
+				w.explode(r.X, r.Y, r.Blast, r.Damage, r.Owner, 0)
+				w.burstEvo(&r, -1)
+			}
+			if !r.Turret && r.Cluster == 0 && !r.Buster {
 				w.backblast(&r)
 			}
 			if r.Burn > 0 {
@@ -1599,6 +1623,9 @@ func (w *World) stepRockets() {
 		}
 		if r.Burn > 0 {
 			kind = TracerNapalm
+		}
+		if r.Buster {
+			kind = TracerBuster
 		}
 		w.tracer(r.X-r.VX*Dt, r.Y-r.VY*Dt, r.X, r.Y, kind)
 		live = append(live, r)
@@ -1654,6 +1681,13 @@ func (w *World) share(g int32) {
 // a survivor's own hand pays them; one by their turret or a trap they set off pays the team.
 func (w *World) reap() {
 	mult := (1 + .04*float32(w.Wave)) * w.diff().Gold
+	// Hellfire's dead flare up first, while the grid still matches the creeps.
+	flares := 0
+	for i := range w.Creeps {
+		if c := &w.Creeps[i]; c.HP <= 0 && c.hell != 0 {
+			w.flare(c, &flares)
+		}
+	}
 	for i := 0; i < len(w.Creeps); {
 		c := &w.Creeps[i]
 		if c.HP > 0 {

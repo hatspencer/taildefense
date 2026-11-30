@@ -1,4 +1,4 @@
-import { type AckMsg, EvacStage, Frame, K_GATE, MAX_CREEPS, type NetStatsMsg, PF_ALIVE, PF_FIRING, type Player, type Welcome, Weather, decodeFrame } from './protocol';
+import { type AckMsg, EvacStage, Frame, K_GATE, MAX_CREEPS, type NetStatsMsg, PF_ALIVE, PF_FIRING, type Player, RIFLE, type Welcome, Weather, decodeFrame } from './protocol';
 import { type Me, Predictor, type World, Wrecks, tileBlocked } from './predict';
 import { Vision } from './vision';
 
@@ -130,6 +130,17 @@ export class Game {
   // At night: someone has seen the helipad, and it stays on the map.
   private padSeen = false;
   hiddenAt = new Uint32Array(MAX_CREEPS);
+  // Thermal vision: creeps out of the team's sight that an evolved rifle in a living survivor's
+  // hands picks up within its range. They are left in the current frame past nCreeps, at
+  // [nCreeps, nCreeps + nThermal), so only what asks for them (the creeps' renderer, drawing
+  // them as red silhouettes, and the interpolation feeding it) sees them; to everything else
+  // they are hidden as before (hiddenAt, indexById -1). Nothing is sent or asked of the host:
+  // the sim's own idea of what is hidden, and so what can be shot, is untouched.
+  nThermal = 0;
+  private thId = new Uint16Array(MAX_CREEPS); private thX = new Float32Array(MAX_CREEPS); private thY = new Float32Array(MAX_CREEPS);
+  private thKind = new Uint8Array(MAX_CREEPS); private thHp = new Uint8Array(MAX_CREEPS); private thFlags = new Uint8Array(MAX_CREEPS);
+  private thTarget = new Uint8Array(MAX_CREEPS); private thFx = new Uint8Array(MAX_CREEPS);
+  private thSrc: number[] = [];
 
   // setLastWave follows the host extending the game; an endless game has no helipad.
   setLastWave(n: number): void {
@@ -211,6 +222,7 @@ export class Game {
     for (const g of f.pings) this.pings.push({ ...g, at: now });
     while (this.pings.length && (now - this.pings[0].at > PING_LIFE || this.pings.length > 24)) this.pings.shift();
     const contiguous = f.tick === prevTick + 1 || f.tick === prevTick;
+    this.nThermal = 0;
     if (this.vision && this.welcome) this.hideUnseen(f, serial);
 
     // The snapshot this frame becomes. Where things are drawn now is read against the old
@@ -225,9 +237,9 @@ export class Game {
 
     const prevIndex = this.indexById, hx = this.hx, hy = this.hy;
     for (let i = 0; i < this.back.nCreeps; i++) prevIndex[this.back.cId[i]] = -1;
-    for (let i = 0; i < f.nCreeps; i++) {
+    for (let i = 0; i < f.nCreeps + this.nThermal; i++) {
       const id = f.cId[i], x = f.cX[i], y = f.cY[i], k = f.cKind[i], base = id * H;
-      prevIndex[id] = i;
+      if (i < f.nCreeps) prevIndex[id] = i;
       const known = this.seen[id] === serial - 1 && contiguous && this.kindById[id] === k;
       const dx = x - hx[base + prev], dy = y - hy[base + prev];
       if (known && dx * dx + dy * dy < 9) {
@@ -389,11 +401,33 @@ export class Game {
   }
 
   private hideUnseen(f: Frame, serial: number): void {
-    const v = this.vision!;
-    v.update(f, this.welcome!, this.fogged());
-    let n = 0;
+    const v = this.vision!, wd = this.welcome!;
+    v.update(f, wd, this.fogged());
+    // Who has thermal vision: a living survivor with an evolved rifle (either branch) in hand,
+    // out to the rifle's reach as the host has it this tick (fog shortens the guns). Neither
+    // evolution changes the rifle's reach (gunevo.go).
+    const src = this.thSrc;
+    src.length = 0;
+    const reach = (wd.weapons[RIFLE]?.range ?? 28) * (f.weather === Weather.Fog ? 1 - 0.25 * f.weatherAmt : 1);
+    for (let i = 0; i < f.nPlayers; i++) {
+      const p = f.players[i];
+      if (p.flags & PF_ALIVE && !p.aboard && p.cur === RIFLE && p.evo[RIFLE]) src.push(p.x, p.y);
+    }
+    const r2 = reach * reach;
+    let n = 0, m = 0;
     for (let i = 0; i < f.nCreeps; i++) {
-      if (!v.sees(f.cX[i], f.cY[i])) { this.hiddenAt[f.cId[i]] = serial; continue; }
+      if (!v.sees(f.cX[i], f.cY[i])) {
+        this.hiddenAt[f.cId[i]] = serial;
+        for (let j = 0; j < src.length; j += 2) {
+          const dx = f.cX[i] - src[j], dy = f.cY[i] - src[j + 1];
+          if (dx * dx + dy * dy > r2) continue;
+          this.thId[m] = f.cId[i]; this.thX[m] = f.cX[i]; this.thY[m] = f.cY[i]; this.thKind[m] = f.cKind[i];
+          this.thHp[m] = f.cHp[i]; this.thFlags[m] = f.cFlags[i]; this.thTarget[m] = f.cTarget[i]; this.thFx[m] = f.cFx[i];
+          m++;
+          break;
+        }
+        continue;
+      }
       if (n !== i) {
         f.cId[n] = f.cId[i]; f.cX[n] = f.cX[i]; f.cY[n] = f.cY[i]; f.cKind[n] = f.cKind[i];
         f.cHp[n] = f.cHp[i]; f.cFlags[n] = f.cFlags[i]; f.cTarget[n] = f.cTarget[i]; f.cFx[n] = f.cFx[i];
@@ -401,6 +435,12 @@ export class Game {
       n++;
     }
     f.nCreeps = n;
+    for (let j = 0; j < m; j++) {
+      const i = n + j;
+      f.cId[i] = this.thId[j]; f.cX[i] = this.thX[j]; f.cY[i] = this.thY[j]; f.cKind[i] = this.thKind[j];
+      f.cHp[i] = this.thHp[j]; f.cFlags[i] = this.thFlags[j]; f.cTarget[i] = this.thTarget[j]; f.cFx[i] = this.thFx[j];
+    }
+    this.nThermal = m;
     n = 0;
     for (let i = 0; i < f.nDeaths; i++) {
       if (!v.sees(f.dX[i], f.dY[i])) continue;
@@ -450,7 +490,7 @@ export class Game {
     this.bracket(now - this.delay, this.snap, b);
     const k = Math.exp(-dt / BLEND_MS), H = HIST;
     const f = this.cur, ex = this.ex, ey = this.ey;
-    for (let i = 0; i < f.nCreeps; i++) {
+    for (let i = 0; i < f.nCreeps + this.nThermal; i++) {
       const id = f.cId[i];
       this.sample(this.hx, this.hy, id * H, this.since[id], b);
       ex[id] *= k; ey[id] *= k;

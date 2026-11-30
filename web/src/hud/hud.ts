@@ -385,7 +385,7 @@ export class Hud {
       return `<b class="legend">${esc(w.name)}</b><kbd>${weaponKey(i)}</kbd> <span class="muted">legendary</span><br><span class="muted">melee · reach ${w.range} · special ${esc(w.special)}</span><br>${i === KATANA && dualIn(me.owned, i) ? 'a pair: one in each hand, cutting 70% faster<br>' : ''}${i === GREAT && tempered(me.owned) ? 'tempered: a second greatsword forged into it<br>' : ''}${evo ? `<b>${esc(evo.name)}</b>: ${esc(evo.desc)}<br>` : ''}${lv}<br>F: <b>${esc(w.art?.name ?? '')}</b> · ${esc(w.art?.desc ?? '')}<br><span class="muted">ultimate: ${esc(w.ult.name)}</span>${i === GREAT && me.owned & OWNED_BREAKER && w.breaker ? `<br><b>${esc(w.breaker.name)}</b>: ${esc(w.breaker.desc)}` : ''}`;
     }
     const evo = me.evo[i] ? w.evolve?.[me.evo[i] - 1] : undefined;
-    const art = w.art ? `${evo ? `<b>${esc(evo.name)}</b>: ${esc(evo.desc)}<br>` : ''}F: <b>${esc(w.art.name)}</b> · ${esc(w.art.desc)}<br>` : '';
+    const art = `${evo ? `<b>${esc(evo.name)}</b>: ${esc(evo.desc)}<br>` : ''}${w.art ? `F: <b>${esc(w.art.name)}</b> · ${esc(w.art.desc)}<br>` : ''}`;
     return `<b>${esc(w.name)}</b><kbd>${weaponKey(i)}</kbd><br><span class="muted">${w.fire} · range ${w.range} · special ${esc(w.special)}</span><br>${i === 0 && me.owned & OWNED_DUAL ? 'dual pistols: twice the rounds a second and the magazine<br>' : ''}${owned ? lv : `not owned · <span class="c">${w.price}g</span> at the armory`}<br>${art}<span class="muted">ultimate: ${esc(w.ult.name)}${reloading ? ' · reloading' : ''}</span>`;
   }
 

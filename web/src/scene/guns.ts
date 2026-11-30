@@ -1,8 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { color, positionWorld, sin, time } from 'three/tsl';
-import { type Gun, RIFLE } from '../protocol';
+import type { Gun } from '../protocol';
 import type { Game } from '../state';
-import { awmFull } from './awm';
 import { gunParts } from './heroes';
 import { litMaterial } from './structs';
 import { merge, octa, playerColor, writeMatrix } from './util';
@@ -53,10 +52,9 @@ export class Guns {
     return g;
   }
 
-  // A dropped Rifle with every track bought keeps its AWM look.
-  private make(g: Gun, max: number): THREE.Mesh {
-    const evo = g.kind === RIFLE && awmFull(g.lv, 0, max) ? 1 : g.evo;
-    const geo = this.geo(g.kind, g.by, evo);
+  // A dropped gun keeps its evolution's look (heroes.ts evoDress), the Anti-Materiel rifle its AWM.
+  private make(g: Gun): THREE.Mesh {
+    const geo = this.geo(g.kind, g.by, g.evo);
     const m = new THREE.Mesh(geo, this.mat);
     m.castShadow = true;
     // On its side, resting on the ground (its side turned down is the model's +z), the
@@ -88,7 +86,7 @@ export class Guns {
     let n = 0;
     for (const g of f.guns) {
       seen.add(g.id);
-      const m = this.meshes.get(g.id) ?? this.make(g, game.welcome?.maxLevel ?? 5);
+      const m = this.meshes.get(g.id) ?? this.make(g);
       this.meshes.set(g.id, m);
       const ph = (g.id * 0.618) % 1 * 6.28;
       m.userData.hl = g.id === this.hovered ? 1 : 0.3 + 0.25 * Math.sin(t * 3.2 + ph);

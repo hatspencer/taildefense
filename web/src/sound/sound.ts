@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import {
   Art, BlastKind, CF_ASLEEP, CF_WINDUP, MAX_CREEPS, CF_STRIKE, EffectKind, Phase, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING, PF_HURT,
-  PF_RELOADING, PingKind, TRACER_ARC, TRACER_FOLLOW, TRACER_HELI, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, TRACER_KATANA, TRACER_MOON, TRACER_NAPALM, TRACER_SHARD, TRACER_SPLIT, TRACER_ULT, type Player, TURRET_TRACKS, WET, Weather,
+  PF_RELOADING, PingKind, TRACER_ARC, TRACER_FOLLOW, TRACER_HELI, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, TRACER_KATANA, TRACER_MOON, TRACER_NAPALM, TRACER_SHARD, TRACER_SPLIT, TRACER_ULT, type Player, TURRET_TRACKS, WET, Weather, tracerBase,
+  TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER,
 } from '../protocol';
 import { K_CANNON, K_CORE, K_GUN, K_MISSILE, K_SNIPER, K_TESLA } from '../scene/structs';
 import type { Game } from '../state';
@@ -65,7 +66,30 @@ const DRY = 0.14;
 // How loud the ambience is at most: the rain, the wind, the night and the generator.
 const RAIN = 0.16, WIND = 0.12, NIGHT = 0.05, HUM = 0.12;
 
-interface Shot { x: number; y: number; vol: number; extra?: number; p?: Placed; mine?: boolean }
+interface Shot { x: number; y: number; vol: number; extra?: number; p?: Placed; mine?: boolean; name?: string; rate?: number }
+
+// The guns' evolutions, heard from the sounds of the bank retuned and layered: each a list of
+// [sound, playback rate, loudness against the sound's own]. The heavy ones lower and louder,
+// Armour Piercing sharper, the Suppressor duller, the Tank Buster's launch tighter; Anti-Materiel
+// is the sniper tower's Anti-Materiel round. By tracer kind (internal/game/gunevo.go).
+type Voice = [string, number, number];
+const EVO_VOICE: Record<number, Voice[]> = {
+  [TRACER_CANNON]: [['pistol', 0.7, 1.35], ['rifle', 0.85, 0.45]],
+  [TRACER_SIXTH]: [['pistol', 0.85, 1.2], ['sniper', 1.3, 0.5]],
+  [TRACER_SLUG]: [['shotgun', 0.78, 1.3], ['rifle', 0.7, 0.4]],
+  [TRACER_AP]: [['smg', 1.25, 1.05]],
+  [TRACER_AM]: [['antiMat', 0.92, 1.15]],
+  [TRACER_HELL]: [['minigun', 0.92, 1.05]],
+  [TRACER_SUPPR]: [['minigun', 0.8, 0.8]],
+  [TRACER_BUSTER]: [['rocket', 1.18, 1]],
+};
+// The three that fire their gun's own kind, by weapon kind: Street Sweeper a little lighter and
+// quicker, Frenzy a touch higher, the Battle Rifle lighter and quieter than the rifle.
+const EVO_SAME_VOICE: Record<number, Voice[]> = {
+  1: [['shotgun', 1.12, 0.9]],
+  2: [['smg', 1.08, 1]],
+  3: [['rifle', 1.15, 0.85]],
+};
 
 // The local player's own acts the page sounds the moment they are asked for (see local).
 export type LocalCue = 'grenade' | 'build' | 'reload' | 'medkit' | 'taunt';
@@ -315,15 +339,29 @@ export class Sound {
     // Your own shots come first: the gun in your hands is the sound that answers you.
     const groups = new Map<string, Shot[]>();
     const me = f.player(wd.you), alive = !!me && (me.flags & PF_ALIVE) !== 0;
-    const add = (name: string, x: number, y: number, extra?: number, mine = false) => {
-      const p = this.place(x, y, LOUD[name] ?? 0.6, CARRY.has(name) ? 1.6 : 1.2);
+    // rate and loud retune a sound for a gun's evolution (EVO_VOICE): grouped apart from the
+    // sound as it is, so each keeps its own few voices.
+    const add = (name: string, x: number, y: number, extra?: number, mine = false, rate = 1, loud = 1) => {
+      const p = this.place(x, y, (LOUD[name] ?? 0.6) * loud, CARRY.has(name) ? 1.6 : 1.2);
       if (!p) return;
-      let g = groups.get(name);
-      if (!g) groups.set(name, g = []);
-      g.push({ x, y, vol: p.vol, extra, p, mine });
+      const key = rate === 1 && loud === 1 ? name : `${name}@${rate}`;
+      let g = groups.get(key);
+      if (!g) groups.set(key, g = []);
+      g.push({ x, y, vol: p.vol, extra, p, mine, name, rate });
+    };
+    const evoVoice = (v: Voice[], x0: number, y0: number) => {
+      const mine = alive && Math.abs(x0 - me!.x) < 1.2 && Math.abs(y0 - me!.y) < 1.2;
+      for (const [name, rate, loud] of v) add(name, x0, y0, undefined, mine, rate, loud);
     };
     for (let i = 0; i < f.nTracers; i++) {
-      const k = f.tKind[i], x0 = f.tX0[i], y0 = f.tY0[i], x1 = f.tX1[i], y1 = f.tY1[i];
+      // A gun evolution's round goes its gun's way (tracerBase) and sounds as its own (EVO_VOICE).
+      const rk = f.tKind[i], k = tracerBase(rk), x0 = f.tX0[i], y0 = f.tY0[i], x1 = f.tX1[i], y1 = f.tY1[i];
+      const ev = EVO_VOICE[rk];
+      if (ev && rk !== TRACER_BUSTER) {
+        evoVoice(ev, x0, y0);
+        if (k === MINIGUN) this.spinning(f.players, f.nPlayers, x0, y0);
+        continue;
+      }
       if (k === TRACER_HELI) add('doorGun', x0, y0);
       else if (k === TRACER_SHARD) { add('boneThrow', x0, y0); add('boneLand', x1, y1, 0.2 + Math.hypot(x1 - x0, y1 - y0) * 0.01); }
       else if (k === 33) add('dash', x0, y0);
@@ -340,15 +378,20 @@ export class Sound {
       else if (k === 5) {
         if (!this.cover.fresh(x0, y0)) continue;
         const s = game.structAtTile(Math.floor(x0), Math.floor(y0));
-        add(s >= 0 && f.sKind[s] === K_MISSILE ? 'missile' : 'rocket', x0, y0);
+        if (ev) evoVoice(ev, x0, y0);
+        else add(s >= 0 && f.sKind[s] === K_MISSILE ? 'missile' : 'rocket', x0, y0);
       } else if (k === 5 + TRACER_ULT) { if (this.cover.fresh(x0, y0)) add('rocket', x0, y0); }
       else if (GUN[k % TRACER_ULT]) {
         const w = k % TRACER_ULT;
+        // Street Sweeper, Frenzy and the Battle Rifle fire their gun's own kind: told by who fired.
+        const same = k < TRACER_ULT && EVO_SAME_VOICE[w] && this.shooterEvo(f.players, f.nPlayers, x0, y0, w) === 2 ? EVO_SAME_VOICE[w] : undefined;
+        if (same) { evoVoice(same, x0, y0); continue; }
         add(k >= TRACER_ULT ? ULT[w] ?? GUN[w] : GUN[w], x0, y0, undefined, alive && Math.abs(x0 - me!.x) < 1.2 && Math.abs(y0 - me!.y) < 1.2);
         if (w === MINIGUN) this.spinning(f.players, f.nPlayers, x0, y0);
       }
     }
-    for (const [name, list] of groups) {
+    for (const [key, list] of groups) {
+      const name = list[0].name ?? key;
       const cap = CREEPY.has(name) ? Math.max(1, Math.round(3 - 2 * crowd)) : CAP[name] ?? 4;
       list.sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || b.vol - a.vol);
       const n = Math.min(cap, list.length);
@@ -357,7 +400,7 @@ export class Sound {
       for (let j = 0; j < n; j++) {
         const s = list[j], p = { ...s.p!, vol: s.vol * more };
         const at = t0 + (s.extra ?? (j / n) * TICK + Math.random() * 0.008);
-        this.synth.play(name, p, at, 1, s.mine ? Prio.Own : undefined);
+        this.synth.play(name, p, at, s.rate ?? 1, s.mine ? Prio.Own : undefined);
       }
     }
 
@@ -371,6 +414,12 @@ export class Sound {
       };
       switch (f.bKind[i]) {
         case BlastKind.Explosion: at(r < 1.6 ? 'explosionS' : r < 3 ? 'explosion' : 'explosionL', 1.2, 2.2); break;
+        // A Tank Buster's burst: the small explosion pitched up, short and hard, and a crack of
+        // the sniper's round over it for the blow on the one creep.
+        case BlastKind.Buster: at('explosionS', 1.15, 2, 1.3); at('sniper', 0.45, 1.6, 1.4); break;
+        // A Hellfire flare-up: napalm catching, quicker and smaller; a burning crowd flares up
+        // several a tick, heard as one.
+        case BlastKind.Hell: if (this.once('hellFlare', 0.08)) at('ignite', 0.6, 1.4, 1.35 + Math.random() * 0.15); break;
         case BlastKind.Airstrike: at('explosionL', 1.4, 2.5, 0.96); break;
         case BlastKind.Frost: at('frost', 0.8); break;
         case BlastKind.Concussion: at('concussion', 1, 1.8); break;
@@ -520,6 +569,16 @@ export class Sound {
     if (best < 0 || !this.once('windup', 0.3)) return;
     const p = this.place(f.cX[best], f.cY[best], 0.6);
     if (p) this.synth.play('windup', p, t0, f.cKind[best] === 3 ? 1.1 : 0.85);
+  }
+
+  // The evolution of weapon w a shot from (x, y) came from: whoever stands there with it in
+  // hand, 0 if nobody does (a shot does not say who fired it).
+  private shooterEvo(ps: Player[], n: number, x: number, y: number, w: number): number {
+    for (let i = 0; i < n; i++) {
+      const p = ps[i];
+      if (p.cur === w && (p.x - x) ** 2 + (p.y - y) ** 2 < 0.36) return p.evo[w];
+    }
+    return 0;
   }
 
   private spinning(ps: Player[], n: number, x: number, y: number): void {

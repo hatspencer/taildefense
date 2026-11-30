@@ -45,7 +45,7 @@ everything it knows, a terrain message follows).
 ```jsonc
 {
   "t": "welcome",
-  "proto": 31,
+  "proto": 32,
   "version": "a1b2c3d",
   "you": 0,                    // your player id
   "w": 480, "h": 300,          // map size in tiles
@@ -119,13 +119,15 @@ everything it knows, a terrain message follows).
       "ult": {"name": "Dead Eye", "desc": "...", "time": 1.5, "range": 0, "radius": 0, "target": "self"}
       // the ultimate on Q: time s it runs (0 for the launcher's one-shot MIRV), range and radius
       // for a "point" ultimate cast at the cursor
+      // Every weapon has "evolve": [{"name", "desc", "range": 1} × 2], its two evolutions once
+      // its tracks add up to tiers.evolveAt, and "evoCost", what one costs: a gun 1500 + twice
+      // its price (the pistol 1500 .. the launcher 5500), the crowbar 3000, a legendary 5000.
       // A legendary blade (7 katana, 8 greatsword) adds: "legend": true (found, never sold),
       // "art": {"name": "Flash Draw", "desc": "...", "range": 7, "cool": 6}, its weapon art on F
-      // in place of the dash while it is in hand, "evolve": [{"name", "desc", "range": 1} × 2],
-      // its two evolutions once its tracks add up to tiers.evolveAt, and "evoCost": 1500. The
-      // crowbar (6) has "art" (Home Run), "evolve" and "evoCost" too, without "legend". The
-      // greatsword has "breaker": {"name": "Worldbreaker", "desc": "...", "cost": 3000}, bought
-      // once with evolveWeapon branch 3 when every track is full and it has evolved.
+      // in place of the dash while it is in hand. The crowbar (6) has "art" (Home Run) too,
+      // without "legend"; a gun has no "art" (F is the dash). The greatsword has "breaker":
+      // {"name": "Worldbreaker", "desc": "...", "cost": 3000}, bought once with evolveWeapon
+      // branch 3 when every track is full and it has evolved.
     }
   ],
   "gear": [ {"name": "Armor", "info": "+25 max HP", "costs": [90, 153, 260, 442, 752]} ],
@@ -348,8 +350,9 @@ u8   nPlayers
                       bit 12 a tempered greatsword (a second one forged into it); bit 11 the
                       greatsword has Worldbreaker
   u8   levels[36]     weapon-major: levels[w*4 + track]
-  u8   evo            the blades' evolutions, 0 none or 1..2: bits 0-1 the katana's,
-                      bits 2-3 the greatsword's, bits 4-5 the crowbar's
+  u32  evo            every weapon's evolution, 0 none or 1..2, two bits a weapon: weapon k's
+                      in bits 2k..2k+1 (the pistol's 0-1 .. the greatsword's 16-17); sent
+                      for every survivor, so a teammate's evolved gun can be drawn and heard
   u8   gear[4]        Armor, Boots, Vitamins, Scavenger
   u8   order          0 idle, 1 move, 2 attack-move, 3 attack, 4 hold, 5 build, 6 repair,
                       7 loot, 8 revive, 9 steer (walking with WASD), 10 pick up a weapon,
@@ -410,7 +413,7 @@ u8   nGuns            weapons survivors dropped, lying on the ground (at most 32
   u8   kind           weapon kind
   u16  x, y q8
   u8   lv[4]          its track levels, kept from the hands that dropped it
-  u8   evo            a legendary's evolution, kept as well
+  u8   evo            its evolution, 0 none or 1..2, kept as well
   u8   by             the player id who dropped it
 
 u8   evac             the evac Huey: 0 not called, 1 inbound, 2 down on the pad, 3 lifting off,
@@ -466,7 +469,7 @@ u16  nCreeps
 u16  nTracers         shots fired this tick
   u16  x0, y0, x1, y1 q8
   u8   kind           0..6 player weapon kind (6 the crowbar: a swing, the survivor to its
-                      reach), 8 + weapon kind the same under its ultimate (drawn red and wider), 16+structKind turret shot (a missile battery's is a one-tile stub at launch; its missiles fly as 5, rocket, tracers), 32 spitter spit, 35 a hurler's bone, 33 dash (the hero's leap, start to end), 34 the Huey's door gunner, 36 a napalm missile in flight (as 5, burning), 37 an arc web's jump from creep to creep (and from each struck creep to the one two back), 38 a katana's cut and 39 a greatsword's (the survivor to its reach), 40 and 41 the same under their ultimates, 42 Flash Draw's cut (start to end of the survivor's run), 43 Moonlit Edge's crescent, 44 a greatsword's follow-through, 45 the crowbar's Home Run (the survivor to its reach) and 46 Bonebreaker's, all the way round, 47 Worldsplitter's slam (the survivor out to the shockwave's reach the way they face; the blade bites just ahead of them)
+                      reach), 8 + weapon kind the same under its ultimate (drawn red and wider), 16+structKind turret shot (a missile battery's is a one-tile stub at launch; its missiles fly as 5, rocket, tracers), 32 spitter spit, 35 a hurler's bone, 33 dash (the hero's leap, start to end), 34 the Huey's door gunner, 36 a napalm missile in flight (as 5, burning), 37 an arc web's jump from creep to creep (and from each struck creep to the one two back), 38 a katana's cut and 39 a greatsword's (the survivor to its reach), 40 and 41 the same under their ultimates, 42 Flash Draw's cut (start to end of the survivor's run), 43 Moonlit Edge's crescent, 44 a greatsword's follow-through, 45 the crowbar's Home Run (the survivor to its reach) and 46 Bonebreaker's, all the way round, 47 Worldsplitter's slam (the survivor out to the shockwave's reach the way they face; the blade bites just ahead of them); the guns' evolutions, where the round is a different thing from the gun's own (else the gun's kind; under an ultimate the ultimate's kind): 48 a Hand Cannon's round and 49 the Sixth Bullet's heavy round (pistol), 50 a Slug Gun's slug (shotgun), 51 an Armour Piercing round (SMG), 52 an Anti-Materiel round (rifle), 53 a Hellfire round and 54 a Suppressor round (minigun), 55 a Tank Buster rocket in flight (as 5); a napalm rocket flies as 36
                       (x0,y0 is the Huey over the ground; it fires from the air)
 u16  nBlasts          explosions and pulses this tick
   u16  x, y q8
@@ -483,7 +486,9 @@ u16  nBlasts          explosions and pulses this tick
                       18 Skyfall landing (r its reach), 19 a melee hit landing critical (on the
                       creep, r its radius), 20 a burst of Worldsplitter's cracked ground erupting
                       (four a burst on it, r the burst's size), 21 Worldbreaker going off (at the
-                      blade, r its reach; its charges leap as tracers 37)
+                      blade, r its reach; its charges leap as tracers 37), 22 a Tank Buster
+                      rocket bursting (as 0, smaller), 23 a creep dying in Hellfire's burn
+                      flaring up (as 16, r its reach: the ground burns a moment round it)
 u16  nDeaths          creeps that died this tick
   u16  x, y q8
   u8   kind
@@ -613,7 +618,7 @@ fall on its clock. The demo host acks numbered commands too.
                                              // stands in the gateway; it swings once per gate.cool s
 {"op": "payIn"}                              // put tiers.step gold into the generator's next tier
 {"op": "evolve",  "s": 7, "track": 1}        // evolve turret 7 into its branch 1 or 2 (structs[k].evolve)
-{"op": "evolveWeapon", "w": 7, "branch": 2}  // at the armory: evolve blade 7 (a legendary or the crowbar) into its branch 1 or 2 (weapons[w].evolve); branch 3 on the greatsword (8) buys its Worldbreaker (weapons[8].breaker)
+{"op": "evolveWeapon", "w": 7, "branch": 2}  // at the armory: evolve weapon 7 (any weapon carried) into its branch 1 or 2 (weapons[w].evolve), for weapons[w].evoCost; branch 3 on the greatsword (8) buys its Worldbreaker (weapons[8].breaker)
 {"op": "pickBlade", "w": 7}                   // a blades game: the blade to start with, one of startBlades, once
 {"op": "overload"}                           // the generator's Overload, once a wave from tier tiers.overload
 {"op": "ready",   "on": true}                // ready for the next wave (all ready: starts in 3 s)

@@ -5,8 +5,9 @@
 // legendary blades, found and never sold, come after it: the katana on 8, the greatsword on 9.
 export const WEAPON_SLOTS = 9, RIFLE = 3, CROWBAR = 6, KATANA = 7, GREAT = 8;
 export const legendary = (k: number): boolean => k === KATANA || k === GREAT;
-// The weapons with an art on F and two evolutions: the legendaries and the crowbar.
-export const evolves = (k: number): boolean => k === CROWBAR || legendary(k);
+// The weapons with an art on F in place of the dash: the legendaries and the crowbar. Every
+// weapon evolves (weapons[k].evolve); only these have an art.
+export const hasArt = (k: number): boolean => k === CROWBAR || legendary(k);
 // The key that takes weapon k in hand.
 export const weaponKey = (k: number): string => k === CROWBAR ? '0' : k === KATANA ? '8' : k === GREAT ? '9' : String(k + 2);
 // How much further a survivor with a rifle in hand sees: the host's rifleSight.
@@ -46,7 +47,9 @@ export const COMPASS = ['east', 'southeast', 'south', 'southwest', 'west', 'nort
 export const enum Order { Idle = 0, Move, AMove, Attack, Hold, Build, Repair, Loot, Revive, Steer, Pickup, Board, Gate }
 export const enum BlastKind { Explosion = 0, Frost, Tesla, Concussion, Airstrike, Loot, Ambush, Taunt, Lightning, Revived, GuardsWake, Bell, Bile, Landed, Flame, Overload, Napalm, Bleed, Skyfall, Crit,
   // Worldsplitter's cracked ground erupting (a burst on it), and Worldbreaker detonating it.
-  Erupt, Breaker }
+  Erupt, Breaker,
+  // A Tank Buster rocket's burst, and a creep dying under a Hellfire minigun's burn flaring up.
+  Buster, Hell }
 export const enum Weather { Clear = 0, Fog, Rain, Storm, Snow, Drizzle, Thunder, HeavySnow }
 // How much each weather counts as rain (internal/game/weather.go wetness).
 export const WET = [0, 0, 1, 1, 0, 0.3, 0.5, 0];
@@ -145,6 +148,24 @@ export const enum Art { None = 0, Flash, Skyfall, HomeRun, Split }
 export const ART_TIME = [0, 0.3, 0.6, 0.45, 0.8];
 // Added to a weapon's tracer kind for a shot fired under its ultimate.
 export const TRACER_ULT = 8;
+// The guns' evolutions' own rounds (internal/game/gunevo.go): a Hand Cannon's, the Sixth
+// Bullet's heavy one, a slug, an Armour Piercing round, an Anti-Materiel round, a Hellfire
+// round, a Suppressor round, a Tank Buster rocket in flight.
+export const TRACER_CANNON = 48, TRACER_SIXTH = 49, TRACER_SLUG = 50, TRACER_AP = 51, TRACER_AM = 52,
+  TRACER_HELL = 53, TRACER_SUPPR = 54, TRACER_BUSTER = 55;
+// The weapon kind whose round a gun evolution's tracer kind is, for what goes the gun's way (where
+// it leaves from, a rocket's flight); the effects and sounds draw and sound each as its own. Any
+// other kind comes back as it is.
+const GUN_EVO_TRACER = [0, 0, 1, 2, 3, 4, 4, 5];
+export function tracerBase(k: number): number {
+  return k >= TRACER_CANNON && k <= TRACER_BUSTER ? GUN_EVO_TRACER[k - TRACER_CANNON] : k;
+}
+// The blast a gun evolution's (BlastKind.Buster, BlastKind.Hell) counts as for what does not
+// tell them apart, a body blown off its feet: a rocket's burst and a napalm missile's. The
+// effects and sounds have their own. Any other kind comes back as it is.
+export function blastBase(k: number): number {
+  return k === BlastKind.Buster ? BlastKind.Explosion : k === BlastKind.Hell ? BlastKind.Napalm : k;
+}
 
 export interface CreepDef { name: string; hp: number; speed: number; radius: number; size: number; ranged: boolean; bounty: number; rate?: number; windup?: number }
 // A weapon's ultimate: time, how long it runs (Dead Eye: its marking); range and radius for one
@@ -153,7 +174,8 @@ interface UltDef { name: string; desc: string; time: number; range: number; radi
 export interface WeaponDef {
   name: string; short: string; price: number; range: number; fire: string; special: string;
   costs: number[][]; values: string[][]; ult: UltDef;
-  // A legendary blade: found, never sold; its weapon art on F, and two evolutions for evoCost.
+  // A legendary blade: found, never sold. The blades have a weapon art on F; every weapon has
+  // two evolutions, for evoCost.
   legend?: boolean; art?: { name: string; desc: string; range: number; cool: number };
   evolve?: { name: string; desc: string }[]; evoCost?: number;
   // The greatsword's Worldbreaker: bought once at the armory (evolveWeapon branch 3) for one
@@ -377,7 +399,8 @@ export class Player {
   medkits = 0; heal = 0;
   // A bit per weapon with a reload running, the one in hand or not.
   reloading = 0;
-  // A legendary's evolution, 0 none or 1..2, by weapon kind (the katana's and the greatsword's).
+  // Each weapon's evolution, 0 none or 1..2 (WeaponDef.evolve), by weapon kind; sent for every
+  // survivor, not only oneself.
   evo = new Uint8Array(WEAPON_SLOTS);
   // swings: a counter of the legendary's swings, bumped on each, wrapping at 256 (the scene
   // starts a swing's animation when it moves). art: the weapon art under way, artFrac how far
@@ -542,8 +565,8 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
     p.owned = d.getUint16(o + 31, true);
     o += 33;
     p.levels.set(bytes.subarray(o, o + WEAPON_SLOTS * 4)); o += WEAPON_SLOTS * 4;
-    const ev = bytes[o]; o += 1;
-    p.evo[KATANA] = ev & 3; p.evo[GREAT] = (ev >> 2) & 3; p.evo[CROWBAR] = (ev >> 4) & 3;
+    const ev = d.getUint32(o, true); o += 4;
+    for (let k = 0; k < WEAPON_SLOTS; k++) p.evo[k] = (ev >>> (2 * k)) & 3;
     p.gear.set(bytes.subarray(o, o + 4)); o += 4;
     p.order = d.getUint8(o); p.channel = d.getUint8(o + 1) / 255; p.revived = d.getUint8(o + 2) / 255;
     p.emote = d.getUint8(o + 3); p.emoteLeft = d.getUint8(o + 4) / 10; p.tauntCool = d.getUint16(o + 5, true) / 10;

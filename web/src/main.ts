@@ -290,6 +290,8 @@ async function main(): Promise<void> {
       evac: P.has('evac'),
       blades: P.has('blades'),
       lag: Number(P.get('lag') ?? 0) || 0,
+      evo: P.get('evo') ?? undefined,
+      dark: Number(P.get('dark') ?? 0) || 0,
     };
     demoKit = await loadDemo();
     // #lab=sound: the sound bench over the lab.

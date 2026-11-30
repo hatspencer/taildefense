@@ -107,6 +107,36 @@ the stun. One just found crits 5% of the time; every level bought on it adds 1.2
 damage towards 2.5 times, its evolution adds 6% and a second katana 5%, so a full pair of
 katanas crits two hits in five. Guns and turrets never crit.
 
+### Gun evolutions
+
+The guns evolve as the blades do: once a gun's four tracks add up to 12 levels, the armory
+offers it two evolutions and you pick one for good. One costs 1500 gold and twice the gun's
+price: the pistol 1500, the shotgun 2000, the SMG 2300, the rifle 2800, the minigun 4300 and the
+launcher 5500. A gun keeps its evolution when you drop it or hand it over, and F stays the dash.
+
+| gun | evolution | what it does |
+|---|---|---|
+| Pistol | Hand Cannon | half the rate for 2.4 times the damage, 4 tiles more reach, a long stagger; one creep a round |
+| Pistol | Sixth Bullet | every sixth round does triple damage through everything in its line; a pair counts both guns' rounds |
+| Shotgun | Slug Gun | one slug with 55% of the whole load's damage: 16 tiles, through four creeps, no falloff, still the long stun |
+| Shotgun | Street Sweeper | a drum 2.5 times the magazine, 60% more rate, pellets 20% lighter |
+| SMG | Armour Piercing | rounds that ignore armour, an armoured wave's too, through two more creeps |
+| SMG | Frenzy | a kill gives back 8 rounds and 4% more rate for 3 s, stacking to 40% |
+| Rifle | Anti-Materiel | 60% of the rate for 2.2 times the damage, through everything, each hit tearing out 2% of a creep's health (half a percent of a boss's) |
+| Rifle | Battle Rifle | 2.2 times the rate, three times the magazine, 60% of the damage |
+| Minigun | Hellfire | twice the burn, and some from the start; a creep that dies burning from it flares up, lighting those round it and the ground |
+| Minigun | Suppressor | each round slows its creep 4% more, to 40%, for 1.5 s; a boss half that |
+| Launcher | Napalm | rockets set what they burst on alight and leave the ground burning 4 s, for a quarter less damage |
+| Launcher | Tank Buster | half the blast, 1.8 times the damage on the creep it strikes, which loses half its armour for 5 s; it never hurts you |
+
+Picking up a second pistol to make a pair keeps the evolution of the one you hold.
+
+An evolved rifle, either one, gives thermal vision while it is in a living survivor's hands:
+every creep hidden in the fog of war or in a dark room nobody has entered yet, within the
+rifle's range, shows to the whole team as a red silhouette. You see where they are, nothing
+more: you can't click or aim at them until they are in sight. Each evolution has its own round
+and its own mark on the gun, and the Anti-Materiel rifle is the sniper tower's green AWM.
+
 ### Legendary blades
 
 Two blades are never sold: the katana (8) and the greatsword (9). They are found, and only on the
@@ -161,7 +191,7 @@ other weapon F is still the dash):
   hurled tiles away. You don't move. 7 s to come back.
 
 Once a legendary's (or the crowbar's) four tracks add up to 12 levels, the armory offers it two
-evolutions, as a turret has; you pick one, for 1500 gold:
+evolutions, as a turret has; you pick one, for 5000 gold (the crowbar's 3000):
 
 | blade | evolution | what it does |
 |---|---|---|

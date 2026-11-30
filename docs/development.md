@@ -92,6 +92,11 @@ the end: the evac Huey flying in to the helipad, boarding (E), lift-off and the 
 `#demo&lag=120` delays commands, frames and acks by half that each way, to watch the hero's
 WASD prediction at work (F3's `pred` line); the demo walks a steered survivor with the same
 `predict.ts` code and acks numbered commands as the host does.
+`#demo&evo=3.1` gives every survivor that gun evolution ("weapon.branch", comma separated for
+more; 3.1 the Anti-Materiel rifle) and puts the last one in your hands, bought to 12 levels; the
+demo fires each evolution's own rounds with the plain gun's numbers. `#demo&dark=6` plays at
+night with that sight, as hard and brutal do, so `#demo&fog&dark=6&evo=3.1` shows the rifle's
+thermal vision once you walk out of the lit base.
 The demo plays sound at 70 after the first click; `#demo&vol=0` silences it, `#demo&vol=40` sets it,
 and `#demo&music=30` the music (50 by default). From disk the music plays outside Web Audio
 (a browser gives Web Audio only silence from file://), so it fades but is not filtered; served
@@ -133,8 +138,11 @@ Bonebreaker's, out in the open past the others), `#lab=fx` at the turret evoluti
 bursting, an arc web), `#lab=sniper` at the base's sniper tower, made fully upgraded, firing into a
 big creep pacing outside the wall every 1.45 s, its fastest reload (the rifle's recoil and
 settle, the muzzle blast and dust, the laser cutting out at the shot and coming back),
-`#lab=awm` at a survivor with a fully bought Rifle, drawn as the same rifle, firing at its rate
-and holding each heading for three rounds, `#lab=huey` at a supply Huey hovering with its door gunner sweeping round it
+`#lab=awm` at a survivor with a Rifle evolved into Anti-Materiel, drawn as the sniper tower's
+AWM, firing at its rate and holding each heading for three rounds, `#lab=evo` at the guns'
+twelve evolutions in two columns (branch 1 left, 2 right, a row a gun from the pistol down),
+each firing east at its rate with its own round, the Tank Buster's burst and a Hellfire
+flare-up at the end (`&fig=0`…`11`, weapon × 2 + branch − 1, looks at one), `#lab=huey` at a supply Huey hovering with its door gunner sweeping round it
 (with a pause each lap, to see the gun go back to rest), `#lab=traps` at a bait pit and a catapult
 pit going off on a loop over a stream of creeps (the knot and its hold, the catapult turned to face
 south-west and its plank snapping up that way, the throw's arc along its facing, a second lying

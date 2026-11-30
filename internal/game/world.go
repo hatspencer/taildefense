@@ -19,6 +19,8 @@ type Creep struct {
 	Bleed      float32 // blood loss a katana has built up, bursting at bleedFull (legend.go)
 	Sunder     uint8   // a greatsword's sunder on it: armour stripped, every hit harder (greatsword.go)
 	sunderLeft float32 // seconds before the sunder falls off
+	crack      float32 // seconds left of a Tank Buster's blow: half its armour gone (gunevo.go)
+	hell       int8    // burning from a Hellfire minigun's round: its shooter's id + 1, 0 none (gunevo.go)
 	BurnDPS    float32
 	ID         uint16
 	Kind       CreepKind
@@ -120,8 +122,9 @@ type WeaponState struct {
 	Reload  float32 // seconds of reload left, 0 when ready
 	Cool    float32 // seconds until the next shot
 	Spin    float32 // the minigun only: how far its barrels are spun up, 0 to 1 (orders.go)
-	Evo     uint8   // a legendary's evolution, 1 or 2 (LegendEvos), 0 none
+	Evo     uint8   // its evolution, 1 or 2 (WeaponEvos), 0 none
 	Breaker bool    // the greatsword only: Worldsplitter ends in Worldbreaker (greatsword.go)
+	Rounds  uint8   // the pistol's Sixth Bullet: rounds fired since the last heavy one (gunevo.go)
 }
 
 // AbilityState is one of a player's ability slots.
@@ -202,6 +205,10 @@ type Player struct {
 	artX0, artY0      float32
 	artX, artY        float32
 	ArtCool           float32
+
+	// A Frenzy SMG (gunevo.go): its stacks of rate from kills, and the seconds before they lapse.
+	frenzy     uint8
+	frenzyLeft float32
 
 	walk walker
 	// repairOwed is the part of a gold coin repairs have cost and not yet charged.
@@ -332,6 +339,8 @@ type Projectile struct {
 	Turret       bool    // a missile battery's: its damage counts as the turret's
 	Burn         float32 // a napalm missile's: what it bursts on burns this much a second
 	Cluster      uint8   // a cluster rocket: flies over creeps to its point and splits into this many bomblets
+	Fire         float32 // a Napalm launcher's: seconds the ground burns where it bursts (gunevo.go)
+	Buster       bool    // a Tank Buster's: the creep it strikes takes more and loses armour, and it spares its shooter
 	ticks        int32   // ticks flown, for where its fuse looks (looks)
 }
 

@@ -4,7 +4,7 @@ import {
   positionGeometry, select, sin, smoothstep, step, time, uniform, uniformArray, vec3, vertexColor,
 } from 'three/tsl';
 import {
-  CF_ASLEEP, CF_BURNING, CX_FRENZY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, CX_AIR, CX_HELD, CF_HUNTING, CF_SIEGE, CF_SLOWED, CF_STRIKE, CF_WINDUP, type CreepDef, K_CATAPULT, MAX_CREEPS, PF_ALIVE,
+  CF_ASLEEP, CF_BURNING, CX_FRENZY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, CX_AIR, CX_HELD, CF_HUNTING, CF_SIEGE, CF_SLOWED, CF_STRIKE, CF_WINDUP, type CreepDef, K_CATAPULT, MAX_CREEPS, PF_ALIVE, blastBase,
 } from '../protocol';
 import { LENS } from '../camera';
 import type { Game } from '../state';
@@ -54,8 +54,11 @@ const SETTLE = 0.7, SETTLE_ARM = 0.3;
 
 // One kind's figures at one level of detail.
 interface Lod { mesh: THREE.InstancedMesh; fx: Float32Array; buf: THREE.InstancedInterleavedBuffer; n: number }
-// A kind: its figures up close, and far off without their smallest parts.
-interface KindMesh { near: Lod; far: Lod; scale: number; top: number; rig: CreepRig; def: CreepDef }
+// A kind: its figures up close, and far off without their smallest parts; and those seen only
+// through thermal vision (state.ts nThermal), the far model as a flat red silhouette.
+interface KindMesh { near: Lod; far: Lod; heat: Lod; scale: number; top: number; rig: CreepRig; def: CreepDef }
+// The most of one kind drawn through thermal vision at once.
+const HEAT_CAP = 2048;
 
 // Either side of where the far model starts (FAR, or closer as the detail governor has it),
 // so a creep on the line does not flicker between the two.
@@ -69,7 +72,9 @@ const hash = (id: number, salt: number) => {
 
 // The shader: the vertex's joints posed from the instance's state, outermost last, then the
 // whole figure bobbed, felled, scaled and placed.
-function material(r: CreepRig, scale: number, buf: THREE.InstancedInterleavedBuffer, uHover: THREE.UniformNode<'float', number>): THREE.MeshLambertNodeMaterial {
+// heat: the thermal silhouette's, posed the same but drawn a flat red, out of the fog of war's
+// darkness (fog off), since what it shows is what the dark hides.
+function material(r: CreepRig, scale: number, buf: THREE.InstancedInterleavedBuffer, uHover: THREE.UniformNode<'float', number>, heat = false): THREE.MeshLambertNodeMaterial {
   const v4 = (o: number) => instancedDynamicBufferAttribute<'vec4'>(buf, 'vec4', STRIDE, o);
   const st = v4(0), an = v4(4), mo = v4(8), at = v4(12), va = v4(16), de = v4(20), pl = v4(24);
   const pivots: THREE.Vector3[] = [], pars: THREE.Vector4[] = [];
@@ -192,6 +197,14 @@ function material(r: CreepRig, scale: number, buf: THREE.InstancedInterleavedBuf
   const seam = abs(sin(g.x.mul(29).add(sin(g.y.mul(21)).mul(2.2)).add(g.z.mul(17))));
   const cracks = float(1).sub(smoothstep(0.03, 0.12, seam)).mul(step(0.1, sin(g.y.mul(11).add(g.x.mul(5)).add(g.z.mul(3))))).mul(sunder);
   col = mix(col, col.mul(0.55), sunder.mul(0.5));
+  if (heat) {
+    // Seen through thermal: the whole figure one flat red, the light on it not counted, with a
+    // slow pulse so it reads as a reading, not a creep lit red.
+    mat.colorNode = vec3(0, 0, 0);
+    mat.emissiveNode = vec3(0.78, 0.1, 0.05).mul(sin(time.mul(3).add(seed.mul(6.28))).mul(0.08).add(1));
+    mat.fog = false;
+    return mat;
+  }
   mat.colorNode = col;
   const flicker = sin(time.mul(23).add(an.x.mul(7))).mul(0.25).add(0.75);
   // The glows are added light: any more than this and trousers, hair and outlines all rise to one
@@ -313,7 +326,9 @@ export class Creeps {
   }
 
   setup(defs: CreepDef[]): void {
-    for (const k of this.kinds) for (const l of [k.near, k.far]) { l.mesh.geometry.dispose(); (l.mesh.material as THREE.Material).dispose(); }
+    for (const k of this.kinds) {
+      for (const l of [k.near, k.far, k.heat]) { if (l !== k.heat) l.mesh.geometry.dispose(); (l.mesh.material as THREE.Material).dispose(); }
+    }
     this.kinds = [];
     this.group.clear();
     this.group.add(this.zs);
@@ -322,7 +337,6 @@ export class Creeps {
     this.lastT.fill(-1e9);
     this.burster = defs.findIndex((d) => d.name === 'burster');
     defs.forEach((d, i) => {
-      const cap = MAX_CREEPS + CORPSES;
       const r = creepRig(i, d.name);
       const geo = indexed(mergeRig(r.parts));
       // Fit the model's footprint to the creep's diameter, a little larger so crowds read as solid.
@@ -332,24 +346,26 @@ export class Creeps {
       // A rig that states its own scale is built in the survivors' units and stands beside them
       // at its true size, whatever its radius in the sim.
       const scale = r.scale ?? (d.radius * 2.3) / foot;
-      const lod = (g: THREE.BufferGeometry): Lod => {
+      const lod = (g: THREE.BufferGeometry, heat = false): Lod => {
+        const cap = heat ? HEAT_CAP : MAX_CREEPS + CORPSES;
         const fx = new Float32Array(cap * STRIDE);
         const buf = new THREE.InstancedInterleavedBuffer(fx, STRIDE, 1);
         buf.setUsage(THREE.DynamicDrawUsage);
-        const mesh = new THREE.InstancedMesh(g, material(r, scale, buf, this.uHover), cap);
+        const mesh = new THREE.InstancedMesh(g, material(r, scale, buf, this.uHover, heat), cap);
         // Placement is in the state buffer; the instance matrices stay the identity.
         mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
         mesh.count = 0;
         mesh.visible = false;
         mesh.frustumCulled = false;
-        mesh.castShadow = true;
+        mesh.castShadow = !heat;
         mesh.receiveShadow = false;
         this.group.add(mesh);
         return { mesh, fx, buf, n: 0 };
       };
       // Hung on the same joints and posed by the same shader, so the two only differ in what
       // is too small to see where the far one is drawn.
-      this.kinds.push({ near: lod(geo), far: lod(indexed(mergeRig(farParts(r.parts)))), scale, top: restTop(geo, r) * scale, rig: r, def: d });
+      const farGeo = indexed(mergeRig(farParts(r.parts)));
+      this.kinds.push({ near: lod(geo), far: lod(farGeo), heat: lod(farGeo, true), scale, top: restTop(geo, r) * scale, rig: r, def: d });
     });
   }
 
@@ -370,7 +386,7 @@ export class Creeps {
   update(game: Game, now: number, dt: number, cam?: THREE.Camera): void {
     const f = game.cur;
     const kinds = this.kinds;
-    for (const k of kinds) { k.near.n = 0; k.far.n = 0; }
+    for (const k of kinds) { k.near.n = 0; k.far.n = 0; k.heat.n = 0; }
     const sec = now / 1000;
     this.uHover.value = 0.6 + 0.4 * Math.sin(sec * 8);
     const you = game.welcome?.you ?? -1;
@@ -396,10 +412,12 @@ export class Creeps {
       this.ball.radius = km.top + 1.5;
       return this.view.intersectsSphere(this.ball);
     };
-    for (let i = 0; i < f.nCreeps; i++) {
+    // Past nCreeps, those seen only through thermal vision (state.ts).
+    for (let i = 0; i < f.nCreeps + game.nThermal; i++) {
       const kind = f.cKind[i];
       const km = kinds[kind];
       if (!km) continue;
+      const heat = i >= f.nCreeps;
       const id = f.cId[i], r = km.rig, d = km.def;
       const x = game.rx[i], y = game.ry[i];
       const fl = f.cFlags[i];
@@ -448,7 +466,7 @@ export class Creeps {
       const t = this.since[id];
       const hitIn = Math.min(0.09, windup * 0.4), recover = Math.min(0.45, 0.75 / rate);
       const strike = t < hitIn ? t / hitIn : Math.max(0, 1 - (t - hitIn) / recover) ** 2;
-      if (t >= hitIn && t - dt < hitIn && this.onBlow) this.onBlow(x, y, kind, this.yaw[id], d.radius);
+      if (t >= hitIn && t - dt < hitIn && this.onBlow && !heat) this.onBlow(x, y, kind, this.yaw[id], d.radius);
       const winding = fl & CF_WINDUP && t > hitIn;
       this.wind[id] += ((winding ? 1 : 0) - this.wind[id]) * Math.min(1, dt * (winding ? 2.2 / windup : 14));
       // Hit: a flinch away from it.
@@ -459,7 +477,7 @@ export class Creeps {
       // Down to its last hits, a walker or runner can lose the arm.
       if (!this.armless[id] && kind <= 1 && f.cHp[i] < 70 && hash(id, 4) < 0.3) {
         this.armless[id] = 1;
-        this.onGib?.(x, y);
+        if (!heat) this.onGib?.(x, y);
       }
 
       // Facing: what it attacks while it attacks, else the way it goes.
@@ -474,7 +492,8 @@ export class Creeps {
       if (!seen(km, x, y)) continue;
 
       const far = this.farId[id] = this.farAt((x - ex) ** 2 + ey * ey + (y - ez) ** 2, this.farId[id]);
-      const lod = far ? km.far : km.near;
+      const lod = heat ? km.heat : far ? km.far : km.near;
+      if (lod.n >= HEAT_CAP && heat) continue;
       const j = lod.n++;
       const fx = lod.fx, o = j * STRIDE;
       const asleep = (fl & CF_ASLEEP) !== 0, me = (fl & CF_HUNTING) !== 0 && tg === you;
@@ -518,6 +537,8 @@ export class Creeps {
       fx[o + 24] = x; fx[o + 25] = lift; fx[o + 26] = y; fx[o + 27] = yaw;
       const cx = f.cFx[i];
       const lit = kind === this.burster;
+      // Thermal shows a shape, not what it carries or whether it sleeps.
+      if (heat) continue;
       if ((cx & (CX_SAPPER | CX_SPLITTER) || lit) && nt < MARKS) {
         // A burster's charge blinks slowly as it runs, and fast and swelling once its fuse is lit.
         const fuse = lit && fl & (CF_WINDUP | CF_STRIKE);
@@ -543,7 +564,7 @@ export class Creeps {
         if (game.hiddenAt[id] === game.frames) { this.lastT[id] = -1e9; continue; }
         let thrown = false;
         for (let b = 0; b < f.nBlasts; b++) {
-          const kb = f.bKind[b];
+          const kb = blastBase(f.bKind[b]);
           if ((kb === 0 || kb === 4 || kb === 8) && Math.hypot(f.bX[b] - this.px[id], f.bY[b] - this.py[id]) < f.bR[b] + 0.6) { thrown = true; break; }
         }
         this.corpse(id, now, thrown, (this.fl[id] & CF_BURNING) !== 0);
@@ -597,11 +618,11 @@ export class Creeps {
     let nn = 0, nf = 0;
     for (const k of kinds) {
       nn += k.near.n; nf += k.far.n;
-      for (const l of [k.near, k.far]) {
+      for (const l of [k.near, k.far, k.heat]) {
         l.mesh.count = l.n;
         // A kind with none in view is left out of the drawing altogether, not drawn empty.
         l.mesh.visible = l.n > 0;
-        l.mesh.castShadow = l === k.near ? this.nearShadows : this.farShadows;
+        l.mesh.castShadow = l === k.heat ? false : l === k.near ? this.nearShadows : this.farShadows;
         if (l.n === 0) continue;
         l.buf.clearUpdateRanges(); l.buf.addUpdateRange(0, l.n * STRIDE); l.buf.needsUpdate = true;
       }

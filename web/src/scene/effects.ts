@@ -7,11 +7,12 @@ import { painted } from './paint';
 import { dither, noise, tame } from './dither';
 import {
   BlastKind, EffectKind, LOB_WINDUP, TRACER_ARC, TRACER_FLASH, TRACER_FOLLOW, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, TRACER_GREAT_ULT, TRACER_HELI, TRACER_KATANA,
-  TRACER_KATANA_ULT, TRACER_MOON, TRACER_NAPALM, TRACER_SHARD, TRACER_SPLIT, TRACER_ULT, RIFLE, Tile,
+  TRACER_KATANA_ULT, TRACER_MOON, TRACER_NAPALM, TRACER_SHARD, TRACER_SPLIT, TRACER_ULT, RIFLE, Tile, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG,
+  TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, tracerBase,
 } from '../protocol';
 import type { Game } from '../state';
 import { K_ARMORY, K_CORE, K_MISSILE, K_SNIPER, K_TESLA, SNIPER_DECK, SNIPER_MUZZLE } from './structs';
-import { AWM_HELD_MUZZLE, awmFull } from './awm';
+import { AWM_HELD_MUZZLE } from './awm';
 import { linInto, writeMatrix } from './util';
 
 // How many cracks Worldsplitter's ground breaks into round the blade.
@@ -230,6 +231,38 @@ const MUZZLE: Record<number, number> = { 0: 0.8, 1: 1.5, 2: 0.9, 3: 1.3, 4: 1.1,
 // A hero's shot flashes 0.4 along it; the AWM's muzzle is as much further out as its barrel is
 // longer than the plain rifle's (whose muzzle is 0.74 along its hold), at the heroes' scale.
 const AWM_HERO_MUZZLE = 0.4 + (AWM_HELD_MUZZLE - 0.74) * 1.15;
+// The guns' evolutions' rounds, each told from its gun's and its sibling's at a glance: colour,
+// width, how much of its path the dash covers (1 or more: the whole line at once), its life
+// against the gun's, the muzzle flash against the gun's, and how bright. By tracer kind; and for
+// the three that fire their gun's own kind (Street Sweeper, Frenzy, Battle Rifle, told by the
+// shooter's evolution), by weapon kind in EVO_SAME.
+interface EvoShot { col: number; w: number; frac: number; life: number; flash: number; bright: number }
+const EVO_SHOT: Record<number, EvoShot> = {
+  // Hand Cannon: a thick, short, white-hot round and a big flash.
+  [TRACER_CANNON]: { col: 0xfff0c0, w: 0.11, frac: 0.22, life: 1, flash: 2.4, bright: 1.25 },
+  // The Sixth Bullet's heavy round: a long gold line through everything.
+  [TRACER_SIXTH]: { col: 0xffc838, w: 0.06, frac: 1, life: 2.6, flash: 1.6, bright: 1.25 },
+  // A slug: one heavy copper streak in place of the pellets' fan.
+  [TRACER_SLUG]: { col: 0xe8823a, w: 0.11, frac: 0.5, life: 1.3, flash: 1.2, bright: 1.2 },
+  // Armour Piercing: a thin, hard, white-blue line.
+  [TRACER_AP]: { col: 0xd4ecff, w: 0.026, frac: 0.75, life: 1, flash: 0.8, bright: 1.25 },
+  // Anti-Materiel: a long heavy line in the AWM's green.
+  [TRACER_AM]: { col: 0xa8e070, w: 0.09, frac: 1, life: 2.4, flash: 1, bright: 1.2 },
+  // Hellfire: burning orange-red rounds.
+  [TRACER_HELL]: { col: 0xff5418, w: 0.06, frac: 0.4, life: 1, flash: 1, bright: 1.25 },
+  // Suppressor: cold blue rounds.
+  [TRACER_SUPPR]: { col: 0x78b4ff, w: 0.05, frac: 0.4, life: 1, flash: 0.8, bright: 1.15 },
+  // Tank Buster: a thinner, white-hot rocket.
+  [TRACER_BUSTER]: { col: 0xfff2c8, w: 0.08, frac: 0.25, life: 1, flash: 1, bright: 1.25 },
+};
+const EVO_SAME: Record<number, EvoShot> = {
+  // Street Sweeper: pale green-white pellets.
+  1: { col: 0xb8e8c8, w: 0.045, frac: 0.4, life: 1, flash: 1, bright: 1.1 },
+  // Frenzy: hot red-orange rounds.
+  2: { col: 0xff7a50, w: 0.05, frac: 0.4, life: 1, flash: 1, bright: 1.2 },
+  // Battle Rifle: brass, thinner than the plain rifle's.
+  3: { col: 0xf0c070, w: 0.045, frac: 0.4, life: 1, flash: 1, bright: 1.15 },
+};
 const TURRET: Record<number, number> = { 5: 0xe8dcb0, 6: 0xe0a050, 7: 0xb8d8e0, 8: 0xc8b0d8, 9: 0xf0ecd8, 10: 0xe0b070 };
 // Blood, dark red going brown, and everywhere; the spitter bleeds bile.
 const CREEP_GORE = [0x5a1810, 0x6a2016, 0x4a140e, 0x62241a, 0x4e5418, 0x52160e, 0x5a1810, 0x4e5418];
@@ -362,7 +395,8 @@ export class Effects {
     const f = game.cur, t = this.now();
     let flashes = 0, casings = 0;
     for (let i = 0; i < f.nTracers; i++) {
-      const k = f.tKind[i];
+      // A gun evolution's round goes its gun's way (tracerBase), drawn as its own (EVO_SHOT).
+      const rk = f.tKind[i], k = tracerBase(rk);
       const x0 = f.tX0[i], y0 = f.tY0[i], x1 = f.tX1[i], y1 = f.tY1[i];
       const dist = Math.hypot(x1 - x0, y1 - y0);
       if (k === TRACER_HELI) {
@@ -433,7 +467,8 @@ export class Effects {
       // Player weapons, from gun height; a shot under an ultimate comes TRACER_ULT on and is
       // red-hot (Dragon's breath burns orange).
       const ult = k >= TRACER_ULT, wk = ult ? k - TRACER_ULT : k;
-      const col = ult ? (wk === 1 ? 0xff7a1a : 0xff2a1a) : TRACER[wk] ?? 0xffffff;
+      const es = EVO_SHOT[rk] ?? (!ult && EVO_SAME[wk] && this.shooterEvo(game, x0, y0, wk) === 2 ? EVO_SAME[wk] : undefined);
+      const col = es ? es.col : ult ? (wk === 1 ? 0xff7a1a : 0xff2a1a) : TRACER[wk] ?? 0xffffff;
       if (wk === 6) {
         // The crowbar: a pale sweep across the front, no muzzle, no smoke.
         const a = Math.atan2(y1 - y0, x1 - x0);
@@ -444,22 +479,38 @@ export class Effects {
         }
         continue;
       }
-      const w = (wk === 5 ? 0.12 : 0.05) * (ult ? 1.4 : 1);
-      const life = wk === 5 ? 0.25 + dist * 0.01 : 0.06 + dist * 0.004;
-      // A fully bought Rifle is the AWM: its round and its flash, soft and bigger, come from its
-      // muzzle in the survivor's hands (the hero draws no flash of its own for it).
-      const awm = wk === RIFLE && this.awmShot(game, x0, y0), am = awm ? this.heroMuzzle?.(x0, y0, this.muzzleAt) ?? null : null;
+      const w = es ? es.w : (wk === 5 ? 0.12 : 0.05) * (ult ? 1.4 : 1);
+      const life = (wk === 5 ? 0.25 + dist * 0.01 : 0.06 + dist * 0.004) * (es ? es.life : 1);
+      // The Rifle evolved into Anti-Materiel is the AWM: its round and its flash, soft and
+      // bigger, come from its muzzle in the survivor's hands (the hero draws no flash of its own
+      // for it).
+      const awm = wk === RIFLE && this.shooterEvo(game, x0, y0, RIFLE) === 1, am = awm ? this.heroMuzzle?.(x0, y0, this.muzzleAt) ?? null : null;
       const sx = am ? am.x : x0, sy = am ? am.y : 1.12, sz = am ? am.z : y0;
-      this.streaks.add(t, sx, sy, sz, x1, 0.55, y1, life, col, w, 0, 0, wk === 5 ? 0.25 : 0.4, 1, 1.4);
-      if (wk === 5) this.smoke.add(t, x0, 1.1, y0, 0, 0.6, 0, 0.8, 0x8a8478, 0.3, 0.9, 0, 1, 0.45);
+      this.streaks.add(t, sx, sy, sz, x1, 0.55, y1, life, col, w, 0, 0, es ? es.frac : wk === 5 ? 0.25 : 0.4, 1, es ? es.bright : 1.4);
+      // The Sixth Bullet's heavy round and the Anti-Materiel round have a pale core down the line.
+      if (rk === TRACER_SIXTH || rk === TRACER_AM) this.streaks.add(t, sx, sy, sz, x1, 0.55, y1, life * 0.7, 0xfff8e0, w * 0.35, 0, 0, 1, 1, 1.25);
+      if (rk === TRACER_HELL && i % 3 === 0) {
+        // Hellfire's rounds throw embers where they strike.
+        this.glow.add(t + life * 0.8, x1, 0.6, y1, (Math.random() - 0.5) * 1.2, 1 + Math.random(), (Math.random() - 0.5) * 1.2, 0.35, i % 2 ? 0xff6a10 : 0xffc040, 0.16, 0.04, 6);
+      }
+      if (wk === 5) {
+        // A Tank Buster's rocket burns clean, a thin pale trail; the plain one's is grey.
+        if (rk === TRACER_BUSTER) this.smoke.add(t, x0, 1.1, y0, 0, 0.4, 0, 0.5, 0xc8c0b0, 0.15, 0.45, 0, 1, 0.35);
+        else this.smoke.add(t, x0, 1.1, y0, 0, 0.6, 0, 0.8, 0x8a8478, 0.3, 0.9, 0, 1, 0.45);
+      }
       const ux = (x1 - x0) / dist, uz = (y1 - y0) / dist;
       if (awm) {
         const ml = AWM_HERO_MUZZLE;
         const mx = am ? am.x : x0 + ux * ml, my = am ? am.y : 1.12, mz = am ? am.z : y0 + uz * ml;
         this.glow.add(t, mx + ux * 0.1, my, mz + uz * 0.1, ux * 0.4, 0, uz * 0.4, 0.06, 0xffc070, 0.35, 0.15);
         this.muzzle(t, mx, my, mz, ux, uz, MUZZLE[wk] * 1.3, 0, true);
+      } else if (rk === TRACER_CANNON || rk === TRACER_SLUG) {
+        // The Hand Cannon and the slug: a big gun's flash every shot, with a gout of fire.
+        const mx = x0 + ux * 0.4, mz = y0 + uz * 0.4;
+        this.glow.add(t, mx + ux * 0.1, 1.12, mz + uz * 0.1, ux * 0.5, 0, uz * 0.5, 0.07, 0xffc070, 0.4, 0.15);
+        this.muzzle(t, mx, 1.12, mz, ux, uz, MUZZLE[wk] * (es?.flash ?? 1), 0, true);
       } else if (flashes++ < 80) {
-        this.muzzle(t, x0 + ux * 0.4, 1.12, y0 + uz * 0.4, ux, uz, MUZZLE[wk] ?? 1, i);
+        this.muzzle(t, x0 + ux * 0.4, 1.12, y0 + uz * 0.4, ux, uz, (MUZZLE[wk] ?? 1) * (es?.flash ?? 1), i);
       }
       // A spent case kicked out to the right of the gun, glinting as it tumbles down.
       if (wk !== 5 && casings++ < 40 && (i % 2 === 0 || wk === 1 || wk === 3)) {
@@ -554,16 +605,16 @@ export class Effects {
     }
   }
 
-  // Whether a shot from (x0, y0) came from a survivor's AWM: one standing there with the Rifle
-  // in hand and every one of its tracks bought. A shot does not say who fired it, so this asks
-  // who is standing where it starts.
-  private awmShot(game: Game, x0: number, y0: number): boolean {
-    const f = game.cur, max = game.welcome?.maxLevel ?? 5;
+  // The evolution of weapon wk that a shot from (x0, y0) came from: that of whoever stands there
+  // with it in hand, 0 if nobody does. A shot does not say who fired it, so this asks who is
+  // standing where it starts.
+  private shooterEvo(game: Game, x0: number, y0: number, wk: number): number {
+    const f = game.cur;
     for (let j = 0; j < f.nPlayers; j++) {
       const p = f.players[j];
-      if (p.cur === RIFLE && (p.x - x0) ** 2 + (p.y - y0) ** 2 < 0.36 && awmFull(p.levels, RIFLE * 4, max)) return true;
+      if (p.cur === wk && (p.x - x0) ** 2 + (p.y - y0) ** 2 < 0.36) return p.evo[wk];
     }
-    return false;
+    return 0;
   }
 
   // A muzzle flash: a star at the barrel, a short tongue of fire forward, a puff of smoke and
@@ -792,6 +843,44 @@ export class Effects {
 
   private blast(t: number, x: number, y: number, r: number, kind: number): void {
     switch (kind) {
+      case BlastKind.Buster: {
+        // A Tank Buster's burst: tight, hard and bright, its force spent on the one creep. A
+        // white-hot flash, a small hard ball, sparks driven out flat, a thin ring and a small
+        // scorch; no boiling fire and little smoke, against the rocket's big dirty one.
+        this.flashLight(x, 1, y, 10);
+        this.stars.add(t, x, 0.8, y, 0, 0, 0, 0.08, 0xfff4d0, r * 1.4, r * 0.5, 0, 1, 1, 1.25);
+        this.spheres.add(t, x, 0.4, y, 0, 0, 0, 0.14, 0xffe8a0, r * 0.2, r * 0.55, 0, 0.9, 1, 1.25);
+        this.rings.add(t, x, 0.12, y, 0, 0, 0, 0.22, 0xfff0c0, r * 0.3, r * 1.1, 0, 1, 1, 1.2);
+        for (let j = 0; j < 14; j++) {
+          const a = j / 14 * 6.28 + Math.random() * 0.3, sp = 4 + Math.random() * 4;
+          this.glow.add(t, x, 0.5, y, Math.cos(a) * sp, 0.5 + Math.random(), Math.sin(a) * sp, 0.2 + Math.random() * 0.1, j % 2 ? 0xffe080 : 0xfff8e8, 0.12, 0.03, 4, 1, 1, 1.25);
+        }
+        for (let j = 0; j < 5; j++) {
+          const a = Math.random() * 6.28, sp = 2 + Math.random() * 3;
+          this.bits.add(t, x, 0.4, y, Math.cos(a) * sp, 2 + Math.random() * 3, Math.sin(a) * sp, 0.5, 0x2e2620, 0.1, 0.08, 14);
+        }
+        this.smoke.add(t + 0.08, x, 0.5, y, 0, 0.8, 0, 0.9, 0x4a443c, r * 0.3, r * 0.7, 0, 1, 0.5);
+        this.decals.add(t, x, 0.065, y, 0, 0, 0, 10, 0x221c14, r * 0.45, r * 0.55, 0, 1, 0.9);
+        return;
+      }
+      case BlastKind.Hell: {
+        // A Hellfire flare-up: a creep going up in a small burst of fire that licks out to those
+        // round it. A quick orange ball, tongues rising, burning drops flung a short way, a ring
+        // of fire along the ground and a wisp of black smoke.
+        this.spheres.add(t, x, 0.5, y, 0, 0, 0, 0.25, 0xff6a18, r * 0.2, r * 0.55, 0, 0.8, 1, 1.1);
+        this.rings.add(t, x, 0.12, y, 0, 0, 0, 0.35, 0xff7a1a, r * 0.3, r, 0, 1, 1, 1.1);
+        for (let j = 0; j < 10; j++) {
+          const a = Math.random() * 6.28, d = Math.random() * r * 0.5;
+          this.glow.add(t + Math.random() * 0.1, x + Math.cos(a) * d, 0.3, y + Math.sin(a) * d, Math.cos(a) * 0.5, 1.5 + Math.random(), Math.sin(a) * 0.5,
+            0.45 + Math.random() * 0.2, j % 3 ? 0xff6a10 : 0xffc040, 0.35, 0.08, -2, 1, 1, 1.2);
+        }
+        for (let j = 0; j < 8; j++) {
+          const a = Math.random() * 6.28, sp = r * (1 + Math.random());
+          this.glow.add(t, x, 0.6, y, Math.cos(a) * sp, 2 + Math.random() * 2, Math.sin(a) * sp, 0.5, 0xff7a1a, 0.15, 0.05, 10);
+        }
+        this.smoke.add(t + 0.15, x, 0.8, y, 0, 1.1, 0, 1.4, 0x221c18, r * 0.25, r * 0.7, 0, 1, 0.5);
+        return;
+      }
       case BlastKind.Erupt: {
         // A burst of the fissure: a spurt of molten rock up out of the crack, chunks falling back
         // and a puff of dust. Kept small: three go off every half second.

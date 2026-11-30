@@ -69,7 +69,7 @@ type PlayerView struct {
 	Dual                                       bool                   // a second pistol, in the other hand
 	DualKatana                                 bool                   // a second katana
 	Tempered, Breaker                          bool                   // the greatsword tempered, and with Worldbreaker
-	Evo                                        [game.NumWeapons]uint8 // a legendary's evolution
+	Evo                                        [game.NumWeapons]uint8 // each weapon's evolution, 0 none
 	Lv                                         [game.NumWeapons][game.NumTracks]uint8
 	Gear                                       [game.NumGear]uint8
 	Buff                                       uint8   // 0 none, else the weapon kind + 1
@@ -667,8 +667,10 @@ func (p *PlayerView) group(d *dec, g int) {
 				}
 			}
 		}
-		evo := d.u8()
-		p.Evo[game.WKatana], p.Evo[game.WGreat], p.Evo[game.WCrowbar] = evo&3, evo>>2&3, evo>>4&3
+		evo := d.u32()
+		for k := range p.Evo {
+			p.Evo[k] = uint8(evo >> (2 * k) & 3)
+		}
 	case pgGear:
 		for g := range p.Gear {
 			p.Gear[g] = d.u8()
