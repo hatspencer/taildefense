@@ -30,10 +30,12 @@ const DEMO_EVO_TRACER: Record<number, number> = {
 // all), and the last one put in your hands; with blades, the blade chosen. breaker: you own the
 // greatsword's Worldbreaker.
 // dark: night's sight in tiles, as hard's and brutal's (0: day). cone: with dark, the flashlight's
-// beam in tiles, brutal's night where only what is lit shows.
+// beam in tiles, brutal's night where only what is lit shows. found: with dark, a disc of
+// ground the team found before the demo began, "x,y,r" in tiles, as the host's welcome brings
+// a late joiner's map.
 export interface DemoOptions {
   creeps: number; phase: 'wave' | 'build' | 'over'; wave: number; gold: number; weather?: number; down?: boolean; coreHp?: number; drop?: boolean; fog?: boolean; evac?: boolean; lag?: number;
-  evo?: string; dark?: number; cone?: number; blades?: boolean; breaker?: boolean;
+  evo?: string; dark?: number; cone?: number; found?: string; blades?: boolean; breaker?: boolean;
 }
 
 // How much each weather counts as rain, as the host's wetness.
@@ -202,7 +204,11 @@ export class DemoHost implements Transport {
     this.sites = this.placeSites(m);
     this.welcome.sites = this.sites;
     this.welcome.fogOfWar = !!opt.fog;
-    if (opt.dark) { this.welcome.dark = opt.dark; if (opt.cone) this.welcome.cone = opt.cone; }
+    if (opt.dark) {
+      this.welcome.dark = opt.dark;
+      if (opt.cone) this.welcome.cone = opt.cone;
+      if (opt.found) this.welcome.seen = foundDisc(opt.found, W, H);
+    }
     if (opt.blades) bladesWelcome(this.welcome);
     this.lag = Math.max(0, opt.lag ?? 0);
     this.wrecks = new Wrecks(this.sites, W, H);
@@ -1836,4 +1842,17 @@ export class DemoHost implements Transport {
   }
 
   close(): void { clearInterval(this.timer); this.timer = 0; }
+}
+
+// The ground found before the demo began, a disc "x,y,r" in tiles, as the welcome's bitset.
+function foundDisc(spec: string, w: number, h: number): string | undefined {
+  const [cx, cy, r] = spec.split(',').map(Number);
+  if (![cx, cy, r].every(Number.isFinite)) return undefined;
+  const bits = new Uint8Array((w * h + 7) >> 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) bits[(y * w + x) >> 3] |= 1 << ((y * w + x) & 7);
+  }
+  let s = '';
+  for (const b of bits) s += String.fromCharCode(b);
+  return btoa(s);
 }
