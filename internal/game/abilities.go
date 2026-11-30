@@ -178,7 +178,8 @@ func (p *Player) charge(v float32) {
 // playerStats is the equipped weapon's numbers with any running ultimate.
 func (w *World) playerStats(p *Player) Stats {
 	st := p.Weapons[p.Cur].Stats(p.Cur)
-	st.Range *= w.rangeMul()
+	st.Range *= w.rangeMul() * p.rangeMul()
+	st.Reload *= p.reloadMul()
 	if p.Cur == WMinigun {
 		st.Rate *= p.spinRate()
 	}

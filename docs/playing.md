@@ -73,13 +73,33 @@ When your packets to the host go through a Tailscale DERP relay, or the ping ave
 120 ms, a small badge in the top bar says so (`DERP fra · 61 ms`, `lag 140 ms`); hover it for
 what to try, starting with `td doctor`.
 
+## Your survivor's passive
+
+The outfit you are dealt carries one small passive, about one level of gear's worth:
+
+| Survivor | Passive |
+|---|---|
+| paramedic | revives a teammate in 1.5 s instead of 2.5 s |
+| mechanic | repairs 50% faster, for the same gold |
+| hunter | guns reach 10% further; a blade's reach is its own |
+| student | a sprint lasts 30% longer |
+| builder | builds for 15% less, rebuilding a ghost too |
+| nurse | medkits heal 50% instead of 40%, and carries four |
+| biker | moves 8% faster, as one level of Boots, and stacks with it |
+| farmer | 120 max health instead of 100 |
+| ex-soldier | reloads 15% faster |
+| office worker | 10% more gold from their own kills; a turret's or trap's is the team's |
+
+The page doesn't show your passive yet, and the armory still lists a builder the full price and
+lets them build only once they have it.
+
 ## Weapons and kit
 
 A weapon run dry reloads in the background: switch to another and keep shooting, and the empty
 one comes back full a moment later. Its slot shows a moving strip while it reloads.
 
 Medkits (1) heal 40% of your health over 3 s, unless a hit cuts it short. You start with one and
-carry up to three. Buy them at the armory for 60 gold, or find them in places with a first-aid
+carry up to three (a nurse more, see above). Buy them at the armory for 60 gold, or find them in places with a first-aid
 kit, like an ambulance. The gear row that raises regeneration is Vitamins.
 
 On hard and brutal the armory also sells night vision goggles, for 3000 gold. Worn, they let you

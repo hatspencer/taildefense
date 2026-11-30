@@ -65,7 +65,7 @@ func (w *World) SetSprint(p *Player, on bool) { p.Sprint = on }
 func (p *Player) stepStamina() {
 	// Run and gun: a sprint that never tires.
 	if p.Sprinting() && p.Moving && !p.ulting(WSMG) {
-		p.Stamina -= sprintDrain * Dt
+		p.Stamina -= p.sprintDrain() * Dt
 		if p.Stamina <= 0 {
 			p.Stamina, p.Winded = 0, true
 		}
