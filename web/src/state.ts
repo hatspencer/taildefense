@@ -157,8 +157,13 @@ export class Game {
     if (!w) return;
     w.difficulty = d;
     if ((w.dark ?? 0) === dark && (w.cone ?? 0) === cone) return;
+    // The host keeps the ground found from one night to the next and drops it with the day
+    // (difficulty.go), so this does the same: the welcome's map is as old as the join.
+    const old = w.dark ? this.vision : null;
     w.dark = dark; w.cone = cone;
+    delete w.seen;
     this.vision = w.fogOfWar || w.dark ? new Vision(w.w, w.h, w) : null;
+    if (old && dark && this.vision) { this.vision.seen.set(old.seen); this.vision.ownSeen.set(old.ownSeen); }
     this.hiddenAt.fill(0);
   }
 

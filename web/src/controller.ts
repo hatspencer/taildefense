@@ -363,7 +363,7 @@ export class Controller {
     for (let i = 0; i < wd.sites.length; i++) {
       // Guarded too: guards don't forbid a search, they only make it harder.
       const s = wd.sites[i];
-      if (f.siteSearched(i) || !lootable(s.kind)) continue;
+      if (f.siteSearched(i) || !lootable(s.kind) || g.unfound(i)) continue;
       take({ t: 'site', id: i }, siteX(s), siteY(s));
     }
     // A weapon on the ground comes before a site beside it: it is the quicker grab.
