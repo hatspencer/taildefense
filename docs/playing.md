@@ -351,6 +351,12 @@ seconds and stops if you get hit. The further from the base, the better the loot
 during a wave is luckier. Scavenger gear from the armory raises your luck too. Sometimes a house
 hides a nest, and every fifth wave some of the searched sites are restocked.
 
+Further out the army's wrecks lie along the far roads and in the wilds. A burnt-out APC is
+searched like an army truck, for weapons, and is always guarded; so is a crashed helicopter in
+open country, which gives gear and a medkit. A battle tank and the old stone windmills on the
+farmland are only scenery: solid landmarks to walk round, with nothing to search. Scarecrows
+stand in crop fields, which lie by farms, in open country and beside the windmills.
+
 Most sites are guarded like little dungeons: creeps sleep around them, from a few walkers to a
 lair with a brute. You can search one with the guards still about, if you dare. Better guarded
 sites hold better loot, and the quiet ones near the base only ever give gold, small upgrades and

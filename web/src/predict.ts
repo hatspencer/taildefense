@@ -133,12 +133,15 @@ export function lapseTicks(dt: number): number {
 interface SiteLike { kind: number; sx: number; sy: number; yaw?: number }
 
 // Site kinds (protocol.ts SiteKind, game.SiteKind).
-const S_CAR = 1, S_PICKUP = 4, S_ARMY = 8, S_PUMP = 10, S_FIRE = 11, S_MOTO = 14, S_PLANE = 15, S_TANK = 16;
-// wreck.go wreckHalf: half a wreck's length and width, by kind from Pickup to Moto (Car and
-// any other kind take the last pair).
+const S_CAR = 1, S_PICKUP = 4, S_ARMY = 8, S_PUMP = 10, S_FIRE = 11, S_MOTO = 14, S_PLANE = 15, S_TANK = 16, S_APC = 22, S_WINDMILL = 25;
+// wreck.go wreckHalf: half a wreck's length and width, by kind from Pickup to Moto and from
+// the APC to the windmill, whose pair is its tower's radius (Car and any other kind take the
+// last pair).
+const WINDMILL_R = f(1.1);
 const HALF: Record<number, [number, number]> = {
   4: [0.9, 0.46], 5: [0.84, 0.45], 6: [1, 0.47], 7: [1.55, 0.54], 8: [1.2, 0.5],
   11: [1.45, 0.52], 12: [1.05, 0.5], 13: [1.25, 0.52], 14: [0.5, 0.3],
+  22: [1.15, 0.52], 23: [1.3, 0.62], 24: [1.5, 0.6], 25: [1.1, 1.1],
 };
 const HALF_CAR: [number, number] = [0.82, 0.44];
 // plane.go: the hull, and the tail broken off behind it.
@@ -147,7 +150,8 @@ const PLANE_HL = f(5.5), PLANE_HW = f(1.15), TAIL_X = f(-9.1), TAIL_Y = f(1.6), 
 const PUMP_BODY = f(0.3), TANK_BODY = f(0.55);
 const GRID_REACH = f(0.3 + 0.75);
 
-function isWreck(k: number): boolean { return k === S_CAR || (k >= S_PICKUP && k <= S_ARMY) || (k >= S_FIRE && k <= S_MOTO); }
+// solidSite: a wreck, the plane, the army's wrecks out in the wilds or a windmill.
+function isSolid(k: number): boolean { return k === S_CAR || (k >= S_PICKUP && k <= S_ARMY) || (k >= S_FIRE && k <= S_MOTO) || k === S_PLANE || (k >= S_APC && k <= S_WINDMILL); }
 
 function boxDist(cx: number, cy: number, yaw: number, hl: number, hw: number, x: number, y: number): number {
   const c = f(Math.cos(yaw)), sn = f(Math.sin(yaw));
@@ -181,7 +185,7 @@ export class Wrecks {
     }
     for (let i = 0; i < n; i++) {
       const k = this.kind[i];
-      if (!isWreck(k) && k !== S_PLANE) continue;
+      if (!isSolid(k)) continue;
       const hl = k === S_PLANE ? PLANE_REACH : this.hl[i];
       const r = Math.trunc(f(hl + RADIUS)) + 1, sx = this.sx[i], sy = this.sy[i];
       for (let ty = Math.trunc(sy) - r; ty <= Math.trunc(sy) + r; ty++) {
@@ -195,9 +199,14 @@ export class Wrecks {
     }
   }
 
-  // wreckDist: how far x, y is from wreck i's box, 0 inside; for the plane, its hull or tail.
+  // wreckDist: how far x, y is from wreck i's box, 0 inside; for the plane, its hull or tail;
+  // for a windmill, its round tower.
   private dist(i: number, x: number, y: number): number {
     const sx = this.sx[i], sy = this.sy[i], yaw = this.yaw[i];
+    if (this.kind[i] === S_WINDMILL) {
+      const dx = f(x - sx), dy = f(y - sy);
+      return Math.max(f(f(Math.sqrt(f(f(dx * dx) + f(dy * dy)))) - WINDMILL_R), 0);
+    }
     if (this.kind[i] !== S_PLANE) return boxDist(sx, sy, yaw, this.hl[i], this.hw[i], x, y);
     const d = boxDist(sx, sy, yaw, PLANE_HL, PLANE_HW, x, y);
     const c = f(Math.cos(yaw)), s = f(Math.sin(yaw));

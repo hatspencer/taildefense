@@ -1,11 +1,14 @@
 import * as THREE from 'three/webgpu';
 import { color, positionWorld, sin, time } from 'three/tsl';
-import { lootable, propKind, type SiteDef, SiteKind, siteX, siteY, walled, wreck } from '../protocol';
+import { lootable, propKind, type SiteDef, SiteKind, siteX, siteY, solid, walled } from '../protocol';
+import { apcProp, battleTankProp } from './armor';
+import { heliCrashProp } from './helicrash';
 import type { Game } from '../state';
 import { painted } from './paint';
 import { campProp, cemeteryProp, checkpointProp, placeProp } from './places';
 import { blend, darker, lighter, PAL } from './palette';
 import { box, cyl, lin, merge, octa, part, writeMatrix, type Part } from './util';
+import { WINDMILL_HUB, windmillProp, windmillSails } from './windmill';
 
 function hash(i: number, s: number): number {
   let h = Math.imul(i * 374761393 + s * 668265263, 1274126177);
@@ -20,7 +23,8 @@ const PI = Math.PI;
 // solid with (internal/game/wreck.go wreckHalf, a car 1.64 by 0.88), a little proud of it at
 // the ends, so vehicles come out at VEH units a metre: about two thirds of their true size
 // against a survivor, but in true proportion (default). The plane, its engines, the church
-// and the shrine are built in tiles, as the host lays them out.
+// and the shrine are built in tiles, as the host lays them out. The army's wrecks out in the
+// wilds (armor.ts, helicrash.ts) are vehicles at VEH; the windmill (windmill.ts) is in tiles.
 const MAN = 0.85, VEH = 0.55;
 
 // Car paint, faded: tints over a grey body, so one model takes any of them.
@@ -1088,11 +1092,14 @@ function canopy(sites: SiteDef[]): THREE.BufferGeometry | null {
 // Indexed by propKind, with the units a metre each is built in.
 const PROPS: [(open: boolean) => Part[], number][] = [[houseProp, MAN], [carProp, VEH], [crateProp, MAN], [pickupProp, VEH], [policeProp, VEH], [ambulanceProp, VEH],
   [busProp, VEH], [armyProp, VEH], [counterProp, MAN], [pumpProp, MAN], [fireProp, VEH], [armoredProp, VEH], [camperProp, VEH], [motoProp, 0.7],
-  [planeProp, 1], [engineProp, 1], [churchProp, 1], [shrineProp, 1], [checkpointProp, 1], [cemeteryProp, 1], [campProp, 1]];
+  [planeProp, 1], [engineProp, 1], [churchProp, 1], [shrineProp, 1], [checkpointProp, 1], [cemeteryProp, 1], [campProp, 1],
+  [apcProp, VEH], [battleTankProp, VEH], [heliCrashProp, VEH], [windmillProp, 1]];
 // Wrecks that take a coat of faded paint.
 const PAINTED = new Set<number>([SiteKind.Car, SiteKind.Pickup, SiteKind.Moto]);
 // The glint over the plane is over its hold, not its tail.
 const PLANE_GLINT = 3.4;
+
+const _sail = new THREE.Matrix4(), _m1 = new THREE.Matrix4();
 
 // Loot sites: a prop per site, instanced per kind and state, and a pulsing glint over the
 // ones nobody has searched yet.
@@ -1111,6 +1118,9 @@ export class Loot {
   private px = new Float32Array(0); private pz = new Float32Array(0); private yaw = new Float32Array(0);
   private sig = '';
   private roof: THREE.Mesh | null = null;
+  // The windmills' sails, turned each frame about their hub (windmill.ts).
+  private sails = new THREE.InstancedMesh(merge(windmillSails()), this.mat, 4);
+  private mills: number[] = [];
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
@@ -1129,6 +1139,8 @@ export class Loot {
     this.glints.count = 0;
     this.glints.renderOrder = 3;
     this.group.add(this.glints);
+    this.sails.castShadow = true; this.sails.receiveShadow = true; this.sails.frustumCulled = false; this.sails.count = 0;
+    this.group.add(this.sails);
   }
 
   setup(sites: SiteDef[]): void {
@@ -1178,7 +1190,7 @@ export class Loot {
       }
       if (!walled(s.kind)) {
         this.px[i] = siteX(s); this.pz[i] = siteY(s);
-        this.yaw[i] = wreck(s.kind) ? s.yaw ?? hash(i, 1) * 6.28 : (Math.floor(hash(i, 1) * 4) + (hash(i, 2) - 0.5) * 0.4) * Math.PI / 2;
+        this.yaw[i] = solid(s.kind) ? s.yaw ?? hash(i, 1) * 6.28 : (Math.floor(hash(i, 1) * 4) + (hash(i, 2) - 0.5) * 0.4) * Math.PI / 2;
         return;
       }
       // Beside the searcher, towards the roomiest side of the house, facing back at the spot.
@@ -1198,6 +1210,14 @@ export class Loot {
       this.meshes.push(m);
       this.group.add(m);
     }
+    this.mills = sites.flatMap((s, i) => (s.kind === SiteKind.Windmill ? [i] : []));
+    if (this.sails.instanceMatrix.count < this.mills.length) {
+      this.group.remove(this.sails); this.sails.dispose();
+      this.sails = new THREE.InstancedMesh(this.sails.geometry, this.mat, this.mills.length);
+      this.sails.castShadow = true; this.sails.receiveShadow = true; this.sails.frustumCulled = false;
+      this.group.add(this.sails);
+    }
+    this.sails.count = this.mills.length;
     if (this.glints.instanceMatrix.count < n) {
       this.group.remove(this.glints);
       this.glints.dispose();
@@ -1256,5 +1276,13 @@ export class Loot {
     }
     this.glints.count = n;
     this.glints.instanceMatrix.needsUpdate = true;
+    // The sails creak round in the wind, slower as the broken one's short side climbs.
+    this.mills.forEach((i, j) => {
+      const a = t * 0.2 + hash(i, 6) * 6.28, turn = a + 0.12 * Math.sin(a);
+      _sail.makeTranslation(this.px[i], 0, this.pz[i]).multiply(_m1.makeRotationY(-this.yaw[i]))
+        .multiply(_m1.makeTranslation(0, WINDMILL_HUB.y, 0)).multiply(_m1.makeRotationX(turn)).multiply(_m1.makeTranslation(0, -WINDMILL_HUB.y, 0));
+      this.sails.setMatrixAt(j, _sail);
+    });
+    this.sails.instanceMatrix.needsUpdate = true;
   }
 }

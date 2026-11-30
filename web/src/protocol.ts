@@ -67,19 +67,29 @@ export const enum PingKind { Here = 0, Danger, Loot, Defend }
 // Checkpoint: the army's roadblock, searched in its command tent (x, y, w, h the tent).
 // Cemetery: a railed graveyard, its crypt robbed; the dead climb out. Camp: a quarantine camp
 // in wire, its hospital tent searched. The three lie the way yaw says (scene/places.ts).
-export const enum SiteKind { House = 0, Car, Crate, Outpost, Pickup, Police, Ambulance, Bus, Army, Station, Pump, Fire, Armored, Camper, Moto, Plane, Tank, Church, Shrine, Checkpoint, Cemetery, Camp }
+// APC: an armoured personnel carrier, searched like a wreck. BattleTank: a burnt-out tank,
+// scenery. Heli: a crashed army helicopter, searched from beside its fuselage. Windmill: an old
+// stone windmill, scenery, its round tower solid; yaw is the way its sails face. All four are
+// solid to survivors and lie at yaw (internal/game/scenery.go).
+export const enum SiteKind { House = 0, Car, Crate, Outpost, Pickup, Police, Ambulance, Bus, Army, Station, Pump, Fire, Armored, Camper, Moto, Plane, Tank, Church, Shrine, Checkpoint, Cemetery, Camp, APC, BattleTank, Heli, Windmill }
 // A building searched from inside, rather than a thing in the open.
 export function walled(k: number): boolean { return k === SiteKind.House || k === SiteKind.Outpost || k === SiteKind.Station || k === SiteKind.Church || k === SiteKind.Shrine || k >= SiteKind.Checkpoint && k <= SiteKind.Camp; }
 // Which prop a site shows (scene/loot.ts): an outpost's stash looks like a house's.
-const PROP = [0, 1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+const PROP = [0, 1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
 export function propKind(k: number): number { return PROP[k] ?? -1; }
 // A vehicle on the road: a car, pickup, cruiser, ambulance, bus, army truck, fire engine, cash
 // van, camper or motorbike.
 export function wreck(k: number): boolean {
   return k === SiteKind.Car || (k >= SiteKind.Pickup && k <= SiteKind.Army) || (k >= SiteKind.Fire && k <= SiteKind.Moto);
 }
+// Scenery: a battle tank or a windmill, there to be looked at and walked round, never searched,
+// guarded or picked (game.SiteKind.Scenery).
+export function scenery(k: number): boolean { return k === SiteKind.BattleTank || k === SiteKind.Windmill; }
 // Whether a site can be searched: a fuel pump or a plane's engine is only there to be shot.
-export function lootable(k: number): boolean { return k !== SiteKind.Pump && k !== SiteKind.Tank; }
+export function lootable(k: number): boolean { return k !== SiteKind.Pump && k !== SiteKind.Tank && !scenery(k); }
+// What a survivor walks round (wreck.go solidSite): a wreck, the plane, the army's wrecks out
+// in the wilds and the windmills.
+export function solid(k: number): boolean { return wreck(k) || k === SiteKind.Plane || k >= SiteKind.APC && k <= SiteKind.Windmill; }
 // Drop: a Huey flying in from (x0, y0); its crate lands on (x, y) when left runs out.
 // Slam: a warlord's fists coming down on everything within r of (x, y) when left runs out.
 // Bile: a broodmother's sac, rearing back from (x0, y0) for LOB_WINDUP seconds, then in the

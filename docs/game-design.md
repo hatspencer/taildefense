@@ -700,6 +700,24 @@ A survivor walks round a wreck, not through it, so none is placed where it would
 a car across a one-tile track or a gap between rocks would leave the other side reachable only
 the long way round, or not at all. Map generation tries the spot again elsewhere.
 
+The army came this far and no further (`internal/game/scenery.go`). Out past the middle ring
+lie its wrecks, and on the farmland its old stone windmills still stand, so the far country
+has landmarks of its own to read:
+
+| site | where | what it gives |
+|---|---|---|
+| wrecked APC | on the far roads, about four a map; on half the maps one of the checkpoint's trucks | weapons, better luck, always guarded |
+| battle tank | on the far roads and out in the fields, about five a map | nothing: scenery |
+| crashed helicopter | open country well off the roads, two or three a map | gear and a medkit, better luck, always guarded; slower than an army truck, quicker than the plane |
+| windmill | open ground near a hamlet's houses where it can, one or two a map, well clear of the base | nothing: scenery |
+
+They are laid after every other site, from a generator of their own, so the rest of a map
+comes out as it was. Each is on open ground a survivor can reach, off the helipad, at least
+seven tiles from any other site, eighteen from a landmark and forty from another of its kind,
+and never closes a way. All four are solid to survivors like a wreck; creeps climb over them as
+they climb over any wreck, the windmill's tower too, so none can hold a creep up. The tank and
+the windmill are never searched, guarded, restocked or picked, and bots leave them alone.
+
 ### Shrines
 
 One shrine on every map, out by its edge (its middle within 34 tiles of the edge and 10 tiles

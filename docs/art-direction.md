@@ -486,7 +486,18 @@ it collides, nothing is searched, and the sim never hears of it.
   wire and picket fences and their broken bits, coils of razor wire, power poles with sagging
   wires (some fallen), bent road signs, boards that say QUARANTINE, KEEP OUT and TURN BACK in
   the HUD's 3x5 pixel font (painted on both faces), traffic cones, shell craters, burnt patches,
-  trash, body bags, graves, and crows.
+  trash, body bags, graves, and crows. The countryside's: round bales lying on their curve and
+  small square ones (grey-gold, some rotted dark, now and then one burnt black on a scorch),
+  scarecrows on their posts in a brown coat and hat, leaning, arms out across the default view,
+  wheelbarrows tipped on their side, galvanised troughs with green water, stone well heads with
+  a hand pump, a farm cart down on the side its wheel came off, feed sacks, a dead cow on its
+  side (brown, black or tan by tint) and dead sheep. The roadside's: bicycles let fall, wheelie
+  bins knocked over, mattresses and armchairs dragged out of houses. The army's: czech hedgehogs
+  of three steel angles, green ammunition cans and an open crate, spent brass, sandbags in a ring
+  half fallen in, stretchers, a soldier's field grave (rifle in the mound, helmet on the butt),
+  a supply drop's parachute spread over its crate, a tank's tracks pressed into the ground as
+  two ruts, torn sheets of painted metal, a helicopter's bent rotor blade, long scorch streaks
+  and spent red flares.
 - **Writing on the ground.** What the last people painted in white for a helicopter or for
   whoever came after, in the same pixel font, a kind each: HELP, SOS, ALL HOPE IS GONE, ALIVE
   INSIDE, DEAD INSIDE, NO CURE, GOD HELP US, FORGIVE US, TURN BACK, SEND FOOD, THEY ARE HERE,
@@ -502,10 +513,40 @@ it collides, nothing is searched, and the sim never hears of it.
   to the verges, cones knocked over, a QUARANTINE board, drums, a burnt patch, the dead in bags.
   A wreck has its people's luggage, a drag mark, sometimes one of them. Houses get a half-gone
   yard fence, bags by a wall and their junk round them; the station oil by its pumps and garage
-  junk; the plane its luggage and seats along the scar, burnt ground and craters, but not under
-  its wing; the church a graveyard on the side away from its tower; the shrine bones and fire.
-  Open country has a fence line now and then and little else. Density rises from nothing at the
-  build radius to full twelve tiles out.
+  junk; the plane its luggage, seats and torn metal along the scar, scorch streaks where it slid,
+  burnt ground and craters, but not under its wing; the church a graveyard on the side away from
+  its tower; the shrine bones and fire. A checkpoint also has hedgehogs dragged to the shoulders,
+  a sandbagged post with brass by it and burnt-out flares; the army's trucks and armoured vans
+  ammunition, brass and their ruts round them; an ambulance sometimes its stretcher; an outpost
+  sandbags at two corners and sometimes a parachute; the quarantine camp and the checkpoint
+  landmarks the camp's leavings (sandbags, ammunition, stretchers, flares) round them. One house
+  in three was a farm, its yard on one side with bales, sacks, a barrow, a trough or a cart,
+  and most farms their crop field beyond it.
+  Open country has a fence line now and then (stopping at a field's edge), fields gone to waste
+  (a row of bales, often beside the crop field they came off, a crop field on its own, a few
+  dead sheep or a cow with crows at them, rarely a supply drop with whoever went out to it),
+  and little else.
+- **The crop field.** A plot about 7.6 by 5.8 m of furrowed soil with a bare headland round
+  it, seven rows of the failed crop on the ridges: dry stalks and weed in long low clumps,
+  straw to weed green, shin high at most, with gaps where it never came up. It lies square to
+  the map, on open grass, sand or dirt clear of roads, water, trees, the terrain's bushes and
+  anything already laid, and nothing is laid on it after. A scarecrow stands in the bare middle
+  of the middle row, a crow on an arm one time in two and often a few on the ground in the
+  rows. A scarecrow is never put up alone: it always stands in its field. One instance a field
+  (`crop`, 336 triangles); `Wasteland.cropField(x, z, seed)` lays one, for the farms, the open
+  country and `millSite`. Ruts and scorch streaks
+  near a road run along it. Density rises from nothing at the build radius to full twelve
+  tiles out.
+- **Tables.** What lies about is picked by weight from a table for where it is: `ROAD`, `RUIN`
+  (by walls and houses), `OPEN`, `CRASH` (the plane), `GARAGE` (the station), `CAMP` (the
+  army's places), and, exported for the sites being added elsewhere, `ARMOR` (round a wrecked
+  tank or APC: brass, ruts, ammunition, hedgehogs, scorch, sandbags, a field grave), `HELI`
+  (round a crashed helicopter: torn metal, flares, scorch, a rotor blade, a stretcher, bones)
+  and `MILL` (round a windmill: bales, sacks, a barrow, a trough, a cart, a well head).
+  `strew(table, x, z, rIn, rOut, n, seed)` scatters one round a point, and `armorSite`,
+  `heliSite` and `millSite` dress such a site (the windmill with its crop field and scarecrow);
+  the hook for them is marked in `Wasteland.site()`. A site kind the file does not know yet
+  gets its footprint kept clear.
 - **Never in the way of reading the game.** Nothing on water, on solid tiles, in a wreck's box,
   on a site's loot, inside a landmark or the helipad, or inside the build radius: the yard stays
   clean. Nothing upright is the size or colour of a find, a survivor or a creep; the dead are
@@ -514,12 +555,18 @@ it collides, nothing is searched, and the sim never hears of it.
 - **Crows** sit on carrion and on pole crossarms, turn, hop and peck, and take off when a
   survivor comes within about 4.5 tiles or a creep within 3, flying away and coming back after
   a while. Three instanced meshes: sitting, wings up, wings down.
-- **Cost.** One instanced mesh a kind, 29 in all with the crows, culled by 32-tile block like
-  the terrain's scatter. Every prop has a rank: set pieces (poles, wires, boards, checkpoints)
-  are kept at every detail level, the rest go by rank as the detail governor steps down (all at
-  levels 0-1, then 80%, 65%, 50%, 40% of them), and the low kinds stop casting shadows from level
-  3. On the demo's 320x200 map: 1063 props at full detail, 964 / 881 / 784 / 726 at levels 2-5,
-  and 121 crows. Kinds run from 72 triangles (a wire) to 832 (the QUARANTINE board).
+- **Cost.** One instanced mesh a kind, 56 in all with the crows, culled by 32-tile block like
+  the terrain's scatter. Every prop has a rank: set pieces (poles, wires, boards, checkpoints,
+  scarecrows, carts, parachutes) are kept at every detail level, the rest go by rank as the
+  detail governor steps down (all at levels 0-1, then 80%, 65%, 50%, 40% of them), and the low
+  kinds stop casting shadows from level 3. On the demo's 480x300 map: 2912 props at full detail
+  (2782 before the countryside and the army's kinds), 2588 / 2372 / 2105 / 1942 at levels 2-5,
+  four crop fields and 166 crows (197 before). Kinds run from 72 triangles (a wire) to 832 (the QUARANTINE board); the new
+  ones from 80 (ruts) to 357 (the cart) and 337 (the cow), most under 150. F3's `tris` at the
+  default zoom moved by under 10k, down rather than up as the fields and their headlands take
+  ground the scatter had (698k to 686k at the base, 777k to 771k by a farm, 884k to 877k in a
+  hamlet, 731k to 726k by the army's trucks); a view with many of the new kinds in it draws up to about 25 more
+  calls.
 
 ## The world's finds
 
@@ -550,6 +597,18 @@ above and searched below, with survivors among it for scale.
   1072/1064, cruiser 1072/1216, ambulance 1004/1112, bus 1056/1116, army truck 1352/1464, counter
   396/300, pump 364/196, fire engine 1492/1840, armoured van 1056/1128, camper 1066/1138,
   motorbike 532/568, plane 1564/1576, engine 232/88, church 1844/1812, shrine 656/468.
+- **The army's wrecks and the windmill** (`armor.ts`, `helicrash.ts`, `windmill.ts`). The tank
+  and the APC are vehicles at 0.55 units a metre in the army truck's olive, held to their sim
+  boxes (the APC 2.3 by 1.04 tiles, the tank 2.6 by 1.24, its gun reaching about a tile past):
+  the tank a burnt-out main battle tank, soot over the engine deck and hatches, never searched
+  so only built closed; the APC an eight-wheeled carrier, ramp shut or, searched, lowered. The
+  helicopter is the flying Huey's own hull at about 0.78 of it, belly-landed and
+  rolled a little onto its side with a crumpled nose, a red troop seat showing through its
+  cargo door until it is searched, tail boom
+  and a rotor blade broken off beside it, inside a 3 by 1.2 tile box. The windmill is built in
+  tiles like the church: a stone tower mill (tower 5.6 tiles, sails' top tip 10.3, under the
+  church's 11.4 spire) on a solid circle of radius 1.1, its lattice sails turning. Each is in
+  the lab (`#lab=loot&fig=16` to 19). Heights and the windmill's proportions are defaults.
 - **Not here.** The ruins' walls and the shrine's court are `web/src/scene/terrain.ts` (the
   shrine's plan is shared from `shrine.ts`); the airdropped crate on its way down and the Huey
   are the helicopter's and the effects'. A dropped weapon is the model the survivor carries

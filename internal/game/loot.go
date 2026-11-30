@@ -34,6 +34,10 @@ const (
 	SiteCheckpoint                 // the army checkpoint across a road: searched in its command tent (landmarks.go)
 	SiteCemetery                   // the cemetery: its crypt robbed, the graves give up their dead
 	SiteCamp                       // the quarantine camp: the field hospital's supplies, and the sick still in the tents
+	SiteAPC                        // an armoured personnel carrier far out by a road: the squad's kit, always guarded
+	SiteBattleTank                 // a burnt-out battle tank: scenery, nothing in it, but solid (scenery.go)
+	SiteHeli                       // a crashed army helicopter out in the open: its medical kit, guarded
+	SiteWindmill                   // an old stone windmill on open ground: scenery, a solid round tower
 	NumSiteKinds
 )
 
@@ -86,6 +90,12 @@ var SiteDefs = [NumSiteKinds]SiteDef{
 	SiteCheckpoint: {Name: "Military checkpoint", Search: 4, Luck: 1.25, Favor: FavorWeapons, Finds: 2, Kit: true, Guard: 3},
 	SiteCemetery:   {Name: "Cemetery", Search: 5, Luck: 1.5, Guard: 2},
 	SiteCamp:       {Name: "Quarantine camp", Search: 4, Luck: 1, Trap: .5, Favor: FavorGear, Finds: 2, Heal: true, Kit: true, Guard: 1},
+	// The army's wrecks out in the wilds (scenery.go): the APC an army truck's harder cousin,
+	// the helicopter between the truck and the plane, its medical kit always aboard.
+	SiteAPC:        {Name: "Wrecked APC", Search: 4, Luck: 1.25, Favor: FavorWeapons, Guard: 2},
+	SiteBattleTank: {Name: "Battle tank"},
+	SiteHeli:       {Name: "Crashed helicopter", Search: 4.5, Luck: 1.25, Favor: FavorGear, Kit: true, Guard: 2},
+	SiteWindmill:   {Name: "Windmill"},
 }
 
 // Wreck reports whether a site is a vehicle on a road.
@@ -94,8 +104,12 @@ func (k SiteKind) Wreck() bool {
 }
 
 // Lootable reports whether a site can be searched; a fuel pump or a plane's engine is only
-// there to blow up.
-func (k SiteKind) Lootable() bool { return k != SitePump && k != SiteTank }
+// there to blow up, and the scenery only to be looked at.
+func (k SiteKind) Lootable() bool { return k != SitePump && k != SiteTank && !k.Scenery() }
+
+// Scenery reports whether a site is only part of the map's look: a battle tank or a windmill,
+// solid to survivors but never searched, guarded or counted as loot.
+func (k SiteKind) Scenery() bool { return k == SiteBattleTank || k == SiteWindmill }
 
 // Explosive reports whether a site goes up when shot.
 func (k SiteKind) Explosive() bool { return k == SitePump || k == SiteTank }
@@ -630,7 +644,7 @@ func (w *World) placeSites(ruins []ruin) []Site {
 		switch k {
 		case SiteOutpost:
 			g = 4
-		case SitePump, SiteTank, SiteChurch:
+		case SitePump, SiteTank, SiteChurch, SiteBattleTank, SiteWindmill:
 			g = 0 // the church is quiet; what its bell brings is danger enough
 		}
 		g = max(g, SiteDefs[k].Guard)
@@ -700,13 +714,20 @@ func (w *World) placeSites(ruins []ruin) []Site {
 			}
 			add(k, x, y, hw, hh, sx, sy)
 			sites[len(sites)-1].Yaw = h.yaw
-			// The checkpoint's trucks, where they were left, if they shut no way.
-			for _, p := range h.trucks {
+			// The checkpoint's trucks, where they were left, if they shut no way; on half the
+			// maps the first is one of the unit's carriers instead.
+			for j, p := range h.trucks {
 				tx, ty := float32(p[0])+.5, float32(p[1])+.5
-				if !reach(tx, ty) || w.wreckCutsWay(&Site{Kind: SiteArmy, SX: tx, SY: ty, Yaw: w.wreckYaw(len(sites), p[0], p[1])}) {
+				k := SiteArmy
+				if j == 0 && k == SiteArmy && h.checkpoint && hash01(w.Seed^0xa9c0a9c0) < .5 {
+					k = SiteAPC
+				}
+				yaw := w.wreckYaw(len(sites), p[0], p[1])
+				if !reach(tx, ty) || w.wreckCutsWay(&Site{Kind: k, SX: tx, SY: ty, Yaw: yaw}) {
 					continue
 				}
-				add(SiteArmy, p[0], p[1], 1, 1, tx, ty)
+				add(k, p[0], p[1], 1, 1, tx, ty)
+				sites[len(sites)-1].Yaw = yaw // what world.go gives the trucks, laid here for the carrier
 			}
 			continue
 		}
@@ -748,7 +769,7 @@ func (w *World) placeSites(ruins []ruin) []Site {
 		want[wanted]--
 		add(k, x, y, 1, 1, sx, sy)
 	}
-	return sites
+	return w.placeScenery(sites)
 }
 
 // Ambushes: the hardest places hide more than the guards you can see. An outpost springs one
