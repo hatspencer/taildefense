@@ -766,8 +766,9 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
 - **The generator heals, slowly.** Standing right by it (within a step and a half of its
   sides) gives back 2 HP a second, mid-wave too: a place to catch your breath, not to stand
   in a fight.
-- **The taunt is rude.** The survivor turns to the camera, flips the horde off and shouts. It's
-  the funniest thing in the game to do to a brute, and it reads at a glance.
+- **The taunt is rude.** The survivor turns to the camera, flips the horde off and shouts at
+  it ("Fuck you!", "I like turtles!" or "What is your name?"). It's the funniest thing in the
+  game to do to a brute, and it reads at a glance.
 - **The browser stays out of the game.** A Ctrl+S meant for a slip of the hand, a print dialog,
   find bar, page zoom, reload, DevTools or a mouse's back button tears you out of a wave. On a
   real game the page cancels the browser's own shortcuts (Ctrl or Cmd with anything but
@@ -1379,6 +1380,14 @@ about -29, ambience -32 to -42, footsteps under -45.
   synthesized formant voices for the last four kinds. A big one winding up breathes in with a
   dead man's rattle, slowed. Its steps are a boot on gravel slowed into a heavy tread over the
   recipe's thump; a small one's a foot dragged on dry dirt, slowed and dulled to under 5 kHz.
+  The dead noticing a survivor (guards waking, or a howl spreading a chase) growl, one of three
+  takes cut from the same CC0 zombie sessions: a low chest growl slowed to 0.82, a ragged
+  open-throated snarl, a short wet rattle-bark, each 0.5 to 0.95 s. They used to be a
+  synthesized voice whose clean rising vowel read as a man calling "hey" (a speech recognizer
+  heard "Hey!" in two of its three variants). They stay a signal apart from the groans by a
+  fast attack (50 to 70 ms to half their peak, where the groans take 140 to 310),
+  a rough body rather than a held note, and their level (-11 to -12.5 LUFS, 4 to 7 dB over
+  any small kind's groan).
 - **Explosions throw things.** A shock front, a pressure pulse longer for a bigger charge; the
   fireball a band of driven noise rolling down and darkening, a whump of gas under it,
   crackling as it burns off; the ground torn up, then what was thrown up raining back down for
@@ -1434,7 +1443,12 @@ about -29, ambience -32 to -42, footsteps under -45.
   second, rising a little with each in quick succession), a Zippo flicked open and struck when
   your ultimate is full, your heart once your health is under a quarter, and the countdown's
   last blow on the alarm iron a full swing that rings on after two firm ones. A survivor's
-  taunt is a shout of "hey!", and one revived gasps for air, recorded, a man's or a woman's.
+  taunt is one of three lines shouted at the dead, picked at random by each listener's page and
+  never the same twice running: "Fuck you!", "I like turtles!" or "What is your name?", spoken
+  by a local speech synthesizer (Piper, voices trained only on public-domain and CC0 speech)
+  and treated to sound shouted across open ground (pitched up, the presence band lifted,
+  compressed and driven, a short slap off a wall), since no CC0 recording says those words.
+  One revived gasps for air, recorded. Both are a man's or a woman's voice.
 - **Music only at the turns.** A few seconds of recorded music (`web/src/sound/cues/`, CC0,
   credited in its `CREDITS.md`, apart from the sound effects' recordings) mark when the night turns: a
   wave starting, a boss wave, a wave cleared, a last stand (the generator under a quarter, or
