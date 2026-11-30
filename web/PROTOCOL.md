@@ -71,7 +71,9 @@ everything it knows, a terrain message follows).
   "revive": {"reach": 1.6, "time": 2.5, "hp": 0.4}, // stand within reach for time seconds; up with hp*maxHp
   "medkit": {"heal": 0.4, "time": 3, "max": 3, "cost": 60}, // one heals heal*maxHp over time s; carry max; cost gold
   "goggles": 3000,             // night vision goggles' price: daytime sight at night, instead of the flashlight
-  "lastWave": 40,              // the wave whose end calls the evac Huey; 0 for an endless game
+  "lastWave": 40,              // the wave whose end calls the evac Huey; 0 for an endless game.
+                               // The host may raise it in play (extendWaves): a page then gets
+                               // a lastWave message, and a later welcome has the new value
   "patience": [3.5, 3, 2.6, 2.2], // per difficulty: a creep walks this times the straight way in
                                // from where it entered the build ring (+12 tiles) before it frenzies
   "gate": {"time": 0.8, "cool": 4, "reach": 2.3}, // working a gate: s at it, s before it swings again, how near
@@ -208,6 +210,14 @@ Difficulty is the host's choice (a restart keeps it), and the host can change it
 with the `difficulty` op; every page is then sent a `difficulty` message. It scales creep
 health and wave size, the gold creeps drop, the build time between waves, the strength of
 loot guards and how long a downed survivor can be revived.
+
+The game's length (`lastWave`) is the host's choice too, and the host can raise it, never
+lower it, with the `extendWaves` op, one step at a time (20, 30, 40, then endless), in a build
+phase or a wave: once the last wave is cleared and the evac called it is refused. Every page
+is then sent a `lastWave` message (td's host sends its players a one-byte message, as for the
+difficulty), the news line says who extended it, and a page loaded later, or a player who
+joins or comes back, is welcomed with the new value. At 0 (endless) the welcome has no `evac`
+and the page forgets the one it had. A restart keeps the extended length.
 
 Loot sites are fixed for a map. A house is a ruin of rock tiles with a doorway; the
 searcher stands inside at `sx, sy`; an outpost is a walled fort searched in its keep. A wreck
@@ -504,6 +514,7 @@ u8   nPings           spots players marked for the team this tick
 {"t": "status", "text": "hosting · 2/8 · friends: td join box"}          // about every 2 s
 {"t": "end", "reason": "the host ended the game or went away"}          // then the socket closes
 {"t": "difficulty", "difficulty": {"id": 2, "name": "Hard"}, "dark": 7, "cone": 0}  // the host changed it; dark, cone as in the welcome
+{"t": "lastWave", "lastWave": 30}                                       // the host extended the game; 0 is endless, and the welcome's evac no longer holds
 {"t": "net", "rtt": 23.4}                                               // about every 1 s: the round trip to the host in ms, for F3
 {"t": "ack", "seq": 41, "wire": 1207, "tick": 5120, "ms": 55.2}         // the host applied your commands up to this one
 {"t": "netstats", ...}                                                  // about every 2 s: how the link is doing, for F3
@@ -605,6 +616,7 @@ fall on its clock. The demo host acks numbered commands too.
 {"op": "ready",   "on": true}                // ready for the next wave (all ready: starts in 3 s)
 {"op": "restart", "on": true}                // a new game, only once the game is over: on the same map, or (false) a new one
 {"op": "difficulty", "kind": 2}              // the host only: change the difficulty from here on
+{"op": "extendWaves"}                        // the host only: the last wave one step up, 20, 30, 40, then endless
 {"op": "chat",    "text": "gg"}
 {"op": "ping",    "x": 150, "y": 98, "kind": 1}  // mark a spot for everyone; 3 back to back, then one a second
 {"op": "leave"}                              // back to the terminal; ends the game if hosting

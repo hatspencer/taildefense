@@ -723,14 +723,14 @@ func (s *Server) newBot(id uint8) *Bot {
 
 // playBots lets every bot think, before the tick, as a client's commands come in before it.
 // A bot goes the way a client's command does, but for what only a person should do: pause,
-// restart and the difficulty. Nobody is told of a bot's refusals.
+// restart, the difficulty and the game's length. Nobody is told of a bot's refusals.
 func (s *Server) playBots() {
 	w := s.world
 	for _, b := range s.bots {
 		pl := w.Players[b.ID]
 		b.Act(w, func(c Cmd) {
 			switch c.Op {
-			case OpPause, OpRestart, OpDifficulty, OpChat:
+			case OpPause, OpRestart, OpDifficulty, OpExtendWaves, OpChat:
 				return
 			}
 			w.Touch(pl)
@@ -814,6 +814,23 @@ func (s *Server) command(p *peer, c Cmd) {
 				}
 			}
 		}
+	case OpExtendWaves:
+		// Who may set the game's length is who sets its difficulty: the host.
+		if s.cfg.Owner == "" || p.id.Login != s.cfg.Owner {
+			err = errors.New("only the host can extend the game")
+			break
+		}
+		if err = w.ExtendWaves(pl); err == nil {
+			for _, q := range s.peers {
+				if q.gone {
+					continue
+				}
+				select {
+				case q.out <- outMsg{MsgWaves, []byte{uint8(w.LastWave)}}:
+				default:
+				}
+			}
+		}
 	default:
 		msg, err = Exec(w, pl, c)
 	}
@@ -825,9 +842,10 @@ func (s *Server) command(p *peer, c Cmd) {
 	}
 }
 
-// Exec carries out a player's command on the world, all but a restart and a change of
-// difficulty, which need the server. It returns what to tell the player on success. The
-// playtests drive the world through it, so bots and fuzzers take the path a client does.
+// Exec carries out a player's command on the world, all but a restart, a change of
+// difficulty and a longer game, which need the server. It returns what to tell the player on
+// success. The playtests drive the world through it, so bots and fuzzers take the path a
+// client does.
 func Exec(w *game.World, pl *game.Player, c Cmd) (string, error) {
 	var msg string
 	var err error
@@ -1201,6 +1219,7 @@ const (
 	OpOverload
 	OpEvolveWeapon // A a legendary's weapon kind, B branch 1 or 2
 	OpPickBlade    // A the weapon kind a blades game's survivor starts with
+	OpExtendWaves  // the last wave one step up the ladder; the host only
 )
 
 // Cmd is a discrete request from a player. X and Y are tiles, sent to 1/8; T names a creep

@@ -54,6 +54,7 @@ const (
 	MsgUDPOK    byte = 14 // c->s: the host's UDP answer arrived, so frames may come that way
 	MsgResync   byte = 15 // c->s: a delta is missing for good; send a keyframe
 	MsgSeqFrame byte = 16 // s->c: u32 seq, then a frame; what MsgFrame is once UDP was offered
+	MsgWaves    byte = 17 // s->c, to everyone: u8 the last wave the host extended the game to, 0 endless
 )
 
 // maxMessage bounds what a peer may make us allocate.

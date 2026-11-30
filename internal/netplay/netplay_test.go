@@ -616,4 +616,70 @@ func TestOnlyTheHostChangesTheDifficulty(t *testing.T) {
 	}
 }
 
+// The host extends the game, everyone is told the new last wave, and one who joins after is
+// welcomed with it; anyone else is refused.
+func TestOnlyTheHostExtendsTheGame(t *testing.T) {
+	for _, owner := range []string{"me", "someone else"} {
+		s, err := Listen(ServerConfig{Addrs: []string{"127.0.0.1:0"}, Seed: 3, Version: "test", Host: "box", LocalLogin: "me", LocalName: "me", Owner: owner, LastWave: 20})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		c, wel, err := Dial(ctx, s.Addrs()[0], Hello{Name: "tester", Version: "test"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if wel.LastWave != 20 {
+			t.Fatalf("welcomed with last wave %d", wel.LastWave)
+		}
+		_ = c.Send(Cmd{Op: OpExtendWaves})
+		got, toast := -1, ""
+		deadline := time.After(3 * time.Second)
+		for got < 0 && toast == "" {
+			select {
+			case m := <-c.Msgs():
+				if m.Err != nil {
+					t.Fatal(m.Err)
+				}
+				switch m.Type {
+				case MsgWaves:
+					got = int(m.Payload[0])
+				case MsgToast:
+					_, toast = DecodeToast(m.Payload)
+				}
+			case <-deadline:
+				t.Fatalf("owner %q: no answer", owner)
+			}
+		}
+		want := 20
+		if owner == "me" {
+			want = 30
+			if got != 30 {
+				t.Fatalf("the host's extension: got %d, toast %q", got, toast)
+			}
+		} else if got >= 0 || !strings.Contains(toast, "only the host") {
+			t.Fatalf("a guest's extension: got %d, toast %q", got, toast)
+		}
+		// Coming back (the one login a loopback test has) is welcomed with the new length.
+		c.Close()
+		var late *Client
+		var lwel Welcome
+		for i := 0; i < 50; i++ {
+			if late, lwel, err = Dial(ctx, s.Addrs()[0], Hello{Name: "tester", Version: "test"}); err == nil {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if lwel.LastWave != want {
+			t.Fatalf("owner %q: coming back, welcomed with last wave %d, want %d", owner, lwel.LastWave, want)
+		}
+		late.Close()
+		cancel()
+		s.Close()
+	}
+}
+
 func (b *bitset) has(i uint16) bool { return b[i>>6]&(1<<(i&63)) != 0 }

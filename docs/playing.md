@@ -26,7 +26,14 @@ wave. `MUSIC` (and its slider) sets it apart from the rest of the sound.
 ## The screen
 
 The top bar always shows the base's health, the generator's, next to the wave. Click it to look at
-the base.
+the base. The wave counter says how many waves the game has (`wave 12 of 30`); an endless game
+has no total.
+
+If you are hosting, a small button by the wave counter (`+10`, or `+∞` from 40) makes the game
+longer: the last wave goes one step up, 20 to 30 to 40 to endless, while there are still waves to
+fight. It can't be undone, so the first click asks and a second within 3 s does it, and the news
+tells everyone. Once the last wave is cleared and the Huey is called it is too late, and the button
+is gone.
 
 On the minimap, left-drag moves the view, right-click walks you there and Alt+click pings.
 
@@ -525,7 +532,8 @@ everyone is ready the countdown jumps to 3 s.
 ## Get to the choppa
 
 A game is won by holding out to its last wave: 40 by default, or 20 or 30 if the host picked
-a shorter one (an endless game has none, and goes on until the generator falls). Clearing it
+a shorter one (an endless game has none, and goes on until the generator falls). The host can
+lengthen it as it goes (see The screen). Clearing it
 calls the evac Huey to the helipad, a concrete square with an H on it out past the walls: in the
 build ring on easy and normal, further out on hard and brutal. At night (hard and brutal) the
 pad has to be found first: it shows on the map and the minimap only once someone's light has

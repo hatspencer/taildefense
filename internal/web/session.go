@@ -399,6 +399,15 @@ func (s *session) host(m netplay.Msg) {
 				s.text(s.b, difficultyMsg(s.wel.Diff))
 			}
 		}
+	case netplay.MsgWaves:
+		// The host extended the game: the page's welcome follows it, and a page that loads
+		// later is welcomed with the new last wave.
+		if len(m.Payload) == 1 {
+			s.wel.LastWave = int(m.Payload[0])
+			if s.b != nil && s.b.ready {
+				s.text(s.b, map[string]any{"t": "lastWave", "lastWave": s.wel.LastWave})
+			}
+		}
 	case netplay.MsgEcho:
 		// The round trip to the host, for the page's F3 readout.
 		if len(m.Payload) == 12 {
@@ -633,6 +642,8 @@ func (s *session) command(p []byte) bool {
 		nc = netplay.Cmd{Op: netplay.OpMedkit}
 	case "difficulty":
 		nc = netplay.Cmd{Op: netplay.OpDifficulty, A: u8(c.Kind)}
+	case "extendWaves":
+		nc = netplay.Cmd{Op: netplay.OpExtendWaves}
 	case "buyMedkit":
 		nc = netplay.Cmd{Op: netplay.OpBuyMedkit}
 	case "buyGoggles":

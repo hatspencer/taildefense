@@ -32,6 +32,43 @@ func ValidLastWave(n int) bool {
 // Endless reports whether the game has no last wave.
 func (w *World) Endless() bool { return w.LastWave == 0 }
 
+// NextLastWave is the game length one step up the LastWaves ladder from n: the first longer
+// one, or endless (0) past the longest. An endless game has none, and gives 0 too.
+func NextLastWave(n int) int {
+	if n == 0 {
+		return 0
+	}
+	for _, v := range LastWaves {
+		if v > n {
+			return v
+		}
+	}
+	return 0
+}
+
+// ExtendWaves puts the game's last wave one step up the LastWaves ladder (20, 30, 40, then
+// endless), so a team that is doing well goes on without starting over. It only lengthens,
+// and only until the last wave is cleared: once the evac is called it is too late. The
+// survivors hear of it in the news; the server tells every page the new last wave, and the
+// welcome carries it to those who join after.
+func (w *World) ExtendWaves(by *Player) error {
+	switch {
+	case w.Endless():
+		return errors.New("the game is already endless")
+	case w.Phase == PhaseEvac:
+		return errors.New("too late: the evac Huey is already called")
+	case w.Phase == PhaseOver:
+		return errOver
+	}
+	w.LastWave = NextLastWave(w.LastWave)
+	if w.Endless() {
+		w.note(1, "%s called off the evac  ·  the night goes on, with no last wave", by.Name)
+	} else {
+		w.note(1, "%s extended the night  ·  the evac Huey now comes after wave %d", by.Name, w.LastWave)
+	}
+	return nil
+}
+
 const (
 	evacInbound = 60  // seconds from the call to the Huey on the pad
 	evacFlight  = 16  // of those, the last seconds it is in sight, flying in from the edge
