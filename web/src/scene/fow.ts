@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, clamp, float, floor, luminance, mix, output, positionWorld, rangeFogFactor, reference, smoothstep, step, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, clamp, float, floor, luminance, mix, output, positionWorld, rangeFogFactor, renderGroup, smoothstep, step, texture, uniform, vec3, vec4 } from 'three/tsl';
 import { bayerAt, noise } from './dither';
 import { uFogAmt, uFogDrift } from './weather';
 import { DAY_SIGHT, PF_ALIVE, RIFLE, RIFLE_SIGHT, sightMul } from '../protocol';
@@ -12,15 +12,20 @@ import type { Game } from '../state';
 // How far the day's dust takes the ground past sight towards the haze, at most.
 const DUST_HAZE = 0.2;
 
+// Every uniform the fog node reads is in the render group, uploaded once a render and shared by
+// every object drawn. One in three's default object group is uploaded only when that object's
+// own bindings are refreshed, and three skips that for an object whose material has no nodes of
+// its own and whose instances never change (NodeMaterialObserver.needsRefresh): a loot site's
+// truck kept the fog range of the zoom it was first drawn at, and zoomed out was a grey slab.
 export class FogOfWar {
   private tex: THREE.DataTexture;
   private node = texture(blank());
-  private uSize = uniform(new THREE.Vector2(1, 1));
-  private uOn = uniform(0);
+  private uSize = uniform(new THREE.Vector2(1, 1)).setGroup(renderGroup);
+  private uOn = uniform(0).setGroup(renderGroup);
   // How bright ground seen before stays: dimmer at night, black in brutal's.
-  private uMem = uniform(0.4);
+  private uMem = uniform(0.4).setGroup(renderGroup);
   // How bright ground never seen is: pitch black at night.
-  private uNever = uniform(0.07);
+  private uNever = uniform(0.07).setGroup(renderGroup);
   private shown = new Float32Array(0);
   private seen = new Float32Array(0);
   private vision: Game['vision'] = null;
@@ -28,10 +33,10 @@ export class FogOfWar {
   private retired: { tex: THREE.DataTexture; frames: number }[] = [];
   // Fog and rain close in round your survivor: past about their sight the world fades into
   // the fog colour, by uHaze at most. Every difficulty, fog of war or not.
-  private uHaze = uniform(0);
-  private uEye = uniform(new THREE.Vector2());
-  private uNear = uniform(8);
-  private uFar = uniform(14);
+  private uHaze = uniform(0).setGroup(renderGroup);
+  private uEye = uniform(new THREE.Vector2()).setGroup(renderGroup);
+  private uNear = uniform(8).setGroup(renderGroup);
+  private uFar = uniform(14).setGroup(renderGroup);
 
   // How far a surface has gone into the haze, 0..1: the distance fog and the weather's
   // together, as the fog node mixes them. The outline pass (retro.ts) fades lines by it.
@@ -40,7 +45,10 @@ export class FogOfWar {
   constructor(scene: THREE.Scene) {
     this.tex = this.node.value as THREE.DataTexture;
     const f = scene.fog as THREE.Fog;
-    const color = reference('color', 'color', f), near = reference('near', 'float', f), far = reference('far', 'float', f);
+    // The scene's Fog stays the one place its colour and range are set (world.ts); these read
+    // it before each render.
+    const color = uniform(new THREE.Color()).setGroup(renderGroup).onRenderUpdate(() => f.color);
+    const near = uniform(0).setGroup(renderGroup).onRenderUpdate(() => f.near), far = uniform(0).setGroup(renderGroup).onRenderUpdate(() => f.far);
     const t = this.node.sample(positionWorld.xz.div(this.uSize));
     // Distance first, so far ground the team has never seen is dark, not haze.
     const dist = rangeFogFactor(near, far);

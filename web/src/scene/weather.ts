@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  float, fract, mix, step, instancedBufferAttribute, mrt, normalize, output, vec4, positionGeometry, sin, cos, smoothstep, time, uniform, vec3,
+  float, fract, mix, step, instancedBufferAttribute, mrt, normalize, output, vec4, positionGeometry, renderGroup, sin, cos, smoothstep, time, uniform, vec3,
 } from 'three/tsl';
 import { BlastKind, Weather as W } from '../protocol';
 import type { Game } from '../state';
@@ -10,9 +10,10 @@ import type { Game } from '../state';
 export const uWet = uniform(0);
 export const uSnow = uniform(0);
 // How foggy it is, 0..1, and how far the wind has carried the fog's banks: the fog node
-// (fow.ts) gathers its haze in drifting banks by them.
-export const uFogAmt = uniform(0);
-export const uFogDrift = uniform(new THREE.Vector2());
+// (fow.ts) gathers its haze in drifting banks by them. In the render group, as every uniform
+// the fog node reads (fow.ts says why).
+export const uFogAmt = uniform(0).setGroup(renderGroup);
+export const uFogDrift = uniform(new THREE.Vector2()).setGroup(renderGroup);
 // How lit the motes of dust in the air are: the day's light, dimmed at dusk by the world.
 export const uMoteLight = uniform(1);
 
