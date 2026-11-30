@@ -40,7 +40,7 @@ func TestLegendariesAreFoundNotSold(t *testing.T) {
 		if k.Sold() {
 			t.Errorf("the armory sells the %s", Weapons[k].Name)
 		}
-		if Arts[k].Name == "" || LegendEvos[k][0].Name == "" || LegendEvos[k][1].Name == "" {
+		if Arts[k].Name == "" || WeaponEvos[k][0].Name == "" || WeaponEvos[k][1].Name == "" {
 			t.Errorf("the %s has no art or evolutions", Weapons[k].Name)
 		}
 	}
@@ -179,7 +179,7 @@ func TestALegendaryEvolves(t *testing.T) {
 	p.X, p.Y = a.CX(), a.CY()+2
 	p.Gold = 1e5
 	if err := w.EvolveWeapon(p, WPistol, 1); err == nil {
-		t.Fatal("evolved a pistol")
+		t.Fatal("evolved a pistol with no upgrades")
 	}
 	if err := w.EvolveWeapon(p, WKatana, 1); err == nil {
 		t.Fatal("evolved a katana nobody carries")

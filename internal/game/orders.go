@@ -310,6 +310,7 @@ func (w *World) stepPlayers() {
 		if p.chainLeft > 0 {
 			p.chainLeft -= Dt
 		}
+		p.stepFrenzy()
 		if p.BuffLeft > 0 {
 			p.BuffLeft = max(p.BuffLeft-Dt, 0)
 			if p.BuffLeft == 0 && p.Buff == WPistol {

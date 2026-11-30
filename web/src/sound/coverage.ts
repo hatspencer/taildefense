@@ -1,6 +1,6 @@
 import {
   BlastKind, CF_ASLEEP, CX_AIR, CX_ARMOURED, CX_FRENZY, CX_SAPPER, CX_SPLITTER, K_BAIT, K_CANNON, K_CATAPULT, K_GATE, K_GUN, K_PYLON,
-  K_SNIPER, MAX_CREEPS, TRACER_ARC, TRACER_NAPALM, TRACER_ULT,
+  K_SNIPER, MAX_CREEPS, TRACER_ARC, TRACER_NAPALM, TRACER_ULT, tracerBase,
 } from '../protocol';
 import type { Game } from '../state';
 import type { Sound } from './sound';
@@ -87,6 +87,8 @@ export class Coverage {
 
     for (let i = 0; i < f.nBlasts; i++) {
       const x = f.bX[i], y = f.bY[i];
+      // The guns' evolutions' own blasts (a Tank Buster's burst, a Hellfire flare-up) are
+      // sound.ts's, not taken for the rocket's or the napalm missile's.
       switch (f.bKind[i]) {
         case BlastKind.Napalm: at('napalmBurst', x, y, 0.85, 1.8, t0 + 0.01); break;
         case BlastKind.Landed: at('touchdown', x, y, 0.8, 2); break;
@@ -217,7 +219,7 @@ export class Coverage {
     const e = this.seenEnds;
     e.length = 0;
     for (let i = 0; i < f.nTracers; i++) {
-      const k = f.tKind[i];
+      const k = tracerBase(f.tKind[i]);
       if (k === 5 || k === 5 + TRACER_ULT || k === TRACER_NAPALM) e.push(f.tX1[i], f.tY1[i]);
     }
     this.seenEnds = this.ends; this.ends = e;

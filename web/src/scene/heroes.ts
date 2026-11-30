@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { color, sin, time, vertexColor } from 'three/tsl';
 import { WEAPON_BASE } from '../demo/defs';
-import { Art, ART_TIME, Emote, GREAT, KATANA, legendary, Order, PF_ALIVE, PF_FIRING, PF_HURT, PF_RELOADING, OWNED_DUAL, OWNED_DUAL_KATANA, OWNED_TEMPERED, RIFLE, THROW_FLIGHT } from '../protocol';
+import { Art, ART_TIME, Emote, GREAT, KATANA, Order, PF_ALIVE, PF_FIRING, PF_HURT, PF_RELOADING, OWNED_DUAL, OWNED_DUAL_KATANA, OWNED_TEMPERED, RIFLE, THROW_FLIGHT } from '../protocol';
 import type { Game } from '../state';
-import { AWM_HELD, AWM_HELD_MUZZLE, awmFull, awmParts } from './awm';
+import { AWM_HELD, AWM_HELD_MUZZLE, awmParts } from './awm';
 import { litMaterial } from './structs';
 import { Body, type Look, readLook, shade } from './look';
 import { darker, lighter, blend, mute, PAL } from './palette';
@@ -78,10 +78,11 @@ const BLADE = [0, 0.55, 0.3, 0.55, 0.25, 0.4, 0];
 HOLDS[KATANA] = { at: [0.26, 0.14, -0.2], grip: [0, 0, 0], fore: [-0.11, 0, 0], muzzle: 0.9 };
 HOLDS[GREAT] = { at: [0, 0.6, -0.22], grip: [0, 0, 0], fore: [-0.14, 0, 0], muzzle: 1.3 };
 
-// A fully bought Rifle is the AWM, shouldered as the rifle is, the off hand under its longer
-// fore-end.
+// The Rifle evolved into Anti-Materiel is the AWM, shouldered as the rifle is, the off hand
+// under its longer fore-end.
 const AWM_HOLD: Hold = { at: [0.3, 0.34, -0.09], grip: [0, -0.04, 0], fore: [0.3, -0.06, 0], muzzle: AWM_HELD_MUZZLE };
-const holdOf = (w: number, evo: number): Hold => (w === RIFLE && evo ? AWM_HOLD : HOLDS[w] ?? HOLDS[0]);
+const isAwm = (w: number, evo: number): boolean => w === RIFLE && evo === 1;
+const holdOf = (w: number, evo: number): Hold => (isAwm(w, evo) ? AWM_HOLD : HOLDS[w] ?? HOLDS[0]);
 
 // How each weapon is carried at rest, as the picture's people stand: a long gun across the body
 // at the hips in both hands, its muzzle low and out to the off side; the SMG and the launcher
@@ -105,7 +106,11 @@ const CARRY: Carry[] = [
 const AWM_CARRY = carry(AWM_HOLD, [0.08, 0.06, -0.12], [0, -0.62, -0.14]);
 // The second pistol, hanging in the other hand.
 const CARRY2 = carry(HOLDS[0], [0.09, -0.02, 0.22], [-0.1, -0.15, -1.2], true);
-const carryOf = (w: number, evo: number): Carry => (w === RIFLE && evo ? AWM_CARRY : CARRY[w] ?? CARRY[0]);
+const carryOf = (w: number, evo: number): Carry => (isAwm(w, evo) ? AWM_CARRY : CARRY[w] ?? CARRY[0]);
+// How much faster than the gun's own each evolution fires (gunevo.go), by weapon * 4 + branch,
+// for the kick and flash a shot gives: the Hand Cannon, Street Sweeper, Anti-Materiel and Battle
+// Rifle.
+const EVO_RATE: Record<number, number> = { 1: 0.5, 6: 1.6, 13: 0.6, 14: 2.2 };
 const QB = new THREE.Quaternion();
 
 // A legendary's edge, lit: plain steel's shine, then by evolution (Crimson Fang, Moonlit Edge;
@@ -161,13 +166,16 @@ class Kit {
 const toScale = (ps: Part[]): Part[] => { for (const p of ps) p.geo.scale(K, K, K); return ps; };
 
 // The gun in the hand, facing +x along its bore, at its true size, with a band of tape in the
-// player's colour. glow: the parts drawn lit, a legendary's edge. A tempered greatsword has a
-// second blade forged into it. evo on the Rifle (3): every track bought, so it is the green
-// AWM, the sniper tower's rifle (awm.ts) at a size to carry.
+// player's colour. glow: the parts drawn lit, a legendary's edge or an evolved gun's accent. A
+// tempered greatsword has a second blade forged into it. evo on a gun is its evolution
+// (evoDress); the Rifle's first, Anti-Materiel, is the green AWM, the sniper tower's rifle
+// (awm.ts) at a size to carry.
 export function gunParts(w: number, c: number, evo = 0, temper = false): { body: Part[]; spin: Part[]; glow: Part[] } {
   const k = new Kit(), s: Part[] = [], gl: Part[] = [];
   const b = k.to;
-  const POLY = 0x2a2824, STEEL = PAL.steelDark, BLUED = 0x26282a, WOOD = PAL.wood, WOODD = PAL.woodDark, SLING = PAL.leather;
+  // The Battle Rifle's furniture is a sand-coloured synthetic, not walnut.
+  const battle = w === RIFLE && evo === 2;
+  const POLY = 0x2a2824, STEEL = PAL.steelDark, BLUED = 0x26282a, WOOD = battle ? 0x8a7a52 : PAL.wood, WOODD = battle ? 0x6a5c3c : PAL.woodDark, SLING = PAL.leather;
   switch (w) {
     case 0:
       // A service pistol: slide, frame, the grip raked back with tape round it, the guard.
@@ -197,7 +205,7 @@ export function gunParts(w: number, c: number, evo = 0, temper = false): { body:
       k.seg([0.2, -0.04, -0.03], [0.0, -0.13, -0.03], 0.008, 0.02, PAL.webbing); k.seg([0.0, -0.13, -0.03], [-0.25, -0.03, -0.03], 0.008, 0.02, PAL.webbing);
       break;
     case 3:
-      if (evo) {
+      if (evo === 1) {
         const { scale: a, x, y } = AWM_HELD;
         for (const q of awmParts(true)) { q.geo.scale(a * GROUP, a * GROUP, a * GROUP); q.geo.translate(x * GROUP, y * GROUP, 0); b.push(q); }
         break;
@@ -280,7 +288,67 @@ export function gunParts(w: number, c: number, evo = 0, temper = false): { body:
       k.b(0.12, 0.035, 0.09, PAL.rubber, -0.04, -0.055);
       k.seg([0.55, -0.05, -0.05], [0.15, -0.16, -0.05], 0.008, 0.024, PAL.webbing); k.seg([0.15, -0.16, -0.05], [-0.18, -0.05, -0.05], 0.008, 0.024, PAL.webbing);
   }
-  return { body: toScale(b), spin: toScale(s), glow: gl };
+  if (evo && w <= 5) evoDress(w, evo, b, gl);
+  return { body: toScale(b), spin: toScale(s), glow: toScale(gl) };
+}
+
+// An evolved gun, told from the plain one and from its other branch at a glance, in the hand
+// and on the ground: a small change to the gun from the parts it is made of, and an accent
+// drawn lit in the colour of the evolution's rounds (effects.ts EVO_SHOT). Gun space, metres.
+function evoDress(w: number, evo: number, b: Part[], gl: Part[]): void {
+  const BLUED = 0x26282a, X = Math.PI / 2;
+  const add = (dx: number, dy: number, dz: number, col: number, x: number, y: number, z = 0, rz = 0) => b.push(part(box(dx, dy, dz), col, x, y, z, 0, 0, rz));
+  const lit = (dx: number, dy: number, dz: number, col: number, x: number, y: number, z = 0, rz = 0) => gl.push(part(box(dx, dy, dz), col, x, y, z, 0, 0, rz));
+  switch (w * 4 + evo) {
+    case 1:
+      // Hand Cannon: the slide run out long and heavy to a ported compensator, its ports hot.
+      add(0.1, 0.04, 0.03, PAL.steelDark, 0.19, 0.004); add(0.05, 0.048, 0.036, BLUED, 0.26, 0.004);
+      lit(0.01, 0.05, 0.038, 0xff8a2a, 0.25, 0.004); lit(0.01, 0.05, 0.038, 0xff8a2a, 0.272, 0.004);
+      break;
+    case 2:
+      // Sixth Bullet: gold inlaid down the slide and banded round the grip.
+      lit(0.17, 0.008, 0.03, 0xffc838, 0.06, 0.022); lit(0.038, 0.014, 0.036, 0xffc838, -0.024, -0.055, 0, 0.24);
+      break;
+    case 5:
+      // Slug Gun: a heavy rifled sleeve over the barrel's front, a copper band and a red sight.
+      b.push(part(cyl(0.018, 0.018, 0.24, 8), BLUED, 0.54, 0.004, 0, 0, 0, -X));
+      lit(0.03, 0.042, 0.042, 0xe0782a, 0.64, 0.004); lit(0.016, 0.02, 0.016, 0xff4a20, 0.6, 0.032);
+      break;
+    case 6:
+      // Street Sweeper: a drum magazine under the action, its face ringed teal.
+      b.push(part(cyl(0.075, 0.075, 0.056, 10), BLUED, 0.1, -0.1, 0, X, 0, 0));
+      gl.push(part(cyl(0.05, 0.05, 0.06, 8), 0x3ed0a4, 0.1, -0.1, 0, X, 0, 0));
+      break;
+    case 9:
+      // Armour Piercing: a hard white-blue line down both sides of the receiver and at the muzzle.
+      lit(0.22, 0.012, 0.05, 0xbfe0ff, 0.04, 0.01); lit(0.014, 0.022, 0.022, 0xbfe0ff, 0.305, 0);
+      break;
+    case 10:
+      // Frenzy: the magazine and the receiver's side striped red.
+      lit(0.04, 0.05, 0.032, 0xff3a20, 0.078, -0.13, 0, 0.25); lit(0.12, 0.014, 0.05, 0xff3a20, 0.02, -0.03);
+      break;
+    case 14:
+      // Battle Rifle (sand furniture above): a long box magazine and a brass band on the fore-end.
+      add(0.05, 0.13, 0.03, BLUED, 0.07, -0.1, 0, 0.12); lit(0.03, 0.04, 0.048, 0xffb040, 0.42, -0.026);
+      break;
+    case 17:
+      // Hellfire: the barrels' clamp and a band round the housing glowing orange-red.
+      lit(0.035, 0.118, 0.118, 0xff5418, 0.72, 0); lit(0.03, 0.166, 0.158, 0xff5418, 0.17, 0);
+      break;
+    case 18:
+      // Suppressor: the same in a cold blue, and a long shroud over the barrels.
+      b.push(part(cyl(0.056, 0.056, 0.26, 10), BLUED, 0.6, 0, 0, 0, 0, -X));
+      lit(0.035, 0.124, 0.124, 0x70b4ff, 0.74, 0); lit(0.03, 0.166, 0.158, 0x70b4ff, 0.17, 0);
+      break;
+    case 21:
+      // Napalm: the tube's mouth banded fire-orange, and a red band behind the sight.
+      lit(0.05, 0.112, 0.112, 0xff6a10, 0.62, 0); lit(0.03, 0.108, 0.108, 0xc83a18, 0.12, 0);
+      break;
+    case 22:
+      // Tank Buster: hazard yellow at both ends of the tube.
+      lit(0.06, 0.112, 0.112, 0xffd030, 0.62, 0); lit(0.04, 0.12, 0.12, 0xffd030, -0.24, 0);
+      break;
+  }
 }
 
 // A blade's pose in the torso's space: where its grip is, and its roll, heading (positive
@@ -543,7 +611,7 @@ export class Heroes {
   // draw its flash there, soft, instead of the hero's own flash mesh. Null if nobody is.
   awmMuzzle(x: number, y: number, out: THREE.Vector3): THREE.Vector3 | null {
     for (const h of this.heroes.values()) {
-      if (h.weapon !== RIFLE || !h.evo) continue;
+      if (!isAwm(h.weapon, h.evo)) continue;
       const p = h.group.position;
       if ((p.x - x) ** 2 + (p.z - y) ** 2 > 0.36) continue;
       h.group.updateWorldMatrix(true, true);
@@ -619,8 +687,7 @@ export class Heroes {
       let h = this.heroes.get(p.id);
       if (h && h.look !== p.look) { this.group.remove(h.group); h = undefined; }
       if (!h) { h = this.make(p.id, p.look, p.cur); this.heroes.set(p.id, h); }
-      const awm = p.cur === RIFLE && awmFull(p.levels, RIFLE * 4, game.welcome?.maxLevel ?? 5);
-      this.setWeapon(h, p.cur, legendary(p.cur) ? p.evo[p.cur] + (p.cur === GREAT && (p.owned & OWNED_TEMPERED) !== 0 ? 4 : 0) : awm ? 1 : 0);
+      this.setWeapon(h, p.cur, p.evo[p.cur] + (p.cur === GREAT && (p.owned & OWNED_TEMPERED) !== 0 ? 4 : 0));
       this.setDual(h, (p.cur === 0 && (p.owned & OWNED_DUAL) !== 0) || (p.cur === KATANA && (p.owned & OWNED_DUAL_KATANA) !== 0));
       h.seen = serial;
       const alive = (p.flags & PF_ALIVE) !== 0;
@@ -726,11 +793,11 @@ export class Heroes {
       h.pop = Math.max(0, h.pop - dt * 2.2);
       // One kick and flash per shot, at the weapon's own rate: a shotgun booms, an SMG chatters.
       if (!firing || leg) h.shotAt = -1e9;
-      else if (now - h.shotAt >= 1000 / (WEAPON_BASE[h.weapon]?.rate ?? 3)) {
+      else if (now - h.shotAt >= 1000 / ((WEAPON_BASE[h.weapon]?.rate ?? 3) * (h.weapon <= 5 ? EVO_RATE[h.weapon * 4 + (h.evo & 3)] ?? 1 : 1))) {
         // The AWM slams back and up hard enough to see from the camera: about 0.1 back and 12°
-        // up at the top of the kick.
-        const awm = h.weapon === RIFLE && h.evo;
-        h.shotAt = now; h.kick.kick(h.weapon === 1 || h.weapon === 5 ? 9 : h.weapon === 6 ? -14 : awm ? 26 : 3);
+        // up at the top of the kick; the Hand Cannon and the Slug Gun kick as a shotgun does.
+        const awm = isAwm(h.weapon, h.evo), heavy = (h.weapon === 0 || h.weapon === 1) && h.evo === 1;
+        h.shotAt = now; h.kick.kick(h.weapon === 1 || h.weapon === 5 || heavy ? 9 : h.weapon === 6 ? -14 : awm ? 26 : 3);
         // Dual pistols fire turn about, the flash at whichever went off.
         if (h.dual) { h.alt = !h.alt; (h.alt ? h.gun2 : h.gun).add(h.flash); }
       }
@@ -917,7 +984,7 @@ export class Heroes {
       // A legendary has no muzzle: its flash is the glint at the point, as Flash Draw is about to
       // cut, as Skyfall comes down and as Worldsplitter's blade is about to.
       h.flash.visible = leg ? (drawing && artU > 0.45 && Math.floor(now / 60) % 2 === 0) || (sky && artU > 0.7) || (raised && artU > 0.5 && Math.floor(now / 50) % 2 === 0)
-        : h.weapon !== 6 && !(h.weapon === RIFLE && h.evo) && now - h.shotAt < (h.weapon === 1 ? 70 : 45);
+        : h.weapon !== 6 && !isAwm(h.weapon, h.evo) && now - h.shotAt < (h.weapon === 1 ? 70 : 45);
       if (h.spin) h.spin.rotation.x += dt * (firing ? 40 : 0);
 
       // Hands: on the gun, unless kneeling, taunting or down. The weapon goes where the hand can

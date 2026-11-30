@@ -87,7 +87,7 @@ export class Armory {
             : `<span class="v">${esc(cur)} → ${esc(next)}</span><span class="c">${fmtGold(cost)}g</span> ${pips(lvl, wd.maxLevel)}`;
           btn(td, html, cost, owned && !max, () => ctl.send({ op: 'upgrade', w: wi, track }), 'up');
         }
-        if (w.evolve) this.legendEvo(t, w, wi, me, btn);
+        if (w.evolve && owned) this.legendEvo(t, w, wi, me, btn);
         if (w.breaker && me.evo[wi]) this.breaker(t, w, wi, me, btn);
       });
     } else if (this.tab === 'gear') {
@@ -138,8 +138,8 @@ export class Armory {
     }
   }
 
-  // A blade's evolution row (a legendary's or the crowbar's): its two branches once its tracks
-  // add up to evolveAt, or the one it took.
+  // A weapon's evolution row, a gun's or a blade's: its two branches once its tracks add up to
+  // evolveAt, or the one it took.
   private legendEvo(t: HTMLElement, w: WeaponDef, wi: number, me: Player,
     btn: (parent: HTMLElement, html: string, cost: number, ok: boolean, onclick: () => void, cls?: string) => HTMLButtonElement): void {
     const at = this.ctl.game.welcome?.tiers?.evolveAt ?? 12, evo = me.evo[wi];

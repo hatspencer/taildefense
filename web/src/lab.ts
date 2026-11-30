@@ -1,6 +1,6 @@
 import {
   Art, ART_TIME, BlastKind, CROWBAR, EffectKind, FISSURE_EVERY, GREAT, OWNED_BREAKER, OWNED_TEMPERED, TRACER_HELI, TRACER_SPLIT, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, K_TESLA, KATANA, OWNED_DUAL, OWNED_DUAL_KATANA, TRACER_FLASH, TRACER_FOLLOW, TRACER_GREAT,
-  TRACER_KATANA, TRACER_MOON, THROW_FLIGHT, K_SNIPER, TURRET_TRACKS, TRACER_ARC, TRACER_NAPALM, CX_AIR, CX_HELD, K_BAIT, K_CATAPULT, K_ARMORY, K_CANNON, K_CORE, K_FROST, K_GATE, K_GUN, K_MISSILE, K_PYLON, K_WALL, CF_ASLEEP, CF_BURNING, CF_GUARD, CF_STRIKE, CF_WINDUP, Emote, EvacStage, Order, PF_ALIVE, PF_CONNECTED, PF_FIRING, PF_HURT, PF_MOVING, PF_RELOADING, Player, RIFLE, SiteKind, type SiteDef,
+  TRACER_KATANA, TRACER_MOON, THROW_FLIGHT, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, K_SNIPER, TURRET_TRACKS, TRACER_ARC, TRACER_NAPALM, CX_AIR, CX_HELD, K_BAIT, K_CATAPULT, K_ARMORY, K_CANNON, K_CORE, K_FROST, K_GATE, K_GUN, K_MISSILE, K_PYLON, K_WALL, CF_ASLEEP, CF_BURNING, CF_GUARD, CF_STRIKE, CF_WINDUP, Emote, EvacStage, Order, PF_ALIVE, PF_CONNECTED, PF_FIRING, PF_HURT, PF_MOVING, PF_RELOADING, Player, RIFLE, SiteKind, type SiteDef,
 } from './protocol';
 import type { Game } from './state';
 
@@ -162,6 +162,12 @@ export class Lab {
     if (at === 'fx') return [this.fx() + 4.5, this.y0 + 2.5];
     if (at === 'sniper') { const s = this.dressSniper(); if (s) return [s[0], s[1] - 3.5]; }
     if (at === 'awm') return this.spot(19);
+    if (at === 'evo') {
+      this.evoOn = true;
+      if (this.fig >= 0) { const [x, y] = this.evoAt(this.fig >> 1, (this.fig & 1) + 1); return [x + 2, y]; }
+      const [x, y] = this.evoAt(0, 1);
+      return [x + 12, y + 8.75];
+    }
     if (at === 'huey') return [this.fx() + 22, this.y0 - 2]; // north of it, as the Huey is up in the air
     if (at === 'structs') {
       // &fig=0..6 a turret, 7 the walls, 8 the generator, 9 the armory.
@@ -230,6 +236,48 @@ export class Lab {
 
   // The left edge of the turret shots, past the survivors.
   private fx(): number { return this.x0 + COLS.length * DX + 11; }
+
+  // #lab=evo: the guns' evolutions, a survivor for each of the twelve out past the turret shots,
+  // a row a gun (pistol to launcher, north to south), branch 1 on the left and 2 on the right,
+  // each firing east at its rate: its own round where it has one (gunevo.go), the Sixth
+  // Bullet's heavy one every sixth, the Tank Buster's burst and a Hellfire flare-up where the
+  // rounds end. &fig=N (0..11, weapon * 2 + branch - 1) looks at one of them.
+  private evoOn = false;
+  private evoAt(w: number, b: number): [number, number] { return [this.fx() + 44 + (b - 1) * 14, this.y0 + 14 + w * 3.5]; }
+  private evos(t: number, fresh: boolean): void {
+    const g = this.game, f = g.cur, base = f.nPlayers;
+    const KIND = [TRACER_CANNON, 0, TRACER_SLUG, 1, TRACER_AP, 2, TRACER_AM, RIFLE, TRACER_HELL, TRACER_SUPPR, TRACER_NAPALM, TRACER_BUSTER];
+    // Seconds between rounds, by weapon * 2 + branch - 1.
+    const GAP = [0.6, 0.3, 1, 0.45, 0.1, 0.08, 1, 0.3, 0.05, 0.05, 1.3, 1.3];
+    while (f.players.length < base + 12) f.players.push(new Player());
+    f.nPlayers = base + 12;
+    for (let n = 0; n < 12; n++) {
+      const w = n >> 1, b = (n & 1) + 1, [x, y] = this.evoAt(w, b), p = f.players[base + n], id = base + n;
+      p.id = id; p.look = (id * 2654435761) >>> 0; p.cur = w; p.hp = 100; p.maxHp = 100; p.heal = 0;
+      p.flags = PF_CONNECTED | PF_ALIVE | PF_FIRING; p.order = Order.Idle; p.channel = 0; p.emote = Emote.None; p.emoteLeft = 0; p.sprinting = false;
+      p.held = false; p.airborne = false; p.stunned = false; p.owned = 1 << w; p.art = Art.None; p.artFrac = 0; p.artCool = 0;
+      p.evo.fill(0); p.evo[w] = b; p.x = x; p.y = y; p.aim = 0;
+      g.prx[id] = x; g.pry[id] = y; g.paim[id] = 0;
+      if (!fresh) continue;
+      const shots = Math.floor(t / GAP[n]), was = this.swung[id] ?? -1;
+      if (shots === was) continue;
+      this.swung[id] = shots;
+      const tracer = (x1: number, y1: number, k: number) => {
+        const i = f.nTracers++;
+        f.tX0[i] = x; f.tY0[i] = y; f.tX1[i] = x1; f.tY1[i] = y1; f.tKind[i] = k;
+      };
+      const blast = (bx: number, by: number, r: number, k: number) => {
+        const i = f.nBlasts++;
+        f.bX[i] = bx; f.bY[i] = by; f.bR[i] = r; f.bKind[i] = k;
+      };
+      const reach = 10, k = n === 1 && shots % 6 === 5 ? TRACER_SIXTH : KIND[n];
+      if (n === 3) for (let j = 0; j < 9; j++) { const a = (j - 4) * 0.06; tracer(x + Math.cos(a) * 8, y + Math.sin(a) * 8, k); }
+      else tracer(x + reach, y + (n === 4 || n >= 8 ? Math.sin(t * 7) * 0.4 : 0), k);
+      if (n === 10) blast(x + reach, y, 2.2, BlastKind.Napalm);
+      if (n === 11) blast(x + reach, y, 1.5, BlastKind.Buster);
+      if (n === 8 && shots % 30 === 0) blast(x + reach, y, 1.5, BlastKind.Hell);
+    }
+  }
 
   // Poses everything for this moment, and reports whether a new frame came with it: its
   // tracers and blasts are the turret shots, for the effects to spawn.
@@ -328,16 +376,16 @@ export class Lab {
           break;
         }
         case 'awm': {
-          // The Rifle with all four tracks at the top, a round at its rate; it holds each
-          // heading for three rounds, so the kick is not lost in a turn, then turns a step.
-          p.cur = RIFLE; p.owned = 1 << RIFLE; p.levels.fill(0);
+          // The Rifle evolved into Anti-Materiel, a round at its rate; it holds each heading for
+          // three rounds, so the kick is not lost in a turn, then turns a step.
+          p.cur = RIFLE; p.owned = 1 << RIFLE; p.levels.fill(0); p.evo[RIFLE] = 1;
           for (let k = 0; k < 4; k++) p.levels[RIFLE * 4 + k] = wd.maxLevel;
           aim = Math.floor(t / 2) * 0.9; p.flags |= PF_FIRING;
           const n = Math.floor(t * 1.5);
           if (fresh && (this.swung[i] ?? -1) !== n) {
             this.swung[i] = n;
             const j = f.nTracers++;
-            f.tX0[j] = x; f.tY0[j] = y; f.tX1[j] = x + Math.cos(aim) * 12; f.tY1[j] = y + Math.sin(aim) * 12; f.tKind[j] = RIFLE;
+            f.tX0[j] = x; f.tY0[j] = y; f.tX1[j] = x + Math.cos(aim) * 12; f.tY1[j] = y + Math.sin(aim) * 12; f.tKind[j] = TRACER_AM;
           }
           break;
         }
@@ -347,6 +395,7 @@ export class Lab {
       p.x = x; p.y = y; p.aim = aim;
     }
     if (fresh) this.shots();
+    if (this.evoOn) this.evos(t, fresh);
     this.huey(t, fresh);
     if (this.heli) this.landed();
     return fresh;

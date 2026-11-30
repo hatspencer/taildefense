@@ -827,6 +827,45 @@ take one's place.
   so on the crowbar, katana and greatsword it was gold for nothing but evolution's sum. Each
   level now adds 8% of the blade's base reach (meleeReachLevel): 40% fully bought, the crowbar
   1.9 to 2.7, the greatsword 2.8 to 3.9. Not more, so a swing stays a swing and not a spear.
+- **Guns evolve too.** Once a gun was fully bought there was nothing left to spend on it, and the
+  blades had a late choice the guns lacked. Each gun now has two evolutions by the blades' rule
+  (tracks adding up to 12, at the armory, one branch for good, kept on a dropped or handed gun;
+  `gunevo.go`), so it reads at once. Each pair pulls two ways: one branch fixes the gun's
+  weakness or shifts its job (Hand Cannon, Slug Gun, Armour Piercing, Anti-Materiel, Hellfire,
+  Tank Buster), the other doubles down on what it already does (Sixth Bullet, Street Sweeper,
+  Frenzy, Battle Rifle, Suppressor, Napalm). The price is 1500 and twice the gun's price, so a
+  dear gun's evolution is dear, and the legendaries' rose to 5000 (the crowbar's to 3000) so a
+  found blade's evolution isn't the cheapest thing in the late game. The numbers were set on the
+  bench (`docs/weapons.md`, Evolutions), where the brief's moved:
+  - the Slug Gun carries 55% of the load, not 70%: at 70% it did 666 a second at every range,
+    nearly twice the maxed rifle at the rifle's own range;
+  - the Street Sweeper fires 60% faster with pellets 20% lighter, not 80% and 15%: it cleared
+    the heavy mix in 7.3 s, twice as fast as the Slug, the fastest of any weapon;
+  - the Tank Buster's blow is 1.8 times, not 2.2: at 2.2 it out-hit the rifle on a goliath at
+    range from a launcher;
+  - the Hand Cannon's special track adds 6% damage a level in place of pierce, since its round is
+    one creep; it is still the slowest of the twelve at a crowd (about twice the Sixth Bullet's
+    time on the army), which is the branch's price for 570 a second on one target;
+  - Napalm's burning ground is a tenth of the rocket's damage a second, and a Hellfire flare-up
+    lights only its neighbours, who don't flare in turn, at most three a tick, so a burning
+    crowd spreads its fire without clearing the map.
+- **An evolved rifle sees heat.** The rifle is the long gun, and its reach was wasted on what the
+  team can't see. Either evolution in a living survivor's hands shows every creep hidden from
+  the team within the rifle's reach that tick as a flat red silhouette, to everyone. It is the
+  page's alone: the frame already carries every creep, and the page hides those out of sight
+  (`state.ts`), so thermal vision only keeps some of them on screen, and the host, the golden
+  game and the protocol are untouched. In hand and not owned, so carrying it is a choice that
+  costs the other guns; out to its reach, so it is the rifle's sight and not a map hack; for the
+  team, so the one carrying it scouts for the rest. It shows and does not make targetable: a
+  silhouette can't be clicked, aimed at, heard or shown on the minimap, and the host's own
+  sight rules what a gun can hit, so it tells you where to turn without firing through a wall
+  for you. Drawn without the fog, as one flat red, so it can't be taken for a creep in sight.
+- **Each evolution looks and sounds like what it became**, without new models or sounds: a
+  tint or a small part on the gun (`evoDress`), a round of its own (the protocol's evolution
+  tracer kinds), and the bank's sounds retuned and layered: the heavy ones lower and louder,
+  Armour Piercing sharper, the Suppressor duller, the Tank Buster's burst tighter, the Hellfire
+  flare-up napalm's catch, quicker. The Anti-Materiel rifle is the sniper tower's AWM, which
+  had stood for a fully bought rifle; a fully bought rifle that isn't Anti-Materiel is a rifle.
 
 The numbers that moved, and why:
 
@@ -903,8 +942,8 @@ melee a way to play, and give the far sites something only they hold (`internal/
   one. Tying the art to the blade in hand rather than a slot keeps the dash for everyone else,
   costs no armory gold, and makes switching to the blade a decision. Q stays each weapon's
   ultimate: Crimson Tempest and Worldsplitter (below).
-- **Two evolutions, as a turret's.** Once the four tracks add up to 12 levels, 1500 gold picks one
-  of two for good: Crimson Fang (bleed that chains and heals) or Moonlit Edge (reach); Ashen
+- **Two evolutions, as a turret's.** Once the four tracks add up to 12 levels, 5000 gold (the
+  crowbar's 3000) picks one of two for good: Crimson Fang (bleed that chains and heals) or Moonlit Edge (reach); Ashen
   Colossus (fire) or Stormbreaker (lightning). The same rule as the turrets', so it reads at once.
   A creep out in the dark doesn't bleed, as a survivor's cut can't reach it, so Crimson Fang's
   spatter stops at the edge of the light.

@@ -1,7 +1,7 @@
 # Weapons
 
 A breakdown of the six weapons the armory sells, from `internal/game/defs.go` (`Weapons`,
-`WeaponStats`, `UpgradeCost`). The crowbar and the legendary blades are in `docs/playing.md`.
+`WeaponStats`, `UpgradeCost`) and `internal/game/gunevo.go` (their evolutions). The crowbar and the legendary blades are in `docs/playing.md`.
 
 "Raw DPS" is damage x pellets x rate, before reloads, spread, misses, pierce and the minigun's
 spin-up, so it says what a weapon can do, not what it does to a moving crowd.
@@ -79,9 +79,9 @@ With only those two tracks maxed (damage x2.1, rate x1.65; the pistol damage x2.
   range is 10 and the magazine is 6.
 - **SMG**: steady and cheap. Full rate from the first shot.
 - **Rifle**: 80 a hit at range 28 with 3 pierce, which makes it the pick for brutes, bosses and
-  anything armored, and for a line of creeps. Slow to fire, small magazine. With all four
-  tracks at 5 (12,860 gold in all) it is drawn as the sniper tower's green AWM, in hand and on
-  the ground when dropped, with a bigger kick and muzzle flash; it plays the same.
+  anything armored, and for a line of creeps. Slow to fire, small magazine. Evolved into
+  Anti-Materiel it is drawn as the sniper tower's green AWM, in hand and on the ground when
+  dropped, with a bigger kick and muzzle flash.
 - **Minigun**: the most damage in the game, with the biggest magazine, and the burn on its special
   track. Its barrels spin up (see below), the reload is the longest, and it costs 1400.
 - **Rocket launcher**: the area weapon. Lowest single-target DPS of the six, but a blast of 3
@@ -99,3 +99,89 @@ down over 1.5 s of not firing, a reload included (`spinIdle`, `spinUp`, `spinDow
   face fires at under a third of its rate.
 
 `TestMinigunOutlastsTheSMGButSpinsUp` holds both.
+
+## Evolutions
+
+Every gun evolves as the blades do (`internal/game/gunevo.go`): once its four tracks add up to
+12 levels (`EvolveAt`), at the armory, into one of two branches, for good. An evolution stays
+with the gun when it is dropped or handed over; a second pistol picked up to make a pair keeps
+the evolution of the one held. No gun has a weapon art, so F stays the dash.
+
+One costs 1500 and twice the gun's price (`EvoCost`); the blades' are 3000 for the crowbar and
+5000 for the katana and the greatsword:
+
+| Pistol | Shotgun | SMG | Rifle | Minigun | Rocket launcher |
+|---|---|---|---|---|---|
+| 1,500 | 2,000 | 2,300 | 2,800 | 4,300 | 5,500 |
+
+| Gun | Branch 1 | Branch 2 |
+|---|---|---|
+| Pistol | **Hand Cannon**: rate x.5, damage x2.4, reach +4, a stagger 3x a hit's, no pierce; the special track adds 6% damage a level in place of pierce | **Sixth Bullet**: every sixth round triple damage, through everything; a pair counts both guns' rounds |
+| Shotgun | **Slug Gun**: one slug with 55% of the whole load's damage, reach 16, pierce 4, no falloff, spread .02, the shotgun's stun, 40% of the load's shove | **Street Sweeper**: magazine x2.5, rate x1.6, pellets x.8 |
+| SMG | **Armour Piercing**: ignores armour and the armoured affix, +2 pierce | **Frenzy**: a kill gives back 8 rounds (never past the magazine) and 4% rate for 3 s, stacking to 40% |
+| Rifle | **Anti-Materiel**: rate x.6, damage x2.2, through everything, +2% of a creep's full health a hit (.5% of a boss's), armour aside | **Battle Rifle**: rate x2.2, magazine x3, damage x.6 |
+| Minigun | **Hellfire**: burn x2 +4 a second (some at special 0); a creep dying in it flares up, lighting those within 1.5 tiles and the ground for 2 s; those it lights don't flare in turn, at most 3 flare-ups a tick | **Suppressor**: each round slows 4% more, to 40%, for 1.5 s; a boss half; a deeper slow is kept |
+| Rocket launcher | **Napalm**: damage x.75, sets what it bursts on burning, the ground burns 4 s | **Tank Buster**: blast x.5, damage x1.8 on the creep it strikes, which keeps half its armour for 5 s; never hurts its shooter, no backblast |
+
+The cluster MIRV is the ultimate's own rocket whatever the launcher evolved into, and Dead Eye
+fires the pistol's plain numbers. Under any other ultimate an evolved gun keeps its evolution.
+
+**Thermal vision.** A living survivor with an evolved rifle in hand, either branch, shows the
+whole team every creep hidden from it (out in the fog of war, or in a dark room nobody has
+walked into) within the rifle's reach as it is that tick (28, less in fog), as a flat red
+silhouette. It only shows them: they can't be clicked, aimed at or heard, and the host's rules
+don't change. It is the page's alone (`web/src/state.ts`), from what every frame already
+carries.
+
+How they look and sound (`web/src/scene/effects.ts`, `heroes.ts` `evoDress`,
+`web/src/sound/sound.ts`), from the bank's own sounds retuned and layered:
+
+| Evolution | Gun | Round | Sound |
+|---|---|---|---|
+| Hand Cannon | long slide, compensator with orange ports, a harder kick | a short white-hot slug, a big soft flash | the pistol lower and louder, a low rifle under it |
+| Sixth Bullet | gold inlay on the slide and grip | the sixth round a long gold line with a pale core | the sixth: the pistol lower, a sniper's crack over it |
+| Slug Gun | barrel sleeve, copper band, red sight | one heavy orange slug, a big flash | the shotgun lower and louder, a low rifle under it |
+| Street Sweeper | drum magazine with a teal face, a quicker kick | the pellets pale green | the shotgun a little higher and quicker |
+| Armour Piercing | white-blue stripe and muzzle | a thin ice-white line | the SMG sharper |
+| Frenzy | red magazine and stripes | its rounds orange-red | the SMG a touch higher |
+| Anti-Materiel | the AWM | a long green line with a pale core, the AWM's flash | the sniper tower's Anti-Materiel round, a little lower |
+| Battle Rifle | box magazine, brass band, sand-coloured furniture, a quicker kick | its rounds pale gold | the rifle lighter and quieter |
+| Hellfire | orange-red clamp and band | short orange-red rounds throwing embers; a flare-up is a burst of flame tongues | the minigun lower; a flare-up the napalm's catch, quicker |
+| Suppressor | a shroud, blue clamp and band | thin pale-blue rounds | the minigun lower and quieter |
+| Napalm | orange band at the mouth | the turret's napalm missile and its burst | the napalm missile's |
+| Tank Buster | yellow bands at both ends | a pale rocket with a thin smoke trail; a tight bright burst | the launch tighter; the burst the small explosion higher, a crack over it |
+
+On the bench, fully bought (the pistol a pair), damage a second on a walker close, mid, far, an
+armoured brute and an abomination at mid, a goliath at 15, into a file of six walkers; then wave
+25 at the gun's own range, seconds to clear the army and the heavy mix and to beat back the
+charge from 16, and how many reached you:
+
+| | gold | close | mid | far | brute+A | boss | goliath 15 | line | army | heavy | charge | n |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| pistols | 3464 | 351 | 351 | 0 | 285 | 266 | 0 | 2160 | 22.7 | 17.6 | 15.6 | 2 |
+| Hand Cannon | 4964 | 573 | 573 | 573 | 539 | 529 | 529 | 585 | 30.7 | 19.5 | 30.7 | 13 |
+| Sixth Bullet | 4964 | 467 | 467 | 0 | 401 | 383 | 0 | 2880 | 16.1 | 13.2 | 11.3 | 1 |
+| shotgun | 7330 | 889 | 131 | 0 | 120 | 132 | 0 | 837 | 17.0 | 11.5 | 15.0 | 0 |
+| Slug Gun | 9330 | 523 | 523 | 523 | 509 | 505 | 505 | 2680 | 15.6 | 11.1 | 10.6 | 0 |
+| Street Sweeper | 9330 | 1139 | 172 | 0 | 119 | 107 | 0 | 1001 | 14.2 | 9.0 | 14.6 | 0 |
+| SMG | 9648 | 412 | 371 | 0 | 287 | 251 | 0 | 2428 | 21.2 | 13.5 | 15.0 | 2 |
+| Armour Piercing | 11948 | 412 | 371 | 0 | 412 | 412 | 0 | 2428 | 16.3 | 10.8 | 11.8 | 1 |
+| Frenzy | 11948 | 412 | 371 | 0 | 287 | 251 | 0 | 2428 | 17.5 | 11.8 | 11.4 | 1 |
+| rifle | 13514 | 378 | 378 | 378 | 362 | 358 | 358 | 2318 | 17.6 | 12.7 | 11.9 | 1 |
+| Anti-Materiel | 16314 | 556 | 556 | 556 | 552 | 565 | 568 | 3334 | 11.0 | 8.3 | 8.3 | 1 |
+| Battle Rifle | 16314 | 499 | 499 | 499 | 464 | 454 | 454 | 3085 | 13.9 | 9.5 | 10.3 | 1 |
+| minigun | 25100 | 592 | 388 | 206 | 376 | 314 | 296 | 3205 | 16.0 | 11.7 | 12.4 | 2 |
+| Hellfire | 29400 | 607 | 403 | 221 | 391 | 329 | 311 | 3295 | 15.1 | 9.6 | 9.7 | 1 |
+| Suppressor | 29400 | 592 | 388 | 206 | 376 | 314 | 296 | 3205 | 16.0 | 11.7 | 13.8 | 1 |
+| rocket | 34360 | 317 | 307 | 296 | 298 | 295 | 285 | 1441 | 15.8 | 11.6 | 13.3 | 1 |
+| Napalm | 39860 | 390 | 380 | 370 | 312 | 309 | 300 | 1944 | 14.9 | 10.8 | 13.3 | 1 |
+| Tank Buster | 39860 | 568 | 550 | 529 | 542 | 539 | 518 | 966 | 15.0 | 15.0 | 13.3 | 3 |
+
+`TestGunEvolutionsHoldTheirPlace` holds them: every evolution within the plain guns' band on
+the army, the heavy mix and the charge, and no faster than .55 of the best plain gun's time; a
+gun's two branches within 1.5x of each other on the heavy mix and the army (2x on the army for
+the pistol, whose Hand Cannon is one creep a round by design); the Hand Cannon 1.3x the pair on
+an armoured brute, the Sixth Bullet 1.2x it into a file, Anti-Materiel and the Tank Buster 1.3x
+their guns on a goliath, and nothing out-hitting the rifle's better evolution on a goliath at
+15 tiles. Only the rocket's plain and Napalm branch hurt their shooter. `TestSlugGun` holds the
+slug over the shotgun at mid range and under it up close.

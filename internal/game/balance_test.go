@@ -110,6 +110,9 @@ func (r rig) cost() int32 {
 				g += UpgradeCost(r.weapon, l)
 			}
 		}
+		if r.evo != 0 {
+			g += EvoCost(r.weapon)
+		}
 		return g
 	}
 	g = Structs[r.turret].Price
@@ -134,7 +137,7 @@ func (r rig) cost() int32 {
 func (a *arena) arm(r rig) {
 	if r.turret == SNone {
 		ws := &a.p.Weapons[r.weapon]
-		ws.Owned, ws.Lv, ws.Dual = true, r.lv, r.dual
+		ws.Owned, ws.Lv, ws.Dual, ws.Evo = true, r.lv, r.dual, r.evo
 		ws.Ammo, ws.Reload, ws.Cool = ws.Stats(r.weapon).Mag, 0, 0
 		a.p.Cur = r.weapon
 		return
@@ -191,6 +194,8 @@ func (a *arena) tick(move int) {
 	w.stepTurrets()
 	w.stepTraps()
 	w.stepRockets()
+	w.stepEffects() // burning ground: a napalm rocket's, a Hellfire flare-up's
+	p.stepFrenzy()
 	for i := range w.Creeps {
 		c := &w.Creeps[i]
 		if c.HP <= 0 {
@@ -199,8 +204,13 @@ func (a *arena) tick(move int) {
 		if c.Mark > 0 {
 			c.Mark -= Dt
 		}
+		if c.crack > 0 {
+			c.crack -= Dt
+		}
 		if c.Burn > 0 {
-			c.Burn -= Dt
+			if c.Burn -= Dt; c.Burn <= 0 {
+				c.hell = 0
+			}
 			c.HP -= c.BurnDPS * w.burnMul() * Dt
 		}
 		if c.trapped() {

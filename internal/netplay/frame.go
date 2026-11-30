@@ -767,8 +767,12 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 				b.b = append(b.b, p.Weapons[k].Lv[:]...)
 			}
 		}
-		// The blades' evolutions, two bits each: the katana, the greatsword, the crowbar.
-		b.u8(p.Weapons[game.WKatana].Evo | p.Weapons[game.WGreat].Evo<<2 | p.Weapons[game.WCrowbar].Evo<<4)
+		// Every weapon's evolution, two bits each, weapon k's at bit 2k.
+		var evo uint32
+		for k := range p.Weapons {
+			evo |= uint32(p.Weapons[k].Evo&3) << (2 * k)
+		}
+		b.u32(evo)
 	case pgGear:
 		b.b = append(b.b, p.Gear[:]...)
 	}

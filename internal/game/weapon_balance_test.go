@@ -59,6 +59,52 @@ func maxed() []rig {
 	return rs
 }
 
+// evolvedRig is gun k fully bought (the pistol a pair) and evolved into branch evo.
+func evolvedRig(k WeaponKind, evo uint8) rig {
+	r := weaponRig(k, MaxLevel)
+	r.dual = k == WPistol
+	r.evo = evo
+	r.name = WeaponEvos[k][evo-1].Name
+	return r
+}
+
+// gunRigs is every gun fully bought, then each of its evolutions.
+func gunRigs() []rig {
+	var rs []rig
+	for _, r := range maxed() {
+		if !r.weapon.Sold() {
+			continue
+		}
+		rs = append(rs, r, evolvedRig(r.weapon, 1), evolvedRig(r.weapon, 2))
+	}
+	return rs
+}
+
+// lineDPS is what r takes a second, over 10 s, out of a file of n walkers standing one behind
+// another straight out from 4 tiles.
+func lineDPS(r rig, n int) float32 {
+	a := newArena(1)
+	a.arm(r)
+	for k := range n {
+		a.w.SpawnCreep(CWalker, a.ox+4+float32(k), a.oy)
+	}
+	for i := range a.w.Creeps {
+		a.w.Creeps[i].HP = 1e6
+	}
+	const secs = 10
+	for range secs * TickRate {
+		a.tick(still)
+		for k := range a.w.Creeps {
+			a.w.Creeps[k].X, a.w.Creeps[k].Y = a.ox+4+float32(k), a.oy
+		}
+	}
+	var sum float32
+	for _, c := range a.w.Creeps {
+		sum += 1e6 - c.HP
+	}
+	return sum / secs
+}
+
 // weaponDPS is dummyDPS with the creep's affixes, and the weapon's ultimate running if ult.
 func weaponDPS(r rig, k CreepKind, aff Affix, d float32, ult bool) float32 {
 	return weaponDPSFor(r, k, aff, d, ult, 20)
@@ -262,6 +308,24 @@ func TestWeaponTable(t *testing.T) {
 		}
 	}
 
+	fmt.Fprintf(&b, "\nguns' evolutions, maxed (the pistol a pair), against the gun they came from: gold in it; dps on a walker close mid far, an armoured brute and the abomination mid; "+
+		"line = dps into a file of six walkers from 4 tiles; wave 25 at the gun's range: seconds to clear the army and the heavy mix, the charge from 16, n reaching you and the health it cost you\n")
+	fmt.Fprintf(&b, "%-16s %6s | %6s %6s %6s | %7s %6s %6s | %6s | %6s %6s %6s %3s %4s\n", "rig", "gold", "close", "mid", "far", "brute+A", "boss", "gol@15", "line", "army", "heavy", "charge", "n", "self")
+	for _, r := range gunRigs() {
+		var d [3]float32
+		for i, rr := range benchRanges {
+			d[i] = weaponDPS(r, CWalker, 0, rr, false)
+		}
+		bra := weaponDPS(r, CBrute, AffixArmoured, benchMid, false)
+		bo := weaponDPS(r, CBoss, 0, benchMid, false)
+		gf := weaponDPS(r, CGoliath, 0, benchFar, false)
+		ln := lineDPS(r, 6)
+		ar, _ := clearMix(r, mixArmy, role[r.weapon], late, false, 0, false)
+		hv, _ := clearMix(r, mixHeavy, role[r.weapon], late, false, 0, false)
+		ch, n, self := clearHurt(r, mixArmy, 16, late, true, 0, false)
+		fmt.Fprintf(&b, "%-16s %6d | %6.0f %6.0f %6.0f | %7.0f %6.0f %6.0f | %6.0f | %6.1f %6.1f %6.1f %3d %4.0f\n", r.name, r.cost(), d[0], d[1], d[2], bra, bo, gf, ln, ar, hv, ch, n, self)
+	}
+
 	fmt.Fprintf(&b, "\ngrenade by level: blast damage on wave 10, and the share of a walker's, a brute's and an abomination's health it takes on waves 10, 20, 30\n")
 	for l := 1; l <= len(Abilities[AbGrenade].Radius); l++ {
 		fmt.Fprintf(&b, "lv %d: %4d dmg r %.1f |", l, grenadeBase+grenadeStep*l, Abilities[AbGrenade].Radius[l-1])
@@ -431,6 +495,101 @@ func TestMaxedWeaponsStayInBandLate(t *testing.T) {
 	check("heavy", func(x res) float32 { return x.heavy }, band)
 	check("charge", func(x res) float32 { return x.charg }, band+.5) // the crowbar has to let them in
 }
+
+// The guns' evolutions, fully bought, at wave 25: each pair pulls against the other without
+// either running away with it, each fixes or doubles down on what its gun does, and none of
+// them leaves the band of the guns they came from, above or below.
+func TestGunEvolutionsHoldTheirPlace(t *testing.T) {
+	const wave = 25
+	type res struct {
+		r                   rig
+		army, heavy, charge float32
+		self                float32
+	}
+	measure := func(r rig) res {
+		x := res{r: r}
+		x.army, _ = clearMix(r, mixArmy, role[r.weapon], wave, false, 0, false)
+		x.heavy, _ = clearMix(r, mixHeavy, role[r.weapon], wave, false, 0, false)
+		x.charge, _, x.self = clearHurt(r, mixArmy, 16, wave, true, 0, false)
+		return x
+	}
+	best := res{army: 1e9, heavy: 1e9, charge: 1e9}
+	for _, r := range maxed() {
+		x := measure(r)
+		if r.weapon != WCrowbar {
+			best.army, best.heavy = min(best.army, x.army), min(best.heavy, x.heavy)
+		}
+		best.charge = min(best.charge, x.charge)
+	}
+	var evo [NumWeapons][2]res
+	for k := range NumWeapons {
+		if !k.Sold() {
+			continue
+		}
+		for b := range 2 {
+			x := measure(evolvedRig(k, uint8(b+1)))
+			evo[k][b] = x
+			// Within the plain guns' band (TestMaxedWeaponsStayInBandLate) and not far past
+			// the best of them.
+			for _, c := range []struct {
+				what     string
+				v, b     float32
+				lo, band float32
+			}{{"army", x.army, best.army, evoFloor, 2.5}, {"heavy", x.heavy, best.heavy, evoFloor, 2.5}, {"charge", x.charge, best.charge, evoFloor, 3}} {
+				if c.v > c.band*c.b || c.v < c.lo*c.b {
+					t.Errorf("%s clears the %s in %.1f s; the best plain gun takes %.1f", x.r.name, c.what, c.v, c.b)
+				}
+			}
+			if hurt := x.self > 0; hurt != (k == WLauncher && b == 0) {
+				t.Errorf("%s hurt its shooter for %.0f", x.r.name, x.self)
+			}
+		}
+		// Neither branch runs away with it: a heavy mix within pairBand, and the army within
+		// pairBand, or crowdBand for a branch that is one creep a round by design.
+		a, b := evo[k][0], evo[k][1]
+		crowd := float32(pairBand)
+		if k == WPistol {
+			crowd = crowdBand
+		}
+		if max(a.heavy, b.heavy) > pairBand*min(a.heavy, b.heavy) || max(a.army, b.army) > crowd*min(a.army, b.army) {
+			t.Errorf("%s and %s: army %.1f and %.1f s, heavy %.1f and %.1f s", a.r.name, b.r.name, a.army, b.army, a.heavy, b.heavy)
+		}
+	}
+	// Each does what it says against what its gun does.
+	pair := maxed()[WPistol]
+	if hc, p := weaponDPS(evolvedRig(WPistol, 1), CBrute, AffixArmoured, benchMid, false), weaponDPS(pair, CBrute, AffixArmoured, benchMid, false); hc < 1.3*p {
+		t.Errorf("a hand cannon does %.0f a second to an armoured brute, a pair of pistols %.0f", hc, p)
+	}
+	if sb, p := lineDPS(evolvedRig(WPistol, 2), 6), lineDPS(pair, 6); sb < 1.2*p {
+		t.Errorf("the sixth bullet does %.0f a second into a file, a pair of pistols %.0f", sb, p)
+	}
+	if am, p := weaponDPS(evolvedRig(WRifle, 1), CGoliath, 0, benchFar, false), weaponDPS(weaponRig(WRifle, MaxLevel), CGoliath, 0, benchFar, false); am < 1.3*p {
+		t.Errorf("anti-materiel does %.0f a second to a goliath, the rifle %.0f", am, p)
+	}
+	if tb, p := weaponDPS(evolvedRig(WLauncher, 2), CGoliath, 0, benchMid, false), weaponDPS(weaponRig(WLauncher, MaxLevel), CGoliath, 0, benchMid, false); tb < 1.3*p {
+		t.Errorf("a tank buster does %.0f a second to a goliath, the rocket %.0f", tb, p)
+	}
+	// The rifle's evolutions still own range: at benchFar on a goliath nothing else's beats
+	// the better of them.
+	rifle := max(weaponDPS(evolvedRig(WRifle, 1), CGoliath, 0, benchFar, false), weaponDPS(evolvedRig(WRifle, 2), CGoliath, 0, benchFar, false))
+	for _, r := range gunRigs() {
+		if r.weapon == WRifle || r.evo == 0 {
+			continue
+		}
+		if d := weaponDPS(r, CGoliath, 0, benchFar, false); d >= rifle {
+			t.Errorf("%s does %.0f a second to a goliath at %g tiles, the rifle's best evolution %.0f", r.name, d, benchFar, rifle)
+		}
+	}
+}
+
+// The bounds the guns' evolutions are held to: no faster than evoFloor of the best plain gun's
+// time; the two branches of a gun within pairBand of each other, or crowdBand on the army for a
+// branch built for one creep at a time.
+const (
+	evoFloor  = .55
+	pairBand  = 1.5
+	crowdBand = 2
+)
 
 // The grenade, fully bought, does to a wave 30 crowd what it does to a wave 10 one.
 func TestGrenadeKeepsUpLate(t *testing.T) {

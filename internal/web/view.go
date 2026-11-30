@@ -93,14 +93,9 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		e.u16(p.Ammo)
 		mag := int16(0)
 		if p.Cur < game.NumWeapons {
-			st := game.WeaponStats(p.Cur, p.Lv[p.Cur])
-			if p.Dual && p.Cur == game.WPistol {
-				st = st.Dual()
-			}
-			if p.DualKatana && p.Cur == game.WKatana {
-				st.Rate *= 1.7
-			}
-			mag = st.Mag
+			ws := game.WeaponState{Lv: p.Lv[p.Cur], Evo: p.Evo[p.Cur],
+				Dual: p.Dual && p.Cur == game.WPistol || p.DualKatana && p.Cur == game.WKatana}
+			mag = ws.Stats(p.Cur).Mag
 		}
 		e.u16(uint16(max(mag, 0)))
 		e.u8(uint8(min(max(p.ReloadFrac, 0), 1) * 255))
@@ -129,7 +124,11 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 				e.u8(l)
 			}
 		}
-		e.u8(p.Evo[game.WKatana] | p.Evo[game.WGreat]<<2 | p.Evo[game.WCrowbar]<<4)
+		var evo uint32
+		for k, v := range p.Evo {
+			evo |= uint32(v&3) << (2 * k)
+		}
+		e.u32(evo)
 		for _, g := range p.Gear {
 			e.u8(g)
 		}

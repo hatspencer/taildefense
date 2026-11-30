@@ -7,6 +7,7 @@ import {
   PF_HURT, PF_MOVING, PF_READY, PF_RELOADING, CF_BURNING, CF_SLOWED, CF_GUARD, CF_HUNTING, CF_SIEGE, CF_ASLEEP,
   CF_WINDUP, CF_STRIKE, CX_AIR, OWNED_PICKING, CX_HELD, K_BAIT, K_CATAPULT, WEAPON_SLOTS, EvacStage,
   BlastKind, EffectKind, Emote, type SiteDef, SiteKind, TRACER_HELI, TRACER_ULT, WET, Weather, type Welcome,
+  TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, TRACER_NAPALM,
 } from '../protocol';
 import { ABILITY_RADIUS, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, bladesWelcome, demoWelcome, turretStats } from './defs';
 import { Writer } from './encode';
@@ -14,10 +15,22 @@ import { nextLastWave } from '../hud/extend';
 import { type Blocker, Wrecks, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
 import { type DemoMap, generateMap, rng } from './map';
 
+// An evolved gun's tracer kind, by weapon * 2 + branch - 1; none where it fires its gun's own
+// (the Sixth Bullet's heavy round is every sixth).
+const DEMO_EVO_TRACER: Record<number, number> = {
+  0: TRACER_CANNON, 2: TRACER_SLUG, 4: TRACER_AP, 6: TRACER_AM, 8: TRACER_HELL, 9: TRACER_SUPPR, 10: TRACER_NAPALM, 11: TRACER_BUSTER,
+};
+
 // blades: a blades game, its survivor still choosing a blade.
 // weather: a fixed kind, or -1 to cycle. down: a teammate starts downed. coreHp: the generator's share of hp.
 // lag: a round trip in ms, half each way, laid on commands, frames and acks, to see prediction at work.
-export interface DemoOptions { creeps: number; phase: 'wave' | 'build' | 'over'; wave: number; gold: number; weather?: number; down?: boolean; coreHp?: number; drop?: boolean; fog?: boolean; evac?: boolean; lag?: number; blades?: boolean }
+// evo: guns' evolutions as "weapon.branch" pairs, comma separated (3.1 the Anti-Materiel rifle),
+// given to every survivor, and the last one put in your hands with its tracks bought to 12.
+// dark: night's sight in tiles, as hard's and brutal's (0: day).
+export interface DemoOptions {
+  creeps: number; phase: 'wave' | 'build' | 'over'; wave: number; gold: number; weather?: number; down?: boolean; coreHp?: number; drop?: boolean; fog?: boolean; evac?: boolean; lag?: number;
+  evo?: string; dark?: number; blades?: boolean;
+}
 
 // How much each weather counts as rain, as the host's wetness.
 const SNOWY = [0, 0, 0, 0, 0.4, 0, 0, 1];
@@ -57,6 +70,9 @@ interface DPlayer {
   // Sprint held, and the stamina it spends, as noise.go has them.
   sprint: boolean; stamina: number; winded: boolean;
   gunId: number; // Order.Pickup: the weapon on the ground's id
+  // The guns' evolutions, two bits a weapon as the frame has them, and rounds fired (for the
+  // Sixth Bullet's every sixth).
+  evo: number; rounds: number;
   aboard?: boolean; // on the evac Huey
   boardT?: number; // Order.Board: seconds spent climbing in
   // The scoreboard's tally: downs, revives, built, searched, bosses, damage taken.
@@ -182,6 +198,7 @@ export class DemoHost implements Transport {
     this.sites = this.placeSites(m);
     this.welcome.sites = this.sites;
     this.welcome.fogOfWar = !!opt.fog;
+    if (opt.dark) this.welcome.dark = opt.dark;
     if (opt.blades) bladesWelcome(this.welcome);
     this.lag = Math.max(0, opt.lag ?? 0);
     this.wrecks = new Wrecks(this.sites, W, H);
@@ -261,6 +278,12 @@ export class DemoHost implements Transport {
     const me = this.players[0];
     me.gold = this.opt.gold; me.owned = 0b100101; me.levels[0] = 2; me.levels[1] = 1; me.levels[8] = 1;
     me.abLevel = [1, 1, 1, 0];
+    for (const pair of (this.opt.evo ?? '').split(',')) {
+      const [w, b] = pair.split('.').map(Number);
+      if (!(w >= 0 && w <= 5 && (b === 1 || b === 2))) continue;
+      for (const p of this.players) p.evo = (p.evo & ~(3 << (2 * w))) | (b << (2 * w));
+      me.owned |= 1 << w; me.cur = w; me.levels.fill(3, w * 4, w * 4 + 4); me.ammo = this.mag(me);
+    }
     if (this.opt.blades) { me.owned = OWNED_PICKING | (1 << 6); me.cur = 6; me.ammo = WEAPON_BASE[6].mag; } // the crowbar till they choose
 
     // A few sites start picked over, to show both states.
@@ -305,7 +328,7 @@ export class DemoHost implements Transport {
       gold: 400 + id * 150, kills: 40 + id * 17, damage: 9000 + id * 2100, owned: 1 | (1 << cur),
       levels: new Uint8Array(WEAPON_SLOTS * 4), gear: new Uint8Array(4), order: Order.Idle, tx: x, ty: y, target: -1, buildKind: 0,
       repairId: -1, buff: 0, buffLeft: 0, ult: 0, abLevel: [1, 0, 0, 0], abCool: [0, 0, 0, 0], ready: bot, fireCd: 0, shot: 0, hurt: 0, harm: 0,
-      moving: false, wander: 2 + id, site: -1, searchT: 0, revTarget: -1, channel: 0, emoteLeft: 0, tauntCool: 0, taunts: 0, downT: 0, medkits: 1, heal: 0, steerTurns: 0, steerLeft: 0, sprint: false, stamina: 1, winded: false, gunId: 0, st: [0, 0, 0, 0, 0, 0],
+      evo: 0, rounds: 0, moving: false, wander: 2 + id, site: -1, searchT: 0, revTarget: -1, channel: 0, emoteLeft: 0, tauntCool: 0, taunts: 0, downT: 0, medkits: 1, heal: 0, steerTurns: 0, steerLeft: 0, sprint: false, stamina: 1, winded: false, gunId: 0, st: [0, 0, 0, 0, 0, 0],
       // A random survivor, a different outfit for each.
       look: ((Math.floor(this.rnd() * 0x10000000) << 4) | (id * 3 % 10)) >>> 0,
     };
@@ -828,9 +851,16 @@ export class DemoHost implements Transport {
     const tx = this.cX[target], ty = this.cY[target];
     p.aim = Math.atan2(ty - p.y, tx - p.x);
     const mx = p.x + Math.cos(p.aim) * 0.6, my = p.y + Math.sin(p.aim) * 0.6;
-    const ult = p.buffLeft > 0 && p.buff === p.cur + 1, tk = p.cur + (ult ? TRACER_ULT : 0);
+    const ult = p.buffLeft > 0 && p.buff === p.cur + 1;
+    // An evolved gun's own round, as gunevo.go fires them (only their looks: the demo keeps the
+    // plain gun's numbers).
+    const evo = (p.evo >>> (2 * p.cur)) & 3, sixth = p.cur === 0 && evo === 2 && ++p.rounds % 6 === 0;
+    const tk = ult ? p.cur + TRACER_ULT : evo ? DEMO_EVO_TRACER[p.cur * 2 + evo - 1] ?? (sixth ? TRACER_SIXTH : p.cur) : p.cur;
     const dmg = w.dmg * (1 + 0.22 * p.levels[p.cur * 4]);
-    if (p.cur === 1) {
+    if (p.cur === 1 && tk === TRACER_SLUG) {
+      this.tracer(mx, my, tx, ty, tk);
+      this.hurt(target, dmg * 4, p);
+    } else if (p.cur === 1) {
       // Shotgun: a spread of pellets, each passing through the first creep into the next,
       // as the host's hitscan does.
       const pellets = 7 + 2 * p.levels[p.cur * 4 + 3];
@@ -854,11 +884,13 @@ export class DemoHost implements Transport {
       }
     } else if (w.fire === 'rocket') {
       this.tracer(mx, my, tx, ty, tk);
-      this.blast(tx, ty, 3, 0, dmg, p);
+      this.blast(tx, ty, tk === TRACER_BUSTER ? 1.5 : 3, tk === TRACER_BUSTER ? BlastKind.Buster : tk === TRACER_NAPALM ? BlastKind.Napalm : 0, dmg, p);
     } else {
       const sx = (this.rnd() - 0.5) * 0.4, sy = (this.rnd() - 0.5) * 0.4;
       this.tracer(mx, my, tx + sx, ty + sy, tk);
       this.hurt(target, dmg, p);
+      // A Hellfire kill flares up.
+      if (tk === TRACER_HELL && !this.cAlive[target]) this.bl.push(tx, ty, 1.5, BlastKind.Hell);
     }
     if (!ult) p.ammo--;
     p.shot = 0.2;
@@ -1498,7 +1530,7 @@ export class DemoHost implements Transport {
       w.u8(p.reloadLeft > 0 ? Math.min(255, (p.reloadLeft / WEAPON_BASE[p.cur].reload) * 255) : 0);
       w.u8(Math.ceil(Math.max(0, p.respawn)));
       w.u32(p.gold); w.u32(p.kills); w.u32(p.damage); w.u16(p.owned);
-      w.bytes(p.levels); w.u8(0); w.bytes(p.gear);
+      w.bytes(p.levels); w.u32(p.evo); w.bytes(p.gear);
       w.u8(p.order);
       const kind = p.order === Order.Loot ? this.welcome.siteKinds[this.sites[p.site]?.kind] : undefined;
       w.u8(kind ? Math.min(255, (p.searchT / kind.search) * 255) : p.order === Order.Revive || p.order === Order.Pickup ? Math.min(255, p.channel * 255) : 0);

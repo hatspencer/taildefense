@@ -219,9 +219,13 @@ var Weapons = [NumWeapons]WeaponDef{
 // Legendary reports whether k is one of the legendary blades.
 func (k WeaponKind) Legendary() bool { return k < NumWeapons && Weapons[k].Legend }
 
-// Evolves reports whether k has a weapon art on F and two evolutions (legend.go): the
+// Evolves reports whether k has two evolutions: every weapon, the blades' in legend.go and the
+// guns' in gunevo.go.
+func (k WeaponKind) Evolves() bool { return k < NumWeapons && WeaponEvos[k][0].Name != "" }
+
+// HasArt reports whether k has a weapon art on F in place of the dash (legend.go): the
 // legendaries and the crowbar.
-func (k WeaponKind) Evolves() bool { return k < NumWeapons && LegendEvos[k][0].Name != "" }
+func (k WeaponKind) HasArt() bool { return k < NumWeapons && Arts[k].Name != "" }
 
 // Sold reports whether the armory sells k: never the crowbar or a legendary.
 func (k WeaponKind) Sold() bool { return k < NumWeapons && k != WCrowbar && !Weapons[k].Legend }
@@ -246,9 +250,10 @@ func (s Stats) Dual() Stats {
 	return s
 }
 
-// Stats is the numbers of weapon k as ws holds it: its upgrades, and a second pistol.
+// Stats is the numbers of weapon k as ws holds it: its upgrades, a gun's evolution
+// (gunStats), and a second pistol.
 func (ws *WeaponState) Stats(k WeaponKind) Stats {
-	s := WeaponStats(k, ws.Lv)
+	s := gunStats(k, ws.Evo, WeaponStats(k, ws.Lv), ws.Lv)
 	if ws.Dual && k == WPistol {
 		s = s.Dual()
 	}

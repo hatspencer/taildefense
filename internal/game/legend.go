@@ -59,14 +59,21 @@ var Arts = [NumWeapons]ArtDef{
 	WGreat:   {Name: "Skyfall", Desc: "Leap to a point, untouchable in the air, and bring the blade down on everything round it: a heavy blow that stuns and throws them back.", Range: 7, Cool: 9, Windup: skyfallFlight},
 }
 
-// LegendEvo is one of a legendary's two evolutions.
-type LegendEvo struct {
+// WeaponEvo is one of a weapon's two evolutions.
+type WeaponEvo struct {
 	Name string
 	Desc string
 }
 
-// LegendEvos is indexed by WeaponKind, then branch 1 and 2 at 0 and 1.
-var LegendEvos = [NumWeapons][2]LegendEvo{
+// WeaponEvos is indexed by WeaponKind, then branch 1 and 2 at 0 and 1: the blades' here, the
+// guns' in gunevo.go.
+var WeaponEvos = [NumWeapons][2]WeaponEvo{
+	WPistol:   pistolEvos,
+	WShotgun:  shotgunEvos,
+	WSMG:      smgEvos,
+	WRifle:    rifleEvos,
+	WMinigun:  minigunEvos,
+	WLauncher: launcherEvos,
 	WCrowbar: {
 		{"Bonebreaker", "Every hit staggers twice as long and knocks its creep back, and Home Run swings all the way round you."},
 		{"Scrap King", "Every kill with the bar pays half its bounty again and patches you up for 4% of your health, and Home Run is ready 3 seconds sooner."},
@@ -81,8 +88,12 @@ var LegendEvos = [NumWeapons][2]LegendEvo{
 	},
 }
 
-// LegendEvoCost is the gold an evolution of a legendary costs.
-const LegendEvoCost = 1500
+// LegendEvoCost is the gold an evolution of a legendary costs, crowbarEvoCost one of the
+// crowbar; a gun's is in EvoCost.
+const (
+	LegendEvoCost  = 5000
+	crowbarEvoCost = 3000
+)
 
 // The legendaries' numbers.
 const (
@@ -670,12 +681,12 @@ func (w *World) skyfall(p *Player) {
 	p.Swings++
 }
 
-// EvolveWeapon evolves p's legendary k into branch 1 or 2, for LegendEvoCost, once its
-// tracks add up to EvolveAt.
+// EvolveWeapon evolves p's weapon k into branch 1 or 2, for EvoCost, once its tracks add up
+// to EvolveAt.
 func (w *World) EvolveWeapon(p *Player, k WeaponKind, branch uint8) error {
 	switch {
 	case !k.Evolves():
-		return errors.New("only the crowbar and the legendary blades evolve")
+		return errors.New("no such weapon")
 	case branch == breakerBranch && k == WGreat:
 		return w.buyBreaker(p)
 	case branch < 1 || branch > 2:
@@ -692,13 +703,13 @@ func (w *World) EvolveWeapon(p *Player, k WeaponKind, branch uint8) error {
 		sum += int(l)
 	}
 	if sum < EvolveAt {
-		return fmt.Errorf("a blade evolves once its tracks add up to %d", EvolveAt)
+		return fmt.Errorf("a weapon evolves once its tracks add up to %d", EvolveAt)
 	}
-	if err := w.pay(p, LegendEvoCost); err != nil {
+	if err := w.pay(p, EvoCost(k)); err != nil {
 		return err
 	}
 	p.Weapons[k].Evo = branch
-	w.note(1, "%s's %s evolved into %s", p.Name, Weapons[k].Name, LegendEvos[k][branch-1].Name)
+	w.note(1, "%s's %s evolved into %s", p.Name, Weapons[k].Name, WeaponEvos[k][branch-1].Name)
 	return nil
 }
 
