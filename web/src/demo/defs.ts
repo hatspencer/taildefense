@@ -50,7 +50,7 @@ function upgradeCost(price: number, level: number): number {
 }
 
 function weaponDefs(): WeaponDef[] {
-  return WEAPON_BASE.map((w) => {
+  return WEAPON_BASE.map((w, k) => {
     const costs: number[][] = [];
     const values: string[][] = [];
     for (let t = 0; t < 4; t++) {
@@ -64,9 +64,37 @@ function weaponDefs(): WeaponDef[] {
       }
       costs.push(c); values.push(v);
     }
-    return { name: w.name, short: w.short, price: w.price, range: w.range, fire: w.fire, special: w.special, costs, values, ult: w.ult };
+    return { name: w.name, short: w.short, price: w.price, range: w.range, fire: w.fire, special: w.special, costs, values, ult: w.ult, ...EVOLVE[k] };
   });
 }
+
+// The blades' arts, every weapon's two evolutions and what they cost, and the greatsword's
+// Worldbreaker, word for word as internal/game's legend.go, gunevo.go and greatsword.go give
+// them, so the armory lays out the real lengths: EvoCost is 1500 and twice a gun's price, 3000
+// the crowbar's, 5000 a legendary's.
+const evo = (cost: number, a: string, ad: string, b: string, bd: string): Partial<WeaponDef> =>
+  ({ evoCost: cost, evolve: [{ name: a, desc: ad }, { name: b, desc: bd }] });
+const EVOLVE: Partial<WeaponDef>[] = [
+  evo(1500, 'Hand Cannon', 'Half the rate of fire for 2.4 times the damage, 4 tiles more reach and a stagger three times a hit\'s. One creep a round; the special track adds damage instead of pierce.',
+    'Sixth Bullet', 'Every sixth round is a heavy one: triple damage, through everything in its line. A pair counts the rounds of both.'),
+  evo(2000, 'Slug Gun', 'One slug in place of the load, carrying 55% of all its pellets\' damage: 16 tiles of reach, through four creeps, no falloff, still the long stun.',
+    'Street Sweeper', 'A drum two and a half times the magazine, 60% more rate of fire, pellets 20% lighter.'),
+  evo(2300, 'Armour Piercing', 'Rounds that ignore armour, an armoured wave\'s included, and go through two creeps more.',
+    'Frenzy', 'Every kill gives back 8 rounds and 4% more rate of fire for 3 seconds, stacking to 40%.'),
+  evo(2800, 'Anti-Materiel', '60% of the rate for 2.2 times the damage, through everything in its line, each hit tearing out 2% of its creep\'s health (half a percent of a boss\'s).',
+    'Battle Rifle', '2.2 times the rate of fire and three times the magazine, at 60% of the damage.'),
+  evo(4300, 'Hellfire', 'Twice the burn, and a burn from the first level; a creep that dies burning from it flares up, lighting those round it and the ground for 2 seconds.',
+    'Suppressor', 'Each round slows its creep 4% more, to 40%, for 1.5 seconds; a boss half that.'),
+  evo(5500, 'Napalm', 'Rockets that set what they burst on alight and leave the ground burning 4 seconds, for a quarter less damage.',
+    'Tank Buster', 'Half the blast, but the creep it strikes takes 1.8 times the damage and loses half its armour for 5 seconds; it never hurts you.'),
+  { art: { name: 'Home Run', desc: 'Wind the bar back over your shoulder, then one swing with everything behind it: triple damage across a wide arc, stunning, hurling what it hits tiles away.', range: 3, cool: 7 }, ...evo(3000, 'Bonebreaker', 'Every hit staggers twice as long and knocks its creep back, and Home Run swings all the way round you.',
+    'Scrap King', 'Every kill with the bar pays half its bounty again and patches you up for 4% of your health, and Home Run is ready 3 seconds sooner.') },
+  { legend: true, art: { name: 'Flash Draw', desc: 'A breath with the blade sheathed, then one drawn cut that carries you through every creep on the way to a point: triple damage, heavy bleed.', range: 7, cool: 6 }, ...evo(5000, 'Crimson Fang', 'Bleed builds 60% faster. Each burst of blood loss heals you and spatters bleed onto every creep near it, so one burst sets off the next.',
+    'Moonlit Edge', 'Every swing looses a crescent of moonlight 5.5 tiles ahead through up to six creeps, and Flash Draw reaches 3 tiles further.') },
+  { legend: true, art: { name: 'Skyfall', desc: 'Leap to a point, untouchable in the air, and bring the blade down on everything round it: a heavy blow that stuns and throws them back.', range: 7, cool: 9 }, ...evo(5000, 'Ashen Colossus', 'Every hit sets its creep burning, the follow-through leaves the ground on fire, and Skyfall lands in a ring of flame.',
+    'Stormbreaker', 'Every swing throws lightning from what it hits to three more creeps, and Skyfall calls a thunderbolt down with it: wider, and stunning twice as long.'),
+    breaker: { name: 'Worldbreaker', cost: 3000, desc: 'Worldsplitter\'s cracked ground closes in a shockwave 10 tiles round the blade, and every creep it catches carries a Tesla charge that leaps 5 times from creep to creep: 7 with Stormbreaker, 9 beside a Tesla coil; with Ashen Colossus each leap sets its creep burning. Needs every track full and an evolution.' } },
+];
 
 const ABILITIES: AbilityDef[] = [
   { name: 'Ultimate', key: 'Q', desc: "The equipped weapon's ultimate, charged by fighting.", target: 'point', range: 0, cool: [0], costs: [0], always: true },
@@ -183,21 +211,14 @@ export function demoWelcome(w: number, h: number): Welcome {
 }
 
 // #demo&blades: a blades game, its survivor still choosing. The crowbar, katana and greatsword
-// (WEAPON_BASE 6, 7 and 8) as internal/game's mode.go offers them, with the arts, ultimates and
-// evolutions legend.go and abilities.go give them, so the picker reads as it does in a real game.
+// (WEAPON_BASE 6, 7 and 8) as internal/game's mode.go offers them, with the ultimates
+// abilities.go gives them in that mode (their arts and evolutions are every demo's, in EVOLVE),
+// so the picker reads as it does in a real game.
 export const START_BLADES = [6, 7, 8];
 export function bladesWelcome(wd: Welcome): void {
   wd.mode = 'blades';
   wd.startBlades = START_BLADES;
-  const [bar, kat, gsw] = START_BLADES.map((k) => wd.weapons[k]);
-  bar.art = { name: 'Home Run', desc: 'Wind the bar back over your shoulder, then one swing with everything behind it: triple damage across a wide arc, stunning, hurling what it hits tiles away.', range: 3, cool: 7 };
-  bar.evolve = [{ name: 'Bonebreaker', desc: '' }, { name: 'Scrap King', desc: '' }];
-  kat.legend = true;
-  kat.art = { name: 'Flash Draw', desc: 'A breath with the blade sheathed, then one drawn cut that carries you through every creep on the way to a point: triple damage, heavy bleed.', range: 7, cool: 6 };
+  const [, kat, gsw] = START_BLADES.map((k) => wd.weapons[k]);
   kat.ult = { ...kat.ult, desc: '8 seconds of cutting half again as fast, every swing a sweep of blood 4.5 tiles out through up to eight creeps, building bleed twice as fast.' };
-  kat.evolve = [{ name: 'Crimson Fang', desc: '' }, { name: 'Moonlit Edge', desc: '' }];
-  gsw.legend = true;
-  gsw.art = { name: 'Skyfall', desc: 'Leap to a point, untouchable in the air, and bring the blade down on everything round it: a heavy blow that stuns and throws them back.', range: 7, cool: 9 };
   gsw.ult = { ...gsw.ult, desc: 'Raise the blade, untouchable, and slam it into the ground: a shockwave 7 tiles every way round you, a crushing blow and a share of every creep\'s health, sundered to the full, stunned for seconds and thrown back if it lives; then the cracked ground round the blade erupts for 4. Nothing stops you till it closes.' };
-  gsw.evolve = [{ name: 'Ashen Colossus', desc: '' }, { name: 'Stormbreaker', desc: '' }];
 }

@@ -92,9 +92,16 @@ the end: the evac Huey flying in to the helipad, boarding (E), lift-off and the 
 `#demo&lag=120` delays commands, frames and acks by half that each way, to watch the hero's
 WASD prediction at work (F3's `pred` line); the demo walks a steered survivor with the same
 `predict.ts` code and acks numbered commands as the host does.
-`#demo&evo=3.1` gives every survivor that gun evolution ("weapon.branch", comma separated for
-more; 3.1 the Anti-Materiel rifle) and puts the last one in your hands, bought to 12 levels; the
-demo fires each evolution's own rounds with the plain gun's numbers. `#demo&dark=6` plays at
+`#demo&evo=3.1` gives every survivor that evolution ("weapon.branch", comma separated for
+more; 3.1 the Anti-Materiel rifle, 6 to 8 the crowbar, katana and greatsword) and puts the last
+one in your hands, its tracks bought to 12 levels; the demo fires each evolution's own rounds
+with the plain gun's numbers. Branch 0 carries the weapon unevolved, and a third number sets
+each track's level instead of 3, so with `&armory` the weapons tab shows every state of an
+evolution, with the real descriptions: `evo=5.0.2` locked (8 of 12), `evo=5.0&gold=9000` ready
+to choose (`gold=3000`: short of it), `evo=5.1` taken, `evo=8.1&gold=9000` a greatsword whose
+Worldbreaker waits for full tracks, `evo=8.1.5&gold=9000` one that can buy it (`gold=1000`:
+short of it), and `evo=8.1.5&breaker` one that owns it; `&blades&evo=6.0.2,7.1,8.1.5` does the
+same in a blades game, the blade chosen. The demo itself does not evolve a weapon when asked. `#demo&dark=6` plays at
 night with that sight, as hard and brutal do, so `#demo&fog&dark=6&evo=3.1` shows the rifle's
 thermal vision once you walk out of the lit base.
 The demo plays sound at 70 after the first click; `#demo&vol=0` silences it, `#demo&vol=40` sets it,
