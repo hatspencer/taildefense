@@ -639,7 +639,7 @@ court of broken stone with pillars down its length, gate posts at its mouth faci
 an altar at the far end with a blade standing in it. It is a lair with a champion, and the dead
 rise from the court when someone walks in and again at the altar, as at the gas station. The
 altar always gives a legendary, which is the point: a shrine is a known, hard objective for a
-team that wants melee, where the gas station and the plane are only a chance. Pillars are walls
+team that wants melee, and the only place a blade is found. Pillars are walls
 to creeps and shots, so the court is a place to fight in, not just to cross.
 
 ## Noise and aggro
@@ -812,8 +812,8 @@ Melee was a panic option: the crowbar holds up, but nobody chooses it. The legen
 melee a way to play, and give the far sites something only they hold (`internal/game/legend.go`).
 
 - **Found, never sold.** The katana and the greatsword are not in the armory's list until
-  carried. The gas station's counter and the plane's hold have one 30% of the time, and the
-  shrines (below) always do. Gold can buy everything else; these are the reason to walk to the
+  carried. Only the shrines (below) have them, and always do: one known place to go for a
+  blade, not a roll at the station or the plane. Gold can buy everything else; these are the reason to walk to the
   edge of the map. A survivor who carries both, a pair of katanas and a tempered greatsword gets
   whetstones (levels on the blade in hand) from an altar instead, so a shrine is never wasted.
 - **Better than the crowbar level for level, and each its own rule.** The bench holds both at 1.4
@@ -906,8 +906,8 @@ twice the damage for 8 s. The aim: the crowd blade by a distance, and near the k
 - **The follow-through cleaves**: 3% of each creep's health, 10% at mastery 1 (a boss 1% to 8%).
   It is the greatsword's share-of-health answer to the katana's bursts, on its slow rhythm.
 - **Tempered.** A second greatsword can't be held in the other hand, so it is forged into the
-  first and counts as the katana's second does: mastery to 1.2, crits to 40%. The altar, the
-  station and the plane's hold offer it as they offer a second katana.
+  first and counts as the katana's second does: mastery to 1.2, crits to 40%. The altar offers it
+  as it offers a second katana.
 - **A mastered blow pulls.** The bench showed the old hard push throwing the crowd out of reach
   and stunning it there, so a fully bought greatsword swung 4 times in the 8 s an army took to
   arrive. The shockwave's push now turns into a pull with mastery (half a tile out at 0, a tile

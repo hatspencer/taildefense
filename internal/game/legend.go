@@ -8,9 +8,8 @@ import (
 	"strings"
 )
 
-// The legendary blades: a katana and a greatsword, never sold, found only where the map is
-// most dangerous (the gas station's counter, the crashed plane's hold, and the shrines out in
-// the wilds, where nothing else is). They are melee weapons with more to them than a swing:
+// The legendary blades: a katana and a greatsword, never sold, found only on the altars of the
+// shrines out in the wilds. They are melee weapons with more to them than a swing:
 //
 //   - a rule of their own: a katana's cuts build up blood loss, and when it fills it bursts for
 //     a share of the creep's health; a greatsword staggers what it hits, and every third swing in
@@ -735,9 +734,6 @@ func (w *World) giveLegend(p *Player) (string, bool) {
 	p.Weapons[k] = WeaponState{Owned: true, Ammo: Weapons[k].Mag}
 	return "the legendary " + Weapons[k].Name, true
 }
-
-// legendChance is how often the gas station's counter or the plane's hold has a legendary in it.
-const legendChance = .3
 
 // ---- the shrines -------------------------------------------------------------------------
 

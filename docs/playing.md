@@ -102,9 +102,8 @@ katanas crits two hits in five. Guns and turrets never crit.
 
 ### Legendary blades
 
-Two blades are never sold: the katana (8) and the greatsword (9). They are found, and only where
-the map is most dangerous: now and then on the gas station's counter or in the plane's hold, and
-always on the altar of a shrine (see below). A second katana goes in your other hand, and the pair
+Two blades are never sold: the katana (8) and the greatsword (9). They are found, and only on the
+altar of a shrine (see below). A second katana goes in your other hand, and the pair
 cuts 1.7 times as fast; a second greatsword is forged into the first, a **tempered** greatsword
 (still one blade, counted as a second katana is for mastery and crits). Once you carry everything
 there is, an altar sharpens the blade in your hand instead. Each levels at the armory like any weapon, and each has more to it than a swing:
@@ -178,8 +177,7 @@ every creep a charge strikes is set burning.
 A host can pick the blades mode (`td host --mode blades`, or `m` on Host a game in the
 launcher): no guns at all. When you join you choose your blade, the crowbar, the katana or the
 greatsword (1, 2 and 3 pick too); until you do you hold the crowbar. The armory sells no gun and
-no loot gives one; the gas station's counter always has a legendary blade you can take, and the
-shrines and the plane are as ever. The crowbar is the plain choice, but it evolves too.
+no loot gives one; the shrines are as ever, the only place to find another legendary blade. The crowbar is the plain choice, but it evolves too.
 
 ### Bots
 
@@ -336,8 +334,7 @@ start searching.
 Out in the wilds lies a crashed cargo plane: the hull with its hold, the tail torn off behind it,
 a wing in pieces and a long burnt scar. A garrison sleeps in the wreckage, more come out when you
 walk in, and its leaking engines go up like the gas station's pumps when shot. The hold gives a
-field manual, a piece of kit and something rare or better. Now and then the gas station's counter
-and the plane's hold have a legendary blade in them instead.
+field manual, a piece of kit and something rare or better.
 
 Far out in the wilds stand two shrines: overgrown courts of broken stone, pillars down their
 length and a pair of gate posts at the mouth, older than the church. A blade stands in the altar
