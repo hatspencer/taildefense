@@ -689,6 +689,7 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 		b.u8(p.Emote)
 		b.u8(deci(p.EmoteLeft))
 		b.u16(uint16(min(math.Ceil(float64(p.TauntCool*10)), 65535)))
+		b.u8(p.Taunts)
 		if p.BuffLeft > 0 {
 			b.u8(uint8(p.Buff) + 1)
 		} else {

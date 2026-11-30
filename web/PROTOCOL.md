@@ -390,6 +390,9 @@ u8   nPlayers
   u16  artCool        deciseconds until the weapon art can be used again
   u8   slow           centiseconds left walking at half speed after a creep's blow (the
                       page's own walk prediction needs it)
+  u8   taunts         the survivor's taunts so far, counting up and wrapping: each change is a
+                      taunt, and every page picks the line shouted and its voice from the id
+                      and this count, so all of them hear the same one
   u16  downs, revives, built, searched, bosses    this game's tallies, capped at 65535
   u32  taken          damage taken
   u32  turret         damage their turrets dealt, part of damage
