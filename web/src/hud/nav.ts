@@ -1,8 +1,8 @@
 // Moving through a window's buttons without the mouse: the arrow keys and Tab step through
 // them, Enter and Space press the one in focus, and a controller does the same with its
 // d-pad or left stick, A to press, B to go back and Start for the menu. Only the windows
-// (the menu, the controls, the first steps, the field report) take it; the game itself is
-// played on the keyboard and mouse.
+// (the menu, the controls, the first steps, a blades game's blade picker, the field report)
+// take it; the game itself is played on the keyboard and mouse.
 
 const FOCUSABLE = 'button:not(:disabled):not(.hidden), input:not(:disabled), [tabindex="0"]';
 

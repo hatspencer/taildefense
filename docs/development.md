@@ -99,6 +99,8 @@ by td it is both. F3's `music` line shows the track wanted, the wave's intensity
 `#demo&reticle=off` hides the ground reticle and `#demo&reticlesize=200` sizes it (100 by default).
 `#demo&firstrun` opens the first steps (a real game shows them once per machine), `#demo&phase=over`
 the field report, and `#demo&help`, `#demo&menu` and `#demo&score` the windows.
+`#demo&blades` is a blades game whose survivor has yet to choose, so it opens the blade picker
+(1, 2, 3, a click, or the arrows and Enter pick one).
 The demo and the lab are a bundle of their own, `demo.js`, which the page fetches only for `#demo` and `#lab`.
 F3's first line is the renderer, and on WebGL2 why: `forced: #webgl`, `forced: GPU device lost
 earlier`, `no navigator.gpu` (the browser has no WebGPU), `no adapter` (it has, but gives none:

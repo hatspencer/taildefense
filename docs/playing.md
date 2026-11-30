@@ -183,7 +183,7 @@ every creep a charge strikes is set burning.
 
 A host can pick the blades mode (`td host --mode blades`, or `m` on Host a game in the
 launcher): no guns at all. When you join you choose your blade, the crowbar, the katana or the
-greatsword (1, 2 and 3 pick too); until you do you hold the crowbar. The armory sells no gun and
+greatsword (1, 2 and 3 pick too, or the arrows and Enter); until you do you hold the crowbar. The armory sells no gun and
 no loot gives one; the shrine is as ever, the only place to find another legendary blade. The crowbar is the plain choice, but it evolves too.
 
 ### Bots
