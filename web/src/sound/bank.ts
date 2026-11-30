@@ -1,5 +1,5 @@
 import { Buf, LP1, SVF, ad, bump, rng, sat, slowNoise } from './dsp';
-import { BAR, CASE, type Gun, IRON, PART, PIPE, PLATE, WOOD, band, caseDrop, cloth, squash, earth, echo, flesh, grains, part, pulse, report, scrape, shot as gunshot, strike, swing, thump } from './hw';
+import { BAR, CASE, type Gun, IRON, type Mat, PART, PIPE, PLATE, WOOD, band, caseDrop, cloth, squash, earth, echo, flesh, grains, part, pulse, report, scrape, shot as gunshot, strike, swing, thump } from './hw';
 
 // Every sound in the game, as a recipe that renders it into samples. A sound has a few
 // variants rendered from different seeds (and slightly different numbers), and one is picked
@@ -142,7 +142,7 @@ function siren(sr: number, r: R, len: number, top: number, pitch: (t: number) =>
   return b.normalize(0.8).fadeOut(0.1);
 }
 
-// A short tone with a soft edge, for the radio and the countdown.
+// A short tone with a soft edge, for the radio.
 function pip(b: Buf, at: number, f: number, dur: number, gain: number, square = false): void {
   const o = Math.floor(at * b.sr), n = Math.ceil(dur * b.sr);
   for (let i = 0; i < n && o + i < b.len; i++) {
@@ -1324,10 +1324,48 @@ function klaxon(sr: number): Buf {
   return b.normalize(0.6);
 }
 
-function beep(sr: number, last: boolean): Buf {
-  const b = new Buf(sr, 0.25);
-  pip(b, 0, last ? 1480 : 990, last ? 0.2 : 0.08, 0.5);
-  return b;
+// The camp's alarm iron: a length of rail hung on a chain by the generator, struck with a
+// club hammer, once a second for the last three seconds before a wave. A rail free at both
+// ends bends in the bar's modes (1, 2.76, 5.40, 8.93...), low and long; its web and flange
+// twist and breathe in a dense knot of modes above them, close together and beating, and
+// that knot is the clang: a clangour, not a chord. The same iron every count, so every count
+// has the same pitch.
+const RAIL: Mat = { ratios: [1, 2.756, 5.404, 8.933, 13.34], tau: 0.32, damp: 0.25, spread: 0.012, beat: 0.004 };
+const RAIL_WEB: Mat = { ratios: [1, 1.16, 1.31, 1.47, 1.71, 1.88, 2.03, 2.38, 2.62, 3.05, 3.4, 3.93], tau: 0.26, damp: 0.45, spread: 0.008, beat: 0.006 };
+// The rail's lowest bending mode and its web's lowest, Hz: a metre and a bit of light rail.
+const RAIL_F0 = 470, WEB_F0 = 1240;
+
+function alarmIron(sr: number, r: R, last: boolean): Buf {
+  const ring = last ? 2.2 : 1, b = new Buf(sr, last ? 4.5 : 2.2);
+  // The transient: steel on steel, the hammer's face meeting the rail for a tenth of a
+  // millisecond, harder on the last, which rings the knot of high modes brighter.
+  const contact = last ? 0.00006 : 0.00013;
+  strike(b, r, 0, RAIL_F0, RAIL, last ? 0.38 : 0.28, contact, ring);
+  strike(b, r, 0, WEB_F0, RAIL_WEB, last ? 1 : 0.65, contact, ring);
+  click(b, r, 0, 6500, last ? 0.9 : 0.6, 0.0012);
+  strike(b, r, 0, jit(r, 2900, 0.03), PART, last ? 0.25 : 0.16, 0.0001, 1.5);
+  strike(b, r, last ? 0.045 : 0.05, WEB_F0, RAIL_WEB, last ? 0.07 : 0.05, 0.0004, ring * 0.5);
+  // The body: the weight of the blow, the rail's mass pushed against its chain.
+  thump(b, r, 0, 260, 0.001, 0.02, last ? 0.5 : 0.3);
+  // The swing: struck, the rail sways and turns on its chain, so its ring swells and fades
+  // a little as it faces the ear and away, and the links tick against each other.
+  const sway = 1 / jit(r, last ? 1.3 : 1.1, 0.05), ph = r() * TAU;
+  for (let i = Math.floor(0.08 * sr); i < b.len; i++) {
+    const t = i / sr, k = Math.min(1, (t - 0.08) / 0.3);
+    b.d[i] *= 1 - k * 0.14 * (0.5 + 0.5 * Math.sin(TAU * sway * t + ph));
+  }
+  for (let k = 0, n = last ? 9 : 5; k < n; k++) {
+    const at = 0.06 + k * (last ? 0.16 : 0.13) + r() * 0.05;
+    strike(b, r, at, jit(r, 3600, 0.15), PART, (last ? 0.05 : 0.035) * Math.exp(-k * 0.3), 0.0001, 0.6);
+  }
+  // The tail: the yard sends it back, the sheds close and the hills late and dull, the way
+  // the siren's comes back, so it is out in the camp and not in your ear.
+  const dry = b.d.slice();
+  for (const [delay, gain] of [[0.07, 0.16], [0.19, 0.1], [0.55, 0.06]]) {
+    const a = new LP1(sr), c = new LP1(sr), o = Math.floor(delay * sr);
+    for (let i = 0; i + o < b.len; i++) b.d[o + i] += c.run(a.run(dry[i], 2600), 2600) * gain;
+  }
+  return (last ? squash(b, 2) : b).normalize(last ? 0.95 : 0.9).fadeOut(0.2);
 }
 
 // The walkie-talkie: a chirp and static, the way a teammate's voice or ping comes in.
@@ -2165,8 +2203,8 @@ export const RECIPES: Record<string, [number, Maker, number?]> = {
   sirenClear: [2, sirenClear, LOW],
   sirenOver: [2, sirenOver, LOW],
   klaxon: [1, klaxon, LOW],
-  beep: [1, (sr) => beep(sr, false)],
-  beepGo: [1, (sr) => beep(sr, true)],
+  beep: [2, (sr, r) => alarmIron(sr, r, false)],
+  beepGo: [1, (sr, r) => alarmIron(sr, r, true)],
   rotor: [1, rotor, LOW],
   fire: [1, fire, LOW],
   spin: [1, spin],
@@ -2199,7 +2237,7 @@ export const LOOPS = new Set(['rotor', 'fire', 'spin', 'rain', 'wind', 'crickets
 const TRIM: Record<string, number> = {
   shout_m: -6, shout_f: -6, groan5: -6, groan3: -5, groan7: -4, groan1: -3, retch: -5, ignite: -4.5, windup: -2.5,
   reload4: -3.5, reload1: 2, dry: 2, reload5: 1.5, reloaded0: 1.5, spit: 3, boneThrow: 3, boneLand: 3, dash: 3, grenade: 2, switch: 4, hammer: 2,
-  radio_chat: 5, radio_here: 4, radio_danger: 5, radio_loot: 4, radio_defend: 3, radio_good: 4, radio_bad: 4, radio_error: 4, beep: 3,
+  radio_chat: 5, radio_here: 4, radio_danger: 5, radio_loot: 4, radio_defend: 3, radio_good: 4, radio_bad: 4, radio_error: 4,
 };
 for (const k of ['chat', 'here', 'danger', 'loot', 'defend', 'good', 'bad', 'error']) RECIPES['radio_' + k] = [1, (sr, r) => radio(sr, r, k)];
 for (let k = 0; k < 12; k++) {
@@ -2261,7 +2299,9 @@ for (const n of ['pylon', 'fuse', 'horde', 'coreCrackle']) LOOPS.add(n);
 // brute's did, the horns and roars a little hot for being long.
 Object.assign(TRIM, { groan8: -3, groan9: -6, groan10: -1, frenzy: -4, warHorn: -3, warHornBoss: -2, roar5: -3, roar7: -1, roar10: -3 });
 // The hardware's, set by measurement against what they replaced (docs/game-design.md § Sound).
-Object.assign(TRIM, { pylonOn: -5, overloadReady: -5 });
+// The countdown's last blow, driven hard so it carries, brought back to 4.5 dB over the counts
+// before it.
+Object.assign(TRIM, { pylonOn: -5, overloadReady: -5, beepGo: -3 });
 
 // The evolved turrets' tails, which their recordings (samples/turrets.ts) play over.
 for (const n of ['gatling', 'penetrator', 'antiMat']) RECIPES[n + 'Tail'] = [RECIPES[n][0], (RECIPES[n][1] as GunMaker).tail];
