@@ -8,8 +8,8 @@ import type { Game } from './state';
 // forth, idle, attacking, hit, burning, asleep, dying), and the survivors beside them, each
 // showing a pose: walking a circle while aiming one way (so strafing and backpedalling show),
 // sprinting, kneeling to search and to revive, reloading, taunting and down, firing dual
-// pistols, and caught and thrown by a mauler, each at its own health so the HUD's portraits
-// show every state; then the legendaries: the katana's combo, a pair of katanas, Flash Draw,
+// pistols, and caught and thrown by a mauler, each at its own health so the HUD's team list
+// shows every state; then the legendaries: the katana's combo, a pair of katanas, Flash Draw,
 // the greatsword's combo, Skyfall, the evolved blades (Moonlit Edge, the greatsword's
 // follow-through), the crowbar's Home Run, plain and Bonebreaker's, and Worldsplitter: a
 // tempered greatsword raised and slammed down, the shockwave going out every way, the ground it
@@ -286,7 +286,7 @@ export class Lab {
     f.nPlayers = this.poses.length;
     for (let i = 0; i < this.poses.length; i++) {
       const p = f.players[i], pose = this.still ? 'rest' : this.poses[i];
-      // Health varies so the portraits show their wounds; the sprinter has a medkit working.
+      // Health varies so the team list shows every state; the sprinter has a medkit working.
       p.id = i; p.look = (i * 2654435761) >>> 0;
       if (this.arch >= 0) p.look = ((p.look & ~15) | (this.arch & 15)) >>> 0;
       p.cur = this.gun >= 0 ? this.gun : i % 6; p.hp = [80, 50, 55, 80, 22, 80, 0, 45, 70, 35, 90, 75, 60, 85, 65, 95, 70, 88, 100, 90][i]; p.maxHp = 100;

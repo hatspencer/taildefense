@@ -5,7 +5,6 @@ import { type Controller, KEYS } from '../controller';
 import { cssHex, playerColor } from '../scene/util';
 import { Armory } from './armory';
 import { archetypeName } from '../scene/look';
-import { CELL, type Portraits } from '../scene/portraits';
 import { el, esc, fmtGold, patch, setClass, setText, show } from './dom';
 import { iconFor, weatherIcon } from './icons';
 import { awards, ending, scoreRows, verdict } from './score';
@@ -31,8 +30,9 @@ const HURT_V = new Vector3();
 const isBoss = (w: number) => w > 0 && w % 10 === 0;
 const BOSS_TAG = '<span class="bosstag" title="A boss wave: bosses lead it, every tenth wave">BOSS</span>';
 
-// A teammate's frame: their portrait, name, health and what they are doing.
-interface Mate { root: HTMLElement; face: CanvasRenderingContext2D; resp: HTMLElement; fill: HTMLElement; what: HTMLElement }
+// A teammate's frame: their name in their colour, health, what they are doing and, while down,
+// the seconds to their respawn.
+interface Mate { root: HTMLElement; resp: HTMLElement; fill: HTMLElement; what: HTMLElement }
 
 interface Slot { root: HTMLElement; icon: HTMLElement; key: HTMLElement; lvl: HTMLElement; cool: HTMLElement; coolTxt: HTMLElement; name: string; pipsFor: number; wasCooling: boolean }
 
@@ -75,10 +75,7 @@ export class Hud {
   private statusEl: HTMLElement;
   private linkEl!: HTMLElement;
   private pauseBtn!: HTMLElement;
-  private face!: CanvasRenderingContext2D;
-  private faceKey = '';
-  private portraits: Portraits | null = null;
-  private faceVer = -1;
+  private lookKey = '';
   private teamEl: HTMLElement;
   private teamKey = '';
   private mates = new Map<number, Mate>();
@@ -91,7 +88,7 @@ export class Hud {
   private toastsEl: HTMLElement;
   private chat: { root: HTMLElement; log: HTMLElement; input: HTMLInputElement };
   private hero: {
-    portrait: HTMLElement; resp: HTMLElement; name: HTMLElement; hp: HTMLElement; hpBar: HTMLElement; hpTxt: HTMLElement; gold: HTMLElement;
+    name: HTMLElement; hp: HTMLElement; hpBar: HTMLElement; hpTxt: HTMLElement; gold: HTMLElement;
     stam: HTMLElement; weapon: HTMLElement; ammoNum: HTMLElement; reload: HTMLButtonElement; ammo: HTMLElement; ammoBar: HTMLElement; ammoTxt: HTMLElement;
     order: HTMLElement; buff: HTMLElement;
   };
@@ -238,20 +235,14 @@ export class Hud {
     this.minimap = new Minimap(mm, ctl);
     const con = el('div', 'console panel', bottom);
     const hero = el('div', 'hero', con);
-    const r1 = el('div', 'row', hero);
-    const portrait = el('div', 'portrait', r1);
-    const face = el('canvas', '', portrait) as HTMLCanvasElement;
-    face.width = CELL; face.height = CELL;
-    this.face = face.getContext('2d')!;
-    const resp = el('div', 'resp', portrait);
-    const nameCol = el('div', 'namecol', r1);
-    const name = el('div', 'name', nameCol);
-    const gold = el('div', 'goldline gold', nameCol);
-    const hpBar = el('div', 'bar', nameCol);
+    // Your name in your colour, your gold, health and stamina.
+    const name = el('div', 'name', hero);
+    const gold = el('div', 'goldline gold', hero);
+    const hpBar = el('div', 'bar', hero);
     const hp = el('div', 'fill', hpBar);
     const hpTxt = el('div', 'txt', hpBar);
     // Stamina has its own bar under health: hold Space to sprint.
-    const stamBar = el('div', 'bar stamina', nameCol);
+    const stamBar = el('div', 'bar stamina', hero);
     const stam = el('div', 'fill stam', stamBar);
     stamBar.title = 'Stamina, spent sprinting (hold Space)';
     const gun = el('div', 'gun', hero);
@@ -268,7 +259,7 @@ export class Hud {
     const ammoTxt = el('div', 'txt', ammoBar);
     const order = el('div', 'order', hero);
     const buff = el('div', 'buff', hero);
-    this.hero = { portrait, resp, name, hp, hpBar, hpTxt, stam, gold, weapon, ammoNum, reload, ammo, ammoBar, ammoTxt, order, buff };
+    this.hero = { name, hp, hpBar, hpTxt, stam, gold, weapon, ammoNum, reload, ammo, ammoBar, ammoTxt, order, buff };
 
     const actions = el('div', 'actions', con);
     const abil = el('div', 'abilities', actions);
@@ -686,8 +677,6 @@ export class Hud {
     this.updateOver(tick);
   }
 
-  setPortraits(p: Portraits): void { this.portraits = p; }
-
   // The teammates' frames, rebuilt when who is in the game changes. One who is down says
   // where, and the bar fills as someone revives them.
   private updateTeam(wd: Welcome): void {
@@ -703,19 +692,15 @@ export class Hud {
       this.teamKey = key;
       this.teamEl.innerHTML = '';
       this.mates.clear();
-      this.faceVer = -1;
       for (const p of list) {
         const root = el('div', 'mate', this.teamEl);
         root.style.setProperty('--pc', cssHex(playerColor(p.id)));
-        const av = el('div', 'av', root);
-        const cv = el('canvas', '', av) as HTMLCanvasElement;
-        cv.width = CELL; cv.height = CELL;
-        const resp = el('div', 'resp', av);
         const info = el('div', 'info', root);
         el('div', 'nm', info, p.name);
         const bar = el('div', 'mbar', info);
         const fill = el('i', '', bar);
         const what = el('div', 'what', info);
+        const resp = el('div', 'resp', root);
         const id = p.id;
         root.onclick = () => {
           const q = ctl.game.cur.player(id);
@@ -723,7 +708,7 @@ export class Hud {
           if (q.flags & PF_CONNECTED && !(q.flags & PF_ALIVE) && !q.aboard) ctl.send({ op: 'revive', p: id });
           else { ctl.rig.follow = false; ctl.rig.center(q.x, q.y, false); }
         };
-        this.mates.set(id, { root, face: cv.getContext('2d')!, resp, fill, what });
+        this.mates.set(id, { root, resp, fill, what });
       }
     }
     for (const p of list) {
@@ -931,20 +916,12 @@ export class Hud {
   private updateHero(me: Player, wd: Welcome, now: number): void {
     const h = this.hero;
     const alive = (me.flags & PF_ALIVE) !== 0;
-    const fk = `${me.id}:${me.look}`;
-    if (fk !== this.faceKey) {
-      this.faceKey = fk;
-      h.portrait.title = `You are ${archetypeName(me.look)}`;
+    const lk = `${me.id}:${me.look}`;
+    if (lk !== this.lookKey) {
+      this.lookKey = lk;
+      h.name.title = `You are ${archetypeName(me.look)}`;
+      h.name.style.color = cssHex(playerColor(me.id));
     }
-    const pt = this.portraits;
-    if (pt && pt.version !== this.faceVer) {
-      this.faceVer = pt.version;
-      pt.draw(this.face, me.id);
-      for (const [id, m] of this.mates) pt.draw(m.face, id);
-    }
-    setClass(h.portrait, 'low', alive && me.hp / Math.max(1, me.maxHp) < 0.3);
-    setClass(h.portrait, 'dead', !alive && !me.aboard);
-    setText(h.resp, alive || me.aboard ? '' : `${me.respawn}`);
     setText(h.name, me.name);
     setText(h.gold, `${fmtGold(me.gold)}`);
     const frac = me.hp / Math.max(1, me.maxHp);
