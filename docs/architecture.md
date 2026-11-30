@@ -134,6 +134,12 @@ Browser                   local td (web.Session)               host td (netplay.
   `web/src/scene/palette.ts` (`docs/art-direction.md`). There are no model or texture files.
   The wasteland's dressing (`web/src/scene/wasteland.ts`) is placed by the page alone from a
   hash of the map, so every player sees the same, and the sim never knows it is there.
+  A uniform that a scene-wide node reads (the fog node in `web/src/scene/fow.ts`, which every
+  lit material runs) lives in three's render group, not the default object group: three
+  re-uploads an object's own uniforms only when it refreshes that object, and it skips the
+  refresh for one whose material has no nodes of its own and whose instances never change. A
+  loot site's truck so kept the fog range of the zoom it was first drawn at and, zoomed out,
+  was drawn wholly in the haze colour.
 - **Generated sound, with recordings over it.** The page makes every sound in code from what
   each frame already says (the shots, blasts and deaths of that tick, and what changed since
   the last one): the protocol carries no audio. Most sounds also have short CC0 recordings,
