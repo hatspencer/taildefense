@@ -181,3 +181,23 @@ export function demoWelcome(w: number, h: number): Welcome {
     revive: { reach: 1.6, time: 2.5, hp: 0.4 },
   };
 }
+
+// #demo&blades: a blades game, its survivor still choosing. The crowbar, katana and greatsword
+// (WEAPON_BASE 6, 7 and 8) as internal/game's mode.go offers them, with the arts, ultimates and
+// evolutions legend.go and abilities.go give them, so the picker reads as it does in a real game.
+export const START_BLADES = [6, 7, 8];
+export function bladesWelcome(wd: Welcome): void {
+  wd.mode = 'blades';
+  wd.startBlades = START_BLADES;
+  const [bar, kat, gsw] = START_BLADES.map((k) => wd.weapons[k]);
+  bar.art = { name: 'Home Run', desc: 'Wind the bar back over your shoulder, then one swing with everything behind it: triple damage across a wide arc, stunning, hurling what it hits tiles away.', range: 3, cool: 7 };
+  bar.evolve = [{ name: 'Bonebreaker', desc: '' }, { name: 'Scrap King', desc: '' }];
+  kat.legend = true;
+  kat.art = { name: 'Flash Draw', desc: 'A breath with the blade sheathed, then one drawn cut that carries you through every creep on the way to a point: triple damage, heavy bleed.', range: 7, cool: 6 };
+  kat.ult = { ...kat.ult, desc: '8 seconds of cutting half again as fast, every swing a sweep of blood 4.5 tiles out through up to eight creeps, building bleed twice as fast.' };
+  kat.evolve = [{ name: 'Crimson Fang', desc: '' }, { name: 'Moonlit Edge', desc: '' }];
+  gsw.legend = true;
+  gsw.art = { name: 'Skyfall', desc: 'Leap to a point, untouchable in the air, and bring the blade down on everything round it: a heavy blow that stuns and throws them back.', range: 7, cool: 9 };
+  gsw.ult = { ...gsw.ult, desc: 'Raise the blade, untouchable, and slam it into the ground: a shockwave 7 tiles every way round you, a crushing blow and a share of every creep\'s health, sundered to the full, stunned for seconds and thrown back if it lives; then the cracked ground round the blade erupts for 4. Nothing stops you till it closes.' };
+  gsw.evolve = [{ name: 'Ashen Colossus', desc: '' }, { name: 'Stormbreaker', desc: '' }];
+}

@@ -493,7 +493,7 @@ export class Hud {
 
   // The window the keyboard and a controller move through: the topmost one open.
   private navRoot(): HTMLElement | null {
-    for (const w of [this.firstRun.root, this.menu, this.help]) if (!w.classList.contains('hidden')) return w;
+    for (const w of [this.firstRun.root, this.menu, this.help, this.pick.root]) if (!w.classList.contains('hidden')) return w;
     return this.over.classList.contains('hidden') ? null : this.over;
   }
   // A key for the open window, before the game sees it; true when the window took it.

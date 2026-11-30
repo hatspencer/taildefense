@@ -5,18 +5,19 @@ import { dispatch, type Handlers, type Transport } from '../net';
 import {
   type Command, MAX_CREEPS, Tile, Phase, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING,
   PF_HURT, PF_MOVING, PF_READY, PF_RELOADING, CF_BURNING, CF_SLOWED, CF_GUARD, CF_HUNTING, CF_SIEGE, CF_ASLEEP,
-  CF_WINDUP, CF_STRIKE, CX_AIR, CX_HELD, K_BAIT, K_CATAPULT, WEAPON_SLOTS, EvacStage,
+  CF_WINDUP, CF_STRIKE, CX_AIR, OWNED_PICKING, CX_HELD, K_BAIT, K_CATAPULT, WEAPON_SLOTS, EvacStage,
   BlastKind, EffectKind, Emote, type SiteDef, SiteKind, TRACER_HELI, TRACER_ULT, WET, Weather, type Welcome,
 } from '../protocol';
-import { ABILITY_RADIUS, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, demoWelcome, turretStats } from './defs';
+import { ABILITY_RADIUS, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, bladesWelcome, demoWelcome, turretStats } from './defs';
 import { Writer } from './encode';
 import { nextLastWave } from '../hud/extend';
 import { type Blocker, Wrecks, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
 import { type DemoMap, generateMap, rng } from './map';
 
+// blades: a blades game, its survivor still choosing a blade.
 // weather: a fixed kind, or -1 to cycle. down: a teammate starts downed. coreHp: the generator's share of hp.
 // lag: a round trip in ms, half each way, laid on commands, frames and acks, to see prediction at work.
-export interface DemoOptions { creeps: number; phase: 'wave' | 'build' | 'over'; wave: number; gold: number; weather?: number; down?: boolean; coreHp?: number; drop?: boolean; fog?: boolean; evac?: boolean; lag?: number }
+export interface DemoOptions { creeps: number; phase: 'wave' | 'build' | 'over'; wave: number; gold: number; weather?: number; down?: boolean; coreHp?: number; drop?: boolean; fog?: boolean; evac?: boolean; lag?: number; blades?: boolean }
 
 // How much each weather counts as rain, as the host's wetness.
 const SNOWY = [0, 0, 0, 0, 0.4, 0, 0, 1];
@@ -181,6 +182,7 @@ export class DemoHost implements Transport {
     this.sites = this.placeSites(m);
     this.welcome.sites = this.sites;
     this.welcome.fogOfWar = !!opt.fog;
+    if (opt.blades) bladesWelcome(this.welcome);
     this.lag = Math.max(0, opt.lag ?? 0);
     this.wrecks = new Wrecks(this.sites, W, H);
     if (opt.evac) this.placePad();
@@ -259,6 +261,7 @@ export class DemoHost implements Transport {
     const me = this.players[0];
     me.gold = this.opt.gold; me.owned = 0b100101; me.levels[0] = 2; me.levels[1] = 1; me.levels[8] = 1;
     me.abLevel = [1, 1, 1, 0];
+    if (this.opt.blades) { me.owned = OWNED_PICKING | (1 << 6); me.cur = 6; me.ammo = WEAPON_BASE[6].mag; } // the crowbar till they choose
 
     // A few sites start picked over, to show both states.
     this.searched = new Uint8Array(this.sites.length);
@@ -1637,6 +1640,11 @@ export class DemoHost implements Transport {
         s.maxHp = Math.round(STRUCTS[s.kind].hp * (1 + (turret ? 0.06 : 0.6) * (s.level - 1))); s.hp = s.maxHp;
         break;
       }
+      case 'pickBlade':
+        if (!(p.owned & OWNED_PICKING) || !wd.startBlades?.includes(cmd.w)) break;
+        p.owned = 1 << cmd.w; p.cur = cmd.w; p.ammo = WEAPON_BASE[cmd.w].mag;
+        this.notes.push({ level: 0, text: `${p.name} took up the ${wd.weapons[cmd.w].name}` });
+        break;
       case 'sell': {
         const s = this.structs[cmd.s];
         if (!s || !s.alive || s.kind <= 2) { this.toast('cannot sell that'); break; }

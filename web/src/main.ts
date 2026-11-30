@@ -288,6 +288,7 @@ async function main(): Promise<void> {
       drop: P.has('drop'),
       fog: P.has('fog'),
       evac: P.has('evac'),
+      blades: P.has('blades'),
       lag: Number(P.get('lag') ?? 0) || 0,
     };
     demoKit = await loadDemo();

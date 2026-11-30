@@ -23,17 +23,20 @@ export class BladePick {
   private build(wd: Welcome): void {
     this.built = true;
     this.root.innerHTML = `<h2><span class="tape">Choose your blade</span></h2>
-      <p class="muted">No guns in this game. What you start with is yours; the rest is found.</p><div class="cards"></div>`;
-    const cards = this.root.querySelector('.cards') as HTMLElement;
+      <p class="muted">No guns in this game. What you start with is yours; the rest is found.</p><div class="blades"></div>`;
+    const list = this.root.querySelector('.blades') as HTMLElement;
+    // A card a blade: its key and name, its reach and swing, then F and Q on the keys that
+    // cast them, and what it can become at the foot, so the three read across alike.
     (wd.startBlades ?? []).forEach((k, i) => {
       const w = wd.weapons[k];
       if (!w) return;
-      const b = el('button', `card${w.legend ? ' legend' : ''}`, cards);
-      b.innerHTML = `<kbd>${i + 1}</kbd><b class="wname">${esc(w.name)}</b>
-        <span class="muted small">${w.legend ? 'legendary · ' : ''}reach ${w.range} · ${esc(w.special)}</span>
-        <span><b>F</b> ${esc(w.art?.name ?? '')}: ${esc(w.art?.desc ?? '')}</span>
-        <span><b>Q</b> ${esc(w.ult.name)}: ${esc(w.ult.desc)}</span>
-        <span class="muted small">evolves into ${(w.evolve ?? []).map((e) => esc(e.name)).join(' or ')}</span>`;
+      const b = el('button', `blade${w.legend ? ' legend' : ''}`, list);
+      const ab = (key: string, name: string, desc: string) =>
+        `<span class="ab"><kbd>${key}</kbd><span><b>${esc(name)}:</b> ${esc(desc)}</span></span>`;
+      b.innerHTML = `<span class="head"><kbd>${i + 1}</kbd><b class="wname">${esc(w.name)}</b>${w.legend ? '<span class="tag">legendary</span>' : ''}</span>
+        <span class="muted small">reach ${w.range} · ${esc(w.special)}</span>
+        ${w.art ? ab('F', w.art.name, w.art.desc) : ''}${ab('Q', w.ult.name, w.ult.desc)}
+        ${w.evolve?.length ? `<span class="muted small evo">evolves into ${w.evolve.map((e) => esc(e.name)).join(' or ')}</span>` : ''}`;
       b.onclick = () => this.pick(k);
     });
   }

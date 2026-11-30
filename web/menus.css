@@ -49,13 +49,34 @@ button.primary kbd { background: rgba(255, 255, 255, 0.25); border-color: #3a2c1
 
 /* ---------- a blades game's first choice ---------- */
 
-.pick { width: min(860px, calc(100% - 32px)); }
-.pick p { margin: 0 0 12px; }
-.pick .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-.pick .card { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; padding: 10px 12px 12px; line-height: 1.35; font-size: 14px; }
-.pick .card .wname { font-size: 18px; color: #e8d49a; }
-.pick .card.legend .wname { color: #ffb347; }
-.pick .card b { font-weight: 600; }
+/* Its own cards, not the command card's .card, whose size and place on the bottom bar would
+   follow them in. The first choice of the game, it may stand over the bottom bar, which holds
+   nothing yet, and uses the height under the top bar; the list scrolls under its title. */
+.pick { width: min(1120px, calc(100% - 32px)); top: calc(50% + 16px); max-height: calc(100% - 52px);
+  display: flex; flex-direction: column; overflow: hidden; }
+.pick p { margin: 0 0 10px; }
+.pick .blades { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 12px;
+  min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px; margin: 0 -4px; scroll-padding: 4px; }
+.pick .blade { display: flex; flex-direction: column; gap: 8px; min-width: 0; text-align: left; white-space: normal;
+  padding: 10px 12px 10px; font: 14px/1.4 var(--small); color: var(--bone); }
+.pick .blade kbd { margin: 0; flex: none; }
+.pick .blade .head { display: flex; align-items: center; gap: 8px; }
+.pick .blade .wname { font: 700 18px/1.2 var(--font); color: #e8d49a; text-shadow: var(--hard); }
+.pick .blade.legend .wname { color: #e8c060; }
+.pick .blade .tag { margin-left: auto; font: 700 12px/1 var(--font); color: #e8c060; text-transform: uppercase; letter-spacing: 0.08em; }
+.pick .blade .ab { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; }
+.pick .blade .ab kbd { margin-top: 1px; }
+.pick .blade .ab b { font-weight: 600; color: #e8d49a; }
+.pick .blade .evo { margin-top: auto; padding-top: 6px; border-top: 2px dotted rgba(147, 138, 102, 0.25); }
+.pick .blade:hover:not(:disabled) .muted { color: var(--bone); }
+@media (min-width: 1700px) and (min-height: 940px) {
+  .pick { width: min(1400px, calc(100% - 32px)); }
+  .pick p { font-size: 18px; }
+  .pick .blade { font-size: 17px; padding: 12px 14px; }
+  .pick .blade .wname { font-size: 23px; }
+  .pick .blade .tag { font-size: 14px; }
+  .pick .blade .small { font-size: 16px; }
+}
 
 /* ---------- controls: grouped, in columns ---------- */
 
