@@ -1,10 +1,8 @@
-// The HUD: countdown, radio, sirens, alarms, recorded.
+// The HUD: radio, sirens, alarms, recorded. (The countdown's alarm iron is the bank's own.)
 // CC0 recordings (see CREDITS-sfx.md) for the recipes of ../bank.ts, cut and levelled to
 // each recipe's loudest 50 ms. 'over' layers them on the recipe's synthesized tail;
 // 'replace' plays them instead of it.
 import { registerSamples } from '../samples';
-import beep0 from './ui/beep_0.mp3';
-import beepGo0 from './ui/beepGo_0.mp3';
 import ultReady0 from './ui/ultReady_0.mp3';
 import ultReady1 from './ui/ultReady_1.mp3';
 import error0 from './ui/error_0.mp3';
@@ -22,9 +20,6 @@ import sirenBoss0 from './ui/sirenBoss_0.mp3';
 import sirenClear0 from './ui/sirenClear_0.mp3';
 import sirenOver0 from './ui/sirenOver_0.mp3';
 
-// The countdown before a wave: a pea whistle's chirps, then its full blast.
-registerSamples('beep', { files: [beep0], gain: 1, mode: 'replace' });
-registerSamples('beepGo', { files: [beepGo0], gain: 1, mode: 'replace' });
 // The ultimate charged: a Zippo flicked open and struck.
 registerSamples('ultReady', { files: [ultReady0, ultReady1], gain: 1, mode: 'replace' });
 // The air-raid sirens: a wave's wail, a boss wave's slowed rising tone, the all clear's fall,

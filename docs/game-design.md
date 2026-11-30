@@ -1355,8 +1355,18 @@ about -29, ambience -32 to -42, footsteps under -45.
   the lab and as the fallback. A wave's is a wail rising and falling; a boss wave's, every
   tenth, a deeper siren's slow rise, slowed to 0.8, a little louder and the world held down
   under it longer, so it is known before the boss is seen; the all clear a long falling tone;
-  the end a siren winding all the way down. The countdown before a wave is a pea whistle: two
-  chirps, then the full blast on the last.
+  the end a siren winding all the way down. The countdown before a wave is the camp's alarm
+  iron, a length of rail hung on a chain and struck with a hammer once a second for the last
+  three seconds (synthesized, `alarmIron` in `bank.ts`; it replaced a referee's pea whistle,
+  which belonged on a football pitch, not in a camp at the end of the world). Each blow is the
+  hammer's steel-on-steel tick, the rail's bending modes from 470 Hz, low and long, and above
+  them the knot of its web's twisting modes, 1.2 to 2.5 kHz, close together and beating: the
+  clang, which sits over the build phase's hammering and wood and under nothing else then. The
+  rail sways on its chain after the blow, so its ring swells and fades a little and the links
+  tick, and the yard sends it back. The first two counts are firm blows, about 1.2 s to 40 dB
+  down, at the whistle's chirp's loudness (-14.5 LUFS loudest 400 ms); the last is a full swing,
+  harder (brighter), driven, 4.5 dB louder (-10 LUFS) and ringing twice as long (2.6 s to 40 dB
+  down), so it runs on into the siren's wail, which comes in under it a second later.
 - **The dead are people gone wrong, recorded.** Every kind's groan and death is a CC0 human
   performance (zombie voice sessions, a sick man, a man's laboured breath, a dog), one
   performer and one character per kind, so a kind is known by ear before it is seen: the
@@ -1425,8 +1435,8 @@ about -29, ambience -32 to -42, footsteps under -45.
 - **Your own feedback.** A short, dry knock for each kill of your own shooting (at most 14 a
   second, rising a little with each in quick succession), a Zippo flicked open and struck when
   your ultimate is full, your heart once your health is under a quarter, and the countdown's
-  last whistle a full blast after two chirps. A survivor's taunt is a shout of "hey!", and one
-  revived gasps for air, recorded, a man's or a woman's.
+  last blow on the alarm iron a full swing that rings on after two firm ones. A survivor's
+  taunt is a shout of "hey!", and one revived gasps for air, recorded, a man's or a woman's.
 - **Music only at the turns.** A few seconds of recorded music (`web/src/sound/cues/`, CC0,
   credited in its `CREDITS.md`, apart from the sound effects' recordings) mark when the night turns: a
   wave starting, a boss wave, a wave cleared, a last stand (the generator under a quarter, or
