@@ -140,7 +140,7 @@ func (w *World) openCrate(p *Player, c *Crate) {
 	for _, o := range w.Players {
 		if o.Connected {
 			o.Gold += gold
-			o.Medkits = medkitMax
+			o.Medkits = o.MedkitMax()
 		}
 	}
 	got := w.grant(p, Rare, FavorNone)

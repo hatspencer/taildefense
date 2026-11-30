@@ -259,7 +259,7 @@ func (w *World) search(p *Player, si int) {
 		p.HP = p.MaxHP
 		what += ", and patched up with its kit"
 	}
-	if (d.Heal || d.Kit) && p.Medkits < medkitMax {
+	if (d.Heal || d.Kit) && p.Medkits < p.MedkitMax() {
 		p.Medkits++
 		what += ", and a medkit"
 	}

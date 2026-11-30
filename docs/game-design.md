@@ -1211,10 +1211,19 @@ choice, not a cheat guard.
   helmet), so the ten read apart by silhouette, and the archetype shows on the scoreboard.
   Survivors are real people, 1.8 m tall, and hold their weapons at true size.
 - **Looks are random.** Skin, body, hair, beard, build, height and glasses vary independently,
-  so a team of eight looks like eight different people of any race and gender. It's all
-  cosmetic. No archetype plays differently, so nobody feels stuck with a bad pick.
+  so a team of eight looks like eight different people of any race and gender. All of that is
+  cosmetic.
+- **Each archetype has one passive** that fits what it does (`internal/game/roles.go`): the
+  paramedic revives faster, the nurse's medkits heal more, the mechanic repairs faster, the
+  builder builds cheaper, the hunter's guns reach further, the student sprints longer, the biker
+  moves faster, the farmer has more health, the ex-soldier reloads faster and the office worker
+  earns more from kills. This reverses the earlier rule that no archetype plays differently. The
+  outfit is still dealt, not picked, so each passive is small, about one level of gear, and
+  every one is useful on any team: nobody is stuck with a bad pick, and a varied team is a
+  little better at everything rather than one of them being needed. A builder's discount is not
+  refunded on a sale, which pays back half of the listed price, so it cannot be sold for gold.
 - **Assignment.** A new player is dealt one of the least-used archetypes, so a team is varied
-  by default. A player who reconnects keeps their look.
+  by default. A player who reconnects keeps their look, and so does everyone on a restart.
 
 ## Puppets: how bodies move
 
