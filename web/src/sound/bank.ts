@@ -899,7 +899,8 @@ function bigStep(sr: number, r: R): Buf {
 // pitch: 1 a man's voice, about 1.7 a woman's.
 function shout(sr: number, r: R, pitch: number): Buf {
   const b = new Buf(sr, 0.6);
-  // "Hey!": breath first, then the vowel sliding up and falling away.
+  // "Hey!": breath first, then the vowel sliding up and falling away. Played only until the
+  // taunt's spoken lines (samples/impacts.ts) decode.
   whoosh(b, r, 0, 0.07, 1400, 1800, 0.25, 0.7);
   vox(b, r, 0.04, {
     dur: 0.42, f0: (u) => pitch * (u < 0.25 ? 180 + 260 * u : 245 - 90 * (u - 0.25)), vowel: (u) => lerpV(V.eh, V.ey, Math.min(1, u * 1.5)),
@@ -1188,6 +1189,7 @@ function ambush(sr: number, r: R): Buf {
   return b.normalize(0.85).fadeOut(0.1);
 }
 
+// The dead noticing a survivor; played only until its growls (samples/creeps.ts) decode.
 function alert(sr: number, r: R): Buf {
   const b = new Buf(sr, 1);
   creepVoice(b, r, 0, r() < 0.5 ? 1 : 0, 0.8);

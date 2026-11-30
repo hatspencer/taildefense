@@ -5,6 +5,9 @@
 // wetness and length: people gone wrong, not monsters.
 import { registerSamples } from '../samples';
 import horde_0 from './creeps/horde_0.mp3';
+import alert_0 from './creeps/alert_0.mp3';
+import alert_1 from './creeps/alert_1.mp3';
+import alert_2 from './creeps/alert_2.mp3';
 import bigStep_0 from './creeps/bigStep_0.mp3';
 import bigStep_1 from './creeps/bigStep_1.mp3';
 import bigStep_2 from './creeps/bigStep_2.mp3';
@@ -161,6 +164,11 @@ registerSamples('death10', { files: [death10_0, death10_1], gain: 1, mode: 'repl
 registerSamples('groan11', { files: [groan11_0, groan11_1, groan11_2, groan11_3, groan11_4], gain: 1, mode: 'replace', jitter: 0.05 });
 registerSamples('death11', { files: [death11_0, death11_1, death11_2, death11_3], gain: 1, mode: 'replace', jitter: 0.05 });
 
+// The dead noticing a survivor (guards waking, a howl spreading the chase): three growls, one
+// a play, kept apart from every kind's groan by a fast attack, a rough body and 4 to 7 dB
+// more level than a small kind's groan: a low chest growl slowed to 0.82, a ragged
+// open-throated snarl, a short wet rattle-bark.
+registerSamples('alert', { files: [alert_0, alert_1, alert_2], gain: 1, mode: 'replace', jitter: 0.05 });
 // The spitter's spit.
 registerSamples('spit', { files: [spit_0, spit_1, spit_2], gain: 1, mode: 'replace', jitter: 0.06 });
 // The hurler's bone torn out and thrown.
