@@ -7,9 +7,11 @@ import { K_CANNON, K_CORE, K_GUN, K_MISSILE, K_SNIPER, K_TESLA } from '../scene/
 import type { Game } from '../state';
 import { Ambience } from './ambience';
 import { Coverage } from './coverage';
+import { earshot } from './earshot';
 import { Cues } from './cues';
 import { Music } from './music';
 import { type Layers, type Loop, type Placed, Prio, Synth } from './synth';
+import { TAUNT_LOUD, TAUNT_REACH, TauntEar, voice } from './taunt';
 
 // What the game sounds like: reads each frame as it arrives (the shots, blasts and deaths of
 // that tick, and what changed since the last one) and plays it, placed round the point the
@@ -110,6 +112,8 @@ export class Sound {
   private killAt = 0; private streak = 0; private heartDue = 0;
   // The later features' sounds, and the horde, the horn, the bosses and the failing generator.
   private cover = new Coverage(this);
+  // Who taunted since the last frame, and which line (taunt.ts).
+  private taunts = new TauntEar();
   private amb2 = new Ambience(this);
 
   constructor(volume: number) {
@@ -125,6 +129,7 @@ export class Sound {
   reset(): void {
     this.primed = false;
     this.effects.clear();
+    this.taunts.forget();
     this.rotor?.stop(); this.rotor = null;
     this.fire?.stop(); this.fire = null;
     for (const s of this.spins.values()) s.loop.stop();
@@ -211,18 +216,14 @@ export class Sound {
   // by where it is on screen. reach stretches the distance it carries (thunder, the bell).
   // null when it is too far off to hear.
   place(x: number, y: number, loud: number, reach = 1): Placed | null {
-    const ref = (7 + this.dist * 0.3) * reach;
-    const d = Math.hypot(x - this.lx, y - this.ly);
-    if (d > ref * 7) return null;
-    // Zoomed far out, the whole map is quieter: the ears go up with the camera.
-    const zoom = 1 - 0.35 * Math.min(1, Math.max(0, (this.dist - 12) / 63));
-    const vol = loud * zoom / (1 + Math.pow(d / ref, 1.4));
+    const e = earshot(Math.hypot(x - this.lx, y - this.ly), this.dist, loud, reach);
+    if (!e) return null;
     let pan = 0;
     if (this.cam) {
       this.v.set(x, 0.5, y).project(this.cam);
       pan = Math.max(-1, Math.min(1, this.v.x)) * 0.7;
     }
-    return { vol, pan, far: Math.min(1, d / (ref * 5)) };
+    return { vol: e.vol, pan, far: e.far };
   }
 
   // Sounds that are not anywhere: the game's own, the radio, and what happens to you.
@@ -268,7 +269,11 @@ export class Sound {
         break;
       }
       case 'medkit': this.synth.play('medkit', this.flat(0.55)); break;
-      case 'taunt': this.synth.play('shout_' + voice(me), this.flat(0.9), 0, 1, Prio.Own); break;
+      case 'taunt': {
+        const s = this.taunts.local(me, now);
+        this.synth.play(s.name, this.flat(TAUNT_LOUD), 0, 1, Prio.Own, 'auto', s.line);
+        break;
+      }
     }
   }
 
@@ -371,9 +376,7 @@ export class Sound {
         case BlastKind.Concussion: at('concussion', 1, 1.8); break;
         case BlastKind.Loot: loot = true; at(r <= 1.01 ? 'jackpot' : 'lootFound', 0.7); break;
         case BlastKind.Ambush: at('ambush', 1, 2); break;
-        case BlastKind.Taunt:
-          if (!(me && Math.hypot(x - me.x, y - me.y) < 2 && this.heard('taunt'))) at('shout_' + this.voiceOf(f.players, f.nPlayers, x, y), 0.9);
-          break;
+        // A taunt's shout comes of the survivor's taunt count moving (playerSounds), not its blast.
         case BlastKind.Lightning: at('thunder', 1.1, 8); break;
         case BlastKind.Revived: at('revived_' + this.voiceOf(f.players, f.nPlayers, x, y), 0.7); break;
         case BlastKind.GuardsWake: if (this.once('alert', 2)) at('alert', 0.75, 1.6); break;
@@ -572,6 +575,11 @@ export class Sound {
 
   private playerSounds(game: Game, loot: boolean): void {
     const f = game.cur, me = game.welcome!.you;
+    // Taunts, yours and everyone's, each the line every page hears (taunt.ts).
+    for (const s of this.taunts.read(f.players, f.nPlayers, me, performance.now())) {
+      const q = s.mine ? this.flat(TAUNT_LOUD) : this.place(s.x, s.y, TAUNT_LOUD, TAUNT_REACH);
+      if (q) this.synth.play(s.name, q, 0, 1, s.mine ? Prio.Own : undefined, 'auto', s.line);
+    }
     for (let i = 0; i < f.nPlayers; i++) {
       const p = f.players[i], id = p.id, was = this.pFlags[id], mine = id === me;
       if (!(p.flags & PF_CONNECTED)) continue;
@@ -669,6 +677,7 @@ export class Sound {
     const f = game.cur;
     this.cover.remember(game);
     this.phase = f.phase;
+    this.taunts.remember(f.players, f.nPlayers);
     for (let i = 0; i < f.nPlayers; i++) {
       const p = f.players[i], id = p.id;
       this.pFlags[id] = p.flags; this.pCur[id] = p.cur; this.pHeal[id] = p.heal; this.pStun[id] = p.stunned ? 1 : 0; this.pArt[id] = p.art;
@@ -687,11 +696,6 @@ export class Sound {
   }
 }
 
-// A survivor's voice from their look: body 0 a man's, 1 a woman's, else by their id.
-function voice(p: Player): 'm' | 'f' {
-  const body = (p.look >> 7) & 3;
-  return body === 0 ? 'm' : body === 1 ? 'f' : p.id % 2 ? 'f' : 'm';
-}
 
 // Everything a survivor has bought, as one count that only goes up with buying.
 function purchases(p: Player): number {

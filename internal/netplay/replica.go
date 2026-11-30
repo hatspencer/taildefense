@@ -44,6 +44,7 @@ type PlayerView struct {
 	Revived                                    float32 // while down: how far a revive on them is
 	Emote                                      uint8
 	EmoteLeft, TauntCool                       float32 // seconds
+	Taunts                                     uint8   // taunts so far, wrapping
 	Stamina                                    float32 // 0..1
 	SlowLeft                                   float32 // seconds left walking slowed by a creep's blow
 	Medkits                                    uint8
@@ -621,6 +622,7 @@ func (p *PlayerView) group(d *dec, g int) {
 		p.Emote = d.u8()
 		p.EmoteLeft = float32(d.u8()) / 10
 		p.TauntCool = float32(d.u16()) / 10
+		p.Taunts = d.u8()
 		p.Buff = d.u8()
 		p.BuffLeft = float32(d.u8()) / 10
 		p.Heal = float32(d.u8()) / 10

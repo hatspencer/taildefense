@@ -51,7 +51,7 @@ interface DPlayer {
   // buff: the weapon whose ultimate runs + 1, 0 for none; ult its meter, 0..1.
   buildKind: number; buildFacing?: number; repairId: number; buff: number; buffLeft: number; ult: number; abLevel: number[]; abCool: number[];
   ready: boolean; fireCd: number; shot: number; hurt: number; harm: number; moving: boolean; wander: number;
-  site: number; searchT: number; revTarget: number; channel: number; emoteLeft: number; tauntCool: number; downT: number; look: number;
+  site: number; searchT: number; revTarget: number; channel: number; emoteLeft: number; tauntCool: number; taunts: number; downT: number; look: number;
   medkits: number; heal: number; steerTurns: number; steerLeft: number;
   // Sprint held, and the stamina it spends, as noise.go has them.
   sprint: boolean; stamina: number; winded: boolean;
@@ -302,7 +302,7 @@ export class DemoHost implements Transport {
       gold: 400 + id * 150, kills: 40 + id * 17, damage: 9000 + id * 2100, owned: 1 | (1 << cur),
       levels: new Uint8Array(WEAPON_SLOTS * 4), gear: new Uint8Array(4), order: Order.Idle, tx: x, ty: y, target: -1, buildKind: 0,
       repairId: -1, buff: 0, buffLeft: 0, ult: 0, abLevel: [1, 0, 0, 0], abCool: [0, 0, 0, 0], ready: bot, fireCd: 0, shot: 0, hurt: 0, harm: 0,
-      moving: false, wander: 2 + id, site: -1, searchT: 0, revTarget: -1, channel: 0, emoteLeft: 0, tauntCool: 0, downT: 0, medkits: 1, heal: 0, steerTurns: 0, steerLeft: 0, sprint: false, stamina: 1, winded: false, gunId: 0, st: [0, 0, 0, 0, 0, 0],
+      moving: false, wander: 2 + id, site: -1, searchT: 0, revTarget: -1, channel: 0, emoteLeft: 0, tauntCool: 0, taunts: 0, downT: 0, medkits: 1, heal: 0, steerTurns: 0, steerLeft: 0, sprint: false, stamina: 1, winded: false, gunId: 0, st: [0, 0, 0, 0, 0, 0],
       // A random survivor, a different outfit for each.
       look: ((Math.floor(this.rnd() * 0x10000000) << 4) | (id * 3 % 10)) >>> 0,
     };
@@ -1038,7 +1038,7 @@ export class DemoHost implements Transport {
     const tw = this.welcome.taunt;
     if (p.hp <= 0) return;
     if (p.tauntCool > 0) { if (!p.bot) this.toast(`taunt not ready: ${p.tauntCool.toFixed(1)}s`); return; }
-    p.tauntCool = tw.cool; p.emoteLeft = 1.6;
+    p.tauntCool = tw.cool; p.emoteLeft = 1.6; p.taunts = (p.taunts + 1) & 255;
     this.bl.push(p.x, p.y, tw.radius, BlastKind.Taunt);
     const ids = this.q, n = this.query(p.x, p.y, tw.radius, ids, 4000);
     for (let i = 0; i < n; i++) {
@@ -1510,6 +1510,7 @@ export class DemoHost implements Transport {
       w.u16(p.reloadLeft > 0 ? 1 << p.cur : 0);
       w.u8(0); w.u8(0); w.u16(0); // no legendary swings, art or its cooldown
       w.u8(0); // never slowed
+      w.u8(p.taunts);
       for (let k = 0; k < 5; k++) w.u16(p.st[k]);
       w.u32(p.st[5]); w.u32(0);
       w.str8(p.name);

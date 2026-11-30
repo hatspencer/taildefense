@@ -1452,8 +1452,16 @@ about -29, ambience -32 to -42, footsteps under -45.
   second, rising a little with each in quick succession), a Zippo flicked open and struck when
   your ultimate is full, your heart once your health is under a quarter, and the countdown's
   last blow on the alarm iron a full swing that rings on after two firm ones. A survivor's
-  taunt is one of three lines shouted at the dead, picked at random by each listener's page and
-  never the same twice running: "Fuck you!", "I like turtles!" or "What is your name?", spoken
+  taunt is one of three lines shouted at the dead, "Fuck you!", "I like turtles!" or "What is
+  your name?", heard by everyone in earshot of the taunter, placed and fading with distance like
+  their gunfire, and the same line in the same voice on every page as on the taunter's own:
+  the host only counts each survivor's taunts (a byte of the frame) and every page picks the
+  line from the survivor's id and that count, by a walk that moves one or two lines on at each
+  taunt, so it is never the same twice running and no page has to be told what was said. The
+  taunter's page shouts on the key with the line the next count will bring and stands down
+  for the frame that shows it; a taunt is shouted only when the count moves while the shout is
+  fresh, never on first seeing a survivor (a join, a rejoin) or after a stall. Each page used
+  to pick at random, so everyone heard a different line. The lines are spoken
   by a local speech synthesizer (Piper, voices trained only on public-domain and CC0 speech)
   and treated to sound shouted across open ground (pitched up, the presence band lifted,
   compressed and driven, a short slap off a wall), since no CC0 recording says those words.

@@ -176,6 +176,7 @@ type Player struct {
 	Emote            uint8   // 0 none, 1 taunting
 	EmoteLeft        float32
 	TauntCool        float32
+	Taunts           uint8   // taunts so far, wrapping: the page picks the line shouted from it
 	Sprint           bool    // sprint held
 	Winded           bool    // stamina ran out; no sprinting until it is back to windedUntil
 	pingFree         uint32  // the tick from which a ping costs nothing; see World.Ping

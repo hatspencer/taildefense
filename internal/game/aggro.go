@@ -56,6 +56,7 @@ func (w *World) Taunt(p *Player) error {
 	}
 	p.TauntCool = tauntCool
 	p.Emote, p.EmoteLeft = 1, 1.6
+	p.Taunts++
 	n := 0
 	w.grid.each(p.X, p.Y, tauntRadius, func(i int32) bool {
 		c := &w.Creeps[i]

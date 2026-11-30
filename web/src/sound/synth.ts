@@ -240,13 +240,14 @@ export class Synth {
   // (1 as rendered), both jittered. prio is how much it matters when voices run short, by
   // default its sound's; a cue goes to the cue bus, everything else is in the world. A sound
   // with recordings ready plays one, over its recipe's tail when its set says so. layers, for
-  // the sound lab, picks the recording or the recipe alone.
-  play(name: string, p: Placed, t = 0, rate = 1, prio = prioOf(name), layers: Layers = 'auto'): void {
+  // the sound lab, picks the recording or the recipe alone. pick, when given, is the take (and
+  // the recipe's variant) to play rather than one at random.
+  play(name: string, p: Placed, t = 0, rate = 1, prio = prioOf(name), layers: Layers = 'auto', pick?: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.bus || !this.reverb || !this.ready || p.vol < 0.003) return;
     const rec = RECIPES[name];
     if (!rec) return;
-    const got = layers === 'synth' ? null : take(name);
+    const got = layers === 'synth' ? null : take(name, pick);
     if (!got && layers === 'sample') return;
     // The recipe under a recording: the set's, else the gun's tail, else the whole recipe.
     const set = got?.set, over = set && (set.mode === 'over' || layers === 'both');
@@ -254,7 +255,7 @@ export class Synth {
     const bufs: [AudioBuffer, number][] = [];
     if (got) bufs.push([got.buf, 1]);
     if (!got || over) {
-      const n = got ? underName : name, b = this.buffer(n, this.variant(n));
+      const n = got ? underName : name, b = this.buffer(n, !got && pick !== undefined ? pick % RECIPES[n][0] : this.variant(n));
       if (b) bufs.push([b, got ? set!.underGain : 1]);
     }
     if (!bufs.length) return;

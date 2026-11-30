@@ -101,13 +101,16 @@ export function decodeSamples(ctx: BaseAudioContext): void {
 }
 
 // take is a decoded take of name's set, never the one played last when there is another, or
-// null when the set has none ready (or there is no set).
-export function take(name: string): { set: SampleSet; buf: AudioBuffer } | null {
+// null when the set has none ready (or there is no set). pick, when given, chooses the take
+// instead (a taunt's line, which every page must agree on); it is the next one ready if that
+// one is not.
+export function take(name: string, pick?: number): { set: SampleSet; buf: AudioBuffer } | null {
   const s = registry().get(name);
   if (!s || s.state !== 'ready') return null;
   const n = s.bufs.length;
   let i = Math.floor(Math.random() * n);
-  if (i === s.last && n > 1) i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n;
+  if (pick !== undefined) i = pick % n;
+  else if (i === s.last && n > 1) i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n;
   for (let k = 0; k < n; k++) {
     const b = s.bufs[(i + k) % n];
     if (b) { s.last = (i + k) % n; return { set: s, buf: b }; }
