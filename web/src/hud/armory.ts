@@ -87,8 +87,7 @@ export class Armory {
             : `<span class="v">${esc(cur)} → ${esc(next)}</span><span class="c">${fmtGold(cost)}g</span> ${pips(lvl, wd.maxLevel)}`;
           btn(td, html, cost, owned && !max, () => ctl.send({ op: 'upgrade', w: wi, track }), 'up');
         }
-        if (w.evolve && owned) this.legendEvo(t, w, wi, me, btn);
-        if (w.breaker && me.evo[wi]) this.breaker(t, w, wi, me, btn);
+        if (w.evolve && owned) { tr.classList.add('evolves'); this.legendEvo(t, w, wi, me, btn); }
       });
     } else if (this.tab === 'gear') {
       const t = el('table', '', b);
@@ -138,47 +137,67 @@ export class Armory {
     }
   }
 
-  // A weapon's evolution row, a gun's or a blade's: its two branches once its tracks add up to
-  // evolveAt, or the one it took.
-  private legendEvo(t: HTMLElement, w: WeaponDef, wi: number, me: Player,
-    btn: (parent: HTMLElement, html: string, cost: number, ok: boolean, onclick: () => void, cls?: string) => HTMLButtonElement): void {
-    const at = this.ctl.game.welcome?.tiers?.evolveAt ?? 12, evo = me.evo[wi];
-    const tr = el('tr', 'legend evo', t);
-    el('td', 'muted small', tr, evo ? 'evolved' : 'evolve');
-    const td = el('td', '', tr);
-    td.colSpan = 1 + (this.ctl.game.welcome?.tracks.length ?? 4);
+  // A weapon's evolution, a gun's or a blade's, as a block under its row: the two branches as
+  // equal cards, one of them for good, waiting till its tracks add up to evolveAt; once taken,
+  // its name and what it does on one line; and for the greatsword, Worldbreaker after it.
+  private legendEvo(t: HTMLElement, w: WeaponDef, wi: number, me: Player, btn: Btn): void {
+    const wd = this.ctl.game.welcome, at = wd?.tiers?.evolveAt ?? 12, evo = me.evo[wi];
+    const box = evoRow(t, wd?.tracks.length ?? 4);
     if (evo) {
       const e = w.evolve![evo - 1];
-      td.innerHTML = `<b class="legend">${esc(e.name)}</b> <span class="muted small">${esc(e.desc)}</span>`;
+      taken(box, 'evolved', e.name, e.desc);
+      if (w.breaker) this.breaker(box, w, wi, me, btn);
       return;
     }
     let sum = 0;
     for (let k = 0; k < 4; k++) sum += me.levels[wi * 4 + k];
-    const cost = w.evoCost ?? 0;
+    const cost = w.evoCost ?? 0, ready = sum >= at;
+    head(box, 'Evolve', !ready ? `once its tracks add up to ${at}: ${at - sum} level${at - sum === 1 ? '' : 's'} to go`
+      : `choose one of the two, for good${me.gold < cost ? `: ${fmtGold(Math.ceil(cost - me.gold))}g short` : ''}`, `${Math.min(sum, at)}/${at}`, ready);
+    const row = el('div', 'choices', box);
     w.evolve!.forEach((e, k) => {
-      btn(td, `<b>${esc(e.name)}</b> <span class="c">${fmtGold(cost)}g</span><br><span class="muted small">${esc(e.desc)}</span>`, cost, sum >= at,
-        () => this.ctl.send({ op: 'evolveWeapon', w: wi, branch: k + 1 }), 'up evolve');
+      branch(row, btn, e.name, e.desc, cost, ready, me.gold, () => this.ctl.send({ op: 'evolveWeapon', w: wi, branch: k + 1 }));
     });
-    if (sum < at) el('div', 'muted small', td, `Evolves once its tracks add up to ${at} (${sum} now).`);
   }
 
   // The greatsword's Worldbreaker, once it has evolved: bought once, for a blade with every track
-  // at the top (evolveWeapon's branch 3).
-  private breaker(t: HTMLElement, w: WeaponDef, wi: number, me: Player,
-    btn: (parent: HTMLElement, html: string, cost: number, ok: boolean, onclick: () => void, cls?: string) => HTMLButtonElement): void {
-    const b = w.breaker!, wd = this.ctl.game.welcome, maxLevel = wd?.maxLevel ?? 5, owned = (me.owned & OWNED_BREAKER) !== 0;
-    const tr = el('tr', 'legend evo', t);
-    el('td', 'muted small', tr, owned ? 'owned' : 'one buy');
-    const td = el('td', '', tr);
-    td.colSpan = 1 + (wd?.tracks.length ?? 4);
-    if (owned) {
-      td.innerHTML = `<b class="legend">${esc(b.name)}</b> <span class="muted small">${esc(b.desc)}</span>`;
-      return;
-    }
-    let full = true;
-    for (let k = 0; k < 4; k++) if (me.levels[wi * 4 + k] < maxLevel) full = false;
-    btn(td, `<b>${esc(b.name)}</b> <span class="c">${fmtGold(b.cost)}g</span><br><span class="muted small">${esc(b.desc)}</span>`, b.cost, full,
-      () => this.ctl.send({ op: 'evolveWeapon', w: wi, branch: 3 }), 'up evolve');
-    if (!full) el('div', 'muted small', td, 'Needs every track at the top.');
+  // at the top (evolveWeapon's branch 3), a card of its own under the evolution it builds on.
+  private breaker(box: HTMLElement, w: WeaponDef, wi: number, me: Player, btn: Btn): void {
+    const b = w.breaker!, maxLevel = this.ctl.game.welcome?.maxLevel ?? 5;
+    if (me.owned & OWNED_BREAKER) { taken(box, 'owned', b.name, b.desc); return; }
+    let full = 0;
+    for (let k = 0; k < 4; k++) if (me.levels[wi * 4 + k] >= maxLevel) full++;
+    head(box, 'Then', full < 4 ? `a one-off upgrade, once every track is at max: ${4 - full} to go`
+      : `a one-off upgrade on top of the evolution${me.gold < b.cost ? `: ${fmtGold(Math.ceil(b.cost - me.gold))}g short` : ''}`, `${full}/4 max`, full === 4);
+    branch(el('div', 'choices one', box), btn, b.name, b.desc, b.cost, full === 4, me.gold,
+      () => this.ctl.send({ op: 'evolveWeapon', w: wi, branch: 3 }));
   }
+}
+
+type Btn = (parent: HTMLElement, html: string, cost: number, ok: boolean, onclick: () => void, cls?: string) => HTMLButtonElement;
+
+// The row under a weapon that holds its evolution block, across the whole table. The block is
+// kept out of the table's sizing, so its text wraps to the columns and never widens them.
+function evoRow(t: HTMLElement, tracks: number): HTMLElement {
+  const td = el('td', '', el('tr', 'evo', t));
+  td.colSpan = 2 + tracks;
+  return el('div', 'evob', td);
+}
+
+// The block's heading: what it is, what it waits for, and how far along that is.
+function head(box: HTMLElement, label: string, note: string, prog: string, ready: boolean): void {
+  el('div', `evh${ready ? ' ready' : ''}`, box).innerHTML =
+    `<span class="lbl">${esc(label)}</span><span class="note">${esc(note)}</span><span class="prog">${esc(prog)}</span>`;
+}
+
+// One branch to buy, as a card: its name and cost over what it does.
+function branch(row: HTMLElement, btn: Btn, name: string, desc: string, cost: number, ok: boolean, gold: number, onclick: () => void): void {
+  const b = btn(row, `<span class="bh"><b>${esc(name)}</b><span class="c">${fmtGold(cost)}g</span></span><span class="d">${esc(desc)}</span>`,
+    cost, ok, onclick, 'branch');
+  b.classList.toggle('short', ok && gold < cost);
+}
+
+// What the weapon has taken, compact: a tag, its name and what it does.
+function taken(box: HTMLElement, tag: string, name: string, desc: string): void {
+  el('div', 'taken', box).innerHTML = `<span class="tag">${esc(tag)}</span><span><b class="legend">${esc(name)}</b> <span class="muted">${esc(desc)}</span></span>`;
 }

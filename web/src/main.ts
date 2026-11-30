@@ -31,7 +31,7 @@ import { Sound } from './sound/sound';
 import { World } from './scene/world';
 import { Game } from './state';
 
-// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&webgl
+// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&webgl
 // A malformed escape is left as typed rather than failing the start.
 function unescape(v: string): string {
   try { return decodeURIComponent(v); } catch { return v; }
@@ -291,6 +291,7 @@ async function main(): Promise<void> {
       blades: P.has('blades'),
       lag: Number(P.get('lag') ?? 0) || 0,
       evo: P.get('evo') ?? undefined,
+      breaker: P.has('breaker'),
       dark: Number(P.get('dark') ?? 0) || 0,
     };
     demoKit = await loadDemo();

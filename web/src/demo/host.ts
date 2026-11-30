@@ -5,7 +5,7 @@ import { dispatch, type Handlers, type Transport } from '../net';
 import {
   type Command, MAX_CREEPS, Tile, Phase, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING,
   PF_HURT, PF_MOVING, PF_READY, PF_RELOADING, CF_BURNING, CF_SLOWED, CF_GUARD, CF_HUNTING, CF_SIEGE, CF_ASLEEP,
-  CF_WINDUP, CF_STRIKE, CX_AIR, OWNED_PICKING, CX_HELD, K_BAIT, K_CATAPULT, WEAPON_SLOTS, EvacStage,
+  CF_WINDUP, CF_STRIKE, CX_AIR, OWNED_BREAKER, OWNED_PICKING, CX_HELD, K_BAIT, K_CATAPULT, WEAPON_SLOTS, EvacStage,
   BlastKind, EffectKind, Emote, type SiteDef, SiteKind, TRACER_HELI, TRACER_ULT, WET, Weather, type Welcome,
   TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, TRACER_NAPALM,
 } from '../protocol';
@@ -24,12 +24,15 @@ const DEMO_EVO_TRACER: Record<number, number> = {
 // blades: a blades game, its survivor still choosing a blade.
 // weather: a fixed kind, or -1 to cycle. down: a teammate starts downed. coreHp: the generator's share of hp.
 // lag: a round trip in ms, half each way, laid on commands, frames and acks, to see prediction at work.
-// evo: guns' evolutions as "weapon.branch" pairs, comma separated (3.1 the Anti-Materiel rifle),
-// given to every survivor, and the last one put in your hands with its tracks bought to 12.
+// evo: weapons' evolutions as "weapon.branch" pairs, comma separated (3.1 the Anti-Materiel rifle,
+// 8.1 the Ashen Colossus greatsword, 1.0 a shotgun not yet evolved), given to every survivor, each
+// weapon carried with every track at 3 (12 in all) or at a third number's level (1.0.2: 8 in
+// all), and the last one put in your hands; with blades, the blade chosen. breaker: you own the
+// greatsword's Worldbreaker.
 // dark: night's sight in tiles, as hard's and brutal's (0: day).
 export interface DemoOptions {
   creeps: number; phase: 'wave' | 'build' | 'over'; wave: number; gold: number; weather?: number; down?: boolean; coreHp?: number; drop?: boolean; fog?: boolean; evac?: boolean; lag?: number;
-  evo?: string; dark?: number; blades?: boolean;
+  evo?: string; dark?: number; blades?: boolean; breaker?: boolean;
 }
 
 // How much each weather counts as rain, as the host's wetness.
@@ -278,13 +281,14 @@ export class DemoHost implements Transport {
     const me = this.players[0];
     me.gold = this.opt.gold; me.owned = 0b100101; me.levels[0] = 2; me.levels[1] = 1; me.levels[8] = 1;
     me.abLevel = [1, 1, 1, 0];
-    for (const pair of (this.opt.evo ?? '').split(',')) {
-      const [w, b] = pair.split('.').map(Number);
-      if (!(w >= 0 && w <= 5 && (b === 1 || b === 2))) continue;
-      for (const p of this.players) p.evo = (p.evo & ~(3 << (2 * w))) | (b << (2 * w));
-      me.owned |= 1 << w; me.cur = w; me.levels.fill(3, w * 4, w * 4 + 4); me.ammo = this.mag(me);
-    }
     if (this.opt.blades) { me.owned = OWNED_PICKING | (1 << 6); me.cur = 6; me.ammo = WEAPON_BASE[6].mag; } // the crowbar till they choose
+    for (const pair of (this.opt.evo ?? '').split(',')) {
+      const [w, b, lv = 3] = pair.split('.').map(Number);
+      if (!(w >= 0 && w < WEAPON_BASE.length && b >= 0 && b <= 2 && lv >= 0 && lv <= 5)) continue;
+      for (const p of this.players) p.evo = (p.evo & ~(3 << (2 * w))) | (b << (2 * w));
+      me.owned = (me.owned & ~OWNED_PICKING) | (1 << w); me.cur = w; me.levels.fill(lv, w * 4, w * 4 + 4); me.ammo = this.mag(me);
+    }
+    if (this.opt.breaker) me.owned |= OWNED_BREAKER;
 
     // A few sites start picked over, to show both states.
     this.searched = new Uint8Array(this.sites.length);
