@@ -41,8 +41,8 @@ func TestABladesGameHasNoGuns(t *testing.T) {
 	for i := range w.Sites {
 		if w.Sites[i].Kind == SiteStation {
 			w.search(p, i)
-			if !p.Weapons[WKatana].Owned && !p.Weapons[WGreat].Dual {
-				t.Error("the gas station gave no legendary in a blades game")
+			if p.Weapons[WKatana].Owned || p.Weapons[WGreat].Dual {
+				t.Error("the gas station gave a legendary: only a shrine does")
 			}
 			break
 		}
@@ -75,5 +75,24 @@ func TestParseMode(t *testing.T) {
 	}
 	if _, err := ParseMode("guns"); err == nil {
 		t.Error("read guns as a mode")
+	}
+}
+
+// Only a shrine's altar gives a legendary blade: the gas station and the plane's hold, searched
+// again and again, never do.
+func TestOnlyAShrineGivesALegendary(t *testing.T) {
+	w := newBare(5)
+	p := mustJoin(t, w, "ana")
+	for i := range w.Sites {
+		k := w.Sites[i].Kind
+		if k != SiteStation && k != SitePlane {
+			continue
+		}
+		for range 200 {
+			w.search(p, i)
+			if p.Weapons[WKatana].Owned || p.Weapons[WGreat].Owned {
+				t.Fatalf("the %s gave a legendary", SiteDefs[k].Name)
+			}
+		}
 	}
 }
