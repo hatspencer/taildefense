@@ -294,6 +294,7 @@ async function main(): Promise<void> {
       breaker: P.has('breaker'),
       dark: Number(P.get('dark') ?? 0) || 0,
       cone: Number(P.get('cone') ?? 0) || 0,
+      found: P.get('found') ?? undefined,
     };
     demoKit = await loadDemo();
     // #lab=sound: the sound bench over the lab.

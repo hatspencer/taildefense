@@ -103,7 +103,10 @@ Worldbreaker waits for full tracks, `evo=8.1.5&gold=9000` one that can buy it (`
 short of it), and `evo=8.1.5&breaker` one that owns it; `&blades&evo=6.0.2,7.1,8.1.5` does the
 same in a blades game, the blade chosen. The demo itself does not evolve a weapon when asked. `#demo&dark=6` plays at
 night with that sight, as hard does, and `&cone=11` adds a flashlight with that beam, brutal's
-night where only what is lit shows (`#demo&dark=3&cone=11`); so `#demo&fog&dark=6&evo=3.1` shows the rifle's
+night where only what is lit shows (`#demo&dark=3&cone=11`). `&found=x,y,r` starts such a night
+with a disc of ground the team has already found, centred on tile x, y, r tiles across the
+radius, as the host's welcome brings a late joiner's map: `#demo&dark=3&cone=11&found=190,150,14&cam=183,145,0,40`
+shows found ground as silhouettes beside ground nobody has seen; so `#demo&fog&dark=6&evo=3.1` shows the rifle's
 thermal vision once you walk out of the lit base.
 The demo plays sound at 70 after the first click; `#demo&vol=0` silences it, `#demo&vol=40` sets it,
 and `#demo&music=30` the music (50 by default). From disk the music plays outside Web Audio

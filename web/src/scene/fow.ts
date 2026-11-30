@@ -26,6 +26,8 @@ export class FogOfWar {
   private uMem = uniform(0.4).setGroup(renderGroup);
   // How bright ground never seen is: pitch black at night.
   private uNever = uniform(0.07).setGroup(renderGroup);
+  // 1 at night (hard and brutal): ground the team has never seen takes its lines with it.
+  private uBlind = uniform(0).setGroup(renderGroup);
   private shown = new Float32Array(0);
   private seen = new Float32Array(0);
   private vision: Game['vision'] = null;
@@ -39,7 +41,8 @@ export class FogOfWar {
   private uFar = uniform(14).setGroup(renderGroup);
 
   // How far a surface has gone into the haze, 0..1: the distance fog and the weather's
-  // together, as the fog node mixes them. The outline pass (retro.ts) fades lines by it.
+  // together, as the fog node mixes them, and at night the dark the team has never seen. The
+  // outline pass (retro.ts) fades lines by it.
   readonly hazed: THREE.Node<'float'>;
 
   constructor(scene: THREE.Scene) {
@@ -62,7 +65,14 @@ export class FogOfWar {
     // in the same banks, so the far ground lies a shade paler and flatter than the near.
     const dust = far0.mul(k).mul(DUST_HAZE);
     const amt = clamp(far0.mul(this.uHaze).mul(k.mul(0.8).add(0.3)).add(k.mul(uFogAmt).mul(0.35)).add(dust), 0, 0.92);
-    this.hazed = float(1).sub(float(1).sub(dist).mul(float(1).sub(amt)));
+    // At night what the team has never seen is wholly in the dark, its lines too: ink is lighter
+    // than black, and a line there would draw every house and wreck on the black ground, and by
+    // its opened look whether it was searched. Ground any of the team has found (the host's
+    // shared map, green) keeps its lines, a silhouette of what stands there, lit or not. The
+    // same eased, narrowed tile value as the fill's, without its dither: the line fades out over
+    // the half tile the fill's dithered edge spans, so none is left drawn past it.
+    const never = float(1).sub(smoothstep(0.2, 0.8, t.g)).mul(this.uBlind);
+    this.hazed = float(1).sub(float(1).sub(dist).mul(float(1).sub(amt)).mul(float(1).sub(never)));
     scene.fogNode = Fn(() => {
       // The edge of sight is a band of dithered pixels, not a blur: the eased, filtered tile
       // values are narrowed to half a tile and cut against a dither laid on the ground in
@@ -99,6 +109,7 @@ export class FogOfWar {
       this.uOn.value = v ? 1 : 0;
       this.uMem.value = game.lightOnly() ? 0 : game.welcome?.dark ? 0.16 : 0.4;
       this.uNever.value = game.welcome?.dark ? 0 : 0.07;
+      this.uBlind.value = v && game.welcome?.dark ? 1 : 0;
       if (v) {
         // A new sight (the host changed the difficulty) on the same map keeps the texture and
         // rewrites it. One of another size takes a new one, and the old is disposed only once
