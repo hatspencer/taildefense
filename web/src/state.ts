@@ -131,6 +131,14 @@ export class Game {
   private padSeen = false;
   hiddenAt = new Uint32Array(MAX_CREEPS);
 
+  // setLastWave follows the host extending the game; an endless game has no helipad.
+  setLastWave(n: number): void {
+    const w = this.welcome;
+    if (!w) return;
+    w.lastWave = n;
+    if (n === 0) delete w.evac;
+  }
+
   // setDifficulty follows the host changing the difficulty: night comes or goes with it, and
   // with night the sight the page keeps.
   setDifficulty(d: { id: number; name: string }, dark: number, cone = 0): void {

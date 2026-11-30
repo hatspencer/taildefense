@@ -366,6 +366,73 @@ func TestAStaleLinkIsToldToStop(t *testing.T) {
 	}
 }
 
+// The host's page extends the game: the page is told the new last wave, and a page loaded
+// after (a reload) is welcomed with it.
+func TestThePageExtendsTheGame(t *testing.T) {
+	srv, err := netplay.Listen(netplay.ServerConfig{Addrs: []string{"127.0.0.1:0"}, Seed: 3, Version: "test", Host: "box",
+		LocalLogin: "me", LocalName: "me", Owner: "me", LastWave: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	urls, done := make(chan string, 1), make(chan error, 1)
+	go func() {
+		_, err := Run(context.Background(), Options{Addr: srv.Addrs()[0], Name: "ana", Version: "test", Host: "box",
+			Hosting: true, Ready: func(p Page) { urls <- p.URL }})
+		done <- err
+	}()
+	var url string
+	select {
+	case url = <-urls:
+	case err := <-done:
+		t.Fatalf("Run ended early: %v", err)
+	}
+	addr, token, _ := strings.Cut(strings.TrimPrefix(url, "http://"), "/#")
+	page := func() (*testWS, welcomeMsg) {
+		ws, code := dialWS(t, addr, "/ws?token="+token, "http://"+addr)
+		if code != http.StatusSwitchingProtocols {
+			t.Fatalf("upgrade: %d", code)
+		}
+		op, p, err := ws.recv()
+		var wel welcomeMsg
+		if err != nil || op != opText || json.Unmarshal(p, &wel) != nil || wel.T != "welcome" {
+			t.Fatalf("welcome: op %d err %v", op, err)
+		}
+		return ws, wel
+	}
+	ws, wel := page()
+	if wel.LastWave != 20 || wel.Evac == nil {
+		t.Fatalf("welcomed with last wave %d, evac %v", wel.LastWave, wel.Evac)
+	}
+	_ = ws.send(opText, []byte(`{"op":"extendWaves"}`))
+	for got := false; !got; {
+		op, p, err := ws.recv()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m struct {
+			T        string `json:"t"`
+			LastWave int    `json:"lastWave"`
+		}
+		if op == opText && json.Unmarshal(p, &m) == nil && m.T == "lastWave" {
+			if m.LastWave != 30 {
+				t.Fatalf("told %s", p)
+			}
+			got = true
+		}
+	}
+	ws2, wel := page()
+	if wel.LastWave != 30 {
+		t.Errorf("a reloaded page is welcomed with last wave %d, want 30", wel.LastWave)
+	}
+	_ = ws2.send(opText, []byte(`{"op":"leave"}`))
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("leave did not end the session")
+	}
+}
+
 // The page is told how packets reach the host, asked of tailscale (here a stand-in) for the
 // host's address soon after joining.
 func TestThePageLearnsThePathToTheHost(t *testing.T) {

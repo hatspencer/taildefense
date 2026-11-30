@@ -182,6 +182,15 @@ A game used to end only one way, overrun, so the best a team could do was lose l
 can be won. The host picks how long the game is: 20, 30 or 40 waves (40 by default), or
 endless, which goes on as before until the generator falls.
 
+- **The host can lengthen a game, not shorten it.** A small button by the wave counter, only
+  the host's (as the difficulty is), puts the last wave one step up the same ladder, 20, 30,
+  40, then endless, until the last wave is cleared. A team that is doing well can go on
+  without starting over, which a restart would make them do. It never lowers: a shorter game
+  would hand a struggling team a win it did not hold out for, and a length that only grows
+  can't be traded back and forth mid-fight. It asks once, as it can't be undone. Once the evac
+  is called it is too late: the finale has begun, and calling the Huey off would undo it.
+  Nothing else was planned from the length (the bosses, affixes and wave sizes follow the
+  wave, not the last one), so only the evac's wave and what the game says of it move.
 - **The last wave is the same on every difficulty.** Difficulty already scales what each wave
   is; how many there are is the host's choice of evening. 40 is where the waves meet the creep
   cap with a full team, so past it the game stops getting harder anyway.

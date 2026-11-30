@@ -10,6 +10,7 @@ import {
 } from '../protocol';
 import { ABILITY_RADIUS, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, demoWelcome, turretStats } from './defs';
 import { Writer } from './encode';
+import { nextLastWave } from '../hud/extend';
 import { type Blocker, Wrecks, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
 import { type DemoMap, generateMap, rng } from './map';
 
@@ -183,6 +184,7 @@ export class DemoHost implements Transport {
     this.lag = Math.max(0, opt.lag ?? 0);
     this.wrecks = new Wrecks(this.sites, W, H);
     if (opt.evac) this.placePad();
+    else this.welcome.lastWave = [20, 30, 40].find((n) => n > opt.wave) ?? 0; // the shortest game past its wave
     this.reset();
     h.onConn('connecting');
     // Asynchronous like a socket, so the client finishes its own setup first.
@@ -1736,6 +1738,14 @@ export class DemoHost implements Transport {
         this.welcome.difficulty = { id, name: names[id] };
         dispatch(this.h, JSON.stringify({ t: 'difficulty', difficulty: this.welcome.difficulty, dark: this.welcome.dark ?? 0 }));
         this.notes.push({ level: 0, text: `${p.name} set the difficulty to ${names[id]}` });
+        break;
+      }
+      case 'extendWaves': {
+        const last = this.welcome.lastWave ?? 0;
+        if (!last || this.evac.stage !== EvacStage.None) { this.toast(last ? 'too late: the evac Huey is already called' : 'the game is already endless'); break; }
+        this.welcome.lastWave = nextLastWave(last);
+        dispatch(this.h, JSON.stringify({ t: 'lastWave', lastWave: this.welcome.lastWave }));
+        this.notes.push({ level: 1, text: this.welcome.lastWave ? `${p.name} extended the night  ·  the evac Huey now comes after wave ${this.welcome.lastWave}` : `${p.name} called off the evac  ·  the night goes on, with no last wave` });
         break;
       }
       case 'pause':

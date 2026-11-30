@@ -7,6 +7,7 @@ import { Armory } from './armory';
 import { archetypeName } from '../scene/look';
 import { el, esc, fmtGold, patch, setClass, setText, show } from './dom';
 import { iconFor, weatherIcon } from './icons';
+import { ExtendButton } from './extend';
 import { awards, ending, scoreRows, verdict } from './score';
 import { drawReport } from './shot';
 import { Compass, where } from './compass';
@@ -119,6 +120,7 @@ export class Hud {
   private chatTimer = 0;
   private lastSec = -1;
   private lastBoard = 0;
+  private extend: ExtendButton;
 
   constructor(parent: HTMLElement, private ctl: Controller) {
     const root = el('div', 'hud', parent);
@@ -127,6 +129,8 @@ export class Hud {
     // Top bar.
     const top = el('div', 'top', root);
     const wave = el('div', 'wave crt', top);
+    // The host's: the game one step longer, by the wave counter (extend.ts).
+    this.extend = new ExtendButton(top, wave, () => ctl.send({ op: 'extendWaves' }), (t) => this.flash(t));
     const base = el('div', 'chip base', top);
     base.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges"><path d="M3 5h10v10H3z" fill="#07080a"/><path d="M4 6h8v8H4z" fill="#5d604a"/><path d="M6 8h4v4H6z" fill="#e0a63a"/><path d="M7 1h2v4H7zM5 3h6v1H5z" fill="#86a2a6"/></svg><span class="lbl">base</span><span class="bbar"><i></i></span><span class="num crt"></span>';
     base.title = 'The generator: if it falls, the game is over. Click to look at it.';
@@ -735,11 +739,12 @@ export class Hud {
 
   private updateTop(wd: Welcome, now: number): void {
     const ctl = this.ctl, f = ctl.game.cur, me = ctl.me();
+    const of = wd.lastWave ? ` of ${wd.lastWave}` : ''; // the game's length, which the host may extend
     let wave: string;
     if (f.phase === Phase.Build) {
       const left = Math.max(0, f.phaseLeft / 10 - (now - ctl.game.frameAt) / 1000);
-      wave = `<span class="lbl">wave ${f.wave + 1} in</span><span class="phase">${Math.ceil(left)}s</span>${isBoss(f.wave + 1) ? BOSS_TAG : ''}${forecast(wd, f.nextAffix, f.nextFrom)}`;
-    } else if (f.phase === Phase.Wave) wave = `<span class="lbl">wave</span>${f.wave}<span class="lbl">·</span><span class="phase">${fmtGold(f.left)}</span><span class="lbl">creeps left</span>${isBoss(f.wave) ? BOSS_TAG : ''}${forecast(wd, f.affix, 0)}`;
+      wave = `<span class="lbl">wave ${f.wave + 1}${of} in</span><span class="phase">${Math.ceil(left)}s</span>${isBoss(f.wave + 1) ? BOSS_TAG : ''}${forecast(wd, f.nextAffix, f.nextFrom)}`;
+    } else if (f.phase === Phase.Wave) wave = `<span class="lbl">wave</span>${f.wave}${of && `<span class="lbl">${of}</span>`}<span class="lbl">·</span><span class="phase">${fmtGold(f.left)}</span><span class="lbl">creeps left</span>${isBoss(f.wave) ? BOSS_TAG : ''}${forecast(wd, f.affix, 0)}`;
     else if (f.phase === Phase.Evac) {
       const left = Math.ceil(Math.max(0, f.evacLeft - (now - ctl.game.frameAt) / 1000));
       wave = f.evac === EvacStage.Inbound ? `<span class="lbl">evac · Huey lands in</span><span class="phase">${left}s</span><span class="lbl">· hold the helipad</span>`
@@ -748,6 +753,7 @@ export class Hud {
     } else if (f.evac === EvacStage.Gone) wave = `<span class="lbl">evac · held</span><span class="phase">${f.best}</span><span class="lbl">waves</span>`;
     else wave = `<span class="lbl">overrun · held</span><span class="phase">${f.best}</span><span class="lbl">waves</span>`;
     if (this.top.wave.innerHTML !== wave) this.top.wave.innerHTML = wave;
+    this.extend.update(now, !!wd.hosting, wd.lastWave, f.phase === Phase.Build || f.phase === Phase.Wave);
     setClass(this.top.wave, 'boss', (f.phase === Phase.Wave && isBoss(f.wave)) || (f.phase === Phase.Build && isBoss(f.wave + 1)));
 
     this.updateBase(now);

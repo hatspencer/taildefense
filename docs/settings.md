@@ -18,7 +18,9 @@ mid-game by clicking the difficulty chip at the top left.
 `WAVES` is how long the games you host are: `20`, `30` or `40` (the default) waves, after which
 the evac Huey comes for the survivors and the game ends, or `endless`, which goes on until the
 generator falls. `--waves` sets it for one run, and the launcher's `w` on Host a game cycles
-through them. A restart keeps it.
+through them. The host can also lengthen a game in play with the small `+` button by the
+wave counter on the top bar, one step at a time, up to endless, until the last wave is cleared.
+A restart keeps the length the game had, extended or not.
 
 `MODE` is the kind of game you host: `standard` (the default), or `blades`, a game with no guns.
 In a blades game everyone picks a crowbar, a katana or a greatsword when they join (and again
@@ -93,7 +95,8 @@ When a game ends, its final scoreboard, the picture the host's page draws and ke
 screenshots folder, is posted as a reply in the announcement's thread, and every game of the same
 hosting (a restart too) replies in that one thread. `td serve` has no page, so it replies with a
 line of text instead: the waves held, the kills, who played, and whether the Huey got out or the
-generator fell. A game only this machine can reach (tailscale down) is not announced at all, and
+generator fell. The announcement keeps the length the game started with; the reply has the one
+it ended with, if the host extended it. A game only this machine can reach (tailscale down) is not announced at all, and
 td says so when it starts.
 
 Slack never holds up a game: the posts go one after another off to the side, a post waits at most

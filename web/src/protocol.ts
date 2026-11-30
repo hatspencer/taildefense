@@ -289,6 +289,8 @@ interface Status { t: 'status'; text: string }
 export interface End { t: 'end'; reason: string }
 // The host changed the difficulty mid-game; dark is the night it brings (0 for none).
 interface DifficultyMsg { t: 'difficulty'; difficulty: { id: number; name: string }; dark: number; cone?: number }
+// The host extended the game: the wave whose end now calls the evac, 0 for endless.
+interface LastWaveMsg { t: 'lastWave'; lastWave: number }
 interface NetMsg { t: 'net'; rtt: number }
 // The host applied this page's commands up to the one it numbered seq (absent when it gave
 // none; wire is td's own count), and the frame of tick shows them. ms is from td relaying
@@ -306,7 +308,7 @@ export interface NetStatsMsg {
 // How packets reach the host, as tailscale says, soon after joining and about every 10 s.
 type LinkPath = 'direct' | 'derp' | 'peer-relay' | 'idle' | 'local';
 export interface PathMsg { t: 'path'; path: LinkPath; via?: string }
-export type TextMsg = Welcome | Toast | Status | End | DifficultyMsg | NetMsg | AckMsg | NetStatsMsg | PathMsg;
+export type TextMsg = Welcome | Toast | Status | End | DifficultyMsg | LastWaveMsg | NetMsg | AckMsg | NetStatsMsg | PathMsg;
 
 // seq, optional on any command, is the page's own count for it, echoed in its ack.
 export type Command = (
@@ -317,6 +319,8 @@ export type Command = (
   | { op: 'restart'; on: boolean }
   | { op: 'revive'; p: number }
   | { op: 'difficulty'; kind: number }
+  // The host only: the game's last wave one step up, 20, 30, 40, then endless.
+  | { op: 'extendWaves' }
   | { op: 'ability'; slot: number; x: number; y: number }
   | { op: 'build'; kind: number; tx: number; ty: number; facing?: number }
   | { op: 'repair' | 'sell'; s: number }
