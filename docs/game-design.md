@@ -1457,6 +1457,12 @@ about -29, ambience -32 to -42, footsteps under -45.
   by a local speech synthesizer (Piper, voices trained only on public-domain and CC0 speech)
   and treated to sound shouted across open ground (pitched up, the presence band lifted,
   compressed and driven, a short slap off a wall), since no CC0 recording says those words.
+  "What is your name?" is said slowly and flatly, word by word, as a deadpan demand rather
+  than a question: "what" and "name" equally loud on one level pitch, "is" and "your" softer
+  with "your" a couple of semitones under, and "name" held out on its m as the pitch falls
+  away, with no rise at the end. That delivery was measured from a spoken clip the owner chose
+  (its timing, pitch line and stress only; nothing of the recording is used) and Piper's words
+  are stretched and re-pitched onto it.
   One revived gasps for air, recorded. Both are a man's or a woman's voice.
 - **Music only at the turns.** A few seconds of recorded music (`web/src/sound/cues/`, CC0,
   credited in its `CREDITS.md`, apart from the sound effects' recordings) mark when the night turns: a
