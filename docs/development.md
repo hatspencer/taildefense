@@ -102,7 +102,8 @@ to choose (`gold=3000`: short of it), `evo=5.1` taken, `evo=8.1&gold=9000` a gre
 Worldbreaker waits for full tracks, `evo=8.1.5&gold=9000` one that can buy it (`gold=1000`:
 short of it), and `evo=8.1.5&breaker` one that owns it; `&blades&evo=6.0.2,7.1,8.1.5` does the
 same in a blades game, the blade chosen. The demo itself does not evolve a weapon when asked. `#demo&dark=6` plays at
-night with that sight, as hard and brutal do, so `#demo&fog&dark=6&evo=3.1` shows the rifle's
+night with that sight, as hard does, and `&cone=11` adds a flashlight with that beam, brutal's
+night where only what is lit shows (`#demo&dark=3&cone=11`); so `#demo&fog&dark=6&evo=3.1` shows the rifle's
 thermal vision once you walk out of the lit base.
 The demo plays sound at 70 after the first click; `#demo&vol=0` silences it, `#demo&vol=40` sets it,
 and `#demo&music=30` the music (50 by default). From disk the music plays outside Web Audio

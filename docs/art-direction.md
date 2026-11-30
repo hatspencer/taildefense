@@ -94,7 +94,9 @@ is settled, with the file that holds it; "default" marks a choice the owner has 
   (default). A line goes into the haze with what it outlines: the fog node (`scene/fow.ts`)
   writes how far a surface is into the distance and weather haze to the normal target's alpha,
   and a line is mixed towards its fill by that much, so in fog a building fades whole instead
-  of leaving its outline drawn on the fog colour.
+  of leaving its outline drawn on the fog colour. Nor is anything black outlined: at night fog
+  of war takes what nobody lights to black, and the ink is lighter than that, so a line there
+  would draw every house and wreck out in the dark, searched or not.
 - **Grade** (`scene/retro.ts`): nearly none, since colours are painted from the palette and lit
   to show as painted: saturation at 0.9, the darks lifted 6% towards a pale dun (`#4f4738`) for
   the dust in the air, blue taken out of the darks (to 0.88 at black), a

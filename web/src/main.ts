@@ -293,6 +293,7 @@ async function main(): Promise<void> {
       evo: P.get('evo') ?? undefined,
       breaker: P.has('breaker'),
       dark: Number(P.get('dark') ?? 0) || 0,
+      cone: Number(P.get('cone') ?? 0) || 0,
     };
     demoKit = await loadDemo();
     // #lab=sound: the sound bench over the lab.

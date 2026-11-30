@@ -36,8 +36,10 @@ it here along with the code.
 
 - **Night on hard and brutal.** Out past the generator's lights a survivor sees only a small
   pool round them (twice as far with a rifle in hand: the scope), and the dead beyond it aren't shown at all, so they come out of the dark
-  on you. The map starts pitch black, on screen and on the minimap, sites and all: only
-  ground someone has lit shows, dimly, once they have moved on. What one survivor finds the
+  on you. The map starts pitch black, on screen and on the minimap, sites and all, not so
+  much as an outline of a house in it: only ground someone has lit shows, dimly, once they
+  have moved on. A site out there can't be hovered, walked to or used until someone has seen
+  it. What one survivor finds the
   whole team keeps, and the host remembers it, so a survivor who joins late or reloads starts
   from the team's map. A survivor can only hit what the team can see: bullets,
   blasts and swings go straight through the dead out in the dark, and guns only pick
@@ -51,7 +53,8 @@ it here along with the code.
   pool). What is behind you is in the dark, so where you look matters and the team has to
   cover each other's backs. A shot finds only what the beam or a pool shows. On hard the
   ground the team has found stays dimly on screen; on brutal it goes back to black as soon as
-  nobody lights it, and so do the glints over the sites there. Only the survivors' light, the
+  nobody lights it, and so do the sites there and the glints over them: a site the team has
+  found stays known (its tag on hover, a walk to it), but nothing of it is drawn in the dark. Only the survivors' light, the
   base and turrets' sight show, so the dark you have just walked through is as unknown as the
   dark ahead. The minimap keeps the
   team's map, which is the one thing brutal leaves you to find your way back by.

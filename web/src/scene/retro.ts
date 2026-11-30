@@ -79,8 +79,11 @@ export class Retro {
 
     // A line is a shade of what it outlines, and as far into the haze as that is: what the fog
     // has taken the fill of, it takes the line of too, so nothing is left as a drawing on it.
+    // So too the dark: fog of war at night takes what nobody lights to black (fow.ts), and ink
+    // is brighter than black, so a line round something black would draw every house and wreck
+    // out in the dark, searched or not, where nobody has looked. What is black has no line.
     const shade = (c: THREE.Node<'vec3'>, k: THREE.Node<'float'> | number, h: THREE.Node<'float'>) =>
-      mix(c, mix(INK, c, k).mul(vec3(1, 0.985, 0.94)), float(1).sub(clamp(h, 0, 1)));
+      mix(c, mix(INK, c, k).mul(vec3(1, 0.985, 0.94)), float(1).sub(clamp(h, 0, 1)).mul(smoothstep(0.002, 0.012, luminance(c))));
     let c: THREE.Node<'vec3'> = mix(c0, shade(c0, FOLD, h0), fold);
     // The line takes the colour of what it outlines; deep steps are silhouettes, shallow ones
     // the overlaps inside a figure.

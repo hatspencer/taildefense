@@ -29,10 +29,11 @@ const DEMO_EVO_TRACER: Record<number, number> = {
 // weapon carried with every track at 3 (12 in all) or at a third number's level (1.0.2: 8 in
 // all), and the last one put in your hands; with blades, the blade chosen. breaker: you own the
 // greatsword's Worldbreaker.
-// dark: night's sight in tiles, as hard's and brutal's (0: day).
+// dark: night's sight in tiles, as hard's and brutal's (0: day). cone: with dark, the flashlight's
+// beam in tiles, brutal's night where only what is lit shows.
 export interface DemoOptions {
   creeps: number; phase: 'wave' | 'build' | 'over'; wave: number; gold: number; weather?: number; down?: boolean; coreHp?: number; drop?: boolean; fog?: boolean; evac?: boolean; lag?: number;
-  evo?: string; dark?: number; blades?: boolean; breaker?: boolean;
+  evo?: string; dark?: number; cone?: number; blades?: boolean; breaker?: boolean;
 }
 
 // How much each weather counts as rain, as the host's wetness.
@@ -201,7 +202,7 @@ export class DemoHost implements Transport {
     this.sites = this.placeSites(m);
     this.welcome.sites = this.sites;
     this.welcome.fogOfWar = !!opt.fog;
-    if (opt.dark) this.welcome.dark = opt.dark;
+    if (opt.dark) { this.welcome.dark = opt.dark; if (opt.cone) this.welcome.cone = opt.cone; }
     if (opt.blades) bladesWelcome(this.welcome);
     this.lag = Math.max(0, opt.lag ?? 0);
     this.wrecks = new Wrecks(this.sites, W, H);
@@ -1807,7 +1808,7 @@ export class DemoHost implements Transport {
         const names = this.welcome.difficulties, id = cmd.kind;
         if (id < 0 || id >= names.length || id === this.welcome.difficulty.id) break;
         this.welcome.difficulty = { id, name: names[id] };
-        dispatch(this.h, JSON.stringify({ t: 'difficulty', difficulty: this.welcome.difficulty, dark: this.welcome.dark ?? 0 }));
+        dispatch(this.h, JSON.stringify({ t: 'difficulty', difficulty: this.welcome.difficulty, dark: this.welcome.dark ?? 0, cone: this.welcome.cone ?? 0 }));
         this.notes.push({ level: 0, text: `${p.name} set the difficulty to ${names[id]}` });
         break;
       }
