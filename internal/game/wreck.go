@@ -28,6 +28,14 @@ func wreckHalf(k SiteKind) (float32, float32) {
 		return 1.25, .52
 	case SiteMoto:
 		return .5, .3
+	case SiteAPC:
+		return 1.15, .52
+	case SiteBattleTank:
+		return 1.3, .62
+	case SiteHeli:
+		return 1.5, .6 // the fuselage; the tail boom and the rotor blades are only looks
+	case SiteWindmill:
+		return windmillRadius, windmillRadius
 	}
 	return .82, .44
 }
@@ -68,17 +76,24 @@ func hash01(x uint64) float64 {
 }
 
 // wreckDist is how far x, y is from wreck s's box, 0 inside it; for the plane, from its
-// hull or its tail.
+// hull or its tail; for a windmill, from its round tower.
 func wreckDist(s *Site, x, y float32) float32 {
-	if s.Kind == SitePlane {
+	switch s.Kind {
+	case SitePlane:
 		return planeDist(s, x, y)
+	case SiteWindmill:
+		dx, dy := x-s.SX, y-s.SY
+		return max(sqrt32(dx*dx+dy*dy)-windmillRadius, 0)
 	}
 	hl, hw := wreckHalf(s.Kind)
 	return boxDist(s.SX, s.SY, s.Yaw, hl, hw, x, y)
 }
 
-// solidSite reports whether a survivor walks round a site: a wreck or the plane.
-func solidSite(k SiteKind) bool { return k.Wreck() || k == SitePlane }
+// solidSite reports whether a survivor walks round a site: a wreck, the plane, or one of the
+// army's wrecks and the windmills out in the wilds (scenery.go).
+func solidSite(k SiteKind) bool {
+	return k.Wreck() || k == SitePlane || k == SiteAPC || k == SiteBattleTank || k == SiteHeli || k == SiteWindmill
+}
 
 func abs32(v float32) float32 {
 	if v < 0 {

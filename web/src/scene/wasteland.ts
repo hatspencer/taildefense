@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mix, normalWorld, smoothstep, vec3, vertexColor } from 'three/tsl';
-import { PF_ALIVE, SiteKind, Tile, walled, wreck, type SiteDef, type Welcome } from '../protocol';
+import { PF_ALIVE, SiteKind, solid, Tile, walled, wreck, type SiteDef, type Welcome } from '../protocol';
 import { Wrecks } from '../predict';
 import type { Game } from '../state';
 import { indexed } from './rig';
@@ -14,7 +14,10 @@ import { uSnow, uWet } from './weather';
 // What the end of the world left lying about: bones and the dead in bags, blood and drag marks,
 // luggage, clothes and trash, tyres, drums and cans, broken pallets and trolleys, fences and
 // wire, leaning power poles with their wires, bent road signs, painted warnings, cones, craters
-// and burnt ground, and crows on it all. Purely for looks: nothing here is in the sim, nothing
+// and burnt ground; the farms' bales, carts, troughs and wells, their dead stock and crop fields
+// gone to waste with a scarecrow in each; the village's bins, bicycles and dumped furniture; the
+// army's sandbags, hedgehogs, ammo cans, casings, flares, stretchers, field graves, dropped
+// supplies and tank tracks; and crows on it all. Purely for looks: nothing here is in the sim, nothing
 // blocks, and everything is low or thin so walking through it does not jar. Placed from the
 // map's tiles and sites with a hash, so every player sees the same world; it tells a story
 // rather than sprinkling noise: thick round ruins, along roads, at the landmarks and where the
@@ -462,11 +465,442 @@ function crow(fly: number): THREE.BufferGeometry {
   return built(ps, M * 1.4);
 }
 
+// ---- The countryside, the roadside and what the army left ----
+
+const STRAW = 0x8c7c4e, STRAW_DARK = 0x5e5232, STRAW_PALE = 0x9c8c5c;
+const HIDE = 0x4c3a2a, WOOL = 0x8e8770, BRASS = 0xb08c44, DRAB = 0x51543a, DRAB_DARK = 0x3a3c28, GALV = 0x80827a;
+
+// A flat patch on the ground, seg triangles: cheaper than a disc where only its top shows.
+function spot(r: number, col: number, x: number, y: number, z: number, sx = 1, sz = 1, seg = 8, ry = 0): Part {
+  const g = new THREE.CircleGeometry(r, seg);
+  g.rotateX(-PI / 2);
+  return part(g, col, x, y, z, 0, ry, 0, sx, 1, sz);
+}
+// A flat quad on the ground, w along x and d along z.
+function quad(w: number, d: number, col: number, x: number, y: number, z: number, ry = 0): Part {
+  const g = new THREE.PlaneGeometry(w, d);
+  g.rotateX(-PI / 2);
+  return part(g, col, x, y, z, 0, ry, 0);
+}
+// Parts built round their own origin, moved as one.
+function moved(ps: Part[], x: number, y: number, z: number, ry = 0, rx = 0, rz = 0): Part[] {
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
+  for (const p of ps) p.geo.applyMatrix4(m);
+  return ps;
+}
+
+// A round bale lying on its curve, gone grey-gold, its rolled end and twine showing, loose hay
+// round its foot. Rotted or burnt by its instance's tint.
+function hayRound(): THREE.BufferGeometry {
+  const r = 0.62, l = 1.15, y = r * 0.86;
+  const ps: Part[] = [
+    spot(0.85, STRAW_DARK, 0.15, 0.006, 0.05, 1.15, 1.0, 7),
+    part(cyl(r, r, l, 10), STRAW, 0, y, 0, PI / 2, 0, 0, 1, 1, 0.86),
+  ];
+  for (const s of [1, -1]) {
+    const end = new THREE.CircleGeometry(r * 0.84, 9), core = new THREE.CircleGeometry(r * 0.42, 7);
+    ps.push(part(end, STRAW_DARK, 0, y, s * (l / 2 + 0.004), 0, s > 0 ? 0 : PI, 0, 1, 0.86, 1));
+    ps.push(part(core, STRAW_PALE, 0.03, y + 0.02, s * (l / 2 + 0.008), 0, s > 0 ? 0 : PI, 0, 1, 0.86, 1));
+    ps.push(part(new THREE.CylinderGeometry(r + 0.012, r + 0.012, 0.03, 10, 1, true), darker(STRAW, 0.55), 0, y, s * 0.3, PI / 2, 0, 0, 1, 1, 0.86));
+  }
+  return built(ps);
+}
+
+// Small square bales: two side by side, one thrown on top, one burst and spread.
+function haySquare(): THREE.BufferGeometry {
+  const bale = (col: number): Part[] => [
+    bx(0.92, 0.38, 0.46, col, 0, 0.19, 0),
+    bx(0.03, 0.39, 0.47, darker(col, 0.6), 0.22, 0.19, 0), bx(0.03, 0.39, 0.47, darker(col, 0.6), -0.22, 0.19, 0),
+  ];
+  return built([
+    spot(0.6, STRAW_DARK, -0.7, 0.006, 0.3, 1.3, 1, 7),
+    ...moved(bale(STRAW), 0, 0, -0.05, 0.08),
+    ...moved(bale(darker(STRAW, 0.9)), 0.04, 0, 0.47, -0.06),
+    ...moved(bale(STRAW_PALE), 0.12, 0.38, 0.2, 0.55),
+    lump(0.24, STRAW, -0.95, 0.04, 0.35, 1.8, 0.3, 1.2, 0.4),
+  ]);
+}
+
+// A scarecrow on its post, arms out along a crossbar in a rotten coat, a sacking head drooped
+// under a hat, straw out of the cuffs. Leaning, as everything here is.
+function scarecrow(): THREE.BufferGeometry {
+  const coat = 0x5a4c36, coatDark = darker(coat, 0.72), hat = PAL.leatherDark;
+  return built([
+    bx(0.08, 2.05, 0.08, WOOD_DARK, 0, 1.02, 0),
+    bx(0.06, 0.06, 1.45, WOOD_DARK, 0, 1.52, 0),
+    bx(0.24, 0.62, 0.48, coat, 0.03, 1.22, 0),
+    bx(0.25, 0.3, 0.2, coatDark, 0.03, 0.82, 0.12), bx(0.25, 0.22, 0.22, coat, 0.03, 0.86, -0.12),
+    bx(0.26, 0.4, 0.04, coatDark, 0.04, 1.3, 0),
+    bx(0.15, 0.15, 0.5, coat, 0, 1.5, 0.43), bx(0.15, 0.15, 0.5, coatDark, 0, 1.5, -0.43),
+    bx(0.12, 0.22, 0.04, coatDark, 0.01, 1.36, 0.6), bx(0.12, 0.16, 0.04, coat, 0.01, 1.38, -0.56),
+    bx(0.07, 0.18, 0.1, STRAW_PALE, 0, 1.42, 0.72), bx(0.07, 0.16, 0.1, STRAW_PALE, 0, 1.43, -0.72),
+    bx(0.08, 0.2, 0.14, STRAW_PALE, 0.04, 0.66, 0.02),
+    lump(0.15, PAL.canvasLight, 0.06, 1.72, 0.02, 1, 1.1, 1),
+    bx(0.03, 0.03, 0.05, PAL.ink, 0.2, 1.74, 0.06), bx(0.03, 0.03, 0.05, PAL.ink, 0.2, 1.74, -0.04),
+    part(cyl(0.24, 0.24, 0.03, 8), hat, 0.07, 1.86, 0.02, 0.15, 0, -0.18),
+    part(cyl(0.11, 0.13, 0.15, 7), hat, 0.06, 1.94, 0.02, 0.15, 0, -0.18),
+  ]);
+}
+
+// A wheelbarrow tipped on its side, its tray rusted through, handles in the grass.
+function wheelbarrow(): THREE.BufferGeometry {
+  const tray = mute(0x456048, 0.6), td = darker(tray, 0.75);
+  const ps: Part[] = [
+    bx(0.6, 0.03, 0.48, td, 0.05, 0.3, 0),
+    bx(0.74, 0.26, 0.03, tray, 0.06, 0.44, 0.28, 0.3, 0, 0), bx(0.74, 0.26, 0.03, tray, 0.06, 0.44, -0.28, -0.3, 0, 0),
+    bx(0.03, 0.28, 0.6, td, 0.43, 0.44, 0, 0, 0, -0.55), bx(0.03, 0.24, 0.52, tray, -0.3, 0.42, 0, 0, 0, 0.2),
+    bx(0.24, 0.16, 0.035, PAL.rust, 0.1, 0.42, 0.3, 0.3, 0, 0),
+    rod([-1.0, 0.52, 0.22], [0.35, 0.28, 0.17], 0.025, WOOD, 4), rod([-1.0, 0.52, -0.22], [0.35, 0.28, -0.17], 0.025, WOOD, 4),
+    rod([-0.32, 0.3, 0.2], [-0.36, 0.0, 0.22], 0.018, PAL.steelDark, 3), rod([-0.32, 0.3, -0.2], [-0.36, 0.0, -0.22], 0.018, PAL.steelDark, 3),
+    part(torus(0.17, 0.05, 3, 8), PAL.rubber, 0.52, 0.17, 0),
+  ];
+  return built(moved(ps, 0, 0.3, -0.05, 0, 1.3, 0));
+}
+
+// A galvanised trough by a field gate, green water standing in it and the ground trodden to mud.
+function trough(): THREE.BufferGeometry {
+  const d = darker(GALV, 0.72);
+  return built([
+    spot(0.95, PAL.mud, 0.1, 0.006, 0.05, 1.4, 0.85, 9),
+    bx(1.8, 0.04, 0.44, d, 0, 0.06, 0),
+    bx(1.8, 0.46, 0.035, GALV, 0, 0.29, 0.26, 0.12, 0, 0), bx(1.8, 0.46, 0.035, darker(GALV, 0.88), 0, 0.29, -0.26, -0.12, 0, 0),
+    bx(0.035, 0.46, 0.58, d, 0.9, 0.29, 0), bx(0.035, 0.46, 0.58, d, -0.9, 0.29, 0),
+    bx(1.76, 0.02, 0.56, 0x34372a, 0, 0.4, 0), bx(0.5, 0.022, 0.32, 0x4c5232, 0.45, 0.405, 0.06),
+    bx(1.84, 0.04, 0.05, lighter(GALV, 0.1), 0, 0.52, 0.31), bx(1.84, 0.04, 0.05, lighter(GALV, 0.1), 0, 0.52, -0.31),
+    bx(0.36, 0.22, 0.02, PAL.rust, -0.45, 0.26, 0.3, 0.12, 0, 0),
+  ]);
+}
+
+// A stone well head with its boards off and a cast iron hand pump beside it, a bucket dropped.
+function wellHead(): THREE.BufferGeometry {
+  return built([
+    part(cyl(0.58, 0.62, 0.45, 9), PAL.stone, 0, 0.225, 0),
+    part(cyl(0.6, 0.6, 0.06, 9), PAL.stoneDark, 0, 0.47, 0),
+    spot(0.44, PAL.ink, 0, 0.505, 0, 1, 1, 9),
+    bx(0.16, 0.04, 1.15, WOOD, 0.22, 0.52, 0, 0, 0.05, 0.06), bx(0.16, 0.04, 1.1, WOOD_DARK, -0.85, 0.02, 0.35, 0, 0.7, 0),
+    bx(0.12, 0.95, 0.12, PAL.steelDark, -0.25, 0.475, -0.75), bx(0.16, 0.12, 0.16, PAL.steelDark, -0.25, 0.98, -0.75),
+    rod([-0.2, 0.75, -0.75], [0.02, 0.68, -0.75], 0.03, PAL.steelDark, 4),
+    rod([-0.3, 1.0, -0.75], [-0.78, 1.32, -0.75], 0.025, PAL.steelDark, 4),
+    part(cyl(0.12, 0.1, 0.24, 7), GALV, 0.62, 0.1, -0.55, PI / 2, 0.5, 0),
+  ]);
+}
+
+// A farm cart down on one side where its wheel came off, the wheel lying by it, shafts in the dirt.
+function cart(): THREE.BufferGeometry {
+  const wheel = (spokes: number): Part[] => {
+    const ps: Part[] = [part(torus(0.55, 0.05, 3, 10), WOOD_DARK, 0, 0, 0), bx(0.16, 0.16, 0.16, WOOD_DARK, 0, 0, 0)];
+    for (let i = 0; i < spokes; i++) {
+      const a = i * PI / spokes;
+      ps.push(rod([-Math.cos(a) * 0.52, -Math.sin(a) * 0.52, 0], [Math.cos(a) * 0.52, Math.sin(a) * 0.52, 0], 0.022, WOOD, 3));
+    }
+    return ps;
+  };
+  const bed: Part[] = [];
+  for (let i = 0; i < 4; i++) bed.push(bx(2.0, 0.05, 0.25, i % 2 ? WOOD : lighter(WOOD, 0.08), 0, 0, -0.45 + i * 0.3 + (i > 1 ? 0.04 : 0)));
+  bed.push(
+    bx(2.0, 0.3, 0.05, WOOD_DARK, 0, 0.17, 0.62), bx(2.0, 0.3, 0.05, WOOD_DARK, 0, 0.17, -0.62), bx(0.05, 0.3, 1.25, WOOD_DARK, 0.98, 0.17, 0),
+    bx(2.1, 0.1, 0.1, WOOD_DARK, 0, -0.08, 0.4), bx(2.1, 0.1, 0.1, WOOD_DARK, 0, -0.08, -0.4),
+    bx(0.08, 0.08, 1.5, PAL.steelDark, 0.1, -0.16, 0),
+  );
+  // Resting on its +z wheel, its -z side down on the ground.
+  const tilt = Math.atan2(0.5, 1.5);
+  return built([
+    spot(1.3, PAL.dirtDark, 0.2, 0.006, 0, 1.5, 1, 9),
+    ...moved(bed, 0, 0.42, 0, 0, -tilt, 0),
+    ...moved(wheel(3), 0.1, 0.55, 0.78),
+    ...moved(wheel(2), -0.3, 0.06, -1.6, 0.4, PI / 2, 0),
+    rod([1.0, 0.2, 0.3], [2.6, 0.03, 0.45], 0.04, WOOD_DARK, 3), rod([1.0, 0.05, -0.32], [2.55, 0.03, -0.5], 0.04, WOOD_DARK, 3),
+  ]);
+}
+
+// Feed sacks dumped in a heap, one split with its grain run out.
+function sacks(): THREE.BufferGeometry {
+  const printed = 0x8e8668;
+  return built([
+    spot(0.4, STRAW, 0.55, 0.008, 0.25, 1.3, 1, 7),
+    lump(0.24, PAL.canvas, 0, 0.1, 0, 2.0, 0.7, 1.3, 0.2),
+    lump(0.24, printed, 0.05, 0.11, 0.42, 2.0, 0.7, 1.3, -0.15),
+    lump(0.22, PAL.canvasLight, 0.0, 0.29, 0.2, 2.0, 0.65, 1.2, 0.5),
+    lump(0.22, darker(PAL.canvas, 0.85), 0.4, 0.06, 0.15, 1.6, 0.45, 1.3, 0.9),
+  ]);
+}
+
+// A cow dead in the field, on its side, legs stiff out from the swollen belly; the crows have
+// opened it to the ribs.
+function carcass(): THREE.BufferGeometry {
+  const hide = HIDE, pale = 0x8a8270, hoof = PAL.ink;
+  const ps: Part[] = [
+    spot(1.0, OLD_BLOOD, 0, 0.006, 0.2, 1.6, 1, 9),
+    lump(0.5, hide, 0, 0.24, 0, 2.2, 0.55, 1.2),
+    lump(0.3, pale, 0.35, 0.44, -0.2, 1.6, 0.35, 1.0, 0.3),
+    lump(0.25, BLOOD, -0.3, 0.46, 0.1, 1.5, 0.28, 0.9),
+    lump(0.21, hide, 1.3, 0.13, 0.3, 1.9, 0.6, 0.95, 0.5),
+    bx(0.2, 0.12, 0.16, darker(hide, 0.55), 1.62, 0.07, 0.48, 0, 0.5, 0),
+    rod([1.2, 0.24, 0.18], [1.12, 0.3, 0.0], 0.025, BONE, 3),
+    rod([-1.1, 0.2, -0.1], [-1.6, 0.03, -0.2], 0.025, darker(hide, 0.6), 3),
+  ];
+  for (let i = 0; i < 3; i++) ps.push(rod([-0.1 - i * 0.17, 0.4, -0.12], [-0.15 - i * 0.17, 0.48, 0.34], 0.03, BONE, 3));
+  // The legs stiff out along the ground, the front ones forward and the hind ones back.
+  for (const [x, z, ex, ez] of [[0.7, 0.45, 1.35, 0.95], [0.5, 0.55, 1.1, 1.15], [-0.7, 0.45, -1.35, 0.95], [-0.5, 0.55, -1.05, 1.2]]) {
+    ps.push(rod([x, 0.14, z], [ex, 0.08, ez], 0.065, hide, 4, 0.05), rod([ex, 0.08, ez], [ex + (ex > 0 ? 0.1 : -0.1), 0.07, ez + 0.08], 0.05, hoof, 3));
+  }
+  return built(ps);
+}
+
+// A dead sheep, a dirty heap of wool with its black face and thin legs out.
+function sheep(): THREE.BufferGeometry {
+  const ps: Part[] = [
+    spot(0.5, OLD_BLOOD, 0, 0.005, 0.05, 1.5, 1, 8),
+    lump(0.36, WOOL, 0, 0.22, 0, 1.6, 0.62, 1.05),
+    lump(0.18, lighter(WOOL, 0.08), -0.15, 0.33, -0.08, 1.6, 0.6, 1),
+    bx(0.24, 0.13, 0.13, 0x2a2622, 0.62, 0.12, 0.12, 0, 0.4, 0.2),
+  ];
+  for (const [x, ez] of [[0.3, 0.75], [0.15, 0.7], [-0.3, 0.75], [-0.42, 0.68]]) ps.push(rod([x, 0.16, 0.25], [x + 0.05, 0.22, ez], 0.025, 0x2a2622, 3));
+  return built(ps);
+}
+
+// A bicycle let fall on its side, front wheel turned.
+function bicycle(): THREE.BufferGeometry {
+  const frame = mute(0x2e5a7a, 0.6), r = 0.022;
+  const wheel = (x: number, ry: number): Part[] => [part(torus(0.33, 0.024, 3, 10), PAL.rubber, x, 0.33, 0, 0, ry, 0)];
+  const ps: Part[] = [
+    ...wheel(-0.52, 0), ...wheel(0.55, 0.4),
+    rod([-0.52, 0.33, 0], [-0.05, 0.3, 0], r, frame, 3), rod([-0.05, 0.3, 0], [-0.15, 0.84, 0], r, frame, 3),
+    rod([-0.15, 0.84, 0], [0.4, 0.86, 0], r, frame, 3), rod([-0.05, 0.3, 0], [0.42, 0.78, 0], r * 1.2, frame, 3),
+    rod([-0.15, 0.82, 0], [-0.52, 0.33, 0], r * 0.8, frame, 3), rod([0.41, 0.88, 0], [0.55, 0.33, 0], r, PAL.steel, 3),
+    rod([0.38, 1.0, -0.04], [0.42, 1.0, 0.3], r, PAL.steel, 3), rod([0.4, 0.88, 0], [0.4, 1.0, 0], r, PAL.steel, 3),
+    bx(0.24, 0.05, 0.1, PAL.ink, -0.17, 0.89, 0),
+  ];
+  return built(moved(ps, 0, 0.06, 0, 0, -PI / 2 + 0.1, 0));
+}
+
+// A mattress dragged out and left, sagging, ticking stripes under the stains.
+function mattress(): THREE.BufferGeometry {
+  const tick = 0xa29a80, stripe = 0x6a7078;
+  const half = (x: number, rz: number, col: number): Part[] => {
+    const ps: Part[] = [bx(0.98, 0.17, 0.92, col, 0, 0.085, 0)];
+    for (const z of [-0.3, -0.1, 0.1, 0.3]) ps.push(bx(0.98, 0.004, 0.035, stripe, 0, 0.172, z));
+    return moved(ps, x, 0, 0, 0, 0, rz);
+  };
+  return built([
+    ...half(0.48, 0.03, tick), ...half(-0.48, -0.05, darker(tick, 0.92)),
+    spot(0.26, 0x7a6436, 0.3, 0.2, 0.15, 1.4, 1, 7), spot(0.18, OLD_BLOOD, -0.55, 0.19, -0.2, 1.2, 1, 7),
+    spot(0.12, 0x6a5430, -0.2, 0.19, 0.3, 1, 1, 6),
+  ]);
+}
+
+// An armchair carried out of a house and left facing the road, its cushion split.
+function armchair(): THREE.BufferGeometry {
+  const fab = mute(0x6a6a3a, 0.55), fd = darker(fab, 0.75);
+  return built([
+    bx(0.8, 0.26, 0.82, fd, 0, 0.2, 0),
+    bx(0.62, 0.16, 0.56, fab, 0.06, 0.4, 0),
+    bx(0.24, 0.62, 0.84, fab, -0.3, 0.7, 0, 0, 0, 0.14),
+    bx(0.78, 0.22, 0.15, fd, 0.02, 0.48, 0.34), bx(0.78, 0.22, 0.15, fd, 0.02, 0.48, -0.34),
+    lump(0.1, 0xb0a888, 0.15, 0.5, -0.1, 1.5, 0.5, 1.2),
+    bx(0.18, 0.12, 0.012, darker(fab, 0.5), -0.15, 0.82, 0.42),
+    bx(0.06, 0.07, 0.76, WOOD_DARK, 0.34, 0.035, 0), bx(0.06, 0.07, 0.76, WOOD_DARK, -0.34, 0.035, 0),
+  ]);
+}
+
+// A wheelie bin knocked on its side, lid flung open and the rubbish out of it.
+function bin(): THREE.BufferGeometry {
+  const c = mute(0x3a5a40, 0.55);
+  return built([
+    bx(0.98, 0.58, 0.66, c, 0, 0.29, 0),
+    bx(0.01, 0.5, 0.58, PAL.ink, 0.495, 0.29, 0),
+    bx(0.75, 0.03, 0.7, darker(c, 0.85), 0.9, 0.02, -0.12, 0, 0.25, 0),
+    part(cyl(0.1, 0.1, 0.06, 5), PAL.rubber, -0.42, 0.66, 0.25, PI / 2, 0, 0), part(cyl(0.1, 0.1, 0.06, 5), PAL.rubber, -0.42, 0.66, -0.25, PI / 2, 0, 0),
+    lump(0.16, 0x2a2a26, 0.65, 0.12, 0.08, 1.3, 0.7, 1), lump(0.13, 0x5a5448, 0.85, 0.08, 0.32, 1.2, 0.55, 1),
+    bx(0.3, 0.006, 0.22, 0xa8a088, 1.05, 0.012, 0.35, 0, 0.6, 0), bx(0.24, 0.006, 0.2, 0x8a8270, 0.75, 0.012, -0.4, 0, 1.4, 0),
+  ]);
+}
+
+// A czech hedgehog: three steel angles welded square to each other, standing on three ends.
+function hedgehog(): THREE.BufferGeometry {
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 1, 1).normalize(), UP);
+  const L = 0.85, cy = L / Math.sqrt(3) + 0.02, ps: Part[] = [];
+  const cols = [PAL.steel, darker(PAL.steel, 0.8), blend(PAL.steel, PAL.rust, 0.45)];
+  [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach(([ax, ay, az], i) => {
+    const d = new THREE.Vector3(ax, ay, az).applyQuaternion(q), o = new THREE.Vector3(ay, az, ax).applyQuaternion(q).multiplyScalar(0.045);
+    ps.push(rod([-d.x * L, cy - d.y * L, -d.z * L], [d.x * L, cy + d.y * L, d.z * L], 0.05, cols[i], 4));
+    ps.push(rod([-d.x * L + o.x, cy - d.y * L + o.y, -d.z * L + o.z], [d.x * L + o.x, cy + d.y * L + o.y, d.z * L + o.z], 0.035, darker(cols[i], 0.75), 4));
+  });
+  ps.push(bx(0.14, 0.14, 0.14, PAL.rust, 0, cy, 0, 0.6, 0.4, 0.3));
+  return built(ps);
+}
+
+// Ammunition left where the line was: green steel cans, one open on its side, a crate with
+// its lid off.
+function ammo(): THREE.BufferGeometry {
+  const can = (col: number): Part[] => [bx(0.3, 0.19, 0.14, col, 0, 0.095, 0), bx(0.31, 0.025, 0.15, darker(col, 0.7), 0, 0.17, 0), bx(0.1, 0.02, 0.03, PAL.ink, 0, 0.2, 0)];
+  return built([
+    ...moved(can(DRAB), 0.1, 0, -0.1, 0.1), ...moved(can(darker(DRAB, 0.9)), 0.12, 0.19, -0.08, -0.15),
+    ...moved(can(DRAB), 0.45, 0.07, 0.25, 1.2, PI / 2),
+    bx(0.85, 0.3, 0.45, 0x5a5636, -0.45, 0.15, 0.1, 0, 0.2, 0), bx(0.78, 0.01, 0.38, PAL.ink, -0.45, 0.301, 0.1, 0, 0.2, 0),
+    bx(0.85, 0.03, 0.45, 0x5a5636, -0.55, 0.015, 0.68, 0, -0.3, 0),
+  ]);
+}
+
+// Spent brass in the grass where someone fired a long time, an empty magazine and a link belt.
+function casings(): THREE.BufferGeometry {
+  const ps: Part[] = [spot(0.5, PAL.dirtDark, 0, 0.005, 0, 1.3, 1, 7)];
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, d = 0.1 + (i * 0.37 % 1) * 0.5;
+    ps.push(part(cyl(0.028, 0.028, 0.13, 3), i % 4 ? BRASS : darker(BRASS, 0.7), Math.cos(a) * d * 1.3, 0.028, Math.sin(a) * d, 0, a, PI / 2));
+  }
+  ps.push(bx(0.2, 0.03, 0.07, PAL.steelDark, 0.4, 0.016, -0.3, 0, 0.7, 0), rod([-0.5, 0.012, 0.1], [-0.1, 0.012, 0.35], 0.015, darker(BRASS, 0.6), 3));
+  return built(ps);
+}
+
+// A ring of sandbags half fallen in, the top course spilled outside it.
+function sandbags(): THREE.BufferGeometry {
+  const ps: Part[] = [], cols = [0x6c6044, 0x62583c, 0x74684a];
+  const bag = (a: number, rr: number, y: number, k: number, extra = 0): Part => {
+    const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+    return bx(0.5, 0.15, 0.27, cols[k % 3], x, y + 0.075, z, 0, -a + PI / 2 + extra, 0);
+  };
+  for (let i = 0; i < 6; i++) ps.push(bag(-1.15 + i * 0.46, 1.05, 0, i));
+  for (const i of [0, 1, 3, 4]) ps.push(bag(-0.92 + i * 0.46, 1.05, 0.15, i + 1, 0.15));
+  ps.push(bag(0.2, 1.55, 0, 2, 0.6), bag(-0.4, 1.6, 0, 1, -0.5));
+  return built(ps);
+}
+
+// An army stretcher left on the ground, a stain on the canvas and the blanket thrown off.
+function stretcher(): THREE.BufferGeometry {
+  return built([
+    rod([-1.05, 0.1, 0.27], [1.05, 0.1, 0.27], 0.022, WOOD, 4), rod([-1.05, 0.1, -0.27], [1.05, 0.1, -0.27], 0.022, WOOD, 4),
+    bx(1.75, 0.015, 0.52, DRAB, 0, 0.1, 0),
+    bx(0.03, 0.03, 0.56, PAL.steelDark, 0.75, 0.06, 0), bx(0.03, 0.03, 0.56, PAL.steelDark, -0.75, 0.06, 0),
+    spot(0.18, BLOOD, 0.15, 0.111, 0.02, 1.4, 1, 7),
+    lump(0.22, 0x5e5a4e, -1.2, 0.05, -0.45, 1.8, 0.35, 1.3, 0.5),
+  ]);
+}
+
+// A soldier buried where he fell: a low mound, his rifle stuck in it muzzle down, his helmet on the butt.
+function fieldGrave(): THREE.BufferGeometry {
+  const helmet = new THREE.SphereGeometry(0.15, 8, 3, 0, 2 * PI, 0, PI / 2);
+  return built([
+    lump(0.45, PAL.dirt, 0, 0.05, 0, 1.9, 0.32, 0.85),
+    rod([0.88, 0, 0], [0.88, 0.72, 0], 0.016, PAL.steelDark, 4),
+    bx(0.09, 0.2, 0.05, PAL.steelDark, 0.88, 0.78, 0), bx(0.1, 0.32, 0.05, PAL.woodDark, 0.9, 0.98, 0, 0, 0, 0.05),
+    part(helmet, DRAB, 0.9, 1.08, 0, 0, 0, 0.12, 1, 0.8, 1),
+    part(cyl(0.17, 0.17, 0.015, 6), DRAB_DARK, 0.9, 1.08, 0, 0, 0, 0.12),
+    bx(0.02, 0.06, 0.035, PAL.steelLit, 0.92, 0.86, 0.035),
+  ]);
+}
+
+// A supply drop that came too late: the canopy spread flat over the grass, in alternating gores,
+// heaped over the crate at one side, its lines trailing.
+function parachute(): THREE.BufferGeometry {
+  const a = 0x6c6a50, b = 0x5c5c44, ps: Part[] = [bx(0.8, 0.5, 0.8, WOOD_DARK, 0.9, 0.25, 0)];
+  for (let i = 0; i < 8; i++) {
+    const rr = 1.45 + ((i * 5) % 8) * 0.07;
+    const g = new THREE.CylinderGeometry(rr, rr, 0.02, 2, 1, false, i * PI / 4, PI / 4);
+    ps.push(part(g, i % 2 ? a : b, -0.6, 0.03 + (i % 2) * 0.004, 0, 0, 0, 0, 1.15, 1, 1));
+  }
+  ps.push(part(new THREE.ConeGeometry(0.72, 0.62, 8), a, 0.9, 0.3, 0, 0, 0.2, 0, 1, 1, 1));
+  ps.push(lump(0.3, lighter(a, 0.05), -0.5, 0.05, 0.1, 2.4, 0.3, 0.6, 0.5));
+  for (const z of [-0.5, 0, 0.5]) ps.push(rod([1.25, 0.02, z * 0.6], [2.3, 0.01, z * 1.4], 0.01, 0x4a4a3a, 3));
+  return built(ps);
+}
+
+// The tracks a tank left across the ground, two ruts of dark mud with the cleats' marks.
+function ruts(): THREE.BufferGeometry {
+  const ps: Part[] = [], n = 10, seg = 0.72, mud = darker(PAL.mud, 0.95);
+  for (let i = 0; i < n; i++) {
+    const x = -3.6 + (i + 0.5) * seg, bend = 0.03 * x * x, ry = -Math.atan(0.06 * x);
+    for (const s of [-1, 1]) {
+      ps.push(quad(seg + 0.04, 0.5, i % 3 ? mud : darker(mud, 0.9), x, 0.018, s * 1.15 + bend, ry));
+      ps.push(quad(0.1, 0.5, darker(mud, 0.7), x + 0.2, 0.021, s * 1.15 + bend, ry));
+    }
+  }
+  return built(ps);
+}
+
+// Torn skin off a wreck: sheets of painted metal, bent and lying about, one propped on another.
+function scrap(): THREE.BufferGeometry {
+  const grey = 0x6a6c62;
+  return built([
+    bx(0.9, 0.02, 0.7, DRAB, 0, 0.02, 0, 0, 0.3, 0.06), bx(0.6, 0.02, 0.7, darker(DRAB, 0.85), 0.68, 0.12, 0.25, 0, 0.3, 0.4),
+    bx(0.8, 0.02, 0.5, grey, -0.6, 0.18, -0.35, 0.35, -0.4, 0), bx(0.75, 0.04, 0.03, PAL.ink, -0.6, 0.2, -0.3, 0.35, -0.4, 0),
+    bx(0.5, 0.02, 0.35, darker(grey, 0.8), -0.2, 0.02, 0.6, 0, 1.2, 0.1),
+    bx(0.04, 0.04, 0.9, PAL.steelDark, 0.3, 0.03, -0.5, 0, 0.8, 0),
+    bx(0.3, 0.025, 0.2, PAL.rust, 0.1, 0.035, 0.15, 0, 0.3, 0.06),
+  ]);
+}
+
+// A rotor blade off a crashed helicopter, bent into the ground, its tip striped; the stub of another.
+function rotor(): THREE.BufferGeometry {
+  const c = 0x34362f, tip = mute(PAL.hardHat, 0.5);
+  return built([
+    part(cyl(0.16, 0.18, 0.2, 7), PAL.steelDark, -2.1, 0.1, 0),
+    bx(1.6, 0.05, 0.36, c, -1.25, 0.06, 0, 0, 0, 0.02),
+    bx(1.5, 0.05, 0.34, c, 0.25, 0.25, 0.05, 0.1, 0.1, 0.25),
+    bx(1.2, 0.05, 0.32, c, 1.5, 0.3, 0.25, 0.45, 0.3, -0.3),
+    bx(0.3, 0.052, 0.33, tip, 2.05, 0.12, 0.4, 0.45, 0.3, -0.3),
+    bx(1.0, 0.05, 0.34, darker(c, 0.85), -1.7, 0.05, -0.75, 0, -0.9, 0),
+    bx(0.12, 0.06, 0.3, PAL.ink, -1.25, 0.05, -1.15, 0, -0.9, 0),
+  ]);
+}
+
+// A long scorch where something burning skidded: char and ash thinning to a point, bits of it along the way.
+function scorchStreak(): THREE.BufferGeometry {
+  const ps: Part[] = [];
+  for (let i = 0; i < 6; i++) {
+    const x = 2.4 - i * 1.0, r = 0.85 - i * 0.12;
+    ps.push(spot(r, i % 2 ? SCORCH : darker(SCORCH, 0.9), x, 0.012 + i * 0.001, Math.sin(i * 1.3) * 0.12, 1.5, 1, 8));
+    if (i < 4) ps.push(spot(r * 0.55, CHAR, x + 0.1, 0.02 + i * 0.001, Math.sin(i * 1.3) * 0.12, 1.4, 1, 7));
+  }
+  ps.push(
+    lump(0.12, ASH, 2.0, 0.03, 0.2, 1.5, 0.4, 1),
+    bx(0.3, 0.04, 0.18, CHAR, 1.2, 0.03, 0.4, 0, 0.6, 0.1), bx(0.25, 0.02, 0.15, PAL.steelDark, -0.6, 0.025, -0.3, 0, 1.1, 0),
+    bx(0.4, 0.03, 0.04, 0x1f1b16, 2.9, 0.03, -0.3, 0, 0.4, 0),
+  );
+  return built(ps);
+}
+
+// Spent signal flares, burnt out where they were thrown: red tubes with black ends, a crust of
+// pale residue and a little scorch each.
+function flares(): THREE.BufferGeometry {
+  const red = 0x8e2c1c, ps: Part[] = [];
+  for (const [x, z, a] of [[0, 0, 0.4], [0.7, 0.45, 2.0], [-0.55, 0.5, 4.1]]) {
+    ps.push(spot(0.24, SCORCH, x + 0.12, 0.006, z, 1.3, 1, 6), spot(0.09, 0xb4a294, x + 0.17, 0.01, z, 1.2, 1, 5));
+    ps.push(part(cyl(0.026, 0.026, 0.3, 5), red, x, 0.026, z, 0, a, PI / 2), part(cyl(0.028, 0.028, 0.05, 4), PAL.ink, x + Math.cos(a) * 0.16, 0.026, z - Math.sin(a) * 0.16, 0, a, PI / 2));
+  }
+  return built(ps);
+}
+
+// A crop field gone to waste, a plot CROP_L by CROP_W metres: furrowed soil with a bare
+// headland round it, and rows of the failed crop along the ridges, dry stalks and weed in
+// clumps of different heights and colours, long diamonds lit on one flank and shaded on the
+// other so they read from above, with gaps where it never came up, shin high at most. The
+// middle of the middle row is bare, where the scarecrow stands.
+const CROP_L = 7.6, CROP_W = 5.8;
+function crop(): THREE.BufferGeometry {
+  const ps: Part[] = [quad(CROP_L, CROP_W, blend(PAL.dirtDark, PAL.dirt, 0.45), 0, 0.03, 0)];
+  const cols = [STRAW_DARK, blend(STRAW, STRAW_DARK, 0.5), blend(STRAW, PAL.grassDark, 0.5), STRAW, PAL.grassDark, blend(STRAW_DARK, PAL.grass, 0.4), blend(STRAW_DARK, PAL.dirtDark, 0.3)];
+  for (let r = 0; r < 7; r++) {
+    const z = (r - 3) * 0.74;
+    ps.push(quad(CROP_L - 0.9, 0.5, darker(PAL.dirtDark, 0.85), 0, 0.035, z));
+    for (let k = 0; k < 13; k++) {
+      const x = -3.05 + k * 0.51 + (hash(r, k, 143) - 0.5) * 0.2;
+      if ((r === 3 && Math.abs(x) < 0.8) || hash(r, k, 146) < 0.2) continue;
+      const h = 0.1 + hash(r, k, 141) ** 1.5 * 0.36;
+      ps.push(part(new THREE.ConeGeometry(0.5, 1, 4, 1, true), cols[Math.floor(hash(r, k, 144) * cols.length)], x, 0.035 + h / 2, z + (hash(r, k, 142) - 0.5) * 0.1, 0, (hash(r, k, 147) - 0.5) * 0.2, 0, 0.8 + hash(r, k, 148) * 0.6, h, 0.3 + hash(r, k, 145) * 0.2));
+    }
+  }
+  return built(ps);
+}
+
 // ---- Instancing ----
 
 // Kinds below this share of the props drawn at each detail level (the governor's 0..5). The
 // set pieces (poles, wires, signs, fences, checkpoints) always stay.
 const KEEP = [1, 1, 0.8, 0.65, 0.5, 0.4];
+// How far from its spot each of the army's wrecks and the windmill reaches, solid box and looks
+// together, in tiles: nothing is laid inside it.
+const ARMY_REACH: Partial<Record<number, number>> = { [SiteKind.APC]: 1.6, [SiteKind.BattleTank]: 2.4, [SiteKind.Heli]: 4.2, [SiteKind.Windmill]: 1.7 };
 // From this level on, the props that only throw a shadow at full detail throw none.
 const NO_SHADOW_FROM = 3;
 const BLOCK = 32;
@@ -720,18 +1154,31 @@ class Crows {
 
 // ---- Placing it all ----
 
-type Pick = [string, number][];
+export type Pick = [string, number][];
 
 // What lies about where, by weight.
 const ROAD: Pick = [['trash', 5], ['blood', 3], ['drag', 2], ['tyres', 2], ['clothes', 2], ['luggage', 1.5], ['bones', 1.5], ['cone', 1],
-  ['crater', 0.8], ['burnt', 1], ['drum', 1], ['jerrycans', 1], ['trolley', 0.6], ['skeleton', 0.6], ['pallet', 0.5], ['bodyBag', 0.3]];
+  ['crater', 0.8], ['burnt', 1], ['drum', 1], ['jerrycans', 1], ['trolley', 0.6], ['skeleton', 0.6], ['pallet', 0.5], ['bodyBag', 0.3],
+  ['bicycle', 0.9], ['bin', 0.7], ['mattress', 0.5], ['ruts', 0.5], ['sacks', 0.3], ['scrap', 0.3], ['hedgehog', 0.25], ['armchair', 0.2], ['casings', 0.3]];
 const RUIN: Pick = [['trash', 4], ['clothes', 3], ['bones', 2], ['blood', 2], ['drag', 1], ['burnt', 2], ['pallet', 2], ['drum', 1.5],
-  ['jerrycans', 1], ['tyres', 1], ['trolley', 0.6], ['luggage', 1], ['skeleton', 1], ['bodyBag', 1]];
+  ['jerrycans', 1], ['tyres', 1], ['trolley', 0.6], ['luggage', 1], ['skeleton', 1], ['bodyBag', 1],
+  ['mattress', 1.2], ['bin', 1], ['wheelbarrow', 1], ['armchair', 0.8], ['bicycle', 0.8], ['sacks', 0.8], ['trough', 0.3], ['wellHead', 0.25]];
 const OPEN: Pick = [['bones', 3], ['skeleton', 1], ['crater', 2], ['burnt', 1.5], ['trash', 1], ['tyres', 0.5], ['drum', 0.3], ['blood', 1],
-  ['clothes', 0.5], ['keepOut', 0.12], ['turnBack', 0.12]];
-const CRASH: Pick = [['luggage', 5], ['clothes', 4], ['trash', 2], ['bones', 1.5], ['skeleton', 1], ['bodyBag', 0.6], ['pallet', 1]];
-const GARAGE: Pick = [['tyres', 4], ['drum', 3], ['jerrycans', 3], ['cone', 2], ['trash', 2], ['pallet', 1], ['trolley', 1]];
-const CAMP: Pick = [['drum', 3], ['jerrycans', 2], ['bodyBag', 2], ['burnt', 1.5], ['bones', 1], ['cone', 1], ['trash', 1.5], ['crater', 0.6]];
+  ['clothes', 0.5], ['keepOut', 0.12], ['turnBack', 0.12],
+  ['hayRound', 1.5], ['sheep', 0.8], ['haySquare', 0.6], ['carcass', 0.5], ['ruts', 0.5], ['scorchStreak', 0.3], ['casings', 0.3], ['fieldGrave', 0.2], ['scrap', 0.15], ['parachute', 0.1]];
+const CRASH: Pick = [['luggage', 5], ['clothes', 4], ['trash', 2], ['bones', 1.5], ['skeleton', 1], ['bodyBag', 0.6], ['pallet', 1],
+  ['scrap', 2.5], ['flares', 0.4], ['stretcher', 0.3]];
+const GARAGE: Pick = [['tyres', 4], ['drum', 3], ['jerrycans', 3], ['cone', 2], ['trash', 2], ['pallet', 1], ['trolley', 1],
+  ['bin', 1], ['ruts', 0.8], ['scrap', 0.6], ['wheelbarrow', 0.4]];
+const CAMP: Pick = [['drum', 3], ['jerrycans', 2], ['bodyBag', 2], ['burnt', 1.5], ['bones', 1], ['cone', 1], ['trash', 1.5], ['crater', 0.6],
+  ['sandbags', 2], ['ammo', 2], ['casings', 2], ['stretcher', 1.2], ['hedgehog', 1], ['flares', 1], ['ruts', 1], ['fieldGrave', 0.5], ['scrap', 0.4], ['parachute', 0.6]];
+// Round a wrecked tank or APC, a crashed helicopter, a windmill.
+export const ARMOR: Pick = [['casings', 4], ['ruts', 3], ['ammo', 2.5], ['hedgehog', 1.5], ['scorchStreak', 1.5], ['burnt', 1], ['sandbags', 1],
+  ['scrap', 1], ['fieldGrave', 0.8], ['bones', 0.6], ['crater', 0.6]];
+export const HELI: Pick = [['scrap', 4], ['flares', 1.5], ['scorchStreak', 1.5], ['rotor', 1], ['stretcher', 1], ['bones', 1], ['burnt', 1],
+  ['ammo', 0.6], ['casings', 0.6], ['bodyBag', 0.4], ['crater', 0.4]];
+export const MILL: Pick = [['hayRound', 3], ['sacks', 3], ['haySquare', 2.5], ['wheelbarrow', 1.5], ['trough', 1], ['pallet', 1], ['cart', 0.8],
+  ['wellHead', 0.5], ['sheep', 0.3]];
 
 function pick(table: Pick, r: number): string {
   let total = 0;
@@ -749,7 +1196,7 @@ function crosses(a: XZ, b: XZ, c: XZ, d: XZ): boolean {
 }
 
 // Kinds that are carrion and draw crows, and kinds a crow may stand on.
-const CARRION = new Set(['skeleton', 'bones', 'bodyBag', 'drag']);
+const CARRION = new Set(['skeleton', 'bones', 'bodyBag', 'drag', 'carcass', 'sheep']);
 
 export class Wasteland {
   group = new THREE.Group();
@@ -809,9 +1256,15 @@ export class Wasteland {
     for (const s of sites) {
       // Nothing on a site's loot, a pump or an engine; nothing in the landmarks' own ground.
       if (walled(s.kind)) this.keepOff.push({ x: s.sx, z: s.sy, r: 1.8 });
-      else if (!wreck(s.kind) && s.kind !== SiteKind.Plane) this.keepOff.push({ x: s.x + s.w / 2, z: s.y + s.h / 2, r: s.kind === SiteKind.Crate ? 1.4 : 1.5 });
+      else if (!solid(s.kind)) this.keepOff.push({ x: s.x + s.w / 2, z: s.y + s.h / 2, r: s.kind === SiteKind.Crate ? 1.4 : 1.5 });
+      // The army's wrecks and the windmills are solid (this.wrecks), but their guns, tail booms,
+      // blades and sails reach past that: nothing under them (internal/game/scenery.go sceneryLook).
+      const reach = ARMY_REACH[s.kind];
+      if (reach) this.keepOff.push({ x: s.sx, z: s.sy, r: reach });
       if (s.kind === SiteKind.Pump || s.kind === SiteKind.Tank) this.keepOff.push({ x: s.sx, z: s.sy, r: 1.6 });
       if (s.kind === SiteKind.Station || s.kind === SiteKind.Church || s.kind === SiteKind.Shrine) this.boxes.push({ x0: s.x - 1, z0: s.y - 1, x1: s.x + s.w + 1, z1: s.y + s.h + 1 });
+      // A site kind this file does not know yet (a tank, a helicopter, a windmill): its ground kept clear.
+      if (s.kind > SiteKind.Camp) this.boxes.push({ x0: s.x - 1, z0: s.y - 1, x1: s.x + s.w + 1, z1: s.y + s.h + 1 });
       if (s.kind === SiteKind.Church) {
         // The tower stands on past the nave towards yaw.
         const fx = Math.round(Math.cos(s.yaw ?? 0)), fy = Math.round(Math.sin(s.yaw ?? 0));
@@ -825,6 +1278,7 @@ export class Wasteland {
     this.poleLines();
     if (wd) this.checkpoints(wd.buildRadius);
     for (const s of sites) this.site(s.kind, s, sites);
+    this.fields();
     this.fenceLines();
     this.background();
 
@@ -875,6 +1329,33 @@ export class Wasteland {
     add('trash', trash(), 0, 0.5);
     add('bodyBag', bodyBag(), 1, 0.85);
     add('grave', grave(), 1, 0.9, 2);
+    add('hayRound', hayRound(), 1, 0.7, 2);
+    add('haySquare', haySquare(), 1, 0.7);
+    add('scarecrow', scarecrow(), 2, 0.5, 3);
+    add('wheelbarrow', wheelbarrow(), 1, 0.6);
+    add('trough', trough(), 1, 0.9);
+    add('wellHead', wellHead(), 1, 0.8, 2);
+    add('cart', cart(), 2, 1.4, 2);
+    add('sacks', sacks(), 1, 0.5);
+    add('carcass', carcass(), 1, 1.2);
+    add('sheep', sheep(), 0, 0.6);
+    add('bicycle', bicycle(), 1, 0.7);
+    add('mattress', mattress(), 1, 0.95);
+    add('armchair', armchair(), 1, 0.5);
+    add('bin', bin(), 1, 0.7);
+    add('hedgehog', hedgehog(), 2, 0.75, 2);
+    add('ammo', ammo(), 1, 0.55);
+    add('casings', casings(), 0, 0.5);
+    add('sandbags', sandbags(), 1, 1.2);
+    add('stretcher', stretcher(), 1, 1.0);
+    add('fieldGrave', fieldGrave(), 1, 0.9, 2);
+    add('parachute', parachute(), 1, 2.0);
+    add('ruts', ruts(), 0, 3.0);
+    add('scrap', scrap(), 1, 0.8);
+    add('rotor', rotor(), 1, 1.8);
+    add('scorchStreak', scorchStreak(), 0, 2.6);
+    add('flares', flares(), 0, 0.5);
+    add('crop', crop(), 0, CROP_L * M / 2);
     Object.entries(WRITINGS).forEach(([name, lines]) => add(name, writing(lines), 0, Math.min(2.4, writingHalf(lines) * 0.75)));
   }
 
@@ -1187,6 +1668,15 @@ export class Wasteland {
       for (let k = 0; k < 3; k++) this.put('bodyBag', gx + ux * k * 0.75, gz + uz * k * 0.75, across, { essential: true });
       const [ex, ez] = at(-0.6, -2.2);
       this.put('blood', ex, ez, hash(i, 5, 55) * 6.28, { s: 1.2 });
+      // Hedgehogs dragged to the shoulders, the sandbagged post they fired from, the brass and
+      // the flares where they held.
+      for (const [a, b] of [[-3.8, -2.8], [3.8, -2.8], [-4.6, 2.6], [4.6, 2.6], [-5.5, -1.8]]) {
+        if (!this.put('sandbags', ...at(side * a, b), Math.atan2(uz, ux), { essential: true })) continue;
+        this.put('casings', ...at(side * a + 1.4, b - 1.2), hash(i, 6, 55) * 6.28, {});
+        break;
+      }
+      for (const [a, b] of [[3.4, -2.6], [-3.6, -2.2], [2.8, 4.4]]) this.lay('hedgehog', ...at(a, b + (hash(i, a, 56) - 0.5)), i * 13 + a);
+      for (const [a, b] of [[0.4, -1.0], [-1.2, -2.6], [1.6, -3]]) if (this.put('flares', ...at(a, b), hash(i, 7, 55) * 6.28, {})) break;
     });
   }
 
@@ -1197,6 +1687,34 @@ export class Wasteland {
       const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
       if (this.lay(pick(table, hash(seed, tries, 83)), px, pz, seed * 31 + tries)) i++;
     }
+  }
+
+  // Strews n props from a table round a point, between rIn and rOut of it: what lies round a
+  // wreck, a crash or a farm. The same as around(), named for the sites added later.
+  strew(table: Pick, x: number, z: number, rIn: number, rOut: number, n: number, seed: number): void {
+    this.around(x, z, rIn, rOut, n, table, seed);
+  }
+
+  // The heading along the road at x, z (across the slope of its distance field), or null off it.
+  private along(x: number, z: number): number | null {
+    const tx = Math.floor(x), tz = Math.floor(z), { w, h, roadD } = this;
+    if (tx < 1 || tz < 1 || tx >= w - 1 || tz >= h - 1 || roadD[tz * w + tx] > 3) return null;
+    const gx = roadD[tz * w + tx + 1] - roadD[tz * w + tx - 1], gz = roadD[(tz + 1) * w + tx] - roadD[(tz - 1) * w + tx];
+    return gx || gz ? Math.atan2(gz, gx) + PI / 2 : null;
+  }
+
+  // A scarecrow, leaning, and now and then a crow on an arm. Turned near enough square to the
+  // default view that its arms read across the screen, whatever heading it was asked for.
+  private scarecrow(x: number, z: number, asked: number, seed: number, check = true): boolean {
+    const heading = (asked < PI ? 1 : -1) * PI / 2 + (hash(seed, 10, 85) - 0.5) * 0.8;
+    const tilt = (hash(seed, 6, 85) < 0.5 ? -1 : 1) * (0.08 + hash(seed, 12, 85) * 0.14), roll = (hash(seed, 7, 85) - 0.5) * 0.2;
+    if (!this.put('scarecrow', x, z, heading, { tilt, roll, essential: true, check, y: check ? undefined : this.groundY(x, z) })) return false;
+    if (hash(seed, 8, 85) < 0.5) {
+      _e.set(roll, -heading, tilt); _q.setFromEuler(_e);
+      const at = new THREE.Vector3(0, 1.6 * M, (hash(seed, 9, 85) < 0.5 ? -1 : 1) * 0.55 * M).applyQuaternion(_q);
+      this.perches.push([x + at.x, this.groundY(x, z) + at.y, z + at.z, heading + PI / 2, 0]);
+    }
+    return true;
   }
 
   // One prop of a kind at x, z, turned and tinted as that kind takes it.
@@ -1225,6 +1743,29 @@ export class Wasteland {
         return false;
       case 'skeleton': case 'bones': case 'crater': case 'burnt':
         return this.put(name, x, z, head, { s: 0.85 + r * 0.4 });
+      case 'hayRound': case 'haySquare': {
+        // Most gone grey, some rotted black-brown, now and then one burnt where it stood.
+        const k = hash(seed, 3, 85), burnt = k < 0.1;
+        const tint = burnt ? [0.3, 0.27, 0.24] : k < 0.35 ? [0.66, 0.64, 0.56] : [0.92 + r * 0.12, 0.92 + r * 0.1, 0.9];
+        if (!this.put(name, x, z, head, { s: 0.92 + r * 0.16, tint })) return false;
+        if (burnt) this.put('burnt', x, z, head, { s: 1.1, check: false });
+        return true;
+      }
+      case 'scarecrow':
+        // Never alone: a scarecrow stands in its field.
+        return this.cropField(x, z, seed);
+      case 'ruts': case 'scorchStreak':
+        // Along the road where there is one, else wherever they went.
+        return this.put(name, x, z, this.along(x, z) ?? head, { s: 0.9 + r * 0.2 });
+      case 'carcass': {
+        // Brown, black or a pale tan beast.
+        const tint = [[1, 1, 1], [0.55, 0.55, 0.55], [1.35, 1.2, 1.05]][Math.floor(hash(seed, 3, 85) * 3)];
+        return this.put(name, x, z, head, { s: 0.92 + r * 0.16, tint });
+      }
+      case 'hedgehog':
+        return this.put(name, x, z, head, { s: 0.9 + r * 0.2, tint: [0.85 + r * 0.25, 0.85 + r * 0.2, 0.85 + r * 0.15] });
+      case 'cart': case 'parachute':
+        return this.put(name, x, z, head, { essential: true });
       default:
         return this.put(name, x, z, head, { s: 0.9 + r * 0.2 });
     }
@@ -1245,8 +1786,15 @@ export class Wasteland {
       if (r(12) < 0.4) this.lay('trash', ...at(-1, 1.5), seed + 20);
       if (r(13) < 0.3) this.put('blood', ...at(0.8, 1.3), r(14) * 6.28, {});
       if (r(15) < 0.15) this.lay('tyres', ...at(-1.5, -1.6), seed + 21);
+      // The army's trucks and vans fought where they stopped: brass, ammunition, their tracks.
+      if (kind === SiteKind.Army || kind === SiteKind.Armored) this.strew(ARMOR, s.sx, s.sy, 2.2, 5, 2 + Math.floor(r(16) * 2), seed + 22);
+      if (kind === SiteKind.Ambulance && r(17) < 0.5) this.put('stretcher', ...at(-2.4, 1.2), yaw + (r(18) - 0.5) * 0.6, {});
       return;
     }
+    // The army's wrecks, the crashed helicopter and the windmill each have their own ground.
+    if (kind === SiteKind.BattleTank || kind === SiteKind.APC) { this.armorSite(s); return; }
+    if (kind === SiteKind.Heli) { this.heliSite(s); return; }
+    if (kind === SiteKind.Windmill) { this.millSite(s); return; }
     switch (kind) {
       case SiteKind.House: {
         // A yard fence half gone, the dead bagged by a wall, what was left behind round it.
@@ -1263,6 +1811,18 @@ export class Wasteland {
             this.put('bodyBag', x, z, along ? PI / 2 : 0, {});
           }
         }
+        // One house in three was a farm: its yard has the feed, the bales and the barrow.
+        if (r(8) < 0.33) {
+          const side = Math.floor(r(9) * 4), [ux, uz] = [[1, 0], [-1, 0], [0, 1], [0, -1]][side];
+          const fx = cx + ux * (s.w / 2 + 4), fz = cz + uz * (s.h / 2 + 4);
+          if (r(10) < 0.6) this.lay('trough', fx + uz * 1.5, fz + ux * 1.5, seed + 30);
+          this.strew(MILL, fx, fz, 0, 3.5, 3 + Math.floor(r(11) * 3), seed + 31);
+          // And most farms their field beyond the yard, the scarecrow still standing in it.
+          if (r(12) < 0.7) for (let k = 0; k < 24; k++) {
+            const d = Math.max(s.w, s.h) / 2 + 8 + (k % 6) * 1.2, a = Math.atan2(uz, ux) + (hash(seed, k, 32) - 0.5) * (1.2 + k * 0.12);
+            if (this.cropField(cx + Math.cos(a) * d, cz + Math.sin(a) * d, seed + 40 + k)) break;
+          }
+        }
         this.scrawl(s.tier >= 2 ? ['help', 'hope', 'alive', 'still', 'save', 'food', 'hope', 'help'] : ['help', 'hope', 'dead', 'run', 'sos', 'food', 'forgive', 'hope', 'help'], s, seed, s.tier >= 2 ? 0.05 : 0.03);
         this.around(cx, cz, Math.max(s.w, s.h) / 2 - 0.5, Math.max(s.w, s.h) / 2 + 4, 3 + Math.floor(r(7) * 5), RUIN, seed);
         return;
@@ -1274,6 +1834,10 @@ export class Wasteland {
         this.run('wireCoil', x1, z1, x0, z1, 0.25, seed + 3); this.run('wireCoil', x0, z1, x0, z0, 0.25, seed + 4);
         this.lay('quarantine', cx + (r(1) - 0.5) * s.w, z1 + 1.6, seed + 5);
         this.lay('keepOut', x0 - 1.5, cz + (r(2) - 0.5) * s.h, seed + 6);
+        // Sandbags at two corners, and a supply drop that came too late.
+        this.put('sandbags', x0 - 0.4, z1 + 0.4, PI * 0.75, { essential: true });
+        this.put('sandbags', x1 + 0.4, z0 - 0.4, -PI * 0.25, { essential: true });
+        if (r(3) < 0.5) this.lay('parachute', cx + (r(4) < 0.5 ? -1 : 1) * (s.w / 2 + 6), cz + (r(5) - 0.5) * s.h, seed + 7);
         this.scrawl(['here', 'back', 'run', 'hope'], s, seed, 0.12, 4);
         this.around(cx, cz, Math.max(s.w, s.h) / 2 + 2.5, Math.max(s.w, s.h) / 2 + 7, 10, CAMP, seed);
         return;
@@ -1298,6 +1862,11 @@ export class Wasteland {
           if (this.lay(pick(CRASH, hash(seed, tries, 25)), x, z, seed + tries)) i++;
         }
         this.around(s.sx, s.sy, 14, 19, 5, [['burnt', 3], ['crater', 1], ['bones', 1]], seed + 1);
+        // Where it came down burning, scorch streaks along the scar.
+        for (let k = 0; k < 3; k++) {
+          const fx = -10 - k * 5 + (hash(seed, k, 26) - 0.5) * 2, fy = (hash(seed, k, 27) - 0.5) * 6;
+          this.put('scorchStreak', s.sx + fx * c - fy * sn, s.sy + fx * sn + fy * c, yaw + (hash(seed, k, 28) - 0.5) * 0.4, { s: 1.2, essential: true });
+        }
         this.scrawl(['sos', 'help', 'save'], { x: s.sx - 1, y: s.sy - 1, w: 2, h: 2 }, seed, 0.4, 12);
         return;
       }
@@ -1318,16 +1887,127 @@ export class Wasteland {
       }
       case SiteKind.Checkpoint:
         this.scrawl(['back', 'cure', 'here', 'run'], s, seed, 0.25, 7);
+        this.around(cx, cz, Math.max(s.w, s.h) / 2 + 1.5, Math.max(s.w, s.h) / 2 + 6, 6, CAMP, seed + 3);
         return;
       case SiteKind.Cemetery:
         this.scrawl(['hope', 'forgive', 'god'], s, seed, 0.25, 8);
         return;
       case SiteKind.Camp:
         this.scrawl(['cure', 'dead', 'hope', 'save'], s, seed, 0.3, 8);
+        this.around(cx, cz, Math.max(s.w, s.h) / 2 + 1.5, Math.max(s.w, s.h) / 2 + 7, 8, CAMP, seed + 3);
         return;
       case SiteKind.Shrine:
         this.around(cx, cz, Math.max(s.w, s.h) / 2 + 1, Math.max(s.w, s.h) / 2 + 6, 6, [['bones', 3], ['skeleton', 2], ['burnt', 1]], seed);
         return;
+    }
+  }
+
+  // A crop field gone to waste centred on x, z, its rows square to the map (heading 0 or a
+  // quarter turn, a little off), with a scarecrow well inside the rows and crows on and round
+  // it. Only on open grass or sand, clear of roads, water, trees, walls, sites and anything
+  // already laid. For the farms, the open country and a windmill's ground (millSite).
+  cropField(x: number, z: number, seed: number, scarecrow = true): boolean {
+    const turn = hash(seed, 1, 151) < 0.5, heading = (turn ? PI / 2 : 0) + (hash(seed, 2, 151) - 0.5) * 0.08;
+    const hl = (turn ? CROP_W : CROP_L) * M / 2 + 0.3, hw = (turn ? CROP_L : CROP_W) * M / 2 + 0.3, { w, h, tiles, roadD } = this;
+    const x0 = Math.floor(x - hl), x1 = Math.floor(x + hl), z0 = Math.floor(z - hw), z1 = Math.floor(z + hw);
+    if (x0 < 3 || z0 < 3 || x1 >= w - 3 || z1 >= h - 3) return false;
+    // Open ground only, none of it taken, no tree beside it and none of the terrain's bushes,
+    // logs or stumps on it (the same hash and odds as Terrain.buildScrub, kept in step by hand).
+    for (let tz = z0 - 1; tz <= z1 + 1; tz++) for (let tx = x0 - 1; tx <= x1 + 1; tx++) if (tiles[tz * w + tx] === Tile.Tree) return false;
+    for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) {
+      const i = tz * w + tx, t = tiles[i];
+      if ((t !== Tile.Grass && t !== Tile.Sand && t !== Tile.Dirt) || roadD[i] < 2 || this.occ[i] || this.waterD[i] < 2) return false;
+      if (t === Tile.Dirt) continue;
+      let wood = false;
+      for (let dy = -2; dy <= 2 && !wood; dy++) for (let dx = -2; dx <= 2; dx++) if (tiles[(tz + dy) * w + tx + dx] === Tile.Tree) { wood = true; break; }
+      if (hash(tx, tz, 31) < (wood ? 0.075 : 0.034)) return false;
+    }
+    if (!this.ok(x, z, Math.min(hl, hw))) return false;
+    for (const [cx, cz] of [[x0, z0], [x1 + 1, z0], [x0, z1 + 1], [x1 + 1, z1 + 1]]) if (!this.ok(cx, cz, 0.1)) return false;
+    for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) this.occ[tz * w + tx] = 1;
+    // Kept clear of the fences and everything laid after it, which ok() alone asks about.
+    this.boxes.push({ x0: x - hl, z0: z - hw, x1: x + hl, z1: z + hw });
+    // Flat, so on the highest of the ground under it: on a slope it stands proud, never buried.
+    let y = -Infinity;
+    for (const fx of [-1, -0.5, 0, 0.5, 1]) for (const fz of [-1, -0.5, 0, 0.5, 1]) y = Math.max(y, this.groundY(x + fx * (hl - 0.3), z + fz * (hw - 0.3)));
+    this.put('crop', x, z, heading, { check: false, essential: true, y: y - 0.01 });
+    if (scarecrow) {
+      // In the bare length of the middle row, a little off its centre.
+      const off = (hash(seed, 3, 151) - 0.5) * 0.6 * M;
+      this.scarecrow(x + Math.cos(heading) * off, z + Math.sin(heading) * off, hash(seed, 4, 151) * 6.28, seed, false);
+      if (hash(seed, 5, 151) < 0.7) this.flock(x + Math.cos(heading) * 1.8, z + Math.sin(heading) * 1.8, 1 + Math.floor(hash(seed, 6, 151) * 3), seed);
+    }
+    return true;
+  }
+
+  // Round a wrecked tank or APC: brass and ammunition where its crew fought, its tracks behind
+  // it, a hedgehog or two it pushed aside, a scorch, now and then one of its crew buried.
+  armorSite(s: SiteDef): void {
+    const seed = s.x * 977 + s.y * 13 + s.kind, cx = s.x + s.w / 2, cz = s.y + s.h / 2, rr = Math.max(s.w, s.h) / 2;
+    const yaw = s.yaw ?? 0, c = Math.cos(yaw), sn = Math.sin(yaw);
+    this.put('ruts', cx - c * (rr + 3.2), cz - sn * (rr + 3.2), yaw, { essential: true });
+    this.strew(ARMOR, cx, cz, rr + 1, rr + 6, 6, seed);
+  }
+
+  // Round a helicopter down: its skin torn off and strewn, a rotor blade thrown clear, the
+  // scorch where it slid, the stretcher and flares of the people who came for it.
+  heliSite(s: SiteDef): void {
+    const seed = s.x * 977 + s.y * 13 + s.kind, cx = s.x + s.w / 2, cz = s.y + s.h / 2, rr = Math.max(s.w, s.h) / 2;
+    const yaw = s.yaw ?? 0, c = Math.cos(yaw), sn = Math.sin(yaw);
+    this.put('scorchStreak', cx - c * (rr + 3), cz - sn * (rr + 3), yaw, { s: 1.2, essential: true });
+    this.lay('rotor', cx + sn * (rr + 4), cz - c * (rr + 4), seed + 1);
+    this.strew(HELI, cx, cz, rr + 1, rr + 7, 8, seed);
+  }
+
+  // Round a windmill: the farm's last harvest in bales and sacks, its cart and barrow, a
+  // trough, and a scarecrow out in the field.
+  millSite(s: SiteDef): void {
+    const seed = s.x * 977 + s.y * 13 + s.kind, cx = s.x + s.w / 2, cz = s.y + s.h / 2, rr = Math.max(s.w, s.h) / 2;
+    this.strew(MILL, cx, cz, rr + 1, rr + 6, 8, seed);
+    for (let k = 0; k < 30; k++) {
+      const a = hash(seed, k, 86) * 6.28, d = rr + 8 + hash(seed, k, 87) * 6;
+      if (this.cropField(cx + Math.cos(a) * d, cz + Math.sin(a) * d, seed + k)) break;
+    }
+  }
+
+  // Fields in open country gone to waste: a row of bales left where they were rolled, often
+  // beside the crop field they came off with its scarecrow, fields of their own, and the stock
+  // dead where it stood, the crows at it.
+  private fields(): void {
+    const { w, h, roadD, rockD } = this, n = Math.floor(w * h / 3000);
+    for (let i = 0; i < n; i++) {
+      const x = 6 + hash(i, 1, 131) * (w - 12), z = 6 + hash(i, 2, 131) * (h - 12), ti = Math.floor(z) * w + Math.floor(x);
+      if (this.tiles[ti] !== Tile.Grass || roadD[ti] < 4 || rockD[ti] < 5 || this.fade(x, z) < 0.7) continue;
+      const kind = hash(i, 3, 131);
+      if (kind < 0.55) {
+        // A row of round bales, some square ones, a few rolled out of line.
+        const a = hash(i, 4, 131) * PI, ux = Math.cos(a), uz = Math.sin(a), m = 3 + Math.floor(hash(i, 5, 131) * 4);
+        for (let k = 0; k < m; k++) {
+          const d = (k - m / 2) * (2.6 + hash(i, 10 + k, 131) * 1.2), off = (hash(i, 20 + k, 131) - 0.5) * 1.6;
+          this.lay(hash(i, 30 + k, 131) < 0.8 ? 'hayRound' : 'haySquare', x + ux * d - uz * off, z + uz * d + ux * off, i * 41 + k);
+        }
+        // And often the field they came off, still unharvested in rows, its scarecrow in it.
+        if (hash(i, 6, 131) < 0.6) for (let k = 0; k < 10; k++) {
+          const side = k % 2 ? -1 : 1, d = side * (6 + (k >> 1) * 1.2), along = (hash(i, 40 + k, 131) - 0.5) * 6;
+          if (this.cropField(x - uz * d + ux * along, z + ux * d + uz * along, i * 41 + 9 + k)) break;
+        }
+      } else if (kind < 0.8) {
+        // A few sheep, or a cow, where they dropped.
+        const cow = hash(i, 4, 131) < 0.35, m = cow ? 1 : 2 + Math.floor(hash(i, 5, 131) * 3);
+        for (let k = 0; k < m; k++) {
+          const a = hash(i, 10 + k, 131) * 6.28, d = k ? 1.5 + hash(i, 20 + k, 131) * 3 : 0;
+          this.lay(cow ? 'carcass' : 'sheep', x + Math.cos(a) * d, z + Math.sin(a) * d, i * 41 + k);
+        }
+      } else if (kind < 0.95) {
+        // A crop field gone to weeds with its scarecrow, a sack or two at the headland.
+        for (let k = 0; k < 12; k++) {
+          const fx = x + (hash(i, k, 132) - 0.5) * 12, fz = z + (hash(i, k, 133) - 0.5) * 12;
+          if (this.cropField(fx, fz, i * 41 + k)) { this.lay('sacks', fx + 4.2, fz + 3.2, i * 41 + 1); break; }
+        }
+      } else if (this.lay('parachute', x, z, i * 41)) {
+        // A supply drop that came down to nobody, and whoever went out to it.
+        this.lay(hash(i, 4, 131) < 0.5 ? 'fieldGrave' : 'skeleton', x + 2.8, z + 1.5, i * 41 + 1);
+      }
     }
   }
 

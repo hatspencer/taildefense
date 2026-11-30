@@ -182,7 +182,11 @@ everything it knows, a terrain message follows).
     {"name": "Shrine", "search": 6},         // searched at its altar: always a legendary blade
     {"name": "Military checkpoint", "search": 4},
     {"name": "Cemetery", "search": 5},       // its crypt: rob it and the dead rise
-    {"name": "Quarantine camp", "search": 4} // its hospital tent
+    {"name": "Quarantine camp", "search": 4}, // its hospital tent
+    {"name": "Wrecked APC", "search": 4},
+    {"name": "Battle tank", "search": 0},    // scenery: not loot, see below
+    {"name": "Crashed helicopter", "search": 4.5},
+    {"name": "Windmill", "search": 0}        // scenery: not loot
   ],
   "sites": [                   // index = site id, used in the loot command
     {"kind": 0, "x": 40, "y": 30, "w": 8, "h": 6,  // tiles covered: the house with its walls
@@ -266,6 +270,17 @@ angle), so the client finds every cell from those two:
 - **Quarantine camp (kind 21)**, one per map: `x, y, w, h` is the whole fenced yard. The wire and
   the tents' canvas are rock tiles. Searched in the hospital tent: it heals the searcher, two
   finds leaning to gear and a medkit, and half the time a nest.
+The army's wrecks and the windmills out in the wilds (`internal/game/scenery.go`) each cover one
+tile, `sx, sy` its middle, and are solid to survivors (creeps climb over), lying at `yaw`:
+- **Wrecked APC (kind 22)**: searched like a wreck, a box of 2.3 by 1.04 tiles; far out on the
+  roads, and on half the maps one of the checkpoint's trucks. Weapons mostly, always guarded.
+- **Battle tank (kind 23)**: scenery, a box of 2.6 by 1.24 tiles, on the far roads and in the
+  fields. It cannot be searched: the `loot` op on it is refused, and it has no guards.
+- **Crashed helicopter (kind 24)**: searched from beside its fuselage, a box of 3 by 1.2 tiles
+  (the tail boom and the blades are only drawn), out in open country away from the roads. Gear
+  mostly and a medkit, always guarded.
+- **Windmill (kind 25)**: scenery like the tank, its tower a solid circle of radius 1.1 tiles;
+  `yaw` is the way its sails face.
 A house's `ruin` is its shape: 0 cottage, 1 two rooms, 2 L-shaped, 3 barn, 4 shed, 5 collapsed,
 6 terrace (three houses under one roof, party walls between), 7 burnt shell (stubs of wall at the
 corners only).

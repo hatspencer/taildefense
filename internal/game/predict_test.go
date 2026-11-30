@@ -57,7 +57,7 @@ type predictFix struct {
 }
 
 // predictWorld is a 48 x 32 map: scattered water, trees and rocks, a wall with a gate in it,
-// two wrecks, the plane's tail end, and fuel pumps, one blown up.
+// two wrecks, the plane's tail end, fuel pumps, one blown up, the army's wrecks and a windmill.
 func predictWorld() *World {
 	const w, h = 48, 32
 	wd := &World{W: w, H: h, Terrain: make([]Tile, w*h), structAt: make([]int16, w*h)}
@@ -90,6 +90,10 @@ func predictWorld() *World {
 		{Kind: SitePump, SX: 10.5, SY: 25.5, Searched: true},
 		{Kind: SiteTank, SX: 26.5, SY: 26.5},
 		{Kind: SitePlane, SX: 52, SY: 30, Yaw: 3.3},
+		{Kind: SiteAPC, SX: 40.5, SY: 5.5, Yaw: .3},
+		{Kind: SiteBattleTank, SX: 6.2, SY: 6.4, Yaw: 2.2},
+		{Kind: SiteHeli, SX: 40.3, SY: 15.6, Yaw: -.7},
+		{Kind: SiteWindmill, SX: 18.5, SY: 15.5, Yaw: 1},
 	}
 	return wd
 }

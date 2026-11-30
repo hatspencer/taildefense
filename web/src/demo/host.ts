@@ -6,7 +6,7 @@ import {
   type Command, MAX_CREEPS, Tile, Phase, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING,
   PF_HURT, PF_MOVING, PF_READY, PF_RELOADING, CF_BURNING, CF_SLOWED, CF_GUARD, CF_HUNTING, CF_SIEGE, CF_ASLEEP,
   CF_WINDUP, CF_STRIKE, CX_AIR, OWNED_BREAKER, OWNED_PICKING, CX_HELD, K_BAIT, K_CATAPULT, WEAPON_SLOTS, EvacStage,
-  BlastKind, EffectKind, Emote, type SiteDef, SiteKind, TRACER_HELI, TRACER_ULT, WET, Weather, type Welcome,
+  BlastKind, EffectKind, Emote, lootable, scenery, type SiteDef, SiteKind, TRACER_HELI, TRACER_ULT, WET, Weather, type Welcome,
   TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, TRACER_NAPALM,
 } from '../protocol';
 import { ABILITY_RADIUS, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, bladesWelcome, demoWelcome, turretStats } from './defs';
@@ -292,7 +292,7 @@ export class DemoHost implements Transport {
 
     // A few sites start picked over, to show both states.
     this.searched = new Uint8Array(this.sites.length);
-    for (let i = 0; i < this.sites.length; i++) this.searched[i] = i % 4 === 3 ? 1 : 0;
+    for (let i = 0; i < this.sites.length; i++) this.searched[i] = i % 4 === 3 && !scenery(this.sites[i].kind) ? 1 : 0;
 
     this.cAlive.fill(0);
     this.cSite.fill(-1); this.cHunt.fill(255); this.cHuntT.fill(0); this.cState.fill(0);
@@ -398,6 +398,32 @@ export class DemoHost implements Transport {
     scatter(SiteKind.Car, 19, Tile.Dirt, 34);
     scatter(SiteKind.Crate, 7, Tile.Grass, 20);
     scatter(SiteKind.Crate, 14, Tile.Grass, 34);
+    // The army's wrecks and the windmills (internal/game/scenery.go): APCs and tanks on the far
+    // roads, tanks and crashed helicopters out in the fields, windmills nearer in.
+    const army = (kind: number, want: number, tile: number, minD: number) => {
+      for (let n = 0, tries = 0; n < want && tries < 20000; tries++) {
+        const x = 10 + Math.floor(r() * (W - 20)), y = 10 + Math.floor(r() * (H - 20));
+        if (Math.hypot(x - cx, y - cy) < minD || this.tiles[y * W + x] !== tile) continue;
+        if (!sites.every((o) => Math.hypot(o.x + o.w / 2 - x - 0.5, o.y + o.h / 2 - y - 0.5) > Math.max(o.w, o.h) / 2 + 8)) continue;
+        let open = true, along = 0, across = 0;
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+          const t = this.tiles[(y + dy) * W + x + dx];
+          if (t >= Tile.Water || (tile !== Tile.Dirt && t === Tile.Dirt)) open = false;
+          if (t === Tile.Dirt && dy === 0 && dx) along++;
+          if (t === Tile.Dirt && dx === 0 && dy) across++;
+        }
+        if (!open) continue;
+        // On a road it lies along it, give or take; in a field any way.
+        const yaw = tile === Tile.Dirt ? (across > along ? Math.PI / 2 : 0) + (r() - 0.5) * 0.7 + (r() < 0.5 ? Math.PI : 0) : r() * 6.28;
+        sites.push({ kind, x, y, w: 1, h: 1, sx: x + 0.5, sy: y + 0.5, tier: tier(x, y), guard: lootable(kind) ? 2 : 0, yaw });
+        n++;
+      }
+    };
+    army(SiteKind.APC, 3, Tile.Dirt, 60);
+    army(SiteKind.BattleTank, 2, Tile.Dirt, 60);
+    army(SiteKind.BattleTank, 2, Tile.Grass, 60);
+    army(SiteKind.Heli, 3, Tile.Grass, 50);
+    army(SiteKind.Windmill, 2, Tile.Grass, 40);
     return sites;
   }
 
@@ -1661,7 +1687,7 @@ export class DemoHost implements Transport {
       // The demo keeps no ghosts: it mends what stands, free.
       case 'fixAll': for (const st of this.structs) if (st.alive) st.hp = st.maxHp; this.toast('repaired everything'); break;
       case 'loot':
-        if (!this.sites[cmd.site]) break;
+        if (!this.sites[cmd.site] || !lootable(this.sites[cmd.site].kind)) break;
         if (this.searched[cmd.site]) { this.toast('already searched'); break; }
         if (this.guardsLeft(cmd.site) > 0) { this.toast(`guarded: kill its ${this.guardsLeft(cmd.site)} guards first`); break; }
         p.order = Order.Loot; p.site = cmd.site; p.searchT = 0;
