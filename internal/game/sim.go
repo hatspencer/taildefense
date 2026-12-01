@@ -132,6 +132,7 @@ func (w *World) startWave() {
 	for _, p := range w.Players {
 		p.Ready = false
 	}
+	w.refillShrines()
 	label := ""
 	switch {
 	case w.Wave%10 == 0:

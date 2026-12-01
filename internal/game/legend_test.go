@@ -271,6 +271,41 @@ func TestTheShrinesHoldLegendaries(t *testing.T) {
 	}
 }
 
+// A looted shrine is whole again ten waves on, its guards and ambushes with it, and never sooner;
+// the every-fifth-wave restock leaves it alone.
+func TestTheShrineRefillsTenWavesOn(t *testing.T) {
+	w := newBare(4)
+	p := mustJoin(t, w, "ana")
+	si := w.shrineIdx()[0]
+	s := &w.Sites[si]
+	w.Wave = 7
+	s.Sprung = 2
+	w.search(p, si)
+	if !s.Searched {
+		t.Fatal("the altar was not searched")
+	}
+	for i := range 20 {
+		w.Wave = 7 + i
+		w.restock()
+		if !s.Searched {
+			t.Fatal("the restock refilled the shrine")
+		}
+	}
+	w.Wave = 15
+	w.startWave() // 16
+	if !s.Searched {
+		t.Fatalf("the shrine refilled at wave %d", w.Wave)
+	}
+	w.startWave() // 17
+	if s.Searched || s.Sprung != 0 {
+		t.Fatalf("at wave %d the shrine is searched %v, sprung %d", w.Wave, s.Searched, s.Sprung)
+	}
+	w.countGuards()
+	if s.Guards == 0 {
+		t.Error("the shrine refilled without its guards")
+	}
+}
+
 // The crowbar has an art too: Home Run winds back, then hits a wide arc for triple damage and
 // hurls what it hits; it evolves as the legendaries do.
 func TestTheCrowbarHitsAHomeRun(t *testing.T) {
