@@ -10,8 +10,8 @@ import { RAIL_KINDS } from './rail';
 import { blend, darker, lighter, mute, PAL } from './palette';
 import { box, cyl, dodeca, merge, part, torus, type Part } from './util';
 import { uSnow, uWet } from './weather';
-import { WILD_REACH, wildKinds, wildSite } from './wilds';
-import { RADIO_PICK, radioDressing, SiteBunker, SiteMast, SiteSubstation } from './radio';
+import { wildKinds, wildSite } from './wilds';
+import { RADIO_PICK, radioDressing } from './radio';
 
 // ---- The wasteland's set dressing ----
 //
@@ -904,10 +904,12 @@ function crop(): THREE.BufferGeometry {
 const KEEP = [1, 1, 0.8, 0.65, 0.5, 0.4];
 // How far from its spot each of the army's wrecks and the windmill reaches, solid box and looks
 // together, in tiles: nothing is laid inside it.
-const ARMY_REACH: Partial<Record<number, number>> = { [SiteKind.APC]: 1.6, [SiteKind.BattleTank]: 2.4, [SiteKind.Heli]: 4.2, [SiteKind.Windmill]: 1.7, ...WILD_REACH };
 const ARMY_REACH: Partial<Record<number, number>> = { [SiteKind.APC]: 1.6, [SiteKind.BattleTank]: 2.4, [SiteKind.Heli]: 4.2, [SiteKind.Windmill]: 1.7,
   // The farmstead's (farm.ts): the barn's door swings out, its lean-to and hoist past its walls.
-  [SiteKind.Barn]: 2.6, [SiteKind.Silo]: 1.2, [SiteKind.Tractor]: 1.2 };
+  [SiteKind.Barn]: 2.6, [SiteKind.Silo]: 1.2, [SiteKind.Tractor]: 1.2,
+  // The wilds' (wilds.ts): the cabin's hide frame and step stand a little past its box; the
+  // digger's boom, rock pile and thrown track reach past its front and side.
+  [SiteKind.Cabin]: 1.8, [SiteKind.Lookout]: 1.2, [SiteKind.Digger]: 2.6 };
 // From this level on, the props that only throw a shadow at full detail throw none.
 const NO_SHADOW_FROM = 3;
 const BLOCK = 32;
@@ -1818,7 +1820,7 @@ export class Wasteland {
     // The hunter's cabin, the fire lookout and the quarry's digger (wilds.ts).
     if (wildSite(this, s)) return;
     // Round the radio station's bunker and mast and the substation: cable, drums, a generator.
-    if (kind === SiteBunker || kind === SiteMast || kind === SiteSubstation) {
+    if (kind === SiteKind.Bunker || kind === SiteKind.Mast || kind === SiteKind.Substation) {
       const rr = Math.max(s.w, s.h) / 2;
       this.strew(RADIO_PICK, s.x + s.w / 2, s.y + s.h / 2, rr + 1.5, rr + 6, 5, s.x * 977 + s.y * 13 + s.kind);
       return;

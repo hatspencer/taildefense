@@ -1,4 +1,4 @@
-import type { SiteDef } from '../protocol';
+import { type SiteDef, SiteKind } from '../protocol';
 
 // The railway's plan, as data: no three.js here, so the lab (the demo bundle) can lay out a
 // line and a train without pulling the scene in. rail.ts builds the models from it.
@@ -7,8 +7,6 @@ import type { SiteDef } from '../protocol';
 // in tiles, the convention of wreckHalf in internal/game/wreck.go; the models keep to them:
 //   27 SiteWagon  a freight wagon, searched one by one        1.6  x 0.5
 //   28 SiteLoco   the locomotive, scenery, never searched     1.75 x 0.55
-// (SiteKind.Wagon and SiteKind.Loco once protocol.ts has them.)
-export const RAIL_WAGON = 27, RAIL_LOCO = 28;
 export const WAGON_HALF: [number, number] = [1.6, 0.5], LOCO_HALF: [number, number] = [1.75, 0.55];
 
 // A wagon's looks, in the order of rail.ts's WAGON_LOOKS: a boxcar with its door ajar, the
@@ -130,7 +128,7 @@ export interface RailLab { sites: SiteDef[]; searched: boolean[]; plan: RailPlan
 export function railLab(x0: number, y0: number): RailLab {
   const sites: SiteDef[] = [], searched: boolean[] = [], lines: RailLine[] = [], props: RailProp[] = [], wires: number[][] = [];
   const site = (kind: number, x: number, y: number, yaw: number, open: boolean) => {
-    const [hl, hw] = kind === RAIL_LOCO ? LOCO_HALF : WAGON_HALF;
+    const [hl, hw] = kind === SiteKind.Loco ? LOCO_HALF : WAGON_HALF;
     sites.push({ kind, x: x - hl, y: y - hw, w: hl * 2, h: hw * 2, sx: x, sy: y, tier: 0, guard: 0, yaw });
     searched.push(open);
   };
@@ -138,16 +136,16 @@ export function railLab(x0: number, y0: number): RailLab {
   const wagon = (look: number, x: number, y: number, yaw: number, open: boolean) => {
     for (let k = 0; k < 400; k++) {
       const dy = (k % 2 ? 1 : -1) * Math.ceil(k / 2) / 16;
-      if (wagonLook({ sx: x, sy: y + dy }) === look) { site(RAIL_WAGON, x, y + dy, yaw, open); return; }
+      if (wagonLook({ sx: x, sy: y + dy }) === look) { site(SiteKind.Wagon, x, y + dy, yaw, open); return; }
     }
-    site(RAIL_WAGON, x, y, yaw, open);
+    site(SiteKind.Wagon, x, y, yaw, open);
   };
   // The train: the shunter at the east end nose down off the rails, five wagons strung out
   // behind it, the nearer ones knocked further off the line.
   const train = (y: number, open: boolean) => {
     const x = x0 + 4;
     lines.push({ pts: [[x - 14, y], [x + 44, y]], torn: [[30, 48]], crossings: [{ at: 52, width: 2.2 }], buffers: { start: true } });
-    site(RAIL_LOCO, x + 30.2, y + 0.35, 0.16, false);
+    site(SiteKind.Loco, x + 30.2, y + 0.35, 0.16, false);
     const cars: [number, number, number, number][] = [[Look.BoxcarLean, 26.3, 0.55, -0.2], [Look.GondolaTipped, 22.6, -0.55, 0.32], [Look.Flat, 18.9, 0.25, -0.12], [Look.Boxcar, 15.4, 0.05, 0.05], [Look.Gondola, 11.9, 0, 0.0]];
     for (const [look, dx, dy, yaw] of cars) wagon(look, x + dx, y + dy, yaw, open);
     const d = dressLine(lines[lines.length - 1], open ? 2 : 1);
@@ -169,7 +167,7 @@ export function railLab(x0: number, y0: number): RailLab {
   // The shunter on its own, its torn stretch under it.
   const xL = x0 + LOOKS * 5.5 + 2;
   lines.push({ pts: [[xL - 3, yC], [xL + 3, yC]], torn: [[1.5, 6]] });
-  site(RAIL_LOCO, xL, yC, 0, false);
+  site(SiteKind.Loco, xL, yC, 0, false);
   at.push([xL, yC]);
   // The track's pieces: plain, torn, a crossing, a buffer stop; a bent line at an angle.
   const yT = y0 - 32, xT = x0;

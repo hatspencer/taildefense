@@ -175,7 +175,11 @@ the wrecks, the supply crate, the pump and the shop counter, the plane's engine,
 fridge and the shrine, then the army's wrecks and the windmill (`&fig=16` the APC, 17 the
 battle tank, 18 the crashed helicopter, 19 the windmill), unsearched along the top and searched below, with a survivor beside
 every other one for scale and a dropped weapon of each kind at their feet; `&fig=N` stands at
-survivor N. Every lab view takes these:
+survivor N. The expanse's sites follow: 20 to 29 the military base's pieces, 30 to 39 the
+railway (a train on its track, laid apart north of the row), 40 to 44 the radio station and the
+power line (bunker, mast, pylon, substation, three pylons wired), 50 to 52 the farmstead (barn,
+silo, tractor) and 60 to 62 the wilds (cabin, lookout, digger). `&night` lights any lab view at
+dusk, as in a wave (the mast's beacons, the bunker's stairwell). Every lab view takes these:
 
 | | |
 |---|---|

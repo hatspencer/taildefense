@@ -203,9 +203,11 @@ export function demoWelcome(w: number, h: number): Welcome {
       { name: 'Church', search: 2.5 }, { name: 'Shrine', search: 6 }, { name: 'Military checkpoint', search: 4 }, { name: 'Cemetery', search: 5 },
       { name: 'Quarantine camp', search: 4 }, { name: 'Wrecked APC', search: 4 }, { name: 'Battle tank', search: 0 }, { name: 'Crashed helicopter', search: 4.5 },
       { name: 'Windmill', search: 0 },
-      // 26 to 30 are the expanse's other sites, not in the demo; 31 to 33 the farmstead (scene/farm.ts).
-      { name: '', search: 0 }, { name: '', search: 0 }, { name: '', search: 0 }, { name: '', search: 0 }, { name: '', search: 0 },
-      { name: 'Barn', search: 2 }, { name: 'Grain silo', search: 0 }, { name: 'Tractor', search: 0 }],
+      // The expanse's (protocol.ts SiteKind 26 to 38); the mast is switched on, not searched.
+      { name: 'Military base', search: 7 }, { name: 'Freight wagon', search: 2.5 }, { name: 'Locomotive', search: 0 }, { name: 'Radio bunker', search: 5 },
+      { name: 'Radio mast', search: 2.5 }, { name: 'Barn', search: 2 }, { name: 'Grain silo', search: 0 }, { name: 'Tractor', search: 0 },
+      { name: "Hunter's cabin", search: 2 }, { name: 'Lookout tower', search: 0 }, { name: 'Excavator', search: 0 }, { name: 'Pylon', search: 0 },
+      { name: 'Substation', search: 0 }],
     sites: [],
     difficulty: { id: 1, name: 'Normal' }, difficulties: ['Easy', 'Normal', 'Hard', 'Brutal'],
     weathers: WEATHERS,

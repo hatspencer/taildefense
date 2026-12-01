@@ -71,32 +71,48 @@ export const enum PingKind { Here = 0, Danger, Loot, Defend }
 // scenery. Heli: a crashed army helicopter, searched from beside its fuselage. Windmill: an old
 // stone windmill, scenery, its round tower solid; yaw is the way its sails face. All four are
 // solid to survivors and lie at yaw (internal/game/scenery.go).
-// Barn, Silo, Tractor: the farmstead's (scene/farm.ts): the barn searched, the silo and the
-// tractor scenery; all three solid.
-export const enum SiteKind { House = 0, Car, Crate, Outpost, Pickup, Police, Ambulance, Bus, Army, Station, Pump, Fire, Armored, Camper, Moto, Plane, Tank, Church, Shrine, Checkpoint, Cemetery, Camp, APC, BattleTank, Heli, Windmill, Barn = 31, Silo, Tractor }
+// The expanse's sites (internal/game/loot.go), each solid as a box of half length x half width
+// in tiles along its yaw unless said otherwise (predict.ts HALF):
+// Base: the military base, a landmark laid by the plan, searched in its armoury (scene/base.ts);
+// not solid itself, its walls are. Wagon: a derailed freight wagon, searched (1.6 x 0.5), in one
+// of five looks by where it stands; Loco: its locomotive, scenery (1.75 x 0.55); the track runs
+// along the welcome's rail plan (scene/rail.ts, railplan.ts). Bunker: the radio station's
+// bunker, searched (1.2 x 0.9). Mast: its radio mast, round (r 0.7), not searched but switched
+// on, like the church's bell: searched means on, its beacons blinking (scene/radio.ts). Barn,
+// searched (2.2 x 1.5), Silo, scenery, round (r 0.8), and Tractor, scenery (0.85 x 0.5): the
+// farmstead (scene/farm.ts). Cabin: a hunter's cabin, searched (1.4 x 1.1); Lookout: a fire
+// lookout, scenery (0.7 x 0.7); Digger: the quarry's excavator, scenery (1.3 x 0.6)
+// (scene/wilds.ts). Pylon (0.8 x 0.8) and Substation (1.6 x 1.2): the power line, scenery, its
+// wires strung from each pylon to the next (scene/radio.ts).
+export const enum SiteKind {
+  House = 0, Car, Crate, Outpost, Pickup, Police, Ambulance, Bus, Army, Station, Pump, Fire, Armored, Camper, Moto, Plane, Tank, Church, Shrine, Checkpoint, Cemetery, Camp, APC, BattleTank, Heli, Windmill,
+  Base, Wagon, Loco, Bunker, Mast, Barn, Silo, Tractor, Cabin, Lookout, Digger, Pylon, Substation,
+}
 // A building searched from inside, rather than a thing in the open.
 export function walled(k: number): boolean { return k === SiteKind.House || k === SiteKind.Outpost || k === SiteKind.Station || k === SiteKind.Church || k === SiteKind.Shrine || k >= SiteKind.Checkpoint && k <= SiteKind.Camp; }
-// Which prop a site shows (scene/loot.ts): an outpost's stash looks like a house's.
-const PROP = [0, 1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
-// Kinds past the table take the slot before their number, as the table's last ones do (the
-// radio station's and the power line's, scene/radio.ts).
-export function propKind(k: number): number { return PROP[k] ?? (k >= PROP.length && k < 64 ? k - 1 : -1); }
-const PROP = [0, 1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
+// Which prop a site shows (scene/loot.ts PROPS): an outpost's stash looks like a house's; the
+// base has none of its own (its pieces are laid from the plan); a wagon's slot is its first
+// look, loot.ts picks the others.
+const PROP = [0, 1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+  -1, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36];
 export function propKind(k: number): number { return PROP[k] ?? -1; }
 // A vehicle on the road: a car, pickup, cruiser, ambulance, bus, army truck, fire engine, cash
 // van, camper or motorbike.
 export function wreck(k: number): boolean {
   return k === SiteKind.Car || (k >= SiteKind.Pickup && k <= SiteKind.Army) || (k >= SiteKind.Fire && k <= SiteKind.Moto);
 }
-// Scenery: a battle tank, a windmill, a pylon or a substation (37, 38), there to be looked at and walked round, never searched,
+// Scenery: a battle tank, a windmill, the locomotive, a silo, a tractor, the lookout, the
+// digger, a pylon or the substation, there to be looked at and walked round, never searched,
 // guarded or picked (game.SiteKind.Scenery).
-export function scenery(k: number): boolean { return k === SiteKind.BattleTank || k === SiteKind.Windmill || k === 37 || k === 38; }
-export function scenery(k: number): boolean { return k === SiteKind.BattleTank || k === SiteKind.Windmill || k === SiteKind.Silo || k === SiteKind.Tractor; }
+export function scenery(k: number): boolean {
+  return k === SiteKind.BattleTank || k === SiteKind.Windmill || k === SiteKind.Loco || k === SiteKind.Silo || k === SiteKind.Tractor ||
+    k === SiteKind.Lookout || k === SiteKind.Digger || k === SiteKind.Pylon || k === SiteKind.Substation;
+}
 // Whether a site can be searched: a fuel pump or a plane's engine is only there to be shot.
 export function lootable(k: number): boolean { return k !== SiteKind.Pump && k !== SiteKind.Tank && !scenery(k); }
 // What a survivor walks round (wreck.go solidSite): a wreck, the plane, the army's wrecks out
-// in the wilds and the windmills.
-export function solid(k: number): boolean { return wreck(k) || k === SiteKind.Plane || k >= SiteKind.APC && k <= SiteKind.Windmill || k >= SiteKind.Barn && k <= SiteKind.Tractor; }
+// in the wilds, the windmills, and every one of the expanse's sites but the base.
+export function solid(k: number): boolean { return wreck(k) || k === SiteKind.Plane || k >= SiteKind.APC && k <= SiteKind.Windmill || k >= SiteKind.Wagon && k <= SiteKind.Substation; }
 // Drop: a Huey flying in from (x0, y0); its crate lands on (x, y) when left runs out.
 // Slam: a warlord's fists coming down on everything within r of (x, y) when left runs out.
 // Bile: a broodmother's sac, rearing back from (x0, y0) for LOB_WINDUP seconds, then in the

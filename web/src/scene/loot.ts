@@ -1,15 +1,15 @@
 import * as THREE from 'three/webgpu';
 import { color, positionWorld, sin, time } from 'three/tsl';
-import { lootable, propKind as protoProp, type SiteDef, SiteKind, siteX, siteY, solid, walled } from '../protocol';
+import { lootable, propKind, type SiteDef, SiteKind, siteX, siteY, solid, walled } from '../protocol';
 import { apcProp, battleTankProp } from './armor';
 import { BASE_LAB, baseLab } from './base';
 import { heliCrashProp } from './helicrash';
 import type { Game } from '../state';
 import { painted } from './paint';
 import { locoProp, RailView, WAGON_LOOKS } from './rail';
-import { RAIL_LOCO, RAIL_WAGON, wagonLook } from './railplan';
+import { wagonLook } from './railplan';
 import { campProp, cemeteryProp, checkpointProp, placeProp } from './places';
-import { RADIO_PROPS, RadioLayer, radioPlace } from './radio';
+import { bunkerProp, mastProp, pylonProp, RadioLayer, substationProp } from './radio';
 import { blend, darker, lighter, PAL } from './palette';
 import { box, cyl, lin, merge, octa, part, writeMatrix, type Part } from './util';
 import { WINDMILL_HUB, windmillProp, windmillSails } from './windmill';
@@ -1099,28 +1099,21 @@ function canopy(sites: SiteDef[]): THREE.BufferGeometry | null {
 const PROPS: [(open: boolean) => Part[], number][] = [[houseProp, MAN], [carProp, VEH], [crateProp, MAN], [pickupProp, VEH], [policeProp, VEH], [ambulanceProp, VEH],
   [busProp, VEH], [armyProp, VEH], [counterProp, MAN], [pumpProp, MAN], [fireProp, VEH], [armoredProp, VEH], [camperProp, VEH], [motoProp, 0.7],
   [planeProp, 1], [engineProp, 1], [churchProp, 1], [shrineProp, 1], [checkpointProp, 1], [cemeteryProp, 1], [campProp, 1],
-  [apcProp, VEH], [battleTankProp, VEH], [heliCrashProp, VEH], [windmillProp, 1]];
-// The railway (rail.ts): the shunter, and a wagon's looks one after another, each wagon taking
-// one by a hash of where it stands (railplan.ts wagonLook).
-PROPS.push([locoProp, VEH], ...WAGON_LOOKS.map((mk): [(open: boolean) => Part[], number] => [mk, VEH]));
-const LOCO_PK = PROPS.findIndex(([mk]) => mk === locoProp), WAGON_PK = LOCO_PK + 1;
-// Which prop a site shows: propKind's, or for the railway's sites their own.
+  [apcProp, VEH], [battleTankProp, VEH], [heliCrashProp, VEH], [windmillProp, 1],
+  // The expanse's, from the wagon (its first look) to the substation: the railway (rail.ts),
+  // the radio station (radio.ts), the farmstead (farm.ts), the wilds (wilds.ts) and the power
+  // line (radio.ts).
+  [WAGON_LOOKS[0], VEH], [locoProp, VEH], [bunkerProp, 1], [mastProp, 1], [barnProp, FARM_SCALE], [siloProp, FARM_SCALE], [tractorProp, FARM_SCALE],
+  [cabinProp, MAN], [lookoutProp, 1], [diggerProp, VEH], [pylonProp, 1], [substationProp, 1],
+  // A wagon's other looks, after the table (propOf).
+  ...WAGON_LOOKS.slice(1).map((mk): [(open: boolean) => Part[], number] => [mk, VEH])];
+const WAGON_MORE = PROPS.length - (WAGON_LOOKS.length - 1);
+// Which prop a site shows: its kind's (protocol.ts propKind), but a wagon takes one of its looks
+// by a hash of where it stands (railplan.ts wagonLook), so every player sees the same train.
 function propOf(s: SiteDef): number {
-  return s.kind === RAIL_WAGON ? WAGON_PK + wagonLook(s) : s.kind === RAIL_LOCO ? LOCO_PK : propKind(s.kind);
+  const look = s.kind === SiteKind.Wagon ? wagonLook(s) : 0;
+  return look > 0 ? WAGON_MORE + look - 1 : propKind(s.kind);
 }
-// The wilds' sites (wilds.ts), drawn by their site kind after the others: the hunter's cabin
-// (34, a person's metres), the fire lookout (35, in tiles), the quarry's digger (36, a vehicle).
-const WILD: [number, (open: boolean) => Part[], number][] = [[34, cabinProp, MAN], [35, lookoutProp, 1], [36, diggerProp, VEH]];
-const WILD_AT = new Map(WILD.map(([k], i) => [k, PROPS.length + i]));
-for (const [, mk, k] of WILD) PROPS.push([mk, k]);
-const propKind = (k: number): number => WILD_AT.get(k) ?? protoProp(k);
-// The radio station and the power line (radio.ts), in tiles, at their kinds' slots; a slot
-// before them that has no prop yet stands empty.
-for (const [kind, mk] of RADIO_PROPS) PROPS[propKind(kind)] = [mk, 1];
-for (let k = 0; k < PROPS.length; k++) PROPS[k] ??= [() => [], 1];
-// The farmstead's (farm.ts), by site kind; kinds between with no prop of their own yet stand empty.
-for (const [k, mk] of [[SiteKind.Barn, barnProp], [SiteKind.Silo, siloProp], [SiteKind.Tractor, tractorProp]] as const) PROPS[propKind(k)] = [mk, FARM_SCALE];
-for (let k = 0; k < PROPS.length; k++) PROPS[k] ??= [() => [bx(0.01, 0.01, 0.01, INK, 0, -1, 0)], 1];
 // Wrecks that take a coat of faded paint.
 const PAINTED = new Set<number>([SiteKind.Car, SiteKind.Pickup, SiteKind.Moto]);
 // The glint over the plane is over its hold, not its tail.
@@ -1202,10 +1195,6 @@ export class Loot {
     const counts = PROPS.map(() => 0);
     sites.forEach((s, i) => {
       counts[propOf(s)] = (counts[propOf(s)] ?? 0) + 1;
-      if (s.kind === RAIL_WAGON || s.kind === RAIL_LOCO) {
-        this.px[i] = siteX(s); this.pz[i] = siteY(s); this.yaw[i] = s.yaw ?? 0;
-        return;
-      }
       if (s.kind === SiteKind.Pump) {
         this.px[i] = s.sx; this.pz[i] = s.sy;
         const dx = shop ? s.sx - (shop.x + shop.w / 2) : 1, dz = shop ? s.sy - (shop.y + shop.h / 2) : 0;
@@ -1227,7 +1216,7 @@ export class Loot {
         this.px[i] = s.sx; this.pz[i] = s.sy; this.yaw[i] = Math.round((s.yaw ?? 0) / (Math.PI / 2)) * Math.PI / 2;
         return;
       }
-      const at = placeProp(s) ?? radioPlace(s);
+      const at = placeProp(s);
       if (at) {
         [this.px[i], this.pz[i], this.yaw[i]] = at;
         return;
@@ -1315,7 +1304,7 @@ export class Loot {
     const lit = game.lightOnly() ? game.vision : null;
     let n = 0;
     for (let i = 0; i < this.sites.length; i++) {
-      if (f.siteSearched(i) || !lootable(this.sites[i].kind) || this.sites[i].kind >= BASE_LAB || this.sites[i].kind === RAIL_LOCO || game.unfound(i)) continue;
+      if (f.siteSearched(i) || !lootable(this.sites[i].kind) || this.sites[i].kind >= BASE_LAB || game.unfound(i)) continue;
       if (lit && !lit.sees(this.px[i], this.pz[i])) continue;
       const k = propOf(this.sites[i]), ph = hash(i, 5) * 6.28;
       const s = 1 + 0.18 * Math.sin(t * 3.2 + ph);

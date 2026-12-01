@@ -57,26 +57,31 @@ const DX = 3.2, DY = 3.6;
 const LAB_FACING = 3;
 // #lab=loot: every loot prop in a row, unsearched, and the same row searched behind it, with
 // survivors among them for scale (&fig=N looks at prop N; &plain puts them on the stage). The
-// army's wrecks and the windmill stand after the shrine, &fig=16 to 19.
+// army's wrecks and the windmill stand after the shrine, &fig=16 to 19. Each entry is the site
+// kind, the room it takes along the row and its figure number, its place in the row when not
+// given; the expanse's start at 20 (the base's pieces), and the railway's line-up (30 to 39)
+// lies apart, north of the row (scene/railplan.ts railLab).
 const LOOT_ROW: [number, number, number?][] = [[SiteKind.Crate, 2.6], [SiteKind.Car, 3.4], [SiteKind.Pickup, 3.6], [SiteKind.Police, 4.2], [SiteKind.Ambulance, 4.4],
   [SiteKind.Bus, 4.8], [SiteKind.Army, 4.2], [SiteKind.Fire, 4.6], [SiteKind.Armored, 3.8], [SiteKind.Camper, 4.2], [SiteKind.Moto, 2.6], [SiteKind.Pump, 2.6],
   [SiteKind.Tank, 3.4], [SiteKind.Station, 3], [SiteKind.House, 3], [SiteKind.Shrine, 24],
   [SiteKind.APC, 3.8], [SiteKind.BattleTank, 4.6], [SiteKind.Heli, 8], [SiteKind.Windmill, 4],
   // The military base's pieces (scene/base.ts), &fig=20 to 29.
-  ...BASE_LAB_ROW];
-const BASE_AT = LOOT_ROW.length - BASE_LAB_ROW.length;
-  [SiteKind.APC, 3.8], [SiteKind.BattleTank, 4.6], [SiteKind.Heli, 8], [SiteKind.Windmill, 4]];
-// The wilds' sites (scene/wilds.ts) at the row's end, &fig=60 the hunter's cabin, 61 the fire
-// lookout, 62 the quarry's digger.
-const WILD_FIG = 60, WILD_AT = LOOT_ROW.length;
-LOOT_ROW.push([34 as SiteKind, 7], [35 as SiteKind, 6], [36 as SiteKind, 9]);
-// The radio station and the power line (scene/radio.ts) after them: &fig=40 the bunker, 41
-// the mast, 42 a pylon (snapped below), 43 the substation, 44 the middle of three pylons in a
-// row with their wires into the substation.
-const RADIO_FIG = 40, RADIO_AT = LOOT_ROW.length, RADIO_ROW = [0, 1, 2, 5, 3];
-LOOT_ROW.push([29, 5], [30, 9], [37, 11], [37, 11], [37, 11], [38, 8]);
+  ...BASE_LAB_ROW,
+  // The radio station and the power line (scene/radio.ts): &fig=40 the bunker, 41 the mast, 42 a
+  // pylon (snapped below), 43 the substation, 44 the middle of three pylons in a row with their
+  // wires into the substation.
+  [SiteKind.Bunker, 5, 40], [SiteKind.Mast, 9, 41], [SiteKind.Pylon, 11, 42], [SiteKind.Pylon, 11, 44], [SiteKind.Pylon, 11, -1], [SiteKind.Substation, 8, 43],
   // The farmstead's barn, silo and tractor (scene/farm.ts), &fig=50 to 52.
-  [SiteKind.Barn, 6.5, 50], [SiteKind.Silo, 3.6, 51], [SiteKind.Tractor, 3.2, 52]];
+  [SiteKind.Barn, 6.5, 50], [SiteKind.Silo, 3.6, 51], [SiteKind.Tractor, 3.2, 52],
+  // The wilds' (scene/wilds.ts): &fig=60 the hunter's cabin, 61 the fire lookout, 62 the
+  // quarry's digger.
+  [SiteKind.Cabin, 7, 60], [SiteKind.Lookout, 6, 61], [SiteKind.Digger, 9, 62]];
+const BASE_AT = 20, BASE_END = BASE_AT + BASE_LAB_ROW.length;
+// The railway's figures, laid by railLab.
+const RAIL_FIG = 30, RAIL_END = 40;
+// Where in the row figure n stands.
+const rowOf = (n: number): number => { const i = n < 0 ? -1 : LOOT_ROW.findIndex((r, k) => (r[2] ?? k) === n); return i >= 0 ? i : Math.max(0, Math.min(LOOT_ROW.length - 1, n)); };
+const railFig = (n: number): boolean => n >= RAIL_FIG && n < RAIL_END;
 
 // The whole row's view keeps to the vehicles before the shrine.
 const SHRINE_AT = LOOT_ROW.findIndex(([k]) => k === SiteKind.Shrine);
@@ -139,14 +144,14 @@ export class Lab {
     f.nPlayers = 8;
     for (let i = 0; i < 8; i++) {
       // Looking at one of the base's pieces, two of them stand in front of it for scale.
-      const near = this.fig >= BASE_AT && i < 2 ? at[this.fig] - LOOT_ROW[this.fig][1] / 2 + 0.6 + i * 0.8 : -1;
+      const near = this.fig >= BASE_AT && this.fig < BASE_END && i < 2 ? at[this.fig] - LOOT_ROW[this.fig][1] / 2 + 0.6 + i * 0.8 : -1;
       const p = f.players[i], [x, y] = near >= 0 ? [near, this.y0 - 14 + 3.1 + i * 0.3] : [at[i * 2] + 0.2, this.y0 - 14 + 1.6];
       p.id = i; p.flags = PF_CONNECTED | PF_ALIVE; p.hp = 100; p.maxHp = 100; p.order = Order.Idle; p.emote = Emote.None; p.owned = 0; p.art = Art.None;
       p.look = ART_LIVING[i % 4][2]; p.cur = 0; p.x = x; p.y = y; p.aim = Math.PI / 2;
       this.game.prx[i] = x; this.game.pry[i] = y; this.game.paim[i] = p.aim;
     }
     // Looking at the railway: some of them stand by it for scale.
-    if (this.rail && this.fig >= 30) this.rail.stand(this.fig).forEach(([x, y], i) => { const p = f.players[i]; p.x = x; p.y = y; this.game.prx[i] = x; this.game.pry[i] = y; });
+    if (this.rail && railFig(this.fig)) this.rail.stand(this.fig).forEach(([x, y], i) => { const p = f.players[i]; p.x = x; p.y = y; this.game.prx[i] = x; this.game.pry[i] = y; });
     // A weapon of each kind dropped at the survivors' feet, beside the row.
     f.guns = Array.from({ length: 8 }, (_, k) => ({ id: k + 1, kind: k, x: at[k * 2] + 1.2, y: this.y0 - 14 + 2.4, lv: [0, 0, 0], evo: 0, by: k }));
   }
@@ -187,11 +192,8 @@ export class Lab {
   // ('worldsplitter'), or the turret shots ('fx').
   center(at = ''): [number, number] {
     if (this.art) return this.fig >= 0 ? this.artSpot(this.fig) : this.artAt();
-    if (at === 'loot' && this.fig >= 30) { this.lootRow(); return this.rail!.center(this.fig); }
-    if (at === 'loot') { const { at: xs } = this.lootRow(), i = Math.max(0, Math.min(xs.length - 1, this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
-    if (at === 'loot') { const { at: xs } = this.lootRow(), i = Math.max(0, Math.min(xs.length - 1, this.fig >= WILD_FIG ? WILD_AT + this.fig - WILD_FIG : this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
-    if (at === 'loot') { const { at: xs } = this.lootRow(), r = RADIO_ROW[this.fig - RADIO_FIG], i = r !== undefined ? RADIO_AT + r : Math.max(0, Math.min(xs.length - 1, this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
-    if (at === 'loot') { const { at: xs } = this.lootRow(), named = LOOT_ROW.findIndex((r) => r[2] === this.fig), i = named >= 0 ? named : Math.max(0, Math.min(xs.length - 1, this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
+    if (at === 'loot' && railFig(this.fig)) { this.lootRow(); return this.rail!.center(this.fig); }
+    if (at === 'loot') { const { at: xs } = this.lootRow(), i = rowOf(this.fig); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
     // One kind at rest: its idle column.
     if (/^k\d+$/.test(at)) return [this.x0 + DX, this.y0 + Number(at.slice(1)) * DY];
     if (at === 'fx') return [this.fx() + 4.5, this.y0 + 2.5];
