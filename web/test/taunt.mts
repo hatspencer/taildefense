@@ -83,8 +83,8 @@ want('a listener 200 tiles off does not hear it', far === null);
 want(`a listener 5 tiles off does: ${near?.vol}`, near !== null && near.vol > 0.5);
 want(`one 60 tiles off hears it fainter: ${mid?.vol}`, mid !== null && near !== null && mid.vol < near.vol / 3);
 
-// The lines: over 32 survivors and 255 taunts each, every line comes up about a third of the
-// time, never twice running, and the first taunts differ from survivor to survivor.
+// The lines: over 32 survivors and 255 taunts each, every line comes up about as often as the
+// others, never twice running, and the first taunts differ from survivor to survivor.
 const count = new Array(TAUNT_LINES).fill(0);
 let twice = 0, runs = 0;
 const first = new Set<number>();
@@ -98,7 +98,7 @@ for (let id = 0; id < 32; id++) {
   }
 }
 const total = count.reduce((s, c) => s + c, 0);
-want(`each line about a third: ${count.join(' ')}`, count.every((c) => Math.abs(c / total - 1 / 3) < 0.03));
+want(`each line about 1 in ${TAUNT_LINES}: ${count.join(' ')}`, count.every((c) => Math.abs(c / total - 1 / TAUNT_LINES) < 0.03));
 want(`never the same line twice running: ${twice} of ${runs}`, twice === 0);
 want(`survivors start on different lines: ${[...first].join(' ')}`, first.size === TAUNT_LINES);
 

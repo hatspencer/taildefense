@@ -802,7 +802,9 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
   sides) gives back 2 HP a second, mid-wave too: a place to catch your breath, not to stand
   in a fight.
 - **The taunt is rude.** The survivor turns to the camera, flips the horde off and shouts at
-  it ("Fuck you!", "I like turtles!" or "What is your name?"). It's the funniest thing in the
+  it ("Fuck you!", "I like turtles!", "What is your name?", a sung "Cuz I'm a creep, I'm a
+  weirdo...", "Star Warz is overrated!", "Brother, eww!" or "Stop right there, criminal
+  scum!"). It's the funniest thing in the
   game to do to a brute, and it reads at a glance.
 - **The browser stays out of the game.** A Ctrl+S meant for a slip of the hand, a print dialog,
   find bar, page zoom, reload, DevTools or a mouse's back button tears you out of a wave. On a
@@ -1534,8 +1536,9 @@ about -29, ambience -32 to -42, footsteps under -45.
   second, rising a little with each in quick succession), a Zippo flicked open and struck when
   your ultimate is full, your heart once your health is under a quarter, and the countdown's
   last blow on the alarm iron a full swing that rings on after two firm ones. A survivor's
-  taunt is one of three lines shouted at the dead, "Fuck you!", "I like turtles!" or "What is
-  your name?", heard by everyone in earshot of the taunter, placed and fading with distance like
+  taunt is one of seven lines shouted at the dead, "Fuck you!", "I like turtles!", "What is
+  your name?", "Cuz I'm a creep, I'm a weirdo...", "Star Warz is overrated!", "Brother, eww!"
+  or "Stop right there, criminal scum!", heard by everyone in earshot of the taunter, placed and fading with distance like
   their gunfire, and the same line in the same voice on every page as on the taunter's own:
   the host only counts each survivor's taunts (a byte of the frame) and every page picks the
   line from the survivor's id and that count, by a walk that moves one or two lines on at each
@@ -1552,7 +1555,19 @@ about -29, ambience -32 to -42, footsteps under -45.
   with "your" a couple of semitones under, and "name" held out on its m as the pitch falls
   away, with no rise at the end. That delivery was measured from a spoken clip the owner chose
   (its timing, pitch line and stress only; nothing of the recording is used) and Piper's words
-  are stretched and re-pitched onto it.
+  are stretched and re-pitched onto it. The creep line is sung, not said: the chorus phrase of
+  Radiohead's "Creep" (the dead are creeps, so the joke is double), its words laid one syllable
+  to a note on the tune's pitch line in G (B C C, D held, B B, D sharp, B), the last note sagging
+  and fading away for the "...", the man in the song's own octave and the woman an octave up,
+  with less compression and drive than a shout so the notes stay on pitch; nothing of the
+  record is used, only the words on those notes. "Star Warz is overrated!" is a hot take
+  declared at full shout, Piper's own line widened. "Brother, eww!" is a disgusted remark more
+  than a shout, lighter on the drive: a flat "brother" that scoops up, a beat, then a long
+  "eww" that climbs and slides down in disgust, its timing and pitch measured from the meme
+  clip the owner chose. "Stop right there, criminal scum!" is the guard's bark, the full chain,
+  its weight on "stop" and "scum", the two peaks placed as in the clip the owner chose. All
+  four sit at the others' level (their loudest 400 ms at -12 LUFS); the sung line is the
+  longest at 2.8 s, where the others run 0.9 to 2.1 s.
   One revived gasps for air, recorded. Both are a man's or a woman's voice.
 - **Music only at the turns.** A few seconds of recorded music (`web/src/sound/cues/`, CC0,
   credited in its `CREDITS.md`, apart from the sound effects' recordings) mark when the night turns: a

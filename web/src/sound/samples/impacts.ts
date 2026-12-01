@@ -22,9 +22,17 @@ import kill3 from './impacts/kill_3.mp3';
 import shoutM0 from './impacts/shout_m_0.mp3';
 import shoutM1 from './impacts/shout_m_1.mp3';
 import shoutM2 from './impacts/shout_m_2.mp3';
+import shoutM3 from './impacts/shout_m_3.mp3';
+import shoutM4 from './impacts/shout_m_4.mp3';
+import shoutM5 from './impacts/shout_m_5.mp3';
+import shoutM6 from './impacts/shout_m_6.mp3';
 import shoutF0 from './impacts/shout_f_0.mp3';
 import shoutF1 from './impacts/shout_f_1.mp3';
 import shoutF2 from './impacts/shout_f_2.mp3';
+import shoutF3 from './impacts/shout_f_3.mp3';
+import shoutF4 from './impacts/shout_f_4.mp3';
+import shoutF5 from './impacts/shout_f_5.mp3';
+import shoutF6 from './impacts/shout_f_6.mp3';
 import revivedM0 from './impacts/revived_m_0.mp3';
 import revivedM1 from './impacts/revived_m_1.mp3';
 import revivedM2 from './impacts/revived_m_2.mp3';
@@ -51,9 +59,11 @@ registerSamples('strikeBig', { files: [strikeBig0, strikeBig1, strikeBig2, strik
 // Your shot killing something: a soft knock (no jitter: the game raises its pitch with a streak).
 registerSamples('kill', { files: [kill0, kill1, kill2, kill3], gain: 0.6, mode: 'over' });
 // A survivor's taunt, spoken (Piper TTS, see CREDITS-sfx.md), a man's or a woman's: take 0
-// "Fuck you!", 1 "I like turtles!", 2 "What is your name?"; the synth picks one at random.
-registerSamples('shout_m', { files: [shoutM0, shoutM1, shoutM2], gain: 1, mode: 'replace', jitter: 0.04 });
-registerSamples('shout_f', { files: [shoutF0, shoutF1, shoutF2], gain: 1, mode: 'replace', jitter: 0.04 });
+// "Fuck you!", 1 "I like turtles!", 2 "What is your name?", 3 "Cuz I'm a creep, I'm a weirdo..."
+// (sung), 4 "Star Warz is overrated!", 5 "Brother, eww!", 6 "Stop right there, criminal scum!";
+// taunt.ts says which (TAUNT_LINES counts them).
+registerSamples('shout_m', { files: [shoutM0, shoutM1, shoutM2, shoutM3, shoutM4, shoutM5, shoutM6], gain: 1, mode: 'replace', jitter: 0.04 });
+registerSamples('shout_f', { files: [shoutF0, shoutF1, shoutF2, shoutF3, shoutF4, shoutF5, shoutF6], gain: 1, mode: 'replace', jitter: 0.04 });
 // A survivor back up: a gasp for air.
 registerSamples('revived_m', { files: [revivedM0, revivedM1, revivedM2], gain: 1, mode: 'replace', jitter: 0.03 });
 registerSamples('revived_f', { files: [revivedF0, revivedF1], gain: 1, mode: 'replace', jitter: 0.03 });
