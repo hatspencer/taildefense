@@ -6,7 +6,7 @@ import { cssHex, playerColor } from '../scene/util';
 import { Armory, medkitOf } from './armory';
 import { archetypeName } from '../scene/look';
 import { el, esc, fmtGold, patch, setClass, setText, show } from './dom';
-import { iconFor, weatherIcon } from './icons';
+import { abilityIcon, TAUNT_ICON, weatherIcon } from './icons';
 import { ExtendButton } from './extend';
 import { awards, ending, scoreRows, verdict } from './score';
 import { drawReport } from './shot';
@@ -35,7 +35,7 @@ const BOSS_TAG = '<span class="bosstag" title="A boss wave: bosses lead it, ever
 // the seconds to their respawn.
 interface Mate { root: HTMLElement; resp: HTMLElement; fill: HTMLElement; what: HTMLElement }
 
-interface Slot { root: HTMLElement; icon: HTMLElement; key: HTMLElement; lvl: HTMLElement; cool: HTMLElement; coolTxt: HTMLElement; name: string; pipsFor: number; wasCooling: boolean }
+interface Slot { root: HTMLElement; icon: HTMLElement; key: HTMLElement; lvl: HTMLElement; cool: HTMLElement; coolTxt: HTMLElement; ult: number; pipsFor: number; wasCooling: boolean }
 
 let mark = '';
 // The finished wordmark, drawn once.
@@ -274,17 +274,19 @@ export class Hud {
       const coolTxt = el('div', 'cooltxt', s);
       const k = el('div', 'key', s, key);
       const lvl = el('div', 'lvl', s);
-      return { root: s, icon, key: k, lvl, cool, coolTxt, name: '', pipsFor: -1, wasCooling: false };
+      return { root: s, icon, key: k, lvl, cool, coolTxt, ult: -1, pipsFor: -1, wasCooling: false };
     };
     for (let i = 0; i < 4; i++) {
       const s = mkSlot('slot', KEYS[i]);
+      // Q's icon follows the weapon whose ultimate it is; the others are the slot's for good.
+      if (i > 0) s.icon.innerHTML = abilityIcon(i, -1);
       s.root.onclick = () => ctl.cast(i);
       this.tipOn(s.root, () => this.abilityTip(i));
       this.slots.push(s);
     }
     el('div', 'sep', abil);
     const ts = mkSlot('slot taunt', 'J');
-    ts.icon.innerHTML = iconFor('taunt');
+    ts.icon.innerHTML = TAUNT_ICON;
     const cap = el('div', 'cap', ts.root, 'taunt');
     ts.root.onclick = () => ctl.taunt();
     this.tipOn(ts.root, () => this.tauntTip());
@@ -977,7 +979,7 @@ export class Hud {
     for (let i = 0; i < 4; i++) {
       const s = this.slots[i], a = this.ctl.ability(i);
       if (!a) continue;
-      if (s.name !== a.name) { s.name = a.name; s.icon.innerHTML = iconFor(a.name); }
+      if (i === 0 && s.ult !== a.ult) { s.ult = a.ult ?? -1; s.icon.innerHTML = abilityIcon(0, s.ult); }
       setClass(s.root, 'locked', a.level <= 0);
       if (i > 0) setClass(s.root, 'active', this.ctl.mode.k === 'ability' && this.ctl.mode.slot === i);
       setText(s.key, a.key);
