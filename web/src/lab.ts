@@ -58,7 +58,7 @@ const LAB_FACING = 3;
 // #lab=loot: every loot prop in a row, unsearched, and the same row searched behind it, with
 // survivors among them for scale (&fig=N looks at prop N; &plain puts them on the stage). The
 // army's wrecks and the windmill stand after the shrine, &fig=16 to 19.
-const LOOT_ROW: [number, number][] = [[SiteKind.Crate, 2.6], [SiteKind.Car, 3.4], [SiteKind.Pickup, 3.6], [SiteKind.Police, 4.2], [SiteKind.Ambulance, 4.4],
+const LOOT_ROW: [number, number, number?][] = [[SiteKind.Crate, 2.6], [SiteKind.Car, 3.4], [SiteKind.Pickup, 3.6], [SiteKind.Police, 4.2], [SiteKind.Ambulance, 4.4],
   [SiteKind.Bus, 4.8], [SiteKind.Army, 4.2], [SiteKind.Fire, 4.6], [SiteKind.Armored, 3.8], [SiteKind.Camper, 4.2], [SiteKind.Moto, 2.6], [SiteKind.Pump, 2.6],
   [SiteKind.Tank, 3.4], [SiteKind.Station, 3], [SiteKind.House, 3], [SiteKind.Shrine, 24],
   [SiteKind.APC, 3.8], [SiteKind.BattleTank, 4.6], [SiteKind.Heli, 8], [SiteKind.Windmill, 4],
@@ -75,6 +75,8 @@ LOOT_ROW.push([34 as SiteKind, 7], [35 as SiteKind, 6], [36 as SiteKind, 9]);
 // row with their wires into the substation.
 const RADIO_FIG = 40, RADIO_AT = LOOT_ROW.length, RADIO_ROW = [0, 1, 2, 5, 3];
 LOOT_ROW.push([29, 5], [30, 9], [37, 11], [37, 11], [37, 11], [38, 8]);
+  // The farmstead's barn, silo and tractor (scene/farm.ts), &fig=50 to 52.
+  [SiteKind.Barn, 6.5, 50], [SiteKind.Silo, 3.6, 51], [SiteKind.Tractor, 3.2, 52]];
 
 // The whole row's view keeps to the vehicles before the shrine.
 const SHRINE_AT = LOOT_ROW.findIndex(([k]) => k === SiteKind.Shrine);
@@ -189,6 +191,7 @@ export class Lab {
     if (at === 'loot') { const { at: xs } = this.lootRow(), i = Math.max(0, Math.min(xs.length - 1, this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
     if (at === 'loot') { const { at: xs } = this.lootRow(), i = Math.max(0, Math.min(xs.length - 1, this.fig >= WILD_FIG ? WILD_AT + this.fig - WILD_FIG : this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
     if (at === 'loot') { const { at: xs } = this.lootRow(), r = RADIO_ROW[this.fig - RADIO_FIG], i = r !== undefined ? RADIO_AT + r : Math.max(0, Math.min(xs.length - 1, this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
+    if (at === 'loot') { const { at: xs } = this.lootRow(), named = LOOT_ROW.findIndex((r) => r[2] === this.fig), i = named >= 0 ? named : Math.max(0, Math.min(xs.length - 1, this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
     // One kind at rest: its idle column.
     if (/^k\d+$/.test(at)) return [this.x0 + DX, this.y0 + Number(at.slice(1)) * DY];
     if (at === 'fx') return [this.fx() + 4.5, this.y0 + 2.5];

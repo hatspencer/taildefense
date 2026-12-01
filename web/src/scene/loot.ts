@@ -14,6 +14,7 @@ import { blend, darker, lighter, PAL } from './palette';
 import { box, cyl, lin, merge, octa, part, writeMatrix, type Part } from './util';
 import { WINDMILL_HUB, windmillProp, windmillSails } from './windmill';
 import { cabinProp, diggerProp, lookoutProp } from './wilds';
+import { barnProp, FARM_SCALE, siloProp, tractorProp } from './farm';
 
 function hash(i: number, s: number): number {
   let h = Math.imul(i * 374761393 + s * 668265263, 1274126177);
@@ -1117,6 +1118,9 @@ const propKind = (k: number): number => WILD_AT.get(k) ?? protoProp(k);
 // before them that has no prop yet stands empty.
 for (const [kind, mk] of RADIO_PROPS) PROPS[propKind(kind)] = [mk, 1];
 for (let k = 0; k < PROPS.length; k++) PROPS[k] ??= [() => [], 1];
+// The farmstead's (farm.ts), by site kind; kinds between with no prop of their own yet stand empty.
+for (const [k, mk] of [[SiteKind.Barn, barnProp], [SiteKind.Silo, siloProp], [SiteKind.Tractor, tractorProp]] as const) PROPS[propKind(k)] = [mk, FARM_SCALE];
+for (let k = 0; k < PROPS.length; k++) PROPS[k] ??= [() => [bx(0.01, 0.01, 0.01, INK, 0, -1, 0)], 1];
 // Wrecks that take a coat of faded paint.
 const PAINTED = new Set<number>([SiteKind.Car, SiteKind.Pickup, SiteKind.Moto]);
 // The glint over the plane is over its hold, not its tail.
