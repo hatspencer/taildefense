@@ -3,6 +3,7 @@ import { mix, normalWorld, smoothstep, vec3, vertexColor } from 'three/tsl';
 import { PF_ALIVE, SiteKind, solid, Tile, walled, wreck, type SiteDef, type Welcome } from '../protocol';
 import { Wrecks } from '../predict';
 import type { Game } from '../state';
+import { FARM, FARM_DRESSING } from './farm';
 import { indexed } from './rig';
 import { painted } from './paint';
 import { RAIL_KINDS } from './rail';
@@ -904,6 +905,9 @@ const KEEP = [1, 1, 0.8, 0.65, 0.5, 0.4];
 // How far from its spot each of the army's wrecks and the windmill reaches, solid box and looks
 // together, in tiles: nothing is laid inside it.
 const ARMY_REACH: Partial<Record<number, number>> = { [SiteKind.APC]: 1.6, [SiteKind.BattleTank]: 2.4, [SiteKind.Heli]: 4.2, [SiteKind.Windmill]: 1.7, ...WILD_REACH };
+const ARMY_REACH: Partial<Record<number, number>> = { [SiteKind.APC]: 1.6, [SiteKind.BattleTank]: 2.4, [SiteKind.Heli]: 4.2, [SiteKind.Windmill]: 1.7,
+  // The farmstead's (farm.ts): the barn's door swings out, its lean-to and hoist past its walls.
+  [SiteKind.Barn]: 2.6, [SiteKind.Silo]: 1.2, [SiteKind.Tractor]: 1.2 };
 // From this level on, the props that only throw a shadow at full detail throw none.
 const NO_SHADOW_FROM = 3;
 const BLOCK = 32;
@@ -1366,6 +1370,8 @@ export class Wasteland {
     for (const k of RAIL_KINDS) add(k.name, k.geo(), k.shadow, k.r, k.tall);
     // The radio station's and the power line's (radio.ts).
     for (const [name, geo, shadow, r, tall] of radioDressing()) add(name, geo, shadow, r, tall);
+    // The farmstead's yard (farm.ts).
+    for (const d of FARM_DRESSING) add(d.name, built(d.parts(), d.scale ?? M), d.shadow, d.r, d.tall);
   }
 
   // ---- The map ----
@@ -1817,6 +1823,8 @@ export class Wasteland {
       this.strew(RADIO_PICK, s.x + s.w / 2, s.y + s.h / 2, rr + 1.5, rr + 6, 5, s.x * 977 + s.y * 13 + s.kind);
       return;
     }
+    if (kind === SiteKind.Barn) { this.farmSite(s); return; }
+    if (kind === SiteKind.Silo || kind === SiteKind.Tractor) return;
     switch (kind) {
       case SiteKind.House: {
         // A yard fence half gone, the dead bagged by a wall, what was left behind round it.
@@ -1990,6 +1998,51 @@ export class Wasteland {
       const a = hash(seed, k, 86) * 6.28, d = rr + 8 + hash(seed, k, 87) * 6;
       if (this.cropField(cx + Math.cos(a) * d, cz + Math.sin(a) * d, seed + k)) break;
     }
+  }
+
+  // Round a barn, in its own frame (u towards its doors, v across): the yard before the doors
+  // with its well, pump and trough, the churns by the door, the cart and barrow; the woodpile
+  // and the last stack of bales behind; the hen house and the dog's kennel down the long side; a
+  // paddock's rails on the other, half fallen; the orchard and its hives beyond, a harrow at
+  // the field's edge, and the field with its scarecrow further out.
+  farmSite(s: SiteDef): void {
+    const seed = s.x * 977 + s.y * 13 + s.kind, yaw = s.yaw ?? 0, c = Math.cos(yaw), sn = Math.sin(yaw);
+    const r = (k: number) => hash(seed, k, 41);
+    const at = (u: number, v: number): [number, number] => [s.sx + c * u - sn * v, s.sy + sn * u + c * v];
+    const put = (name: string, u: number, v: number, turn: number, opt: { s?: number; essential?: boolean } = {}) => this.put(name, ...at(u, v), yaw + turn, { essential: true, ...opt });
+    // The yard.
+    put('wellRoof', 5.6, -2.2, 0.3 + r(1) * 0.4);
+    put('pumpTrough', 4.4, 2.7, PI / 2 + (r(2) - 0.5) * 0.3);
+    put('churns', 3.4, -1.6, r(3) * 6.28);
+    put('cart', 7.2, 1.0 + r(4), 2.4 + r(5) * 0.6);
+    this.lay('wheelbarrow', ...at(4.3, 0.4), seed + 1);
+    this.lay('sacks', ...at(3.6, 1.6), seed + 2);
+    // Behind.
+    put('woodpile', -3.8, 1.9, (r(6) - 0.5) * 0.2);
+    put('hayStack', -4.8, -1.6, PI / 2 + (r(7) - 0.5) * 0.3);
+    // Down the long side, and the paddock off the other.
+    put('coop', 0.6, 3.5, PI + (r(8) - 0.5) * 0.3);
+    put('kennel', -1.8, 3.1, -PI / 2 + (r(9) - 0.5) * 0.6);
+    const corners: [number, number][] = [[-2.2, -3.2], [3.6, -3.2], [3.6, -8.2], [-2.2, -8.2]];
+    for (let k = 0; k < 4; k++) {
+      if (k === 0) continue; // the side against the barn, open
+      const [a, b] = [at(...corners[k]), at(...corners[(k + 1) % 4])];
+      this.run('rail', a[0], a[1], b[0], b[1], 0.15, seed + 10 + k, 'railBroken');
+    }
+    for (let k = 0; k < 3; k++) this.lay('hayRound', ...at(-1 + k * 1.4, -6.6 + r(20 + k)), seed + 20 + k);
+    // The orchard and its hives.
+    for (let k = 0; k < 5; k++) put('orchardTree', -7 - (k % 3) * 2.6 + (r(30 + k) - 0.5), 1.4 + Math.floor(k / 3) * 3.2 + (r(35 + k) - 0.5), r(40 + k) * 6.28, { essential: false, s: 0.9 + r(45 + k) * 0.25 });
+    put('hives', -8.2, -1.6, (r(50) - 0.5) * 0.4);
+    // The field, the harrow left at its edge, and what else lay about.
+    const fa = r(60) < 0.5 ? 0 : -PI / 2;
+    for (let k = 0; k < 24; k++) {
+      const a = yaw + fa + (hash(seed, k, 42) - 0.5) * (0.8 + k * 0.1), d = 11 + (k % 6) * 1.2;
+      if (this.cropField(s.sx + Math.cos(a) * d, s.sy + Math.sin(a) * d, seed + 70 + k)) {
+        this.put('harrow', s.sx + Math.cos(a) * (d - 6), s.sy + Math.sin(a) * (d - 6), a + PI / 2 + (r(61) - 0.5) * 0.4, { essential: true });
+        break;
+      }
+    }
+    this.strew(FARM, s.sx, s.sy, 3.6, 9, 6, seed + 80);
   }
 
   // Fields in open country gone to waste: a row of bales left where they were rolled, often

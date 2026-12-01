@@ -431,6 +431,31 @@ export class DemoHost implements Transport {
     army(SiteKind.BattleTank, 2, Tile.Grass, 60);
     army(SiteKind.Heli, 3, Tile.Grass, 50);
     army(SiteKind.Windmill, 2, Tile.Grass, 40);
+    // A farmstead: the barn, its silo by it, the tractor left in the yard, a windmill on its ground.
+    // On open grass with room round it for the yard, the field and the mill.
+    let farm: SiteDef | undefined;
+    for (let tries = 0; tries < 6000 && !farm; tries++) {
+      const x = 14 + Math.floor(r() * (W - 28)), y = 14 + Math.floor(r() * (H - 28));
+      if (Math.hypot(x - cx, y - cy) < 60) continue;
+      if (!sites.every((o) => Math.hypot(o.x + o.w / 2 - x - 0.5, o.y + o.h / 2 - y - 0.5) > Math.max(o.w, o.h) / 2 + 14)) continue;
+      let open = true;
+      for (let dy = -10; dy <= 10 && open; dy++) for (let dx = -10; dx <= 10; dx++) {
+        const t = this.tiles[(y + dy) * W + x + dx];
+        if (t !== Tile.Grass && t !== Tile.Sand) { open = false; break; }
+      }
+      if (open) farm = { kind: SiteKind.Barn, x, y, w: 1, h: 1, sx: x + 0.5, sy: y + 0.5, tier: tier(x, y), guard: 2, yaw: (r() - 0.5) * 0.3 };
+    }
+    if (farm) {
+      sites.push(farm);
+      const b = farm, c = Math.cos(b.yaw!), sn = Math.sin(b.yaw!);
+      const near = (kind: number, u: number, v: number, turn: number) => {
+        const x = b.sx + c * u - sn * v, y = b.sy + sn * u + c * v;
+        sites.push({ kind, x: Math.floor(x), y: Math.floor(y), w: 1, h: 1, sx: x, sy: y, tier: b.tier, guard: 0, yaw: b.yaw! + turn });
+      };
+      near(SiteKind.Silo, -1.2, -3.7, 0);
+      near(SiteKind.Tractor, 3.0, 5.6, 0.9);
+      near(SiteKind.Windmill, -7.5, -8.5, 0.5);
+    }
     return sites;
   }
 
