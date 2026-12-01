@@ -380,6 +380,14 @@ open country, which gives gear and a medkit. A battle tank and the old stone win
 farmland are only scenery: solid landmarks to walk round, with nothing to search. Scarecrows
 stand in crop fields, which lie by farms, in open country and beside the windmills.
 
+Out by the map's rim are places worth the walk, lightly guarded but always good: a farmstead's
+barn, quick to search, with gear and a medkit; hunters' cabins in clearings deep in the woods,
+a path leading in, with the hunter's rifle on its pegs; and a derailed freight train on the
+railway across one side of the map, each wagon searched on its own, and one of them sometimes
+full of the dead. A power line marches across the map past its substation, lookout towers stand
+at the woods' edges and an excavator sits in the quarry pit: landmarks to steer by, with nothing
+to search.
+
 Most sites are guarded like little dungeons: creeps sleep around them, from a few walkers to a
 lair with a brute. You can search one with the guards still about, if you dare. Better guarded
 sites hold better loot, and the quiet ones near the base only ever give gold, small upgrades and

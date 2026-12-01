@@ -135,7 +135,7 @@ func TestRobbingTheCryptRaisesTheDead(t *testing.T) {
 // Hamlets: a few clusters of houses along the roads, every one with a door to its street.
 func TestHamletsLineTheRoads(t *testing.T) {
 	for seed := uint64(1); seed <= 20; seed++ {
-		_, houses := generate(seed, MapW, MapH)
+		_, houses, _ := generate(seed, MapW, MapH)
 		n := 0
 		for _, h := range houses {
 			if h.hamlet {

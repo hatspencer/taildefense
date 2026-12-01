@@ -45,6 +45,7 @@ type Welcome struct {
 	PadX, PadY float32
 	Terrain    []game.Tile
 	Sites      []game.Site
+	Rails      []game.RailLine // the railway, for the page to lay its track (expanse.go)
 }
 
 // DecodeWelcome reads a welcome payload.
@@ -76,6 +77,23 @@ func DecodeWelcome(p []byte) (Welcome, error) {
 		s.SX, s.SY, s.Tier, s.Guard = unq(d.u16()), unq(d.u16()), d.u8(), d.u8()
 		s.Yaw = float32(d.u8()) / 256 * 2 * math.Pi
 		w.Sites = append(w.Sites, s)
+	}
+	n = int(d.uv())
+	for i := 0; i < n && d.err == nil && i < 16; i++ {
+		var l game.RailLine
+		pair := func(cap int) [][2]float32 {
+			var out [][2]float32
+			m := int(d.uv())
+			for j := 0; j < m && d.err == nil && j < cap; j++ {
+				out = append(out, [2]float32{unq(d.u16()), unq(d.u16())})
+			}
+			return out
+		}
+		l.Pts, l.Torn = pair(4096), pair(64)
+		for _, c := range pair(256) {
+			l.Crossings = append(l.Crossings, game.RailCrossing{At: c[0], Width: c[1]})
+		}
+		w.Rails = append(w.Rails, l)
 	}
 	return w, d.err
 }

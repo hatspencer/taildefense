@@ -176,6 +176,23 @@ type point struct {
 	Y float32 `json:"y"`
 }
 
+// railDef is the railway, its lines as web/src/scene/railplan.ts RailLine: the page lays the
+// track and dresses it (dressLine).
+type railDef struct {
+	Lines []railLineDef `json:"lines"`
+}
+
+type railLineDef struct {
+	Pts       [][2]float32  `json:"pts"`
+	Torn      [][2]float32  `json:"torn,omitempty"`
+	Crossings []crossingDef `json:"crossings,omitempty"`
+}
+
+type crossingDef struct {
+	At    float32 `json:"at"`
+	Width float32 `json:"width"`
+}
+
 // evacDef is the helipad and the evac Huey's timing, in seconds.
 type evacDef struct {
 	Pad     point   `json:"pad"`
@@ -221,6 +238,7 @@ type welcomeMsg struct {
 	Buildable       []int         `json:"buildable"`
 	SiteKinds       []siteKindDef `json:"siteKinds"`
 	Sites           []siteDef     `json:"sites"`
+	Rail            *railDef      `json:"rail,omitempty"` // absent on a map with no railway
 	Difficulty      difficultyRef `json:"difficulty"`
 	FogOfWar        bool          `json:"fogOfWar"`
 	Mode            string        `json:"mode"`           // standard, or blades: no guns
@@ -370,6 +388,16 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 	m.Sites = []siteDef{}
 	for _, s := range wel.Sites {
 		m.Sites = append(m.Sites, siteDef{uint8(s.Kind), s.X, s.Y, s.W, s.H, s.SX, s.SY, s.Tier, s.Guard, s.Yaw, uint8(s.Ruin)})
+	}
+	if len(wel.Rails) > 0 {
+		m.Rail = &railDef{}
+		for _, l := range wel.Rails {
+			d := railLineDef{Pts: l.Pts, Torn: l.Torn}
+			for _, c := range l.Crossings {
+				d.Crossings = append(d.Crossings, crossingDef{c.At, c.Width})
+			}
+			m.Rail.Lines = append(m.Rail.Lines, d)
+		}
 	}
 	m.Difficulty = difficultyRef{int(wel.Diff), wel.Diff.String()}
 	m.FogOfWar = wel.Fog

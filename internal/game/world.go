@@ -385,15 +385,17 @@ type World struct {
 	Guns       []Gun   // weapons survivors dropped, for anyone to pick up (handoff.go)
 	gunSerial  uint16  // the last weapon dropped's id
 	Sites      []Site
-	wrecks     []int16 // wreckGrid's tiles
-	wrecksFor  int     // len(Sites) when wrecks was built
-	pumpIdx    []int   // the fuel pumps' site indices
-	pumpsFor   int     // len(Sites) when pumpIdx was built
-	turretFire bool    // while turrets fire, so their damage is counted as theirs
-	burning    bool    // while burning ground does its damage, which stuns nothing
-	dotting    bool    // while a hit is one tick of damage over time (dot)
-	trap       bool    // while a fuel pump or an engine blows up or burns, so its kills pay the team
-	pot        int32   // shared bounties that did not divide evenly, carried to the next
+	Rails      []RailLine // the railway across the map (expanse.go)
+	keep       []keepArea // the far-out places' own ground, kept clear of what is scattered
+	wrecks     []int16    // wreckGrid's tiles
+	wrecksFor  int        // len(Sites) when wrecks was built
+	pumpIdx    []int      // the fuel pumps' site indices
+	pumpsFor   int        // len(Sites) when pumpIdx was built
+	turretFire bool       // while turrets fire, so their damage is counted as theirs
+	burning    bool       // while burning ground does its damage, which stuns nothing
+	dotting    bool       // while a hit is one tick of damage over time (dot)
+	trap       bool       // while a fuel pump or an engine blows up or burns, so its kills pay the team
+	pot        int32      // shared bounties that did not divide evenly, carried to the next
 	ult        struct {
 		full float32 // ultFull for wave on difficulty diff
 		wave int
@@ -528,7 +530,8 @@ func NewGame(seed uint64, diff Difficulty) *World {
 	}
 	wd := &World{W: w, H: h, Seed: seed, Diff: diff, LastWave: DefaultLastWave, shooter: -1, Paused: -1, rng: rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))}
 	var ruins []ruin
-	wd.Terrain, ruins = generate(seed, w, h)
+	wd.Terrain, ruins, wd.Rails = generate(seed, w, h)
+	wd.keep = keepAreas(ruins)
 	wd.structAt = make([]int16, w*h)
 	wd.floorAt = make([]int16, w*h)
 	for i := range wd.structAt {
@@ -568,6 +571,7 @@ func NewGame(seed uint64, diff Difficulty) *World {
 			s.Yaw = wd.wreckYaw(i, int(s.X), int(s.Y))
 		}
 	}
+	wd.Sites = wd.placeExpanse(wd.Sites, ruins)
 	for i := range wd.Sites {
 		wd.spawnGuards(i)
 	}
@@ -700,12 +704,16 @@ type ruin struct {
 	// army checkpoint (x, y, w, h its tent) with its trucks, the cemetery and the quarantine camp.
 	checkpoint, cemetery, camp bool
 	trucks                     [][2]int
+	// The expanse's ground (expanse.go), each round cx, cy: a farmstead's yard, the quarry's
+	// pit (its long axis towards yaw), a hunter's clearing (its way out towards yaw).
+	farm, quarry, cabin bool
 }
 
 // generate makes the terrain: grass with dirt and sand patches, lakes, forests, ruined
-// buildings, four roads into the middle with hamlets along them, and the landmarks.
-// Deterministic for a seed. It also returns the ruins it built.
-func generate(seed uint64, w, h int) ([]Tile, []ruin) {
+// buildings, four roads into the middle with hamlets along them, the landmarks, and the
+// expanse's ground and railway (expanse.go). Deterministic for a seed. It also returns the
+// ruins it built and the railway.
+func generate(seed uint64, w, h int) ([]Tile, []ruin, []RailLine) {
 	var houses []ruin
 	rng := rand.New(rand.NewPCG(seed, 0x5eed))
 	t := make([]Tile, w*h)
@@ -783,6 +791,7 @@ func generate(seed uint64, w, h int) ([]Tile, []ruin) {
 	houses = checkpoint(t, w, h, rng, roads, road, houses, hamletAt)
 	houses = cemetery(t, w, h, rng, road, houses)
 	houses = camp(t, w, h, rng, road, houses)
+	houses, rails := expanseGround(t, w, h, seed, road, houses)
 	// A solid border, so nothing walks off the edge.
 	for x := 0; x < w; x++ {
 		t[x], t[(h-1)*w+x] = TRock, TRock
@@ -790,7 +799,7 @@ func generate(seed uint64, w, h int) ([]Tile, []ruin) {
 	for y := 0; y < h; y++ {
 		t[y*w], t[y*w+w-1] = TRock, TRock
 	}
-	return t, houses
+	return t, houses, rails
 }
 
 // spawnPoints picks open tiles just inside the border: the four road ends and four corners.

@@ -165,6 +165,8 @@ const PLANE_HL = f(5.5), PLANE_HW = f(1.15), TAIL_X = f(-9.1), TAIL_Y = f(1.6), 
 // station.go pumpBody and plane.go tankBody: a pump's and an engine's half width.
 const PUMP_BODY = f(0.3), TANK_BODY = f(0.55);
 const GRID_REACH = f(0.3 + 0.75);
+// wreck.go wreckSlots: how many solid sites a tile of the grid holds.
+const SLOTS = 2;
 
 // solidSite: a wreck, the plane, the army's wrecks out in the wilds, a windmill, or one of the
 // expanse's sites but the base.
@@ -192,7 +194,7 @@ export class Wrecks {
     const n = sites.length;
     this.sx = new Float32Array(n); this.sy = new Float32Array(n); this.yaw = new Float32Array(n);
     this.hl = new Float32Array(n); this.hw = new Float32Array(n); this.kind = new Uint8Array(n);
-    this.grid = new Int16Array(w * h);
+    this.grid = new Int16Array(SLOTS * w * h);
     for (let i = 0; i < n; i++) {
       const s = sites[i], k = s.kind;
       this.kind[i] = k; this.sx[i] = s.sx; this.sy[i] = s.sy; this.yaw[i] = s.yaw ?? 0;
@@ -210,7 +212,11 @@ export class Wrecks {
           if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
           // The nearest point of the tile to the box decides.
           const nx = Math.min(Math.max(sx, tx), tx + 1), ny = Math.min(Math.max(sy, ty), ty + 1);
-          if (this.dist(i, nx, ny) < GRID_REACH) this.grid[ty * w + tx] = i + 1;
+          if (this.dist(i, nx, ny) < GRID_REACH) {
+            // The first slot, else the second: two to a tile, as wreck.go's wreckSlots.
+            const c = SLOTS * (ty * w + tx);
+            this.grid[this.grid[c] ? c + 1 : c] = i + 1;
+          }
         }
       }
     }
@@ -240,8 +246,11 @@ export class Wrecks {
     }
     const tx = Math.floor(x), ty = Math.floor(y);
     if (tx < 0 || ty < 0 || tx >= this.w || ty >= this.h) return false;
-    const i = this.grid[ty * this.w + tx];
-    return i > 0 && this.dist(i - 1, x, y) < RADIUS;
+    for (let c = SLOTS * (ty * this.w + tx), e = c + SLOTS; c < e; c++) {
+      const i = this.grid[c];
+      if (i > 0 && this.dist(i - 1, x, y) < RADIUS) return true;
+    }
+    return false;
   }
 }
 

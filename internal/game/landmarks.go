@@ -56,7 +56,7 @@ func planBox(plan []string, ax, ay, fx, fy int, only func(c byte) bool) (x0, y0,
 
 // landmark reports whether a ruin is one of the map's places rather than a house.
 func (r ruin) landmark() bool {
-	return r.outpost || r.station || r.plane || r.church || r.shrine || r.checkpoint || r.cemetery || r.camp
+	return r.outpost || r.station || r.plane || r.church || r.shrine || r.checkpoint || r.cemetery || r.camp || r.farm || r.quarry || r.cabin
 }
 
 // clashes reports whether the box x0, y0 to x1, y1 comes within gap of a landmark.

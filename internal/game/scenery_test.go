@@ -67,7 +67,14 @@ func TestSceneryIsLaidSanely(t *testing.T) {
 				}
 			}
 		}
-		if n[SiteBattleTank] < 2 || n[SiteBattleTank] > 8 || n[SiteAPC] > 7 || n[SiteHeli] < 1 || n[SiteHeli] > 4 || n[SiteWindmill] < 1 || n[SiteWindmill] > 3 {
+		// A farmstead brings a windmill of its own (expanse.go).
+		farms := 0
+		for i := range w.Sites {
+			if w.Sites[i].Kind == SiteBarn {
+				farms++
+			}
+		}
+		if n[SiteBattleTank] < 2 || n[SiteBattleTank] > 8 || n[SiteAPC] > 7 || n[SiteHeli] < 1 || n[SiteHeli] > 4 || n[SiteWindmill] < 1 || n[SiteWindmill] > 3+farms {
 			t.Errorf("seed %d: %d APCs, %d tanks, %d helicopters, %d windmills", seed, n[SiteAPC], n[SiteBattleTank], n[SiteHeli], n[SiteWindmill])
 		}
 		for k := range total {
@@ -119,9 +126,15 @@ func TestSceneryIsNotLoot(t *testing.T) {
 	if searched == 0 {
 		t.Fatal("no APC or helicopter searched")
 	}
+	snapped := map[int]bool{}
+	for i, s := range w.Sites {
+		if s.Kind == SitePylon && s.Searched {
+			snapped[i] = true // a snapped pylon: searched from the start, and it stays so
+		}
+	}
 	w.restock()
-	for _, s := range w.Sites {
-		if s.Kind.Scenery() && (s.Searched || s.Guards > 0) {
+	for i, s := range w.Sites {
+		if s.Kind.Scenery() && (s.Searched != snapped[i] || s.Guards > 0) {
 			t.Errorf("the %s was restocked", SiteDefs[s.Kind].lower())
 		}
 	}

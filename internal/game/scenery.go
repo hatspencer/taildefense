@@ -106,7 +106,7 @@ func (w *World) placeScenery(sites []Site) []Site {
 				yaw = w.wreckYaw(len(sites), x, y)
 			}
 			s := Site{Kind: k, X: int16(x), Y: int16(y), W: 1, H: 1, SX: sx, SY: sy, Tier: tier, Yaw: yaw}
-			if w.nearPad(sx, sy, lootClear+hl) || !sceneryClear(sites, &s, hl) || !w.openUnder(&s, hl, hw) || !reach(sx, sy) || w.wreckCutsWay(&s) {
+			if w.nearPad(sx, sy, lootClear+hl) || w.kept(sx, sy, hl+2) || !sceneryClear(sites, &s, hl) || !w.openUnder(&s, hl, hw) || !reach(sx, sy) || w.wreckCutsWay(&s) {
 				continue
 			}
 			if k.Lootable() {

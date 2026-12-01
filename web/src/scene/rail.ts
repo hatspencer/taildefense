@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Welcome } from '../protocol';
 import { blend, darker, lighter, PAL } from './palette';
-import { LOOKS, POLE_ARM, POLE_TOP, type RailLine, type RailPlan } from './railplan';
+import { dressLine, LOOKS, POLE_ARM, POLE_TOP, type RailLine, type RailPlan } from './railplan';
 import { box, concat, cone, cyl, merge, octa, part, type Part } from './util';
 
 // The railway out in the wilds: a line of track across the map, far from the base, and on it
@@ -868,7 +868,7 @@ function wireParts(a: number[], b: number[]): Part[] {
 // plan over on the welcome (railplan.ts railLab); the game's wiring step will make its own.
 export class RailView {
   group = new THREE.Group();
-  private shown: RailPlan | null = null;
+  private shown: Welcome['rail'] | null = null;
   private geos = new Map<string, THREE.BufferGeometry>();
 
   constructor(parent: THREE.Object3D, private mat: THREE.Material) {
@@ -877,11 +877,18 @@ export class RailView {
   }
 
   show(wd: Welcome | null, ground?: (x: number, z: number) => number): void {
-    const plan = (wd as { rail?: RailPlan } | null)?.rail ?? null;
-    if (plan === this.shown) return;
-    this.shown = plan;
+    const rail = wd?.rail ?? null;
+    if (rail === this.shown) return;
+    this.shown = rail;
     for (const c of [...this.group.children]) { this.group.remove(c); (c as THREE.Mesh).geometry?.dispose(); }
-    if (!plan) return;
+    if (!rail) return;
+    // The host sends the lines; the page dresses them, each the same for every player.
+    let plan: RailPlan;
+    if (rail.props) plan = { lines: rail.lines, props: rail.props, wires: rail.wires ?? [] };
+    else {
+      plan = { lines: rail.lines, props: [], wires: [] };
+      rail.lines.forEach((l, i) => { const d = dressLine(l, i); plan.props.push(...d.props); plan.wires.push(...d.wires); });
+    }
     const geos: THREE.BufferGeometry[] = plan.lines.map((l, i) => trackAlong(l, { ground, seed: i }));
     for (const [name, x, z, a] of plan.props) {
       const k = RAIL_KINDS.find((r) => r.name === name);

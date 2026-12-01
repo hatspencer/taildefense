@@ -6,7 +6,7 @@ import {
   type Command, MAX_CREEPS, Tile, Phase, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING,
   PF_HURT, PF_MOVING, PF_READY, PF_RELOADING, CF_BURNING, CF_SLOWED, CF_GUARD, CF_HUNTING, CF_SIEGE, CF_ASLEEP,
   CF_WINDUP, CF_STRIKE, CX_AIR, OWNED_BREAKER, OWNED_PICKING, CX_HELD, K_BAIT, K_CATAPULT, WEAPON_SLOTS, EvacStage,
-  BlastKind, EffectKind, Emote, lootable, scenery, type SiteDef, SiteKind, TRACER_HELI, TRACER_ULT, WET, Weather, type Welcome,
+  BlastKind, EffectKind, Emote, lootable, type RailLine, scenery, type SiteDef, SiteKind, TRACER_HELI, TRACER_ULT, WET, Weather, type Welcome,
   TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, TRACER_NAPALM,
 } from '../protocol';
 import { ABILITY_RADIUS, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, bladesWelcome, demoWelcome, turretStats } from './defs';
@@ -201,8 +201,10 @@ export class DemoHost implements Transport {
     const m = generateMap(W, H, 424242);
     this.tiles = m.tiles; this.spawns = m.spawns; this.ring = m.ring;
     this.welcome.core = { x: W / 2 + 0.5, y: H / 2 + 0.5 };
-    this.sites = this.placeSites(m);
+    const far = this.expanse();
+    this.sites = this.placeSites(m).filter((s) => !far.keep.some((k) => Math.hypot(s.x + s.w / 2 - k.x, s.y + s.h / 2 - k.y) < k.r)).concat(far.sites);
     this.welcome.sites = this.sites;
+    this.welcome.rail = { lines: [far.line] };
     this.welcome.fogOfWar = !!opt.fog;
     if (opt.dark) {
       this.welcome.dark = opt.dark;
@@ -300,6 +302,8 @@ export class DemoHost implements Transport {
     // A few sites start picked over, to show both states.
     this.searched = new Uint8Array(this.sites.length);
     for (let i = 0; i < this.sites.length; i++) this.searched[i] = i % 4 === 3 && !scenery(this.sites[i].kind) ? 1 : 0;
+    // A snapped pylon or two along the line (searched, for a pylon).
+    this.sites.forEach((s, i) => { if (s.kind === SiteKind.Pylon && i % 6 === 2) this.searched[i] = 1; });
 
     this.cAlive.fill(0);
     this.cSite.fill(-1); this.cHunt.fill(255); this.cHuntT.fill(0); this.cState.fill(0);
@@ -348,6 +352,97 @@ export class DemoHost implements Transport {
   }
 
   // --- loot sites ---
+
+  // The expanse, as internal/game/expanse.go lays it, cut into the demo's map before its other
+  // sites: a railway along the north, its train derailed north-east of the base; a power line
+  // along the south past its substation; a hunter's cabin in a clearing, a lookout, and the
+  // quarry with its digger. Returns the sites, the line, and the ground the rest keeps off.
+  private expanse(): { sites: SiteDef[]; line: RailLine; keep: { x: number; y: number; r: number }[] } {
+    const cx = W / 2, cy = H / 2, t = this.tiles, sites: SiteDef[] = [], keep: { x: number; y: number; r: number }[] = [];
+    const set = (x: number, y: number, k: number) => { if (x > 0 && y > 0 && x < W - 1 && y < H - 1) t[y * W + x] = k; };
+    const site = (kind: number, x: number, y: number, yaw: number, guard = 0) => {
+      const tx = Math.floor(x), ty = Math.floor(y), d = Math.hypot(tx + 0.5 - cx, ty + 0.5 - cy);
+      sites.push({ kind, x: tx, y: ty, w: 1, h: 1, sx: tx + 0.5, sy: ty + 0.5, tier: d < 67 ? 0 : d < 115 ? 1 : 2, guard, yaw });
+    };
+    // The railway: west to east along the north, bending a little; its bed ballast, the woods
+    // and water cleared back from it, the roads over it left.
+    const railY = (x: number) => 52 + 6 * Math.sin(x / 120);
+    const pts: [number, number][] = [];
+    for (let x = 0; x <= W; x += 4) pts.push([x, Math.round(railY(x) * 8) / 8]);
+    const crossings: { at: number; width: number }[] = [];
+    let from = -1;
+    for (let x = 0; x < W; x++) {
+      const y0 = railY(x + 0.5);
+      for (let y = Math.floor(y0 - 4); y <= y0 + 4; y++) {
+        const d = Math.abs(y + 0.5 - y0), k = t[y * W + x];
+        if (d <= 1.5 && k !== Tile.Dirt) set(x, y, Tile.Floor);
+        else if (d <= 3 && k === Tile.Water) set(x, y, Tile.Sand);
+        else if (k === Tile.Tree || k === Tile.Rock) set(x, y, Tile.Grass);
+      }
+      const road = t[Math.floor(y0) * W + x] === Tile.Dirt;
+      if (road && from < 0) from = x;
+      if (!road && from >= 0) { crossings.push({ at: (from + x) / 2, width: Math.max(x - from + 1, 2.2) }); from = -1; }
+    }
+    keep.push(...pts.map(([x, y]) => ({ x, y, r: 6 })));
+    // The derailed train: the locomotive nose east, five wagons behind it, the second thrown
+    // off askew.
+    const x0 = Math.round(cx + 70), torn: [number, number] = [x0 - 26, x0 + 4];
+    const ry = (x: number) => Math.floor(railY(x)) + 0.5;
+    site(SiteKind.Loco, x0, ry(x0), 0.08);
+    [[4, 0, 3.1], [8, -2, 2.6], [12, 0, 0.05], [16, 1, 3.2], [20, 0, -0.04]].forEach(([b, o, yaw], k) => site(SiteKind.Wagon, x0 - b, ry(x0 - b) + o, yaw, k === 2 ? 2 : 1));
+    // The power line along the south, a pylon every sixteen tiles on open ground, past its
+    // substation; each wired to the next.
+    const lineY = (x: number) => 344 - 10 * Math.sin(x / 150);
+    for (let x = 8; x < W - 8; x += 16) {
+      for (const dy of [0, 2, -2, 4, -4, 6, -6]) {
+        const y = Math.floor(lineY(x)) + dy;
+        let open = true;
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const k = t[(y + oy) * W + x + ox]; if (k !== Tile.Grass && k !== Tile.Sand) open = false; }
+        if (open) { site(SiteKind.Pylon, x, y, Math.atan2(lineY(x + 1) - lineY(x), 1)); break; }
+      }
+    }
+    // The substation by it, its yard cleared.
+    const sx = Math.round(cx - 90), sy = Math.floor(lineY(sx)) - 8;
+    for (let y = sy - 4; y <= sy + 4; y++) for (let x = sx - 5; x <= sx + 5; x++) set(x, y, Tile.Grass);
+    site(SiteKind.Substation, sx, sy, 0);
+    keep.push({ x: sx, y: sy, r: 6 });
+    // The quarry: an oval floor of sand ringed by boulders, a ramp in from the west.
+    const qx = Math.round(cx + 200), qy = Math.round(cy + 60);
+    for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) {
+      const rho = Math.hypot(dx / 7, dy / 5), x = qx + dx, y = qy + dy, ramp = dx < 0 && Math.abs(dy) <= 1;
+      if (rho < 1) set(x, y, Tile.Sand);
+      else if (rho < 1.45) set(x, y, !ramp && (x + y) % 2 === 0 ? Tile.Rock : Tile.Sand);
+      else if (rho < 1.85 && t[y * W + x] >= Tile.Water) set(x, y, Tile.Grass);
+    }
+    site(SiteKind.Digger, qx, qy, 0.4);
+    keep.push({ x: qx, y: qy, r: 12 });
+    // A hunter's cabin in a clearing cut in the thickest wood far out, a path east to the open;
+    // a lookout at a wood's edge.
+    const trees = (x: number, y: number, r: number) => {
+      let n = 0;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (t[(y + dy) * W + x + dx] === Tile.Tree) n++;
+      return n;
+    };
+    let kx = 0, ky = 0, most = -1, lx = 0, ly = 0;
+    for (let y = 80; y < H - 80; y += 3) for (let x = 20; x < W - 40; x += 3) {
+      if (Math.hypot(x - cx, y - cy) < 140) continue;
+      const n = trees(x, y, 8);
+      if (n > most) { most = n; kx = x; ky = y; }
+    }
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) if (Math.hypot(dx, dy) < 5.2 + Math.sin(dx * 3.1 + dy * 1.7) * 0.8 && t[(ky + dy) * W + kx + dx] === Tile.Tree) set(kx + dx, ky + dy, Tile.Grass);
+    for (let x = kx + 4; x < kx + 40 && t[ky * W + x] === Tile.Tree || x < kx + 6; x++) for (const dy of [0, 1]) if (t[(ky + dy) * W + x] === Tile.Tree) set(x, ky + dy, Tile.Grass);
+    site(SiteKind.Cabin, kx, ky, 0, 1);
+    keep.push({ x: kx, y: ky, r: 8 });
+    most = 1e9;
+    for (let y = 30; y < H - 30; y += 2) for (let x = 30; x < W - 30; x += 2) {
+      const d = Math.hypot(x - kx, y - ky);
+      if (d < 14 || t[y * W + x] !== Tile.Grass || trees(x, y, 1) || Math.abs(y - railY(x)) < 10) continue;
+      const n = trees(x, y, 4);
+      if (n >= 18 && n <= 45 && d < most) { most = d; lx = x; ly = y; }
+    }
+    if (most < 1e9) { site(SiteKind.Lookout, lx, ly, 0.7); keep.push({ x: lx, y: ly, r: 4 }); }
+    return { sites, line: { pts, torn: [torn], crossings }, keep };
+  }
 
   // Sites the host would make: the map's ruined houses, cars along the roads, crates in the open.
   private placeSites(m: DemoMap): SiteDef[] {

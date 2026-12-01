@@ -128,7 +128,7 @@ export class Lab {
     }
     // The railway's line-up (&fig=30..39), north of the row (scene/railplan.ts).
     this.rail = railLab(this.x0, y - 20);
-    (wd as { rail?: unknown }).rail = this.rail.plan;
+    wd.rail = this.rail.plan;
     this.loot = { at, first: wd.sites.length };
     wd.sites = [...wd.sites, ...sites, ...this.rail.sites];
     return this.loot;
