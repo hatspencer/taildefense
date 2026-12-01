@@ -405,7 +405,9 @@ stone, pillars down its length and a pair of gate posts at the mouth, older than
 blade stands in the altar at the far end, between guttering candles. The dead keep it: a lair's
 guards sleep round a champion, and more rise from the court when you walk in and again when you
 kneel at the altar.
-The altar always gives a legendary blade you can take.
+The altar always gives a legendary blade you can take. Ten waves after someone takes it, the
+shrine is whole again: a new blade on the altar, its guards back round their champion and the
+dead ready to rise once more. It isn't announced; the map shows the altar unsearched.
 
 On the outskirts, far from the base, stands an old church. Press E at the bell rope inside, under
 the tower, and the bell rings out over the whole map: for a minute every creep there is, the wave

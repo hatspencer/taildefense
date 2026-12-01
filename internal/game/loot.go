@@ -152,8 +152,9 @@ type Site struct {
 	Yaw      float32  // a wreck's heading, radians from +x towards +y (wreck.go)
 	Ruin     RuinKind // a house's shape, which the page builds its walls to suit (ruins.go)
 
-	fuse float32 // a fuel pump hit: seconds until it goes up, 0 while it stands (station.go)
-	by   int8    // who set the pump off, -1 nobody
+	fuse   float32 // a fuel pump hit: seconds until it goes up, 0 while it stands (station.go)
+	refill int     // a looted shrine: the wave at whose start its altar and its dead come back (legend.go)
+	by     int8    // who set the pump off, -1 nobody
 }
 
 // lootReach is how close to a site's spot a survivor must be to search it.
@@ -363,11 +364,12 @@ func (w *World) ambush(si int, p *Player) {
 	}
 }
 
-// restock fills about a third of the searched sites again and returns how many.
+// restock fills about a third of the searched sites again and returns how many. The shrine
+// keeps a clock of its own (refillShrines).
 func (w *World) restock() int {
 	n := 0
 	for i := range w.Sites {
-		if w.Sites[i].Searched && w.Sites[i].Kind.Lootable() && w.Sites[i].Kind != SiteChurch && w.rng.IntN(3) == 0 {
+		if k := w.Sites[i].Kind; w.Sites[i].Searched && k.Lootable() && k != SiteChurch && k != SiteShrine && w.rng.IntN(3) == 0 {
 			w.Sites[i].Searched, w.Sites[i].Sprung = false, 0
 			if w.Sites[i].Guards == 0 {
 				w.spawnGuards(i)

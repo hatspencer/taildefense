@@ -898,6 +898,26 @@ func (w *World) inShrine(si int, p *Player) bool {
 	return p.X > float32(s.X)+1 && p.Y > float32(s.Y)+1 && p.X < float32(s.X)+float32(s.W)-1 && p.Y < float32(s.Y)+float32(s.H)-1
 }
 
+// shrineRefill is how many waves after its altar is looted a shrine is whole again: a blade on
+// the altar, a lair's guards round its champion and its dead ready to rise. Not the restock's
+// third of a chance every fifth wave, so the team can count on the next blade and plan for it.
+const shrineRefill = 10
+
+// refillShrines, at a wave's start, puts back every shrine whose time has come, silently: the
+// map shows its altar unsearched again.
+func (w *World) refillShrines() {
+	for _, si := range w.shrineIdx() {
+		s := &w.Sites[si]
+		if !s.Searched || s.refill == 0 || w.Wave < s.refill {
+			continue
+		}
+		s.Searched, s.Sprung, s.refill = false, 0, 0
+		if s.Guards == 0 {
+			w.spawnGuards(si)
+		}
+	}
+}
+
 // searchShrine hands over what lies on the altar: a legendary blade, and something rare or
 // better besides. Someone who carries every legendary there is gets its whetstones instead:
 // levels on the one in their hands, or on the first they carry.
@@ -919,6 +939,7 @@ func (w *World) searchShrine(p *Player, s *Site) {
 			got = append(got, strings.Replace(g, "parts", "whetstones", 1))
 		}
 	}
+	s.refill = w.Wave + shrineRefill
 	r := max(RollRarity(w.rng.Float64(), w.Luck(p, s)), Rare)
 	got = append(got, w.grant(p, r, FavorNone))
 	p.Dry = 0

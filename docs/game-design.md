@@ -733,7 +733,10 @@ rise from the court when someone walks in and again at the altar, as at the gas 
 altar always gives a legendary, which is the point: a shrine is a known, hard objective for a
 team that wants melee, and the only place a blade is found. There were two, nearer in; one at
 the edge makes the map's only legendary a longer walk and a single prize the team decides who
-takes. Pillars are walls
+takes. Ten waves after its altar is taken the shrine is whole again, blade, guards and both
+risings, at the start of that wave and without a line in the news; it is kept out of the
+every-fifth-wave restock, whose third of a chance made the second blade luck rather than a
+plan. A long wait, so a blade for everyone is a long game's reward, not a habit. Pillars are walls
 to creeps and shots, so the court is a place to fight in, not just to cross.
 
 ## Noise and aggro
