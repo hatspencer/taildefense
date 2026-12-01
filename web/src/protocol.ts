@@ -76,15 +76,17 @@ export const enum SiteKind { House = 0, Car, Crate, Outpost, Pickup, Police, Amb
 export function walled(k: number): boolean { return k === SiteKind.House || k === SiteKind.Outpost || k === SiteKind.Station || k === SiteKind.Church || k === SiteKind.Shrine || k >= SiteKind.Checkpoint && k <= SiteKind.Camp; }
 // Which prop a site shows (scene/loot.ts): an outpost's stash looks like a house's.
 const PROP = [0, 1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
-export function propKind(k: number): number { return PROP[k] ?? -1; }
+// Kinds past the table take the slot before their number, as the table's last ones do (the
+// radio station's and the power line's, scene/radio.ts).
+export function propKind(k: number): number { return PROP[k] ?? (k >= PROP.length && k < 64 ? k - 1 : -1); }
 // A vehicle on the road: a car, pickup, cruiser, ambulance, bus, army truck, fire engine, cash
 // van, camper or motorbike.
 export function wreck(k: number): boolean {
   return k === SiteKind.Car || (k >= SiteKind.Pickup && k <= SiteKind.Army) || (k >= SiteKind.Fire && k <= SiteKind.Moto);
 }
-// Scenery: a battle tank or a windmill, there to be looked at and walked round, never searched,
+// Scenery: a battle tank, a windmill, a pylon or a substation (37, 38), there to be looked at and walked round, never searched,
 // guarded or picked (game.SiteKind.Scenery).
-export function scenery(k: number): boolean { return k === SiteKind.BattleTank || k === SiteKind.Windmill; }
+export function scenery(k: number): boolean { return k === SiteKind.BattleTank || k === SiteKind.Windmill || k === 37 || k === 38; }
 // Whether a site can be searched: a fuel pump or a plane's engine is only there to be shot.
 export function lootable(k: number): boolean { return k !== SiteKind.Pump && k !== SiteKind.Tank && !scenery(k); }
 // What a survivor walks round (wreck.go solidSite): a wreck, the plane, the army's wrecks out

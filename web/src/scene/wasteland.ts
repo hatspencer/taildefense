@@ -10,6 +10,7 @@ import { blend, darker, lighter, mute, PAL } from './palette';
 import { box, cyl, dodeca, merge, part, torus, type Part } from './util';
 import { uSnow, uWet } from './weather';
 import { WILD_REACH, wildKinds, wildSite } from './wilds';
+import { RADIO_PICK, radioDressing, SiteBunker, SiteMast, SiteSubstation } from './radio';
 
 // ---- The wasteland's set dressing ----
 //
@@ -1363,6 +1364,8 @@ export class Wasteland {
     Object.entries(WRITINGS).forEach(([name, lines]) => add(name, writing(lines), 0, Math.min(2.4, writingHalf(lines) * 0.75)));
     // The railway's dressing (rail.ts), for a line's sides; laid by the wiring step.
     for (const k of RAIL_KINDS) add(k.name, k.geo(), k.shadow, k.r, k.tall);
+    // The radio station's and the power line's (radio.ts).
+    for (const [name, geo, shadow, r, tall] of radioDressing()) add(name, geo, shadow, r, tall);
   }
 
   // ---- The map ----
@@ -1808,6 +1811,12 @@ export class Wasteland {
     if (kind === SiteKind.Windmill) { this.millSite(s); return; }
     // The hunter's cabin, the fire lookout and the quarry's digger (wilds.ts).
     if (wildSite(this, s)) return;
+    // Round the radio station's bunker and mast and the substation: cable, drums, a generator.
+    if (kind === SiteBunker || kind === SiteMast || kind === SiteSubstation) {
+      const rr = Math.max(s.w, s.h) / 2;
+      this.strew(RADIO_PICK, s.x + s.w / 2, s.y + s.h / 2, rr + 1.5, rr + 6, 5, s.x * 977 + s.y * 13 + s.kind);
+      return;
+    }
     switch (kind) {
       case SiteKind.House: {
         // A yard fence half gone, the dead bagged by a wall, what was left behind round it.

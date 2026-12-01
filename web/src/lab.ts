@@ -70,6 +70,11 @@ const BASE_AT = LOOT_ROW.length - BASE_LAB_ROW.length;
 // lookout, 62 the quarry's digger.
 const WILD_FIG = 60, WILD_AT = LOOT_ROW.length;
 LOOT_ROW.push([34 as SiteKind, 7], [35 as SiteKind, 6], [36 as SiteKind, 9]);
+// The radio station and the power line (scene/radio.ts) after them: &fig=40 the bunker, 41
+// the mast, 42 a pylon (snapped below), 43 the substation, 44 the middle of three pylons in a
+// row with their wires into the substation.
+const RADIO_FIG = 40, RADIO_AT = LOOT_ROW.length, RADIO_ROW = [0, 1, 2, 5, 3];
+LOOT_ROW.push([29, 5], [30, 9], [37, 11], [37, 11], [37, 11], [38, 8]);
 
 // The whole row's view keeps to the vehicles before the shrine.
 const SHRINE_AT = LOOT_ROW.findIndex(([k]) => k === SiteKind.Shrine);
@@ -183,6 +188,7 @@ export class Lab {
     if (at === 'loot' && this.fig >= 30) { this.lootRow(); return this.rail!.center(this.fig); }
     if (at === 'loot') { const { at: xs } = this.lootRow(), i = Math.max(0, Math.min(xs.length - 1, this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
     if (at === 'loot') { const { at: xs } = this.lootRow(), i = Math.max(0, Math.min(xs.length - 1, this.fig >= WILD_FIG ? WILD_AT + this.fig - WILD_FIG : this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
+    if (at === 'loot') { const { at: xs } = this.lootRow(), r = RADIO_ROW[this.fig - RADIO_FIG], i = r !== undefined ? RADIO_AT + r : Math.max(0, Math.min(xs.length - 1, this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
     // One kind at rest: its idle column.
     if (/^k\d+$/.test(at)) return [this.x0 + DX, this.y0 + Number(at.slice(1)) * DY];
     if (at === 'fx') return [this.fx() + 4.5, this.y0 + 2.5];

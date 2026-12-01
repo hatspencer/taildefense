@@ -9,6 +9,7 @@ import { painted } from './paint';
 import { locoProp, RailView, WAGON_LOOKS } from './rail';
 import { RAIL_LOCO, RAIL_WAGON, wagonLook } from './railplan';
 import { campProp, cemeteryProp, checkpointProp, placeProp } from './places';
+import { RADIO_PROPS, RadioLayer, radioPlace } from './radio';
 import { blend, darker, lighter, PAL } from './palette';
 import { box, cyl, lin, merge, octa, part, writeMatrix, type Part } from './util';
 import { WINDMILL_HUB, windmillProp, windmillSails } from './windmill';
@@ -1112,6 +1113,10 @@ const WILD: [number, (open: boolean) => Part[], number][] = [[34, cabinProp, MAN
 const WILD_AT = new Map(WILD.map(([k], i) => [k, PROPS.length + i]));
 for (const [, mk, k] of WILD) PROPS.push([mk, k]);
 const propKind = (k: number): number => WILD_AT.get(k) ?? protoProp(k);
+// The radio station and the power line (radio.ts), in tiles, at their kinds' slots; a slot
+// before them that has no prop yet stands empty.
+for (const [kind, mk] of RADIO_PROPS) PROPS[propKind(kind)] = [mk, 1];
+for (let k = 0; k < PROPS.length; k++) PROPS[k] ??= [() => [], 1];
 // Wrecks that take a coat of faded paint.
 const PAINTED = new Set<number>([SiteKind.Car, SiteKind.Pickup, SiteKind.Moto]);
 // The glint over the plane is over its hold, not its tail.
@@ -1143,6 +1148,8 @@ export class Loot {
   private base: THREE.Mesh | null = null;
   // The railway's track and dressing, while the lab hands a plan over (rail.ts).
   private rail = new RailView(this.group, this.mat);
+  // The radio sites' glows and the power line's wires (radio.ts).
+  private radio = new RadioLayer(this.group, this.mat);
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
@@ -1216,7 +1223,7 @@ export class Loot {
         this.px[i] = s.sx; this.pz[i] = s.sy; this.yaw[i] = Math.round((s.yaw ?? 0) / (Math.PI / 2)) * Math.PI / 2;
         return;
       }
-      const at = placeProp(s);
+      const at = placeProp(s) ?? radioPlace(s);
       if (at) {
         [this.px[i], this.pz[i], this.yaw[i]] = at;
         return;
@@ -1244,6 +1251,7 @@ export class Loot {
       this.group.add(m);
     }
     this.mills = sites.flatMap((s, i) => (s.kind === SiteKind.Windmill ? [i] : []));
+    this.radio.setup(sites, this.px, this.pz, this.yaw);
     if (this.sails.instanceMatrix.count < this.mills.length) {
       this.group.remove(this.sails); this.sails.dispose();
       this.sails = new THREE.InstancedMesh(this.sails.geometry, this.mat, this.mills.length);
@@ -1278,6 +1286,7 @@ export class Loot {
       const b = (open ? 0.72 : 1) * (0.9 + hash(i, 4) * 0.2);
       (m.instanceColor!.array as Float32Array).set([c.r * b, c.g * b, c.b * b], j * 3);
     }
+    this.radio.lay((i) => f.siteSearched(i));
     this.meshes.forEach((m, k) => {
       m.count = fill[k];
       m.instanceMatrix.needsUpdate = true;
