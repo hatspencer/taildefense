@@ -498,11 +498,23 @@ type World struct {
 }
 
 // MapW and MapH are the map's size in tiles.
-const MapW, MapH = 480, 300
+const MapW, MapH = 640, 400
 
 // scatterHouses is how many ruined houses generate tries to scatter across the map, before
-// the hamlets add theirs along the roads; some land where a house can't stand.
-const scatterHouses = 144
+// the hamlets add theirs along the roads; some land where a house can't stand, and a fifth of
+// those tried in the far ring are let go (thinFar).
+const scatterHouses = 240
+
+// farKeep is the share of what is scattered across the map at random that is kept in the far
+// ring, past tierFar: the map's rim is left a little emptier than the ground nearer in, room
+// for the far-out places, which are what reward the long walk there.
+const farKeep = .8
+
+// thinFar reports whether a thing scattered at random dx, dy from the middle of the map is to
+// be let go: a fifth of those in the far ring are.
+func thinFar(rng *rand.Rand, dx, dy float64) bool {
+	return dx*dx+dy*dy >= tierFar*tierFar && rng.Float64() >= farKeep
+}
 
 // New builds a world from a seed at the default difficulty.
 func New(seed uint64) *World { return NewGame(seed, DefaultDifficulty) }
@@ -549,7 +561,7 @@ func NewGame(seed uint64, diff Difficulty) *World {
 	}
 	wd.SpawnPts = pts
 	wd.edgePts = wd.edgePoints()
-	wd.placePad(seed)
+	wd.placePad(seed, ruins)
 	wd.Sites = wd.placeSites(ruins)
 	for i := range wd.Sites {
 		if s := &wd.Sites[i]; s.Kind.Wreck() {
@@ -728,6 +740,9 @@ func generate(seed uint64, w, h int) ([]Tile, []ruin) {
 		if dx, dy := nx-w/2, ny-h/2; dx*dx+dy*dy < (BuildRadius+3)*(BuildRadius+3) {
 			continue
 		}
+		if thinFar(rng, float64(bx+bw/2-w/2), float64(by+bh/2-h/2)) {
+			continue
+		}
 		houses = append(houses, ruin{x: bx, y: by, w: bw, h: bh, kind: k})
 		house(t, w, rng, bx, by, bw, bh, k, faceAny)
 	}
@@ -841,9 +856,10 @@ func sign(v int) int {
 }
 
 // outpostCount is how many outposts a map has, and outpostNear how far from the middle the
-// nearest may stand: both in step with the map's size.
+// nearest may stand. The count grows with the ground past outpostNear, a little under it so
+// the rim keeps room for the far-out places; the nearest stays where the middle ring is.
 const (
-	outpostCount = 4
+	outpostCount = 6
 	outpostNear  = 108
 )
 
@@ -857,7 +873,7 @@ func outposts(t []Tile, w, h int, rng *rand.Rand, houses []ruin) []ruin {
 			t[y*w+x] = k
 		}
 	}
-	for try := 0; try < 400 && len(forts) < outpostCount; try++ {
+	for try := 0; try < 600 && len(forts) < outpostCount; try++ {
 		fw, fh := 20+rng.IntN(7), 16+rng.IntN(5)
 		fx, fy := 3+rng.IntN(w-fw-6), 3+rng.IntN(h-fh-6)
 		cx, cy := fx+fw/2, fy+fh/2

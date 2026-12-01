@@ -101,8 +101,9 @@ it here along with the code.
   count like anyone else.
 - **Spawning is spread out.** A wave comes out over `14 + min(wave, 30)` seconds, so later waves
   arrive as a stream, not a drip.
-- **Waves come from a side, not from everywhere.** The map's edge is lined with entry points
-  every few tiles. Each wave picks its fronts: one side for waves 1–3, one or two up to wave 9,
+- **Waves come from a side, not from everywhere.** A box round the base the size of the map
+  as it was at 480 by 300 is lined with entry points every few tiles (the map is bigger now; the
+  ground outside the box is for the wanderers and the far-out places, see the map's size below). Each wave picks its fronts: one side for waves 1–3, one or two up to wave 9,
   two or three after. Its groups come in at the points within about 25° of each front, and the
   first front is at least 60° from the last wave's, so the pressure moves round the walls. The
   wave's notice names the sides, so the team knows where to stand; on Hard and Brutal it
@@ -571,7 +572,7 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
   guarded, it is where a hurt team goes to heal and kit out between waves.
 - **Wanderers.** The dead roam the wastes between the sites, away from the base, in packs of
   three to six that keep together: walkers mostly, now and then a runner, spitter or brute
-  among them, and from wave 5 now and then a pack of hounds. About four dozen at the start, four more each wave (up to 300), more on harder
+  among them, and from wave 5 now and then a pack of hounds. About six dozen at the start, six more each wave (up to 450), more on harder
   settings. They come for a survivor who gets close or shoots them, and new packs turn up, out
   of sight, as they are killed. The way out is never quite empty.
 - **The chain.** A creep that goes for a survivor howls a moment later, and everything within
@@ -648,8 +649,9 @@ one box repeated (`internal/game/ruins.go`, walls in `web/src/scene/terrain.ts`)
 Each is searched from its middle, which is always open floor. Outposts have their own concrete
 walls topped with sandbags, and the gas station's shop is painted block.
 
-There are about 125 houses on a map (85 at 400 by 250, 47 at 352 by 220). About 144 are tried
-at random across it, and four **hamlets** stand along the roads. A hamlet is four to eight
+There are about 178 houses on a map (125 at 480 by 300, 85 at 400 by 250, 47 at 352 by 220).
+About 240 are tried at random across it, a fifth of those in the far ring let go, and four
+**hamlets** stand along the roads. A hamlet is four to eight
 houses (cottages, terraces, burnt shells) facing the road from both sides, each with its
 door to the street. The first is built round a crossroads, a short street crossing the road.
 They are 56 to 156 tiles from the generator and 66 apart, one to a road but the fourth, which
@@ -658,22 +660,34 @@ checkpoint, which keeps 45 tiles from a hamlet's middle (`internal/game/landmark
 hamlet is a run of easy searches along one road, close together, so a team can strip it
 in one break. It is also a place where the dead come down the street at you from both ends.
 
-The map is 480 by 300 tiles. It was 352 by 220, then 400 by 250 to hold the hamlets and the
-new places without crowding them, and then grew again by a fifth each way so there is more
-wasteland to cross and search. What is counted grew with the area, so the map is as full as
-before: the scattered houses (144 tried, from 100), a fourth hamlet, four outposts where there
-were three (at least 108 tiles out, from 90), 55 cars and 40 crates (from 38 and 28). What is
-measured from the generator grew with the radius: the tier rings (middle from 94 tiles, far
-from 161, where they were 78 and 134) and everything placed by them, the hamlets' band, and the
-outposts' nearest. The one-off places stay one each: one gas station, plane, church,
-checkpoint, cemetery, quarantine camp and shrine, since each is a known objective and
-a second would only make it less of one. The wanderers are not scaled: their count is a balance
-number (`wander.go`), not a density one, so the wilds hold the same number spread thinner.
+The map is 640 by 400 tiles. It was 352 by 220, then 400 by 250 to hold the hamlets and the
+new places without crowding them, then 480 by 300 so there was more wasteland to cross and
+search, and then grew by a third each way to make ground for far-out locations: places that
+stand on their own out past the far ring, which are what reward the long walk there. The
+ordinary sites stay as they were and are not what the walk is for.
 
-A way in from a spawn point is about 257 tiles on average now (`TestTheRoadsStillLeadIn`), so a
-walker takes about two and a half minutes to reach the base from the edge, a fifth longer than
-at 400 by 250. The wave timing is left as it was: a wave lasts until its creeps are dead, so
-the longer walk only spreads it out and gives the turrets on the road more time.
+So the last growth kept what is measured from the generator where it was: the tier rings
+(middle from 94 tiles, far from 161), the hamlets' band, the outposts' nearest and the
+landmarks placed by the rings, so the near and middle rings play as before and the new ground
+is far ring. What is scattered at random grew with the area, but a fifth of what lands in the
+far ring is let go (`thinFar`, `world.go`), so the ground within the far ring is about as full
+as at 480 by 300 and the far ring about four fifths as full, room left for the far-out places:
+the scattered houses (240 tried, from 144), 88 cars and 64 crates (from 55 and 40) and the
+wanderers (72 at the start and six more each wave, up to 450, from 48, 4 and 300). What is
+counted grew a little under the ground past the middle ring: six outposts where there were
+four, about six APCs (from four), five battle tanks on the roads and three in the fields (from
+three and two), three or four helicopters (from two or three) and one to three windmills (from
+one or two). The one-off places stay one each: one gas station, plane, church, checkpoint,
+cemetery, quarantine camp and shrine, since each is a known objective and a second would only
+make it less of one.
+
+The waves still come in on a box the size of the old map, 480 by 300 round the generator
+(`frontW`, `frontH` in `fronts.go`), not at the map's edge, so a wave walks as far as it did
+(about 242 tiles from where it comes in, on average) and presses as hard; from the edge it
+would be about 340, a third longer. The rim outside the box is the wanderers' and the far-out
+places'. A group due to come in where a survivor could watch it appear (within 26 tiles, a
+wanderer's distance) comes in further out along its bearing instead, so nobody out at the rim
+sees the dead pop out of the ground.
 
 ### Wrecks
 
@@ -711,10 +725,10 @@ has landmarks of its own to read:
 
 | site | where | what it gives |
 |---|---|---|
-| wrecked APC | on the far roads, about four a map; on half the maps one of the checkpoint's trucks | weapons, better luck, always guarded |
-| battle tank | on the far roads and out in the fields, about five a map | nothing: scenery |
-| crashed helicopter | open country well off the roads, two or three a map | gear and a medkit, better luck, always guarded; slower than an army truck, quicker than the plane |
-| windmill | open ground near a hamlet's houses where it can, one or two a map, well clear of the base | nothing: scenery |
+| wrecked APC | on the far roads, about six a map; on half the maps one of the checkpoint's trucks | weapons, better luck, always guarded |
+| battle tank | on the far roads and out in the fields, about eight a map | nothing: scenery |
+| crashed helicopter | open country well off the roads, three or four a map | gear and a medkit, better luck, always guarded; slower than an army truck, quicker than the plane |
+| windmill | open ground near a hamlet's houses where it can, one to three a map, well clear of the base | nothing: scenery |
 
 They are laid after every other site, from a generator of their own, so the rest of a map
 comes out as it was. Each is on open ground a survivor can reach, off the helipad, at least
@@ -726,7 +740,7 @@ the windmill are never searched, guarded, restocked or picked, and bots leave th
 ### Shrines
 
 One shrine on every map, out by its edge (its middle within 34 tiles of the edge and 10 tiles
-or more past the middle ring, which leaves the east and west ends and the corners): a walled
+or more past the middle ring, which leaves any side of the map): a walled
 court of broken stone with pillars down its length, gate posts at its mouth facing the base, and
 an altar at the far end with a blade standing in it. It is a lair with a champion, and the dead
 rise from the court when someone walks in and again at the altar, as at the gas station. The

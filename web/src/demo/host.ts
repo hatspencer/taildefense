@@ -58,7 +58,7 @@ const LOB_EVERY = 4.5 * DEMO_TICK_RATE, LOB_MIN = 4, LOB_MAX = 16;
 const boss = (k: number) => k === 5 || k === 7;
 
 // A tick in seconds and in ms.
-const W = 480, H = 300, DT = 1 / DEMO_TICK_RATE, TICK_MS = 1000 / DEMO_TICK_RATE, DTF = Math.fround(DT);
+const W = 640, H = 400, DT = 1 / DEMO_TICK_RATE, TICK_MS = 1000 / DEMO_TICK_RATE, DTF = Math.fround(DT);
 // The helipad and the evac Huey's timing, as internal/game/evac.go has them.
 const EVAC = { half: 3, reach: 4, board: 1, inbound: 60, flight: 16, settle: 3, wait: 90, last: 30, depart: 10, climb: 2.5 };
 // Seconds picking up a dropped weapon takes: the host's gunPickup.

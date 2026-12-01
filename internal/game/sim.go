@@ -379,10 +379,33 @@ func (w *World) spawnDue() {
 	for w.QueueHead < len(w.Queue) && w.Queue[w.QueueHead].At <= w.WaveTime {
 		s := w.Queue[w.QueueHead]
 		w.QueueHead++
+		s.X, s.Y = w.unseenIn(s.X, s.Y)
 		if w.SpawnCreep(s.Kind, s.X, s.Y) {
 			w.mark(&w.Creeps[len(w.Creeps)-1])
 		}
 	}
+}
+
+// unseenIn is where a creep of the waves due at x, y comes in: there, unless a survivor is
+// near enough to watch it appear (the fronts' box lies inside the map, fronts.go); then
+// further out along the same bearing from the generator, on open ground with a way in, where
+// none is, or at x, y after all if the map's edge comes first.
+func (w *World) unseenIn(x, y float32) (float32, float32) {
+	if w.nearestPlayer(x, y, wanderAway) == nil {
+		return x, y
+	}
+	dx, dy := x-w.CoreX, y-w.CoreY
+	d := sqrt32(dx*dx + dy*dy)
+	if d < 1 {
+		return x, y
+	}
+	dx, dy = dx/d*2, dy/d*2
+	for nx, ny := x+dx, y+dy; nx > 2 && ny > 2 && nx < float32(w.W-2) && ny < float32(w.H-2); nx, ny = nx+dx, ny+dy {
+		if ok, _ := w.creepFree(nx, ny); ok && w.reachable(nx, ny) && w.nearestPlayer(nx, ny, wanderAway) == nil {
+			return nx, ny
+		}
+	}
+	return x, y
 }
 
 // SpawnCreep adds a creep scaled to the current wave. It returns false when the id space is

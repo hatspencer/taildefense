@@ -67,7 +67,7 @@ func TestSceneryIsLaidSanely(t *testing.T) {
 				}
 			}
 		}
-		if n[SiteBattleTank] < 2 || n[SiteBattleTank] > 5 || n[SiteAPC] > 6 || n[SiteHeli] < 1 || n[SiteHeli] > 3 || n[SiteWindmill] < 1 || n[SiteWindmill] > 2 {
+		if n[SiteBattleTank] < 2 || n[SiteBattleTank] > 8 || n[SiteAPC] > 7 || n[SiteHeli] < 1 || n[SiteHeli] > 4 || n[SiteWindmill] < 1 || n[SiteWindmill] > 3 {
 			t.Errorf("seed %d: %d APCs, %d tanks, %d helicopters, %d windmills", seed, n[SiteAPC], n[SiteBattleTank], n[SiteHeli], n[SiteWindmill])
 		}
 		for k := range total {

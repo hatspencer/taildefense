@@ -587,7 +587,9 @@ func article(s string) string {
 // guardOdds weighs guard levels 0..3 per tier.
 var guardOdds = [3][4]int{{45, 40, 15, 0}, {15, 40, 33, 12}, {5, 25, 40, 30}}
 
-// Site tiers by distance from the generator, in step with the map's size.
+// Site tiers by distance from the generator. They stayed where they were when the map grew
+// from 480 by 300 to 640 by 400, so the near and middle rings play as before and the new
+// ground is far ring.
 const (
 	tierMid = 94
 	tierFar = 161
@@ -749,11 +751,13 @@ func (w *World) placeSites(ruins []ruin) []Site {
 		add(SiteHouse, x, y, hw, hh, sx, sy)
 		sites[len(sites)-1].Ruin = h.kind
 	}
-	want := [NumSiteKinds]int{SiteCar: 55, SiteCrate: 40}
-	for try := 0; try < 4000 && (want[SiteCar] > 0 || want[SiteCrate] > 0); try++ {
+	// As many as keep the ground within the far ring as full as it was at 480 by 300, with a
+	// fifth fewer in the far ring (thinFar).
+	want := [NumSiteKinds]int{SiteCar: 88, SiteCrate: 64}
+	for try := 0; try < 6000 && (want[SiteCar] > 0 || want[SiteCrate] > 0); try++ {
 		x, y := 3+rng.IntN(w.W-6), 3+rng.IntN(w.H-6)
 		sx, sy := float32(x)+.5, float32(y)+.5
-		if dx, dy := sx-w.CoreX, sy-w.CoreY; dx*dx+dy*dy < (BuildRadius+2)*(BuildRadius+2) {
+		if dx, dy := sx-w.CoreX, sy-w.CoreY; dx*dx+dy*dy < (BuildRadius+2)*(BuildRadius+2) || thinFar(rng, float64(dx), float64(dy)) {
 			continue
 		}
 		k := SiteCrate

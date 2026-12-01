@@ -16,9 +16,9 @@ const (
 	rushEvery   = 10   // the waves the wanderers rush
 	rushFrom    = 15   // seconds into the wave, at the earliest, that they rush
 	rushSpread  = 25   // and at the latest, rushFrom later
-	wanderMost  = 300  // the most wanderers the map ever holds
-	wanderBase  = 48.0 // how many it holds before the first wave
-	wanderWave  = 4.0  // and how many more each wave
+	wanderMost  = 450  // the most wanderers the map ever holds (these three grew half again with the map at 640 by 400)
+	wanderBase  = 72.0 // how many it holds before the first wave
+	wanderWave  = 6.0  // and how many more each wave
 	packLo      = 3    // a pack is this many
 	packHi      = 6    // to this many
 	packSpread  = 2.5  // tiles round its middle
@@ -72,7 +72,7 @@ func (w *World) fillWanderers() {
 func (w *World) spawnPack() int {
 	for try := 0; try < 40; try++ {
 		x, y := float32(w.rng.IntN(w.W))+.5, float32(w.rng.IntN(w.H))+.5
-		if !w.wanderSpot(x, y) {
+		if !w.wanderSpot(x, y) || thinFar(w.rng, float64(x-w.CoreX), float64(y-w.CoreY)) {
 			continue
 		}
 		// Never past the map's share of them.

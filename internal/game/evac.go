@@ -120,8 +120,8 @@ type Evac struct {
 // ring on easy and normal, out at its edge on hard, past it on brutal, where it can't be
 // fortified. It is placed when the map is dealt, so a difficulty changed mid-game leaves it
 // where it is. It draws on its own stream so the map's other randomness is the same with or
-// without it.
-func (w *World) placePad(seed uint64) {
+// without it. It is not laid inside a ruin, whose floor is open ground too.
+func (w *World) placePad(seed uint64, ruins []ruin) {
 	rng := rand.New(rand.NewPCG(seed, 0x6865_6c69_7061_64))
 	core := &w.Structs[w.Core]
 	for try := 0; try < 400; try++ {
@@ -129,7 +129,7 @@ func (w *World) placePad(seed uint64) {
 		r := float64(w.diff().Pad) + (rng.Float64()*2-1)*padSpread
 		x := float32(math.Round(float64(w.CoreX) + math.Cos(a)*r))
 		y := float32(math.Round(float64(w.CoreY) + math.Sin(a)*r))
-		if !w.padClear(x, y) {
+		if !w.padClear(x, y) || padInRuin(ruins, x, y) {
 			continue
 		}
 		pts := w.paths.find(w, core.CX(), core.CY()+float32(core.H)/2+1.5, x, y, nil)
@@ -182,6 +182,18 @@ func (w *World) padClear(x, y float32) bool {
 		}
 	}
 	return true
+}
+
+// padInRuin reports whether the pad with its margin at x, y would lie on one of ruins.
+func padInRuin(ruins []ruin, x, y float32) bool {
+	x0, y0 := int(x)-padHalf-1, int(y)-padHalf-1
+	x1, y1 := int(x)+padHalf+1, int(y)+padHalf+1
+	for _, r := range ruins {
+		if x0 < r.x+r.w && r.x < x1 && y0 < r.y+r.h && r.y < y1 {
+			return true
+		}
+	}
+	return false
 }
 
 // onPad reports whether tile x, y is kept clear for the Huey: the pad and a tile round it.

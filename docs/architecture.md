@@ -114,7 +114,10 @@ Browser                   local td (web.Session)               host td (netplay.
 - **Lots of creeps, cheaply.**
   - **Simulation.** Creeps live in a dense array with stable ids. They path with a single
     Dijkstra flow field from the generator and find neighbours through a spatial hash rebuilt
-    each tick by counting sort. A tick allocates nothing.
+    each tick by counting sort. A tick allocates nothing. The field covers the whole map and
+    is worked out again only when a structure appears or goes: at 640 by 400 that is about
+    twice what it was at 480 by 300 (`BenchmarkFlow`, the breach and maze fields together: 10 ms
+    then on a quiet machine, measured side by side with the old size at 1.9 to 2.2 times that).
   - **Network.** A frame carries only what changed: creeps that left, then a nibble for every
     other creep in id order (two bits an axis, still or an eighth of a tile either way, an
     escape for more), so a horde standing at a wall costs next to nothing; then new arrivals,
