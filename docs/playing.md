@@ -445,8 +445,8 @@ Far out, as far as the map goes, lies the army's military base: a chain-link fen
 two watchtowers, a helipad and the armoury, its gate towards the middle and a stretch of the fence
 torn down on one side. Two or three of their carriers and tanks are still parked in the yard. The
 armoury holds the best find on the map (a jackpot, something rare besides, rounds for the gun in
-your hands and a medkit), and the base the heaviest garrison: a goliath asleep among the racks, a
-mauler at the door, brutes at the gate and the hangar and many more about the yard. Go as a team,
+your hands and a medkit), and the base the heaviest garrison: a goliath asleep before the
+armoury, a mauler at its door, brutes at the gate and the hangar and many more about the yard. Go as a team,
 ready.
 
 Somewhere else far out stands a radio station: a red-and-white mast on its guys in a clearing and

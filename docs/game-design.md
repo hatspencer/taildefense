@@ -787,7 +787,8 @@ something **rare or better** besides, a crate of rounds (two levels on the gun i
 good find if it can take no more) and a medkit, the army's weapons first. An outpost's lair
 gives three finds, the first rare. It is held the hardest too: a garrison six over a lair's
 (18 at the start on normal, scaled by difficulty and a fifth of the wave like any guard), the
-**goliath** asleep among the racks, a **mauler** at the armoury's door, brutes inside the gate
+**goliath** asleep in the yard before the sandbags that cover the armoury's door (its three-tile
+room is too small for him), a **mauler** at the door itself, brutes inside the gate
 and before the hangar (a mauler there too from wave 12), the rest about the yard. A prepared
 team (turrets have no reach out there; guns levelled, medkits, someone to revive) clears it;
 one survivor alone at wave 3 does not.

@@ -74,7 +74,7 @@ export const CAMP_PLAN = [
 
 // internal/game/base.go's: 'f' fence, 'a' the armoury's walls, 'H' hangar, 'T' watchtower, 'g'
 // guard hut, 'S' sandbags; 't' the fence torn down, 'b' the barrier's post, 'p' the helipad,
-// 'V' where the armour may park, '1' to '3' the garrison's posts, and the dressing: 'k'
+// 'V' where the armour may park, '0' to '3' the garrison's posts, and the dressing: 'k'
 // windsock, 'y' flag, 'c' ammunition, 'u' fuel drums, 'G' generator, 'L' floodlight, 'r' tyres.
 export const BASE_PLAN = [
   'fffffffffffffffffffffffffffffff',
@@ -87,7 +87,7 @@ export const BASE_PLAN = [
   'f..............1..............f',
   'f............SSSSS............f',
   't.........................k...f',
-  't.HHHHHHHH..........pppppp....f',
+  't.HHHHHHHH.....0....pppppp....f',
   't.HHHHHHHH..........pppppp....f',
   'f.HHHHHHHH..3.......pppppp....f',
   'f.HHHHHHHH..........pppppp....f',
@@ -229,6 +229,23 @@ function baseWalls(s: SiteDef): { x: number; y: number; st: number; heading?: nu
     out.push({ x, y, st, heading: j.heading });
   }
   return out;
+}
+
+// The military base's open ground, 1 a tile: the yard inside its fence, which terrain.ts paints
+// as a camp's trodden yard (the olive and ochre worn bare) rather than as the dirt road the
+// sim's tiles would make it, a wide road's asphalt all over.
+export function baseGround(sites: SiteDef[], w: number, h: number): Uint8Array | null {
+  let m: Uint8Array | null = null;
+  for (const s of sites) {
+    if (s.kind !== SiteKind.Base) continue;
+    m ??= new Uint8Array(w * h);
+    BASE_PLAN.forEach((row, ly) => [...row].forEach((c, lx) => {
+      if ('faHTgS'.includes(c)) return;
+      const [x, y] = planTile(BASE_PLAN, s, lx, ly);
+      if (x >= 0 && y >= 0 && x < w && y < h) m![y * w + x] = 1;
+    }));
+  }
+  return m;
 }
 
 // The style of each of these places' wall tiles: paint(x, y, w, h, style) as terrain.ts's

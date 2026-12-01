@@ -362,7 +362,7 @@ export function barnProp(open: boolean): Part[] {
 // FARM_SCALE), the body 9 m, the dome's top 10.2 m: 5.6 tiles, the windmill's tower.
 
 const SR = 1.38, SH = 9.0, SSEG = 14;
-const CONC = 0x8a8170, CONC_DARK = 0x6e665a, CONC_DAMP = 0x56503f, HOOP = 0x4a3a2c, DOME = 0x7a7a6e, DOME_DARK = 0x5e5e54;
+const CONC = 0x847a62, CONC_DARK = 0x6a6150, CONC_DAMP = 0x56503f, HOOP = 0x4a3a2c, DOME = 0x766f5c, DOME_DARK = 0x5c5646;
 
 // A face on the silo's wall at angle a round (0 is +x, PI / 2 is +z), facing out.
 function onSilo(a: number, y: number, w: number, h: number, c: number, out = 0.01, r = SR): Part {

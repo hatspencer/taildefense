@@ -38,14 +38,20 @@ const DUST = 0xa89a74, FADED = blend(OLIVE, DUST, 0.28), MUD = blend(DUST, 0x4a3
 const SOOT = 0x2a2620, SOOT2 = 0x3a3226;
 const RUST = blend(PAL.rust, OLIVE, 0.35), RUST2 = 0x523a24, RUSTL = blend(PAL.rust, 0x2a2620, 0.15), RUSTM = blend(PAL.rust, 0x2a2620, 0.4);
 const INK = PAL.inkWarm, GLASS = 0x263034, STEELD = PAL.steelDark, STEEL = PAL.steel, PAINT = 0xb8b090, CAN = 0x6e6a48;
-// The base's own: weathered concrete, the olive it was painted, galvanised steel gone dull.
-const CONC = 0x7a7668, CONC_D = 0x57534a, CONC_L = 0x8c887a, FLOOR = 0x5a5648;
-const BAND = blend(OLIVE, 0x7a7668, 0.25);
-const GALV = 0x6a6c60, GALV2 = 0x60645a, GALV_R = blend(0x6a6c60, PAL.rust, 0.3);
+// The base's own: weathered concrete the dust's colour (the generator's slab, #665839, a shade
+// paler), the olive it was painted, galvanised steel gone dull.
+const CONC = 0x706449, CONC_D = 0x4e4431, FLOOR = 0x564b35;
+const BAND = blend(OLIVE, CONC, 0.3);
+// The armoury's walls: the same poured concrete, a grimy foot and stains run down from the top.
+const AW = 0x6a5d41, AW_TOP = 0x5f533c, AW_GRIME = 0x463b27, AW_STAIN = 0x564a33, AW_PALE = 0x8a7d5e, AW_MOSS = 0x50502c;
+const GALV = 0x5c5a4c, GALV2 = 0x535244, GALV_R = blend(0x5c5a4c, PAL.rust, 0.35);
+// What the years left on the hangar's sheets: dull and dark patches, the grime up its foot.
+const HG_DULL = blend(GALV, 0x4a4434, 0.5), HG_DARK = blend(GALV2, SOOT2, 0.6), HG_GRIME = 0x463d2c;
 const WOOD = PAL.wood, WOOD_D = PAL.woodDark, CRATE = 0x4c5232, CRATE_D = 0x3c4026;
 const BAG = 0x7d7048, BAG2 = 0x6c6040, BAG3 = 0x766a46;
 const RED = blend(PAL.medRed, 0x6a4a3a, 0.15), PALE = 0xb8b296, YELLOW = blend(PAL.hardHat, 0x6a5a3a, 0.3);
-const MESH = 0x4a4c46, WIRE = 0x34352f, MAST = blend(OD, STEELD, 0.35);
+// The fence: dark mesh between pale posts under a pale top rail, so its line reads on the yard.
+const MESH = 0x48473e, WIRE = 0x34352f, POST = 0x8e8466, RAIL = 0x7e7c6c, MAST = blend(OD, STEELD, 0.35);
 
 // --- Building blocks (as armor.ts has them) -------------------------------------------------
 
@@ -101,26 +107,6 @@ function stencil(txt: string, c: number, x: number, y: number, z: number, h = 0.
   });
   return out;
 }
-// The HUD's 3x5 pixel font (wasteland.ts's), letters as quads facing +z at z, centred on x.
-const GLYPH: Record<string, string> = {
-  A: '010101111101101', M: '101111101101101', O: '010101101101010', R: '110101110101101', Y: '101101010010010',
-  S: '011100010001110', T: '111010010010010', P: '110101110100100', ' ': '000000000000000',
-};
-function letters(s: string, px: number, col: number, cx: number, cy2: number, z: number): Part[] {
-  const ps: Part[] = [], x0 = cx - (s.length * 4 - 1) * px / 2;
-  [...s].forEach((ch, i) => {
-    const g = GLYPH[ch] ?? GLYPH[' '];
-    for (let row = 0; row < 5; row++) for (let c = 0; c < 3;) {
-      if (g[row * 3 + c] !== '1') { c++; continue; }
-      let e = c;
-      while (e < 3 && g[row * 3 + e] === '1') e++;
-      const q = new THREE.PlaneGeometry((e - c) * px, px); q.deleteAttribute('uv');
-      ps.push(part(q, col, x0 + (i * 4 + (c + e) / 2) * px, cy2 + 2.5 * px - (row + 0.5) * px, z));
-      c = e;
-    }
-  });
-  return ps;
-}
 // Parts drawn on a +z face, turned to stand on the +x face at x (read from +x).
 const ontoX = (ps: Part[], x: number): Part[] => moved(ps, x, 0, 0, PI / 2);
 
@@ -141,25 +127,46 @@ export const ARMOURY_H = 1.7;
 export const ARMOURY_SIZE: [number, number] = [7, 5];
 
 // One tile of the blockhouse's wall, a full tile of poured concrete (so corners need no piece
-// of their own and it may face any way): a grimy foot, the olive band it was painted with,
-// a coping on top, rain streaks and a cluster of bullet hits on one face.
+// of their own and it may face any way): the concrete the dust's colour, a grimy foot splashed
+// up unevenly, the olive band it was painted with and a thin pale line over it, a coping on
+// top stained and mossed, rain and soot streaks down every face, a cluster of bullet hits on
+// one. Tiles are turned by a hash, so the stains fall differently round the building.
 export function armouryWall(): Part[] {
   const H = ARMOURY_H, f = 0.512;
-  return [
-    bx(1, H, 1, CONC, 0, H / 2, 0),
-    bx(1.014, 0.24, 1.014, CONC_D, 0, 0.12, 0),
-    bx(1.008, 0.5, 1.008, BAND, 0, 0.52, 0),
+  const faces: ((w: number, h: number, c: number, a: number, y: number) => Part)[] = [
+    (w, h, c, a, y) => zDecal(w, h, c, a, y, f), (w, h, c, a, y) => zDecal(w, h, c, a, y, -f, -1),
+    (w, h, c, a, y) => xDecal(w, h, c, f, y, a), (w, h, c, a, y) => xDecal(w, h, c, -f, y, a, -1),
+  ];
+  const p: Part[] = [
+    bx(1, H, 1, AW, 0, H / 2, 0),
+    bx(1.014, 0.26, 1.014, AW_GRIME, 0, 0.13, 0),
+    bx(1.008, 0.42, 1.008, BAND, 0, 0.56, 0),
     bx(1.01, 0.035, 1.01, darker(BAND, 0.7), 0, 0.79, 0),
-    bx(1.04, 0.09, 1.04, CONC_L, 0, H + 0.045, 0),
-    // Rain run down from the coping, on two faces.
-    zDecal(0.08, 0.6, CONC_D, -0.3, H - 0.32, f), zDecal(0.05, 0.4, CONC_D, 0.22, H - 0.22, f),
-    xDecal(0.07, 0.5, CONC_D, f, H - 0.27, 0.12), zDecal(0.06, 0.7, CONC_D, 0.05, H - 0.37, -f, -1),
-    // Bullet hits pocked into one face, the bare concrete pale round them.
-    ...[[0.1, 1.15], [0.26, 1.02], [-0.06, 0.96], [0.34, 1.28], [0.18, 0.88]].map(([x, y], i) => zDecal(0.06, 0.06, i % 2 ? INK : CONC_D, x, y, f)),
-    zDecal(0.2, 0.14, CONC_L, 0.15, 1.08, f - 0.003),
+    bx(1.009, 0.03, 1.009, AW_PALE, 0, 0.86, 0),
+    bx(1.04, 0.09, 1.04, AW_TOP, 0, H + 0.045, 0),
+    // The water's line under the coping, darker where it runs off.
+    bx(1.012, 0.1, 1.012, AW_STAIN, 0, H - 0.05, 0),
+    // Grime on the coping's top: a dark patch, a moss one in a corner, a pale chip.
+    topDecal(0.62, 0.5, AW_STAIN, -0.12, H + 0.09, 0.14, 0.3), topDecal(0.2, 0.16, AW_MOSS, 0.32, H + 0.091, -0.34, -0.2),
+    topDecal(0.36, 0.05, AW_GRIME, -0.2, H + 0.092, -0.3, 1.1),
     // A chip out of the coping's corner.
     bx(0.16, 0.1, 0.16, CONC_D, 0.46, H + 0.03, -0.46),
   ];
+  // On each face: rain or soot run down from the coping, the dirt splashed up the foot.
+  faces.forEach((face, k) => {
+    for (let i = 0; i < 3; i++) {
+      const h = hash(k * 7 + i, 41), a = (hash(k * 7 + i, 42) - 0.5) * 0.8, len = 0.35 + h * 0.6;
+      p.push(face(0.05 + hash(k * 7 + i, 43) * 0.06, len, h < 0.3 ? AW_GRIME : AW_STAIN, a, H - 0.08 - len / 2));
+    }
+    for (let i = 0; i < 2; i++) {
+      const h = hash(k * 5 + i, 44), a = (hash(k * 5 + i, 45) - 0.5) * 0.7;
+      p.push(face(0.16 + h * 0.2, 0.12 + h * 0.14, AW_GRIME, a, 0.28 + h * 0.06));
+    }
+  });
+  // Bullet hits pocked into one face, the bare concrete pale round them.
+  p.push(zDecal(0.2, 0.14, AW_PALE, 0.15, 1.08, f - 0.003));
+  [[0.1, 1.15], [0.26, 1.02], [-0.06, 0.96], [0.34, 1.28], [0.18, 0.88]].forEach(([x, y], i) => p.push(zDecal(0.06, 0.06, i % 2 ? INK : AW_GRIME, x, y, f)));
+  return p;
 }
 
 // A rifle standing in a rack, butt on y = 0, the magazine to +x, about 1 m.
@@ -193,7 +200,7 @@ const ammoCan = (x: number, y: number, z: number, ry = 0, rz = 0): Part[] => mov
 ], x, y, z, ry, 0, rz);
 
 // Everything of the armoury but its wall tiles, centred on the building, the doorway to +x:
-// the lintel over the doorway, the steel door hung open off its frame, a stencilled sign over
+// the lintel over the doorway, the steel door hung open off its frame, a bare board over
 // it and a red danger plate beside; inside on a concrete floor, two racks of rifles along the
 // back wall, a stack of ammunition crates down one side and a shelf of ammunition cans down
 // the other, a lamp and a fire extinguisher. Searched: the racks stripped, one thrown over,
@@ -208,12 +215,13 @@ export function armouryProp(open: boolean): Part[] {
     topDecal(1.1, 0.7, darker(FLOOR, 0.8), -0.3, 0.03, 0.9, 0.4), topDecal(0.6, 0.5, darker(FLOOR, 0.7), 0.6, 0.03, -1.2, -0.3),
     topDecal(0.9, 0.6, MUD, 1.1, 0.03, 0.1, 0.2), topDecal(0.7, 0.5, MUD, DX + 0.15, 0.04, 0.05, -0.2),
     // The lintel carries the wall over the doorway; the steel frame in it.
-    bx(1, 0.3, 1, CONC, DX, H - 0.15, 0), bx(1.04, 0.09, 1.04, CONC_L, DX, H + 0.045, 0),
-    bx(1.014, 0.012, 1.014, CONC_D, DX, H - 0.3, 0),
+    bx(1, 0.3, 1, AW, DX, H - 0.15, 0), bx(1.04, 0.09, 1.04, AW_TOP, DX, H + 0.045, 0),
+    bx(1.012, 0.1, 1.012, AW_STAIN, DX, H - 0.05, 0), bx(1.014, 0.012, 1.014, AW_GRIME, DX, H - 0.3, 0),
+    topDecal(0.5, 0.3, AW_STAIN, DX + 0.1, H + 0.09, 0.15, 0.4),
     ...[-1, 1].map((s) => bx(1.02, 1.42, 0.07, STEELD, DX, 0.71, s * 0.465)),
     bx(0.09, 0.08, 1.0, STEELD, DX + 0.46, 1.42, 0),
-    // The sign over the doorway, and a red danger plate on the wall beside it.
-    ...ontoX([bx(1.3, 0.26, 0.03, OD, 0, 1.56, 0), bx(1.32, 0.02, 0.035, darker(OD, 0.6), 0, 1.44, 0), ...letters('ARMORY', 0.046, PAINT, 0, 1.56, 0.017)], 2.52),
+    // A board over the doorway, its stencil long gone, and a red danger plate on the wall beside it.
+    ...ontoX([bx(1.3, 0.26, 0.03, OD, 0, 1.56, 0), bx(1.32, 0.02, 0.035, darker(OD, 0.6), 0, 1.44, 0), zDecal(0.5, 0.12, RUSTM, 0.35, 1.52, 0.015)], 2.52),
     ...ontoX([bx(0.32, 0.36, 0.02, RED, 0, 0, 0), bx(0.32, 0.08, 0.022, PALE, 0, 0.1, 0), bx(0.18, 0.03, 0.024, INK, 0, -0.06, 0)], 2.515).map((q) => { q.geo.translate(0, 1.05, -0.95); return q; }),
     // A cage lamp over the racks, dead.
     bx(0.06, 0.1, 0.16, STEELD, X0 + 0.04, H - 0.25, 0), bx(0.1, 0.08, 0.12, GLASS, X0 + 0.1, H - 0.3, 0),
@@ -316,8 +324,9 @@ function endWall(door: boolean, depth: number): THREE.BufferGeometry {
 // A corrugated half-barrel shed, 8 by 6 tiles and 2.7 high: sixteen sheets lapped along its
 // length, a step proud each and a shade apart, some gone to rust, rust run down from the laps,
 // the dirt splashed up its foot; concrete kerbs; the +x end a wall with the big doorway, its
-// two doors hung open outward on darkness, one swung wide, one ajar; the number stencilled
-// over them, a dead lamp, vents on the crown, a cracked apron in front.
+// two doors hung open outward on darkness, one swung wide, one ajar; the sheets gone dull in
+// patches, rust run down from the laps, soot down the crown from its vents and grime up its
+// foot; a dead lamp over the doors, vents on the crown, a cracked apron in front.
 export function hangarProp(): Part[] {
   const p: Part[] = [], N = 16, w = HL / N;
   for (let i = 0; i < N; i++) {
@@ -325,13 +334,24 @@ export function hangarProp(): Part[] {
     const c = hash(i, 7) < 0.2 ? GALV_R : i % 2 ? GALV : GALV2;
     p.push(barrel(r, w + 0.002, x, c));
   }
-  // The laps' rust run down the curve from near the crown, on both sides.
-  for (let i = 0; i < 12; i++) {
-    const side = i % 2 ? 1 : -1, x = -HL / 2 + (1 + Math.floor(hash(i, 1) * (N - 1))) * w, a0 = 0.15 + hash(i, 2) * 0.5, len = 0.3 + hash(i, 3) * 0.6;
-    p.push(barrel(HR + 0.05, 0.09 + hash(i, 4) * 0.06, x, i % 3 ? RUST2 : RUSTL, side > 0 ? a0 : -a0 - len, len, 3));
+  // Weathered patches where the galvanising has gone dull and dark, over a sheet or two.
+  for (let i = 0; i < 7; i++) {
+    const x = -HL / 2 + (0.5 + hash(i, 51) * (N - 1)) * w, a0 = (hash(i, 52) - 0.5) * 2.2, len = 0.3 + hash(i, 53) * 0.45;
+    p.push(barrel(HR + 0.04, w * (1 + Math.floor(hash(i, 54) * 2)), x, i % 2 ? HG_DULL : HG_DARK, a0, len, 3));
   }
-  // The dirt up the foot of both sides, the kerbs.
+  // The laps' rust run down the curve from near the crown, on both sides, long and short.
+  for (let i = 0; i < 26; i++) {
+    const side = i % 2 ? 1 : -1, x = -HL / 2 + (1 + Math.floor(hash(i, 1) * (N - 1))) * w + (hash(i, 5) - 0.5) * 0.1, a0 = 0.1 + hash(i, 2) * 0.6, len = 0.25 + hash(i, 3) * 0.9;
+    p.push(barrel(HR + 0.05, 0.05 + hash(i, 4) * 0.09, x, i % 4 === 0 ? RUSTL : i % 4 === 1 ? RUSTM : RUST2, side > 0 ? a0 : -a0 - len, len, 3));
+  }
+  // Soot from the vents, blown down the crown, and run down the sides from the old stove pipe.
+  for (const [x, a0, len] of [[-2.2, -0.35, 0.8], [1.6, -0.25, 0.55], [-2.0, 0.3, 0.55]]) p.push(barrel(HR + 0.055, 0.7, x, SOOT2, a0, len, 3), barrel(HR + 0.058, 0.32, x + 0.1, SOOT, a0 + 0.1, len * 0.7, 3));
+  // The dirt up the foot of both sides, higher in places, then the grime above it, the kerbs.
   p.push(barrel(HR + 0.045, HL, 0, MUD, PI / 2 - 0.16, 0.16, 2), barrel(HR + 0.045, HL, 0, MUD, -PI / 2, 0.16, 2));
+  for (let i = 0; i < N; i++) for (const side of [-1, 1]) {
+    const x = -HL / 2 + (i + 0.5) * w, h = 0.18 + hash(i * 2 + (side > 0 ? 1 : 0), 55) * 0.3;
+    p.push(barrel(HR + 0.047, w + 0.01, x, hash(i, 56 + side) < 0.5 ? HG_GRIME : darker(MUD, 0.8), side > 0 ? PI / 2 - 0.16 - h : -PI / 2 + 0.16, h, 2));
+  }
   p.push(...[-1, 1].map((s) => bx(HL + 0.2, 0.16, 0.3, CONC_D, 0, 0.08, s * (HR - 0.02))));
   // The ends: the rear whole, the front round its doorway; the darkness behind the doors.
   p.push(raw(endWall(false, 0.1).translate(-HL / 2 - 0.02, 0, 0), GALV2));
@@ -343,9 +363,10 @@ export function hangarProp(): Part[] {
     p.push(bx(0.04, top - 0.05, 0.05, GALV2, HL / 2 + 0.03, (top - 0.05) / 2, z));
   }
   p.push(bx(0.04, 0.05, 2 * HR - 0.4, GALV2, HL / 2 + 0.03, 2.5, 0));
-  // Rust down the front from the header, the number over the doors.
+  // Rust down the front from the header.
   p.push(xDecal(0.3, 0.6, RUST2, HL / 2 + 0.02, 1.0, -2.1), xDecal(0.12, 0.9, RUSTL, HL / 2 + 0.02, 1.2, 2.05), xDecal(0.9, 0.15, RUSTM, HL / 2 + 0.02, 0.2, 2.2));
-  p.push(...ontoX(stencil('12', PAINT, 0, 2.62, 0, 0.32), HL / 2 + 0.02));
+  p.push(xDecal(HR * 2 - 0.3, 0.35, HG_GRIME, HL / 2 + 0.02, 0.2, 0), xDecal(0.5, 0.4, SOOT2, HL / 2 + 0.025, 2.4, -0.8), xDecal(0.08, 0.7, RUST2, HL / 2 + 0.025, 1.9, 1.2));
+  p.push(xDecal(HR * 2 - 0.3, 0.3, HG_GRIME, -HL / 2 - 0.03, 0.18, 0, -1), xDecal(0.1, 0.9, RUST2, -HL / 2 - 0.03, 1.5, -0.9, -1), xDecal(0.6, 0.5, HG_DARK, -HL / 2 - 0.03, 1.6, 0.7, -1));
   // The door posts, the header, a dead lamp over them.
   p.push(...[-1, 1].map((s) => bx(0.12, HDH, 0.12, STEELD, HL / 2 + 0.04, HDH / 2, s * (HDW + 0.05))));
   p.push(bx(0.14, 0.16, HDW * 2 + 0.3, STEELD, HL / 2 + 0.05, HDH + 0.06, 0));
@@ -533,7 +554,7 @@ function coil(x0: number, x1: number, y: number, n: number): Part[] {
 function fenceArm(): Part[] {
   return [
     ...chainLink(0.06, 0.5, FY0, FY1),
-    rod(0.05, FY1, 0, 0.5, FY1, 0, 0.045, PAL.steel, 0.045),
+    rod(0.05, FY1, 0, 0.5, FY1, 0, 0.06, RAIL, 0.06),
     rod(0.05, FY0 + 0.02, 0, 0.5, FY0 + 0.02, 0, 0.025, WIRE),
     ...[-1, 1].map((s) => rod(0.05, FTOP, s * 0.2, 0.5, FTOP - 0.03, s * 0.2, 0.026, WIRE)),
     ...coil(0.06, 0.5, 1.72, 1),
@@ -542,7 +563,7 @@ function fenceArm(): Part[] {
 // The concrete post in the middle, with its Y of barbed-wire arms.
 function fencePost(): Part[] {
   return [
-    bx(0.13, 1.6, 0.13, CONC_L, 0, 0.8, 0),
+    bx(0.14, 1.6, 0.14, POST, 0, 0.8, 0),
     bx(0.15, 0.2, 0.15, CONC_D, 0, 0.1, 0),
     ...[-1, 1].map((s) => rod(0, 1.55, 0, 0, FTOP + 0.04, s * 0.22, 0.06, STEELD)),
     zDecal(0.05, 0.4, RUST2, 0.02, 1.35, 0.065),
@@ -560,14 +581,14 @@ export const fenceCorner = () => fenceTile(E | S);
 // peeled off its rail and lying on the ground, the other sagging out of its frame, the coil
 // dragged down into the grass. Still a run along x, joining E and W.
 export function fenceTorn(): Part[] {
-  const p: Part[] = [bx(0.15, 0.25, 0.15, CONC_D, 0, 0.12, 0), bx(0.1, 0.06, 0.1, CONC_L, 0.02, 0.27, 0.01, 0.3, 0, 0.2)];
+  const p: Part[] = [bx(0.15, 0.25, 0.15, CONC_D, 0, 0.12, 0), bx(0.1, 0.06, 0.1, POST, 0.02, 0.27, 0.01, 0.3, 0, 0.2)];
   p.push(...swing(fencePost().slice(0, 1), 0, 0.2, 0, 0.5, 0, 0.12));
   // East: the panel down flat on the ground outside the line, its rail bent over it.
   p.push(...swing(chainLink(0.02, 0.5, FY0, FY1 - 0.1), 0, 0.03, 0, 1.48, 0, 0));
-  p.push(rod(0.0, 0.05, 1.35, 0.5, 0.25, 1.5, 0.04, PAL.steel), rod(0.5, 0.25, 1.5, 0.55, FY1, 0.05, 0.045, PAL.steel));
+  p.push(rod(0.0, 0.05, 1.35, 0.5, 0.25, 1.5, 0.05, RAIL), rod(0.5, 0.25, 1.5, 0.55, FY1, 0.05, 0.05, RAIL));
   // West: sagging out from its foot, the rail torn off its post.
   p.push(...swing(turned(chainLink(0.06, 0.5, FY0, FY1 - 0.05), PI), -0.5, 0, 0, 0.45, 0, 0));
-  p.push(rod(-0.5, FY1, 0, -0.2, 0.55, 0.65, 0.045, PAL.steel));
+  p.push(rod(-0.5, FY1, 0, -0.2, 0.55, 0.65, 0.05, RAIL));
   // The coil and the strands dragged down.
   p.push(...coil(-0.4, 0.45, 0.12, 3).map((q) => { q.geo.translate(0, 0, 0.55); return q; }));
   p.push(rod(-0.5, FTOP - 0.03, 0.2, 0.1, 0.05, 0.95, 0.026, WIRE), rod(0.5, FTOP - 0.03, -0.2, 0.05, 0.08, 0.8, 0.026, WIRE), rod(-0.5, 1.68, -0.12, 0.3, 0.06, 0.4, 0.026, WIRE));
@@ -640,15 +661,15 @@ export const HELIPAD_SIZE = 6;
 // The pad laid on the yard: cracked slabs, a few gone to the dirt, weeds in the joins; a
 // broken ring of faded paint, an H, dead lamps at its corners. Flat, walked over.
 export function helipadMarks(): Part[] {
-  const p: Part[] = [], s = 1.5, n = 4, PAD = blend(CONC, 0x6a5e40, 0.3);
+  const p: Part[] = [], s = 1.5, n = 4, PAD = 0x5c5139;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     if ((i === 0 && j === 3) || (i === 3 && j === 1)) continue;
     const x = -HELIPAD_SIZE / 2 + (i + 0.5) * s, z = -HELIPAD_SIZE / 2 + (j + 0.5) * s, h = hash(i * 4 + j, 21);
-    p.push(bx(s - 0.05, 0.04, s - 0.05, h < 0.3 ? darker(PAD, 0.92) : h < 0.6 ? PAD : blend(PAD, CONC_L, 0.3), x, 0.02, z, 0, (h - 0.5) * 0.02, 0));
+    p.push(bx(s - 0.05, 0.04, s - 0.05, h < 0.3 ? darker(PAD, 0.9) : h < 0.6 ? PAD : blend(PAD, 0x6a5e44, 0.5), x, 0.02, z, 0, (h - 0.5) * 0.02, 0));
   }
   // The broken slabs: a lip of concrete each and dirt where they were.
   p.push(bx(0.6, 0.04, 0.5, darker(PAD, 0.85), -2.0, 0.02, 2.5, 0, 0.4, 0.06), bx(0.5, 0.04, 0.35, PAD, 2.3, 0.02, -0.6, 0, -0.3, -0.05));
-  const paint = blend(PAINT, PAD, 0.25), y = 0.045;
+  const paint = blend(PAINT, PAD, 0.5), y = 0.045;
   for (const [a0, len] of [[0.2, 1.1], [1.5, 1.4], [3.1, 0.9], [4.25, 1.6]]) {
     const g = new THREE.RingGeometry(2.25, 2.5, Math.max(3, Math.round(len * 8)), 1, a0, len);
     g.deleteAttribute('uv'); g.rotateX(-PI / 2); g.translate(0, y, 0);

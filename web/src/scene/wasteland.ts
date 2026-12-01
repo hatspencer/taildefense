@@ -10,7 +10,7 @@ import { RAIL_KINDS } from './rail';
 import { blend, darker, lighter, mute, PAL } from './palette';
 import { box, cyl, dodeca, merge, part, torus, type Part } from './util';
 import { uSnow, uWet } from './weather';
-import { wildKinds, wildSite } from './wilds';
+import { quarryPit, wildKinds, wildSite } from './wilds';
 import { RADIO_PICK, radioDressing } from './radio';
 
 // ---- The wasteland's set dressing ----
@@ -1215,6 +1215,7 @@ export class Wasteland {
   private kinds = new Map<string, Kind>();
   private crows: Crows | null = null;
   private mat: THREE.Material | null = null;
+  private pit: THREE.Mesh | null = null;
   private frustum = new THREE.Frustum(); private pv = new THREE.Matrix4();
   // The instances each detail level draws, for F3 and the docs.
   levels: number[] = KEEP.map(() => 0);
@@ -1245,7 +1246,8 @@ export class Wasteland {
     for (const k of this.kinds.values()) k.dispose();
     this.crows?.dispose();
     this.mat?.dispose();
-    this.kinds.clear(); this.crows = null; this.mat = null;
+    this.pit?.geometry.dispose();
+    this.kinds.clear(); this.crows = null; this.mat = null; this.pit = null;
     this.group.clear();
   }
 
@@ -1304,6 +1306,13 @@ export class Wasteland {
     this.levels = KEEP.map(() => 0);
     for (const k of this.kinds.values()) { k.counts().forEach((c, i) => { this.levels[i] += c; }); k.build(this.group, mat); }
     this.crows = new Crows(this.perches, this.group, mat, [crow(0), crow(1), crow(-1)]);
+    // The quarry's pit over its tiles (wilds.ts).
+    const pit = sites.filter((s) => s.kind === SiteKind.Digger).flatMap((s) => quarryPit(tiles, w, h, (x, z) => this.groundY(x, z), s.sx, s.sy));
+    if (pit.length) {
+      const m = this.pit = new THREE.Mesh(merge(pit), mat);
+      m.receiveShadow = true; m.castShadow = false; m.frustumCulled = false;
+      this.group.add(m);
+    }
     console.info(`taildefense: wasteland ${this.levels[0]} props (by detail level ${this.levels.join('/')}), ${this.crows.n} crows`);
     // The map's working arrays are not needed after.
     this.roadD = this.rockD = this.waterD = this.occ = this.railM = new Uint8Array(0);

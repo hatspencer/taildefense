@@ -1101,6 +1101,7 @@ const (
 	pylonWire   = 28 // the furthest apart two may stand and still be wired (the page: 30)
 	lineClear   = BuildRadius + 40
 	pylonSnap   = 6 // one in this many is snapped
+	pylonGap    = 4 // tiles at the least from a house's box
 )
 
 // edgePoint is where the ray from the generator at angle a meets the map, a few tiles in.
@@ -1245,7 +1246,25 @@ func (w *World) pylonFits(sites, laid []Site, c *Site) bool {
 		}
 	}
 	all := append(sites[:len(sites):len(sites)], laid...)
-	return w.fits(all, c) && clearOf(all, c, .8, 3, 10)
+	// A tile further from a ruin's walls than most scenery is: the pylon stands 7 tiles tall,
+	// and the camera leans it over whatever is behind it.
+	return w.fits(all, c) && clearOf(all, c, .8, 3, 10) && clearOfHouses(all, c, .8+pylonGap)
+}
+
+// clearOfHouses reports whether s's spot is at least r from every house's box.
+func clearOfHouses(sites []Site, s *Site, r float32) bool {
+	for i := range sites {
+		o := &sites[i]
+		if o.Kind != SiteHouse {
+			continue
+		}
+		ox := max(float32(o.X)-s.SX, s.SX-float32(int(o.X)+int(o.W)), 0)
+		oy := max(float32(o.Y)-s.SY, s.SY-float32(int(o.Y)+int(o.H)), 0)
+		if ox*ox+oy*oy < r*r {
+			return false
+		}
+	}
+	return true
 }
 
 // pylonNudge is where round a point of its course a pylon is tried, along and across it.

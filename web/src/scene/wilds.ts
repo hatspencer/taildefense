@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { SiteKind } from '../protocol';
+import { SiteKind, Tile } from '../protocol';
 import { blend, darker, lighter, PAL } from './palette';
 import { box, cyl, dodeca, merge, part, type Part } from './util';
 
@@ -1007,6 +1007,125 @@ export function quarrySite(d: Dresser, s: Spot): void {
   if (hash(seed, 8) < 0.6) near(d, s, 'spoil', 3.5, 5.0, 2.0, seed + 8);
   if (hash(seed, 9) < 0.5) near(d, s, 'stoneStack', 4.2, -0.4, PI / 2, seed + 9);
   d.strew(QUARRY, s.x + s.w / 2, s.y + s.h / 2, 3, 9, 6, seed + 20);
+}
+
+// ---- The quarry's pit ----
+//
+// The sim cuts the quarry as tiles only (internal/game/expanse.go quarries): a floor of sand in
+// an oval QA by QB tiles (half), a rim of boulders on every other tile out to QRIM of that, one
+// or two ramps where the rim is left open. On the ground's own colours that is a ring of
+// boulders on flat ground. quarryPit finds the oval again from the boulders round the digger
+// (their middle, the long axis of their spread, the gaps in them) and draws over it: the floor
+// a pale worked stone, blotched; a bank round it, its cut face pale stone in strata where it
+// faces the camera (+z) and in shadow where it faces away, shade on the floor at its foot, a
+// lip on top; the ramps a trodden ochre run out through the gaps with tyre ruts down them.
+// ground(x, z) is the ground's height (wasteland.ts). About 900 triangles.
+const QA = 7, QB = 5, QRIM = 1.45;
+const PIT = 0x857852, PIT_B = 0x7f724c, PIT_WET = 0x706349, PIT_DUST = 0x8c805c;
+const CUT_LIT = 0x9a8d68, CUT_BAND = 0x746a52, CUT_SHADE = 0x463e2c, PIT_SHADE = 0x645840;
+const RAMP = 0x74663f, RUT = 0x544835, LIP = 0x6a5c3e, LIP_OUT = 0x5e5034;
+const BANK = 0.45, SEG = 48;
+
+export function quarryPit(tiles: Uint8Array, w: number, h: number, ground: (x: number, z: number) => number, sx: number, sz: number): Part[] {
+  // The boulders round the digger (tile centres), then the oval through them, fitted twice.
+  const rocks: [number, number][] = [];
+  for (let y = Math.floor(sz) - 12; y <= Math.floor(sz) + 12; y++) for (let x = Math.floor(sx) - 12; x <= Math.floor(sx) + 12; x++) {
+    if (x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] === Tile.Rock) rocks.push([x + 0.5, y + 0.5]);
+  }
+  let cx = sx, cz = sz, yaw = 0;
+  const rhoOf = (x: number, z: number) => {
+    const fx = x - cx, fz = z - cz, c = Math.cos(yaw), sn = Math.sin(yaw);
+    const u = (fx * c + fz * sn) / QA, v = (-fx * sn + fz * c) / QB;
+    return [Math.hypot(u, v), Math.atan2(v, u)];
+  };
+  let use = rocks.filter(([x, z]) => Math.hypot(x - sx, z - sz) < 11.2);
+  for (let pass = 0; pass < 3; pass++) {
+    if (use.length < 8) return [];
+    cx = use.reduce((a, r) => a + r[0], 0) / use.length; cz = use.reduce((a, r) => a + r[1], 0) / use.length;
+    let xx = 0, zz = 0, xz = 0;
+    for (const [x, z] of use) { xx += (x - cx) ** 2; zz += (z - cz) ** 2; xz += (x - cx) * (z - cz); }
+    yaw = 0.5 * Math.atan2(2 * xz, xx - zz);
+    use = rocks.filter(([x, z]) => { const r = rhoOf(x, z)[0]; return r > 0.85 && r < QRIM + 0.15; });
+  }
+  // The ramps: gaps in the boulders' angles round the oval.
+  const angs = use.map(([x, z]) => rhoOf(x, z)[1]).sort((a, b) => a - b);
+  const ramps: number[] = [];
+  for (let i = 0; i < angs.length; i++) {
+    const a = angs[i], b = i + 1 < angs.length ? angs[i + 1] : angs[0] + 2 * PI;
+    if (b - a > 0.42) ramps.push((a + b) / 2);
+  }
+  const wrap = (a: number) => a - 2 * PI * Math.round(a / (2 * PI));
+  const rampOff = (a: number) => ramps.some((r) => Math.abs(wrap(a - r)) < 0.26);
+  const c = Math.cos(yaw), sn = Math.sin(yaw);
+  // A point of the oval at rho and angle a, on the ground lifted by up.
+  const P = (rho: number, a: number, up: number) => {
+    const u = QA * rho * Math.cos(a), v = QB * rho * Math.sin(a), x = cx + u * c - v * sn, z = cz + u * sn + v * c;
+    return [x, ground(x, z) + up, z];
+  };
+  const ps: Part[] = [];
+  const quad = (p0: number[], p1: number[], p2: number[], p3: number[], col: number) => ps.push(tri([p0, p1, p2, p2, p1, p3], col));
+  // How much of a wall at angle a faces the camera: 1 on the oval's far (-z) side, 0 near.
+  const facing = (a: number) => {
+    const [x, , z] = P(1, a, 0);
+    return Math.max(0, Math.min(1, 0.5 - (z - cz) / (2 * Math.hypot(x - cx, z - cz))));
+  };
+  const RINGS = [0, 0.3, 0.55, 0.75, 0.88];
+  for (let i = 0; i < SEG; i++) {
+    const a0 = (i / SEG) * 2 * PI, a1 = ((i + 1) / SEG) * 2 * PI, am = (a0 + a1) / 2, f = facing(am), open = rampOff(am);
+    // The floor in rings, a shade apart in blotches; shade at the foot of the near wall.
+    for (let r = 0; r + 1 < RINGS.length; r++) {
+      // Blotches a few cells across, by where the cell is (not by its ring or segment, which
+      // would draw the fan).
+      const [bx0, , bz0] = P((RINGS[r] + RINGS[r + 1]) / 2, am, 0), h1 = hash(Math.floor(bx0 / 2.5) * 131 + Math.floor(bz0 / 2.5), 31);
+      let col = h1 < 0.15 ? PIT_WET : h1 > 0.85 ? PIT_DUST : h1 < 0.45 ? PIT_B : PIT;
+      if (r === RINGS.length - 2 && !open && f < 0.35) col = PIT_SHADE;
+      if (r === 0) ps.push(tri([P(0, 0, 0.03), P(RINGS[1], a1, 0.03), P(RINGS[1], a0, 0.03)], col));
+      else quad(P(RINGS[r], a0, 0.03), P(RINGS[r + 1], a0, 0.03), P(RINGS[r], a1, 0.03), P(RINGS[r + 1], a1, 0.03), col);
+    }
+    if (open) {
+      // The ramp: trodden ground from the floor's edge out past the rim.
+      quad(P(0.88, a0, 0.03), P(1.6, a0, 0.03), P(0.88, a1, 0.03), P(1.6, a1, 0.03), RAMP);
+      continue;
+    }
+    // The bank: the cut face rising from the floor, a band of strata across the lit ones, the
+    // lip on top and its outer slope down to the ground.
+    const face = blend(CUT_SHADE, CUT_LIT, f);
+    quad(P(0.88, a0, 0.03), P(1.0, a0, BANK), P(0.88, a1, 0.03), P(1.0, a1, BANK), face);
+    if (f > 0.5) quad(P(0.93, a0, 0.03 + BANK * 0.4), P(0.945, a0, 0.03 + BANK * 0.55), P(0.93, a1, 0.03 + BANK * 0.4), P(0.945, a1, 0.03 + BANK * 0.55), CUT_BAND);
+    quad(P(1.0, a0, BANK), P(1.1, a0, BANK), P(1.0, a1, BANK), P(1.1, a1, BANK), LIP);
+    quad(P(1.1, a0, BANK), P(1.32, a0, 0.0), P(1.1, a1, BANK), P(1.32, a1, 0.0), LIP_OUT);
+    // Where the bank ends at a ramp, its end face.
+    for (const [ae, side] of [[a0, -1], [a1, 1]] as const) {
+      if (!rampOff(ae + side * (PI / SEG))) continue;
+      ps.push(tri([P(0.88, ae, 0.03), P(1.0, ae, BANK), P(1.32, ae, 0)], CUT_SHADE), tri([P(1.0, ae, BANK), P(1.1, ae, BANK), P(1.32, ae, 0)], CUT_SHADE));
+    }
+  }
+  // Tyre ruts down each ramp, from the middle of the floor out.
+  for (const r of ramps) for (const o of [-0.05, 0.05]) {
+    const a = r + o;
+    for (let k = 0; k < 6; k++) {
+      const r0 = 0.45 + k * 0.19, r1 = r0 + 0.19;
+      const [x0, , z0] = P(r0, a, 0), [x1, , z1] = P(r1, a, 0), dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, nx = -dz / l * 0.07, nz = dx / l * 0.07;
+      const q = (x: number, z: number) => [x, ground(x, z) + 0.036, z];
+      quad(q(x0 - nx, z0 - nz), q(x1 - nx, z1 - nz), q(x0 + nx, z0 + nz), q(x1 + nx, z1 + nz), RUT);
+    }
+  }
+  return ps;
+}
+// Triangles from a list of points, three a triangle, each turned to face up (or out, for a
+// slope: whichever side has +y in its normal) when `up` is set.
+function tri(v: number[][], c: number, up = true): Part {
+  const pos: number[] = [];
+  for (let i = 0; i + 2 < v.length; i += 3) {
+    let [a, b, d] = [v[i], v[i + 1], v[i + 2]];
+    const ux = b[0] - a[0], uz = b[2] - a[2], wx = d[0] - a[0], wz = d[2] - a[2];
+    // The normal's y: (b - a) x (d - a).
+    if (up && uz * wx - ux * wz < 0) [b, d] = [d, b];
+    pos.push(...a, ...b, ...d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return { geo, color: c };
 }
 
 // The cluster for a site kind, if it is one of these; true when it was laid.

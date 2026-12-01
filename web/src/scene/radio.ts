@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { clamp, mix, positionLocal, positionWorld, sin, step, time, vec3 } from 'three/tsl';
-import { type SiteDef, SiteKind } from '../protocol';
+import { clamp, mix, mrt, output, positionLocal, positionWorld, sin, step, time, vec3, vec4 } from 'three/tsl';
+import { type SiteDef, SiteKind, walled } from '../protocol';
 import { blend, darker, lighter, PAL } from './palette';
 import { box, cyl, dodeca, merge, part, torus, type Part } from './util';
 
@@ -54,6 +54,8 @@ const GLASS_INS = 0x4e6c5e, GLASS_INS_LIT = 0x67877a, CERAMIC = 0x6e3e26, CERAMI
 const EARTH = PAL.dirt, EARTH_DARK = PAL.dirtDark, TURF = PAL.grass, TURF_DARK = PAL.grassDark, DRY = blend(PAL.grass, PAL.groundDry, 0.55);
 const DRAB = 0x56583c, DRAB_DARK = darker(0x56583c, 0.72), HAZARD = PAL.hardHat, LAMP_OFF = 0x4a1a12, LIT = 0xc8b07a, LIT_DIM = 0x9a8458;
 const WIRE = 0x2a2824, WIRE_LIT = 0x3c3a34, GUY = 0x4a4a42;
+// The power line's wires drawn as lines: lit by nothing, so a shade under the wire's dark lit.
+const WIRE_LINE = 0x221e17;
 
 // ---- Building blocks ----
 
@@ -503,7 +505,11 @@ function attachAt(p: PylonAt, k: number): THREE.Vector3 {
   return V(p.x + c * ax - s * az, (p.y ?? 0) + ay, p.z + s * ax + c * az);
 }
 export function powerWires(a: PylonAt, b: PylonAt, seed: number, wires: 3 | 6 = 6): Part[] {
-  const ps: Part[] = [];
+  return strands(wirePaths(a, b, seed, wires));
+}
+// The same wires as polylines, each a list of points along it.
+export function wirePaths(a: PylonAt, b: PylonAt, seed: number, wires: 3 | 6 = 6): THREE.Vector3[][] {
+  const ps: THREE.Vector3[][] = [];
   const span = Math.hypot(b.x - a.x, b.z - a.z);
   for (let k = 0; k < wires; k++) {
     const pa = attachAt(a, k);
@@ -517,47 +523,50 @@ export function powerWires(a: PylonAt, b: PylonAt, seed: number, wires: 3 | 6 = 
     const pb = attachAt(b, best);
     const lostA = a.snapped && k === SNAPPED, lostB = b.snapped && best === SNAPPED;
     const broken = lostA || lostB || hash(seed * 7 + k, 11) < 0.16;
-    if (!broken) { ps.push(...catenary(pa, pb, span * 0.05 + 0.25, Math.max(6, Math.round(span / 1.6)))); continue; }
+    if (!broken) { ps.push(catenary(pa, pb, span * 0.05 + 0.25, Math.max(6, Math.round(span / 1.6)))); continue; }
     // Broken: it hangs from the end that holds, falling to the ground part way, then lies.
     const [from, to] = lostA ? [pb, pa] : lostB ? [pa, pb] : hash(seed * 7 + k, 12) < 0.5 ? [pa, pb] : [pb, pa];
-    ps.push(...fallen(from, to, 0.3 + hash(seed * 7 + k, 13) * 0.25, seed * 7 + k));
+    ps.push(fallen(from, to, 0.3 + hash(seed * 7 + k, 13) * 0.25, seed * 7 + k));
   }
+  return ps;
+}
+// Polylines as round wires (the mesh way, for a prop or the lab).
+function strands(paths: THREE.Vector3[][]): Part[] {
+  const ps: Part[] = [];
+  for (const l of paths) for (let i = 1; i < l.length; i++) ps.push(strand(l[i - 1], l[i], 0.024, WIRE));
   return ps;
 }
 // A wire from a to b hanging `sag` at its middle, in n straight pieces.
-function catenary(a: THREE.Vector3, b: THREE.Vector3, sag: number, n: number): Part[] {
-  const ps: Part[] = [];
-  let prev = a;
+function catenary(a: THREE.Vector3, b: THREE.Vector3, sag: number, n: number): THREE.Vector3[] {
+  const l = [a];
   for (let i = 1; i <= n; i++) {
     const t = i / n, q = a.clone().lerp(b, t);
     q.y -= sag * 4 * t * (1 - t);
-    ps.push(strand(prev, q, 0.024, WIRE));
-    prev = q;
+    l.push(q);
   }
-  return ps;
+  return l;
 }
 // A wire still held at `from`, its broken end fallen: down in a slack curve to the ground
 // `reach` of the way to `to`, then lying on in the grass a few kinks further.
-function fallen(from: THREE.Vector3, to: THREE.Vector3, reach: number, s: number): Part[] {
-  const ps: Part[] = [];
+function fallen(from: THREE.Vector3, to: THREE.Vector3, reach: number, s: number): THREE.Vector3[] {
   const g = from.clone().lerp(to, reach), gy = 0.03;
-  let prev = from;
+  const l = [from];
   const n = 7;
   for (let i = 1; i <= n; i++) {
     const t = i / n, q = from.clone().lerp(g, t);
     // Falls steeply first then curls out along the ground: y falls as (1 - t)^2.
     q.y = gy + (from.y - gy) * (1 - t) * (1 - t);
-    ps.push(strand(prev, q, 0.024, WIRE));
-    prev = q;
+    l.push(q);
   }
   const dir = to.clone().sub(from).setY(0).normalize(), side = V(-dir.z, 0, dir.x);
+  let prev = l[l.length - 1];
   for (let i = 1; i <= 3; i++) {
     const q = prev.clone().addScaledVector(dir, 0.9).addScaledVector(side, (hash(s, 20 + i) - 0.5) * 0.9);
     q.y = 0.03;
-    ps.push(strand(prev, q, 0.024, WIRE));
+    l.push(q);
     prev = q;
   }
-  return ps;
+  return l;
 }
 
 // A whole line: the wires between each pylon and the next, merged.
@@ -565,6 +574,50 @@ export function powerLine(pylons: PylonAt[], seed: number, wires: 3 | 6 = 6): TH
   const ps: Part[] = [];
   for (let i = 0; i + 1 < pylons.length; i++) ps.push(...powerWires(pylons[i], pylons[i + 1], seed + i, wires));
   return merge(ps);
+}
+
+// Polylines as one set of line segments, a scene pixel wide wherever the camera stands: a wire
+// at game zoom is thinner than a pixel, and a tube that thin comes and goes along its length
+// (a dashed band, the outline pass doubling it). Unlit, the wire's dark; it writes no depth and
+// no normal, so the outline pass draws nothing round it, and the scene's fog takes it as it
+// takes everything else.
+function wireLines(paths: THREE.Vector3[][], mat: THREE.Material): THREE.LineSegments {
+  const n = paths.reduce((a, l) => a + Math.max(0, l.length - 1), 0);
+  const pos = new Float32Array(n * 6);
+  let o = 0;
+  for (const l of paths) for (let i = 1; i < l.length; i++) {
+    pos.set([l[i - 1].x, l[i - 1].y, l[i - 1].z, l[i].x, l[i].y, l[i].z], o); o += 6;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.LineSegments(g, mat);
+  m.frustumCulled = false; m.renderOrder = 2;
+  return m;
+}
+function wireMaterial(): THREE.Material {
+  const m = new THREE.LineBasicNodeMaterial({ color: WIRE_LINE, depthWrite: false });
+  m.mrtNode = mrt({ output, normal: vec4(0, 0, 0, 0) });
+  return m;
+}
+// Does the stretch a..b (in tiles, x and z) pass over a walled site's box? A wire is not drawn
+// through a house's or the base's walls: the line was strung before they stood, so to speak,
+// but a wire cutting a roofless room reads as a glitch.
+function overWalls(ax: number, az: number, bx: number, bz: number, sites: SiteDef[]): boolean {
+  for (const s of sites) {
+    if (!walled(s.kind)) continue;
+    const x0 = s.x + 0.2, x1 = s.x + s.w - 0.2, z0 = s.y + 0.2, z1 = s.y + s.h - 0.2;
+    // Liang-Barsky clip of the stretch against the box.
+    let t0 = 0, t1 = 1;
+    const dx = bx - ax, dz = bz - az;
+    const clip = (p: number, q: number) => {
+      if (p === 0) return q >= 0;
+      const r = q / p;
+      if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; }
+      return true;
+    };
+    if (clip(-dx, ax - x0) && clip(dx, x1 - ax) && clip(-dz, az - z0) && clip(dz, z1 - az) && t0 <= t1) return true;
+  }
+  return false;
 }
 
 // ---- 38: the substation ----
@@ -736,12 +789,13 @@ function glowParts(kind: number, open: boolean): Part[] | null {
 export class RadioLayer {
   private mat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   private glows = new Map<number, THREE.InstancedMesh>();
-  private wires: THREE.Mesh | null = null;
+  private wires: THREE.LineSegments | null = null;
+  private wireLine = wireMaterial();
   private sites: SiteDef[] = [];
   private px: Float32Array = new Float32Array(0); private pz: Float32Array = new Float32Array(0); private yaw: Float32Array = new Float32Array(0);
   private sig = '';
 
-  constructor(private group: THREE.Group, private wireMat: THREE.Material) {
+  constructor(private group: THREE.Group, _wireMat?: THREE.Material) {
     // A beacon flashes about once in 1.4 s, on for a third of it, each mast at its own phase
     // (by where it stands); a steady glow breathes a little.
     const ph = positionWorld.x.mul(0.37).add(positionWorld.z.mul(0.61));
@@ -792,14 +846,14 @@ export class RadioLayer {
     if (this.wires) { this.group.remove(this.wires); this.wires.geometry.dispose(); this.wires = null; }
     const at = (i: number): PylonAt => ({ x: this.px[i], z: this.pz[i], yaw: this.yaw[i], snapped: searched(i) });
     const pyl = this.sites.flatMap((s, i) => (s.kind === SitePylon ? [i] : []));
-    const ps: Part[] = [];
+    const ps: THREE.Vector3[][] = [];
     pyl.forEach((i, n) => {
       let best = -1, bd = Infinity;
       for (const j of pyl.slice(n + 1)) {
         const d = Math.hypot(this.px[j] - this.px[i], this.pz[j] - this.pz[i]);
         if (d >= 6 && d <= 30 && d < bd) { bd = d; best = j; }
       }
-      if (best >= 0) ps.push(...powerWires(at(i), at(best), i * 31 + best));
+      if (best >= 0 && !overWalls(this.px[i], this.pz[i], this.px[best], this.pz[best], this.sites)) ps.push(...wirePaths(at(i), at(best), i * 31 + best));
     });
     // Into each substation over its gantry, from the nearest pylon: three wires.
     this.sites.forEach((s, i) => {
@@ -815,12 +869,11 @@ export class RadioLayer {
         for (let j = 0; j < 6; j++) { if (used.has(j) || (p.snapped && j === SNAPPED)) continue; const d = attachAt(p, j).distanceToSquared(q); if (d < kd) { kd = d; k = j; } }
         used.add(k);
         const a = attachAt(p, k);
-        ps.push(...catenary(a, q, a.distanceTo(q) * 0.04 + 0.15, 8));
+        ps.push(catenary(a, q, a.distanceTo(q) * 0.04 + 0.15, 8));
       }
     });
     if (!ps.length) return;
-    this.wires = new THREE.Mesh(merge(ps), this.wireMat);
-    this.wires.castShadow = true; this.wires.receiveShadow = false; this.wires.frustumCulled = false;
+    this.wires = wireLines(ps, this.wireLine);
     this.group.add(this.wires);
   }
 }

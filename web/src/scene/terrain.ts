@@ -5,7 +5,7 @@ import { indexed } from './rig';
 import { painted } from './paint';
 import { blend, darker, lighter, mute, PAL } from './palette';
 import { SHRINE_PLAN, shrineTile } from './shrine';
-import { houseStyle, PLACE_WALL0, PLACE_WALLS, PlaceWall, placeHeadings, placeStyles, standsAlone } from './places';
+import { baseGround, houseStyle, PLACE_WALL0, PLACE_WALLS, PlaceWall, placeHeadings, placeStyles, standsAlone } from './places';
 import { box, cyl, dodeca, ico, merge, part, writeMatrix, type Part } from './util';
 import { uSnow, uWet } from './weather';
 
@@ -90,10 +90,13 @@ export interface GroundKinds { tex: THREE.DataTexture; road: THREE.DataTexture; 
 // so a road's staircase of tiles becomes a smooth band; its crest, where the depth stops
 // rising, is the middle of the road, where the old lane marks run.
 const ROAD_SUB = 4, ROAD_DEPTH = 64;
-function roadTexture(tiles: Uint8Array, w: number, h: number): THREE.DataTexture {
+function roadTexture(tiles: Uint8Array, w: number, h: number, yard: Uint8Array | null): THREE.DataTexture {
   const W = w * ROAD_SUB, H = h * ROAD_SUB, n = W * H;
   let a = new Float32Array(n), b = new Float32Array(n);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) a[y * W + x] = tiles[((y / ROAD_SUB) | 0) * w + ((x / ROAD_SUB) | 0)] === Tile.Dirt ? 1 : 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = ((y / ROAD_SUB) | 0) * w + ((x / ROAD_SUB) | 0);
+    a[y * W + x] = tiles[i] === Tile.Dirt && !yard?.[i] ? 1 : 0;
+  }
   // Two box blurs of a tile, across then down, each way.
   const R = ROAD_SUB / 2;
   for (let pass = 0; pass < 2; pass++) {
@@ -136,12 +139,13 @@ function roadTexture(tiles: Uint8Array, w: number, h: number): THREE.DataTexture
   return tex;
 }
 
-function kindTexture(tiles: Uint8Array, w: number, h: number): GroundKinds {
+// yard: tiles to paint as a yard whatever they are (places.ts baseGround), or null.
+function kindTexture(tiles: Uint8Array, w: number, h: number, yard: Uint8Array | null = null): GroundKinds {
   const d = new Uint8Array(w * h * 4);
   for (let i = 0; i < w * h; i++) {
-    const t = tiles[i];
-    d[i * 4] = t === Tile.Dirt ? 255 : t === Tile.Rock ? 150 : 0;
-    d[i * 4 + 1] = t === Tile.Floor ? 255 : 0;
+    const t = tiles[i], y = yard?.[i] === 1;
+    d[i * 4] = t === Tile.Dirt && !y ? 255 : t === Tile.Rock ? 150 : 0;
+    d[i * 4 + 1] = t === Tile.Floor || y ? 255 : 0;
     d[i * 4 + 2] = t === Tile.Sand ? 255 : 0;
     d[i * 4 + 3] = t === Tile.Water ? 255 : t === Tile.Tree ? 140 : 0;
   }
@@ -149,7 +153,7 @@ function kindTexture(tiles: Uint8Array, w: number, h: number): GroundKinds {
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   tex.needsUpdate = true;
-  return { tex, road: roadTexture(tiles, w, h), w, h };
+  return { tex, road: roadTexture(tiles, w, h, yard), w, h };
 }
 
 // The ground's colour at a point, as painted (before light and weather). With no kinds, open
@@ -633,7 +637,7 @@ export class Terrain {
     this.clear();
     const mat = propMaterial();
     this.disposables.push(mat);
-    this.buildGround(tiles, w, h);
+    this.buildGround(tiles, w, h, sites);
     this.buildWater(w, h);
     this.buildTrees(tiles, w, h, mat);
     this.buildRocks(tiles, w, h, sites, mat);
@@ -656,7 +660,7 @@ export class Terrain {
     }
   }
 
-  private buildGround(tiles: Uint8Array, w: number, h: number): void {
+  private buildGround(tiles: Uint8Array, w: number, h: number, sites: SiteDef[]): void {
     // Corner heights average the tiles around them, which slopes the shores.
     const ch = new Float32Array((w + 1) * (h + 1));
     for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) {
@@ -674,7 +678,7 @@ export class Terrain {
       // edge rises to it as a bank, not cut off square with the ground beyond above its water.
       if (x === 0 || y === 0 || x === w || y === h) ch[y * (w + 1) + x] = OUTER_Y;
     }
-    const kinds = kindTexture(tiles, w, h);
+    const kinds = kindTexture(tiles, w, h, baseGround(sites, w, h));
     const mat = groundMaterial(kinds);
     this.disposables.push(mat, kinds.tex, kinds.road);
     // In square pieces, so three's frustum culling draws only those in view: the whole map
