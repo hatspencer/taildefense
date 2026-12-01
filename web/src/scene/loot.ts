@@ -6,6 +6,8 @@ import { BASE_LAB, baseLab } from './base';
 import { heliCrashProp } from './helicrash';
 import type { Game } from '../state';
 import { painted } from './paint';
+import { locoProp, RailView, WAGON_LOOKS } from './rail';
+import { RAIL_LOCO, RAIL_WAGON, wagonLook } from './railplan';
 import { campProp, cemeteryProp, checkpointProp, placeProp } from './places';
 import { blend, darker, lighter, PAL } from './palette';
 import { box, cyl, lin, merge, octa, part, writeMatrix, type Part } from './util';
@@ -1095,6 +1097,14 @@ const PROPS: [(open: boolean) => Part[], number][] = [[houseProp, MAN], [carProp
   [busProp, VEH], [armyProp, VEH], [counterProp, MAN], [pumpProp, MAN], [fireProp, VEH], [armoredProp, VEH], [camperProp, VEH], [motoProp, 0.7],
   [planeProp, 1], [engineProp, 1], [churchProp, 1], [shrineProp, 1], [checkpointProp, 1], [cemeteryProp, 1], [campProp, 1],
   [apcProp, VEH], [battleTankProp, VEH], [heliCrashProp, VEH], [windmillProp, 1]];
+// The railway (rail.ts): the shunter, and a wagon's looks one after another, each wagon taking
+// one by a hash of where it stands (railplan.ts wagonLook).
+PROPS.push([locoProp, VEH], ...WAGON_LOOKS.map((mk): [(open: boolean) => Part[], number] => [mk, VEH]));
+const LOCO_PK = PROPS.findIndex(([mk]) => mk === locoProp), WAGON_PK = LOCO_PK + 1;
+// Which prop a site shows: propKind's, or for the railway's sites their own.
+function propOf(s: SiteDef): number {
+  return s.kind === RAIL_WAGON ? WAGON_PK + wagonLook(s) : s.kind === RAIL_LOCO ? LOCO_PK : propKind(s.kind);
+}
 // Wrecks that take a coat of faded paint.
 const PAINTED = new Set<number>([SiteKind.Car, SiteKind.Pickup, SiteKind.Moto]);
 // The glint over the plane is over its hold, not its tail.
@@ -1124,6 +1134,8 @@ export class Loot {
   private mills: number[] = [];
   // The lab's line-up of the military base's pieces (base.ts), when it has one.
   private base: THREE.Mesh | null = null;
+  // The railway's track and dressing, while the lab hands a plan over (rail.ts).
+  private rail = new RailView(this.group, this.mat);
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
@@ -1171,7 +1183,11 @@ export class Loot {
     this.px = new Float32Array(n); this.pz = new Float32Array(n); this.yaw = new Float32Array(n);
     const counts = PROPS.map(() => 0);
     sites.forEach((s, i) => {
-      counts[propKind(s.kind)] = (counts[propKind(s.kind)] ?? 0) + 1;
+      counts[propOf(s)] = (counts[propOf(s)] ?? 0) + 1;
+      if (s.kind === RAIL_WAGON || s.kind === RAIL_LOCO) {
+        this.px[i] = siteX(s); this.pz[i] = siteY(s); this.yaw[i] = s.yaw ?? 0;
+        return;
+      }
       if (s.kind === SiteKind.Pump) {
         this.px[i] = s.sx; this.pz[i] = s.sy;
         const dx = shop ? s.sx - (shop.x + shop.w / 2) : 1, dz = shop ? s.sy - (shop.y + shop.h / 2) : 0;
@@ -1244,7 +1260,7 @@ export class Loot {
     const c = new THREE.Color();
     for (let i = 0; i < this.sites.length; i++) {
       const s = this.sites[i];
-      const pk = propKind(s.kind);
+      const pk = propOf(s);
       if (pk < 0 || pk >= PROPS.length) continue;
       const open = f.siteSearched(i);
       const k = pk * 2 + (open ? 1 : 0), m = this.meshes[k], j = fill[k]++;
@@ -1267,6 +1283,7 @@ export class Loot {
     // on its stage.
     const ws = game.welcome?.sites;
     if (ws && ws !== this.sites && ws.length > this.sites.length) { this.setup(ws); this.group.visible = true; }
+    this.rail.show(game.welcome);
     const f = game.cur;
     if (!this.sites.length) { this.glints.count = 0; return; }
     let sig = '' + f.nSites;
@@ -1278,9 +1295,9 @@ export class Loot {
     const lit = game.lightOnly() ? game.vision : null;
     let n = 0;
     for (let i = 0; i < this.sites.length; i++) {
-      if (f.siteSearched(i) || !lootable(this.sites[i].kind) || this.sites[i].kind >= BASE_LAB || game.unfound(i)) continue;
+      if (f.siteSearched(i) || !lootable(this.sites[i].kind) || this.sites[i].kind >= BASE_LAB || this.sites[i].kind === RAIL_LOCO || game.unfound(i)) continue;
       if (lit && !lit.sees(this.px[i], this.pz[i])) continue;
-      const k = propKind(this.sites[i].kind), ph = hash(i, 5) * 6.28;
+      const k = propOf(this.sites[i]), ph = hash(i, 5) * 6.28;
       const s = 1 + 0.18 * Math.sin(t * 3.2 + ph);
       writeMatrix(a, n++ * 16, this.px[i], (this.glintY[k] ?? 1.2) + Math.sin(t * 1.8 + ph) * 0.08, this.pz[i], t * 1.5 + ph, s, s * 1.6);
     }

@@ -4,6 +4,7 @@ import {
 } from './protocol';
 import type { Game } from './state';
 import { BASE_LAB_ROW } from './scene/base';
+import { railLab, type RailLab } from './scene/railplan';
 
 // #lab: the animation bench. Each creep kind in a row, one column per state (walking back and
 // forth, idle, attacking, hit, burning, asleep, dying), and the survivors beside them, each
@@ -95,6 +96,7 @@ export class Lab {
 
   // The loot line-up's props, as sites added to the welcome's (scene/loot.ts lays them anew).
   private loot: { at: number[]; first: number } | null = null;
+  private rail: RailLab | null = null;
   private lootRow(): { at: number[]; first: number } {
     if (this.loot) return this.loot;
     const wd = this.game.welcome!, sites: SiteDef[] = [], at: number[] = [], y = this.y0 - 14;
@@ -107,15 +109,19 @@ export class Lab {
       }
       x += len / 2;
     }
+    // The railway's line-up (&fig=30..39), north of the row (scene/railplan.ts).
+    this.rail = railLab(this.x0, y - 20);
+    (wd as { rail?: unknown }).rail = this.rail.plan;
     this.loot = { at, first: wd.sites.length };
-    wd.sites = [...wd.sites, ...sites];
+    wd.sites = [...wd.sites, ...sites, ...this.rail.sites];
     return this.loot;
   }
 
   private stepLoot(): void {
-    const f = this.game.cur, { at, first } = this.lootRow(), n = first + at.length * 2;
+    const f = this.game.cur, { at, first } = this.lootRow(), m = first + at.length * 2, rail = this.rail?.searched ?? [], n = m + rail.length;
     while (f.sites.length < n) f.sites = new Uint8Array(f.sites.length * 2);
-    for (let i = first; i < n; i++) f.sites[i] = (i - first) % 2 ? 0x80 : 0;
+    for (let i = first; i < m; i++) f.sites[i] = (i - first) % 2 ? 0x80 : 0;
+    rail.forEach((open, k) => { f.sites[m + k] = open ? 0x80 : 0; });
     f.nSites = n; f.nCreeps = 0; f.nBlasts = 0; f.nTracers = 0; f.nDeaths = 0; f.nEffects = 0;
     while (f.players.length < 8) f.players.push(new Player());
     f.nPlayers = 8;
@@ -127,6 +133,8 @@ export class Lab {
       p.look = ART_LIVING[i % 4][2]; p.cur = 0; p.x = x; p.y = y; p.aim = Math.PI / 2;
       this.game.prx[i] = x; this.game.pry[i] = y; this.game.paim[i] = p.aim;
     }
+    // Looking at the railway: some of them stand by it for scale.
+    if (this.rail && this.fig >= 30) this.rail.stand(this.fig).forEach(([x, y], i) => { const p = f.players[i]; p.x = x; p.y = y; this.game.prx[i] = x; this.game.pry[i] = y; });
     // A weapon of each kind dropped at the survivors' feet, beside the row.
     f.guns = Array.from({ length: 8 }, (_, k) => ({ id: k + 1, kind: k, x: at[k * 2] + 1.2, y: this.y0 - 14 + 2.4, lv: [0, 0, 0], evo: 0, by: k }));
   }
@@ -167,6 +175,7 @@ export class Lab {
   // ('worldsplitter'), or the turret shots ('fx').
   center(at = ''): [number, number] {
     if (this.art) return this.fig >= 0 ? this.artSpot(this.fig) : this.artAt();
+    if (at === 'loot' && this.fig >= 30) { this.lootRow(); return this.rail!.center(this.fig); }
     if (at === 'loot') { const { at: xs } = this.lootRow(), i = Math.max(0, Math.min(xs.length - 1, this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
     // One kind at rest: its idle column.
     if (/^k\d+$/.test(at)) return [this.x0 + DX, this.y0 + Number(at.slice(1)) * DY];
