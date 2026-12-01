@@ -146,24 +146,29 @@ interface SiteLike { kind: number; sx: number; sy: number; yaw?: number }
 
 // Site kinds (protocol.ts SiteKind, game.SiteKind).
 const S_CAR = 1, S_PICKUP = 4, S_ARMY = 8, S_PUMP = 10, S_FIRE = 11, S_MOTO = 14, S_PLANE = 15, S_TANK = 16, S_APC = 22, S_WINDMILL = 25;
-// wreck.go wreckHalf: half a wreck's length and width, by kind from Pickup to Moto and from
-// the APC to the windmill, whose pair is its tower's radius (Car and any other kind take the
-// last pair).
-const WINDMILL_R = f(1.1);
+const S_WAGON = 27, S_SUBSTATION = 38;
+// wreck.go wreckHalf: half a wreck's length and width, by kind from Pickup to Moto, from the
+// APC to the windmill and from the wagon to the substation; a round one's pair is its radius
+// (Car and any other kind take the last pair).
 const HALF: Record<number, [number, number]> = {
   4: [0.9, 0.46], 5: [0.84, 0.45], 6: [1, 0.47], 7: [1.55, 0.54], 8: [1.2, 0.5],
   11: [1.45, 0.52], 12: [1.05, 0.5], 13: [1.25, 0.52], 14: [0.5, 0.3],
   22: [1.15, 0.52], 23: [1.3, 0.62], 24: [1.5, 0.6], 25: [1.1, 1.1],
+  27: [1.6, 0.5], 28: [1.75, 0.55], 29: [1.2, 0.9], 30: [0.7, 0.7], 31: [2.2, 1.5], 32: [0.8, 0.8], 33: [0.85, 0.5],
+  34: [1.4, 1.1], 35: [0.7, 0.7], 36: [1.3, 0.6], 37: [0.8, 0.8], 38: [1.6, 1.2],
 };
 const HALF_CAR: [number, number] = [0.82, 0.44];
+// The round ones, by their radius: the windmill's tower, the radio mast's foot, the silo.
+const ROUND: Record<number, number> = { 25: f(1.1), 30: f(0.7), 32: f(0.8) };
 // plane.go: the hull, and the tail broken off behind it.
 const PLANE_HL = f(5.5), PLANE_HW = f(1.15), TAIL_X = f(-9.1), TAIL_Y = f(1.6), TAIL_TURN = f(0.5), TAIL_HL = f(2.4), TAIL_HW = f(0.85), PLANE_REACH = 13;
 // station.go pumpBody and plane.go tankBody: a pump's and an engine's half width.
 const PUMP_BODY = f(0.3), TANK_BODY = f(0.55);
 const GRID_REACH = f(0.3 + 0.75);
 
-// solidSite: a wreck, the plane, the army's wrecks out in the wilds or a windmill.
-function isSolid(k: number): boolean { return k === S_CAR || (k >= S_PICKUP && k <= S_ARMY) || (k >= S_FIRE && k <= S_MOTO) || k === S_PLANE || (k >= S_APC && k <= S_WINDMILL); }
+// solidSite: a wreck, the plane, the army's wrecks out in the wilds, a windmill, or one of the
+// expanse's sites but the base.
+function isSolid(k: number): boolean { return k === S_CAR || (k >= S_PICKUP && k <= S_ARMY) || (k >= S_FIRE && k <= S_MOTO) || k === S_PLANE || (k >= S_APC && k <= S_WINDMILL) || (k >= S_WAGON && k <= S_SUBSTATION); }
 
 function boxDist(cx: number, cy: number, yaw: number, hl: number, hw: number, x: number, y: number): number {
   const c = f(Math.cos(yaw)), sn = f(Math.sin(yaw));
@@ -212,12 +217,12 @@ export class Wrecks {
   }
 
   // wreckDist: how far x, y is from wreck i's box, 0 inside; for the plane, its hull or tail;
-  // for a windmill, its round tower.
+  // for a windmill, the mast or a silo, its round foot.
   private dist(i: number, x: number, y: number): number {
-    const sx = this.sx[i], sy = this.sy[i], yaw = this.yaw[i];
-    if (this.kind[i] === S_WINDMILL) {
+    const sx = this.sx[i], sy = this.sy[i], yaw = this.yaw[i], r = ROUND[this.kind[i]];
+    if (r !== undefined) {
       const dx = f(x - sx), dy = f(y - sy);
-      return Math.max(f(f(Math.sqrt(f(f(dx * dx) + f(dy * dy)))) - WINDMILL_R), 0);
+      return Math.max(f(f(Math.sqrt(f(f(dx * dx) + f(dy * dy)))) - r), 0);
     }
     if (this.kind[i] !== S_PLANE) return boxDist(sx, sy, yaw, this.hl[i], this.hw[i], x, y);
     const d = boxDist(sx, sy, yaw, PLANE_HL, PLANE_HW, x, y);

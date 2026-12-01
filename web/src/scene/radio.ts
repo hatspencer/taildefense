@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { clamp, mix, positionLocal, positionWorld, sin, step, time, vec3 } from 'three/tsl';
-import type { SiteDef } from '../protocol';
+import { type SiteDef, SiteKind } from '../protocol';
 import { blend, darker, lighter, PAL } from './palette';
 import { box, cyl, dodeca, merge, part, torus, type Part } from './util';
 
@@ -31,7 +31,7 @@ import { box, cyl, dodeca, merge, part, torus, type Part } from './util';
 // between consecutive pylons and on into a substation. powerWires and powerLine build those
 // wires for any pair of pylon positions. radioDressing() is the loose dressing for wasteland.ts.
 
-export const SiteBunker = 29, SiteMast = 30, SitePylon = 37, SiteSubstation = 38;
+const SiteBunker = SiteKind.Bunker, SiteMast = SiteKind.Mast, SitePylon = SiteKind.Pylon, SiteSubstation = SiteKind.Substation;
 const RADIO_SITES = new Set([SiteBunker, SiteMast, SitePylon, SiteSubstation]);
 
 const PI = Math.PI;
@@ -694,16 +694,6 @@ function postInsulator(x: number, y: number, z: number, h: number): Part[] {
 }
 
 // ---- The props, the placing and the layer over them ----
-
-// The props by site kind, each built in tiles (loot.ts registers them at scale 1).
-export const RADIO_PROPS: [number, (open: boolean) => Part[]][] = [[SiteBunker, bunkerProp], [SiteMast, mastProp], [SitePylon, pylonProp], [SiteSubstation, substationProp]];
-
-// Where a radio site's prop stands and which way: on its middle, at its yaw (the line's way
-// for a pylon, the door's for the bunker). Null for any other kind.
-export function radioPlace(s: SiteDef): [number, number, number] | null {
-  if (!RADIO_SITES.has(s.kind)) return null;
-  return [s.x + s.w / 2, s.y + s.h / 2, s.yaw ?? 0];
-}
 
 // The glowing parts of a prop, per kind and state: what RadioLayer adds over it, additively,
 // in the prop's frame. Above GLOW_BLINK they blink (the beacons); below, steady.

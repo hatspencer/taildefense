@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { SiteKind } from '../protocol';
 import { blend, darker, lighter, PAL } from './palette';
 import { box, cyl, dodeca, merge, part, type Part } from './util';
 
@@ -945,11 +946,6 @@ export function wildKinds(): [string, THREE.BufferGeometry, 0 | 1 | 2, number, n
 export const FOREST: [string, number][] = [['deadfall', 2], ['mossRock', 2.5], ['woodpile', 0.6], ['deerBones', 0.8], ['tentDown', 0.5], ['fireRing', 0.4]];
 export const QUARRY: [string, number][] = [['stoneBlocks', 3], ['spoil', 2], ['stoneStack', 1], ['mossRock', 0.5]];
 
-// How far each site reaches from its spot, solid box and looks together, in tiles: wasteland.ts
-// lays nothing inside it. The cabin's hide frame and step stand a little past its box; the
-// digger's boom, rock pile and thrown track reach past its front and side.
-export const WILD_REACH: Record<number, number> = { 34: 1.8, 35: 1.2, 36: 2.6 };
-
 // What wasteland.ts lends the clusters below: put() one prop (false if the ground will not take
 // it), strew() a table round a point.
 export interface Dresser {
@@ -1015,9 +1011,9 @@ export function quarrySite(d: Dresser, s: Spot): void {
 
 // The cluster for a site kind, if it is one of these; true when it was laid.
 export function wildSite(d: Dresser, s: Spot): boolean {
-  if (s.kind === 34) cabinSite(d, s);
-  else if (s.kind === 35) lookoutSite(d, s);
-  else if (s.kind === 36) quarrySite(d, s);
+  if (s.kind === SiteKind.Cabin) cabinSite(d, s);
+  else if (s.kind === SiteKind.Lookout) lookoutSite(d, s);
+  else if (s.kind === SiteKind.Digger) quarrySite(d, s);
   else return false;
   return true;
 }
