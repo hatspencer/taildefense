@@ -11,7 +11,7 @@ import { type Me, type Step, type World, Wrecks, lapseTicks, tileBlocked, walkTi
 
 interface Case {
   x: number; y: number; turns: number; ticks: number; repeat: number; boots: number; sprint: boolean; winded: boolean;
-  stamina: number; slow: number; buff: number; buffLeft: number; cur: number; weather: number; amt: number;
+  stamina: number; slow: number; buff: number; buffLeft: number; cur: number; weather: number; amt: number; look: number;
   out: [number, number, number, number][];
 }
 interface Fixture {
@@ -36,7 +36,7 @@ fx.cases.forEach((c, ci) => {
   };
   const me: Me = {
     x: c.x, y: c.y, stamina: c.stamina, winded: c.winded, slow: c.slow, buff: c.buff, buffLeft: c.buffLeft, cur: c.cur,
-    gear: [0, c.boots, 0, 0], alive: true, stunned: false, held: false, airborne: false, aboard: false, art: 0,
+    gear: [0, c.boots, 0, 0], alive: true, stunned: false, held: false, airborne: false, aboard: false, art: 0, look: c.look,
   };
   const s: Step = { x: Math.fround(c.x), y: Math.fround(c.y), st: Math.fround(c.stamina), winded: c.winded };
   // Steer is sent before the first tick, and again every repeat ticks; the n-th tick is n

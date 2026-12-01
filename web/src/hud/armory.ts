@@ -1,8 +1,20 @@
 import type { Controller } from '../controller';
-import { CROWBAR, GREAT, OWNED_BREAKER, PF_ARMORY, Phase, tempered, weaponKey, type Player, type WeaponDef } from '../protocol';
+import { CROWBAR, GREAT, OWNED_BREAKER, PF_ARMORY, Phase, tempered, weaponKey, type Player, type WeaponDef, type Welcome } from '../protocol';
+import { ROLE_NURSE, roleOf } from '../predict';
 import { el, esc, fmtGold, show } from './dom';
 
 type Tab = 'weapons' | 'gear' | 'abilities';
+
+// A nurse's medkits (internal/game/roles.go nurseHeal, nurseKits): they heal half her health
+// and she carries four, where the welcome's medkit is everyone else's.
+const NURSE_HEAL = 0.5, NURSE_KITS = 4;
+
+type Medkit = NonNullable<Welcome['medkit']>;
+
+// medkitOf is the welcome's medkit m as the survivor with look carries it.
+export function medkitOf(m: Medkit, look: number): Medkit {
+  return roleOf(look) === ROLE_NURSE ? { ...m, heal: NURSE_HEAL, max: NURSE_KITS } : m;
+}
 
 // The armory window: weapons and their upgrade tracks, gear and medkits, and abilities.
 export class Armory {
@@ -100,8 +112,8 @@ export class Armory {
         el('td', '', tr).innerHTML = `${lvl}/${wd.maxLevel} ${pips(lvl, wd.maxLevel)}`;
         btn(el('td', '', tr), max ? 'max' : `Buy <span class="gold">${fmtGold(cost)}g</span>`, cost, !max, () => ctl.send({ op: 'gear', g: gi }), 'primary');
       });
-      const m = wd.medkit;
-      if (m) {
+      if (wd.medkit) {
+        const m = medkitOf(wd.medkit, me.look);
         const tr = el('tr', '', t), full = me.medkits >= m.max;
         el('td', 'wname', tr).innerHTML = 'Medkit <kbd>1</kbd>';
         el('td', '', tr, `+${Math.round(m.heal * 100)}% HP over ${m.time}s; a hit cuts it short`);

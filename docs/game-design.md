@@ -1245,6 +1245,8 @@ choice, not a cheat guard.
   every one is useful on any team: nobody is stuck with a bad pick, and a varied team is a
   little better at everything rather than one of them being needed. A builder's discount is not
   refunded on a sale, which pays back half of the listed price, so it cannot be sold for gold.
+  The office worker's tenth is carried from kill to kill until it makes a coin, as a repair's
+  cost is: most kills pay under ten gold, and rounding each one down would pay nothing extra.
 - **Assignment.** A new player is dealt one of the least-used archetypes, so a team is varied
   by default. A player who reconnects keeps their look, and so does everyone on a restart.
 

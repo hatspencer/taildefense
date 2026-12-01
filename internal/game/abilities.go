@@ -179,7 +179,7 @@ func (p *Player) charge(v float32) {
 func (w *World) playerStats(p *Player) Stats {
 	st := p.Weapons[p.Cur].Stats(p.Cur)
 	st.Range *= w.rangeMul() * p.rangeMul()
-	st.Reload *= p.reloadMul()
+	st.Reload *= p.ReloadMul()
 	if p.Cur == WMinigun {
 		st.Rate *= p.spinRate()
 	}

@@ -3,7 +3,7 @@ import type { ConnState } from '../net';
 import { CROWBAR, OWNED_DUAL, KATANA, dualIn, legendary, weaponKey, EvacStage, K_ARMORY, K_CORE, stickyKind, Emote, Order, PF_ALIVE, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, type Player, TTrack, TURRET_TRACKS, type Welcome, repairCost, sellValue, turretRange, WEAPON_SLOTS, K_GATE, COMPASS, CX_ARMOURED, CX_FRENZY, CX_HASTY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, GREAT, OWNED_BREAKER, tempered } from '../protocol';
 import { type Controller, KEYS } from '../controller';
 import { cssHex, playerColor } from '../scene/util';
-import { Armory } from './armory';
+import { Armory, medkitOf } from './armory';
 import { archetypeName } from '../scene/look';
 import { el, esc, fmtGold, patch, setClass, setText, show } from './dom';
 import { iconFor, weatherIcon } from './icons';
@@ -368,8 +368,9 @@ export class Hud {
   }
 
   private medkitTip(): string {
-    const m = this.ctl.game.welcome?.medkit, me = this.ctl.me();
-    if (!m || !me) return '';
+    const wm = this.ctl.game.welcome?.medkit, me = this.ctl.me();
+    if (!wm || !me) return '';
+    const m = medkitOf(wm, me.look);
     return `<b>Medkit</b><kbd>1</kbd><br>Heals ${Math.round(m.heal * 100)}% of your health over ${m.time}s. A hit cuts it short.<br><span class="muted">${me.medkits}/${m.max} carried · ${m.cost}g each at the armory · first-aid kits in the wild hold more</span>`;
   }
 

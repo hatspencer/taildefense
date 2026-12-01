@@ -662,10 +662,12 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 	case pgCombat:
 		b.u8(uint8(p.Cur))
 		b.u16(uint16(max(ws.Ammo, 0)))
-		st := ws.Stats(p.Cur)
+		// The share of the reload left, of the time this survivor takes for one (an
+		// ex-soldier's is shorter).
+		full := ws.Stats(p.Cur).Reload * p.ReloadMul()
 		reload := uint8(0)
-		if ws.Reload > 0 && st.Reload > 0 {
-			reload = uint8(min(ws.Reload/st.Reload, 1) * 255)
+		if ws.Reload > 0 && full > 0 {
+			reload = uint8(min(ws.Reload/full, 1) * 255)
 		}
 		b.u8(reload)
 		var reloading uint16

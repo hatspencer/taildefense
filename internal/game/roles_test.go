@@ -160,6 +160,20 @@ func TestSoldierReloadsFaster(t *testing.T) {
 	}
 }
 
+// A gun picked up empty starts reloading at once, in the picker's own time.
+func TestSoldierReloadsAGunPickedUpEmpty(t *testing.T) {
+	w := NewGame(5, DiffNormal)
+	s, o := roled(t, w, "ana", RoleSoldier), roled(t, w, "bo", RoleHunter)
+	for _, p := range []*Player{s, o} {
+		w.Guns = append(w.Guns, Gun{Kind: WRifle, X: p.X, Y: p.Y})
+		w.pickUp(p, len(w.Guns)-1)
+	}
+	want := tunedTimer(WeaponStats(WRifle, [NumTracks]uint8{}).Reload * soldierReload)
+	if sr, or := s.Weapons[WRifle].Reload, o.Weapons[WRifle].Reload; sr != want || or <= sr {
+		t.Fatalf("an empty rifle picked up reloads in %.2f for a soldier (want %.2f), %.2f for a hunter", sr, want, or)
+	}
+}
+
 func TestOfficeWorkerEarnsMore(t *testing.T) {
 	w := NewGame(5, DiffNormal)
 	if g := roled(t, w, "ana", RoleOffice).bounty(100); g != 110 {
@@ -167,6 +181,22 @@ func TestOfficeWorkerEarnsMore(t *testing.T) {
 	}
 	if g := roled(t, w, "bo", RoleFarmer).bounty(100); g != 100 {
 		t.Fatalf("a farmer's 100 gold kill pays %d", g)
+	}
+}
+
+// The tenth is carried from kill to kill, so the small bounties, of a few coins each, pay it
+// too and not only the kills of ten gold and up.
+func TestOfficeWorkerEarnsMoreFromSmallKills(t *testing.T) {
+	w := NewGame(5, DiffNormal)
+	p := roled(t, w, "ana", RoleOffice)
+	for _, g := range []int32{1, 2, 3, 5, 6, 8} {
+		var sum int32
+		for range 1000 {
+			sum += p.bounty(g)
+		}
+		if want := 1100 * g; sum < want-1 || sum > want+1 {
+			t.Errorf("a thousand %d gold kills pay an office worker %d, want %d", g, sum, want)
+		}
 	}
 }
 
