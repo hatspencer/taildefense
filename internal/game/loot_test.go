@@ -88,7 +88,7 @@ func TestSearchPaysOnceAndAHitStartsItOver(t *testing.T) {
 	p, _ := w.Join("sam", "sam@example")
 	si := -1
 	for i, s := range w.Sites {
-		if s.Kind == SiteCrate {
+		if s.Kind == SiteCrate && s.Guard == 0 {
 			si = i
 			break
 		}

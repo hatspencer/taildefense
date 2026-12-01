@@ -25,7 +25,7 @@ const (
 	sceneryApart = 40 // tiles between two of a kind
 	millBase     = 24 // tiles a windmill keeps past the build radius
 	sceneryEdge  = 8  // tiles from the map's edge
-	sceneryTries = 4000
+	sceneryTries = 6000
 )
 
 // sceneryWant is what is laid, in order: whether it stands on a road (laid along it, as a
@@ -57,14 +57,16 @@ func (w *World) placeScenery(sites []Site) []Site {
 	reach := func(x, y float32) bool {
 		return CanStand(w, x, y) && w.flow.dist[int(y)*w.W+int(x)] < unreachable
 	}
-	// Helicopters by the map's size, one more on half of them; windmills one or two.
-	helis := min(1+w.W*w.H/100000+rng.IntN(2), 3)
+	// Helicopters by the map's size, one more on half of them; windmills one to three. The
+	// counts grew a little under the ground past the middle ring when the map went from 480
+	// by 300 to 640 by 400, leaving the rim room for the far-out places.
+	helis := min(1+w.W*w.H/100000+rng.IntN(2), 4)
 	wants := []sceneryWant{
-		{SiteAPC, true, 0, 4},
-		{SiteBattleTank, true, 0, 3},
-		{SiteBattleTank, false, 3, 2},
+		{SiteAPC, true, 0, 6},
+		{SiteBattleTank, true, 0, 5},
+		{SiteBattleTank, false, 3, 3},
 		{SiteHeli, false, 6, helis},
-		{SiteWindmill, false, 3, 1 + rng.IntN(2)},
+		{SiteWindmill, false, 3, 1 + rng.IntN(3)},
 	}
 	// A windmill stands by a hamlet's fields when it can: near a house out of town.
 	var homes []int

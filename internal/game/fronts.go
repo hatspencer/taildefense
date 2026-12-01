@@ -5,21 +5,31 @@ import (
 	"strings"
 )
 
-// Fronts: a wave comes in from one side of the map, or a few, never the same every time. The
-// map's edge is lined with places the dead can come in by; each wave picks its sides, and its
-// groups come in at those near them. The first waves come from one side, later ones from two
-// or three at once, and a side just hit is seldom hit again straight after.
+// Fronts: a wave comes in from one side of the map, or a few, never the same every time. A
+// box round the generator is lined with places the dead can come in by; each wave picks its
+// sides, and its groups come in at those near them. The first waves come from one side, later
+// ones from two or three at once, and a side just hit is seldom hit again straight after.
+//
+// The box is the map as it was before it grew to 640 by 400 (frontW by frontH), so a wave
+// walks as far as it always did and the waves press as hard; the ground beyond it is the
+// wanderers' and the far-out places'. A group due to come in where a survivor would see it
+// comes in further out instead (unseenIn, sim.go).
 
 const (
 	edgeStep  = 6   // tiles between the places along the edge the dead come in by
-	edgeIn    = 3   // how far in from the border they are looked for
+	edgeIn    = 3   // how far in from the box's edge they are looked for
+	frontW    = 480 // the box the waves come in on, round the generator
+	frontH    = 300
 	frontArc  = .45 // radians either side of a front's bearing that its places lie in
 	frontSpan = math.Pi / 2.5
 )
 
-// edgePoints lines the map's edge with places the dead can come in by: open tiles near the
-// border from which the generator can be reached.
+// edgePoints lines the fronts' box with places the dead can come in by: open tiles near its
+// edge from which the generator can be reached.
 func (w *World) edgePoints() [][2]float32 {
+	// The box, no bigger than the map.
+	bx, by := max(int(w.CoreX)-frontW/2, 0), max(int(w.CoreY)-frontH/2, 0)
+	bw, bh := min(frontW, w.W-bx), min(frontH, w.H-by)
 	var pts [][2]float32
 	try := func(x, y int) {
 		for i := 0; i < 40; i++ {
@@ -43,13 +53,13 @@ func (w *World) edgePoints() [][2]float32 {
 		}
 		pts = append(pts, p)
 	}
-	for x := edgeIn; x < w.W-edgeIn; x += edgeStep {
-		try(x, edgeIn)
-		try(x, w.H-1-edgeIn)
+	for x := bx + edgeIn; x < bx+bw-edgeIn; x += edgeStep {
+		try(x, by+edgeIn)
+		try(x, by+bh-1-edgeIn)
 	}
-	for y := edgeIn; y < w.H-edgeIn; y += edgeStep {
-		try(edgeIn, y)
-		try(w.W-1-edgeIn, y)
+	for y := by + edgeIn; y < by+bh-edgeIn; y += edgeStep {
+		try(bx+edgeIn, y)
+		try(bx+bw-1-edgeIn, y)
 	}
 	return pts
 }

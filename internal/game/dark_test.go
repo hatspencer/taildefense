@@ -15,8 +15,20 @@ func TestWhatIsInSightAtNight(t *testing.T) {
 			break
 		}
 	}
-	tur.X, tur.Y = int16(w.CoreX)-80, int16(w.CoreY)
 	rng := TurretStats(tur.Kind, tur.Lv).Range
+	// Out on its own, the ground it is tried on out in the open, in no ruin.
+	rooms := w.roomGrid()
+	for dy := 0; dy < 60; dy++ {
+		x, y := int(w.CoreX)-80, int(w.CoreY)+dy
+		open := true
+		for dx := -1; dx <= int(rng)+5; dx++ {
+			open = open && rooms[y*w.W+x+dx] < 0
+		}
+		if open {
+			tur.X, tur.Y = int16(x), int16(y)
+			break
+		}
+	}
 	w.Weather, w.WeatherAmt = WClear, 0
 	w.discover()
 	lit := func(x, y float32) bool {

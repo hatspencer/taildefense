@@ -233,3 +233,31 @@ func benchCreeps(b *testing.B, n int) {
 
 func BenchmarkStep1000(b *testing.B) { benchCreeps(b, 1000) }
 func BenchmarkStep5000(b *testing.B) { benchCreeps(b, 5000) }
+
+// BenchmarkFlow is what a structure built or lost costs: both fields to the generator, over
+// the whole map, worked out again.
+func BenchmarkFlow(b *testing.B) {
+	w := New(42)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		w.flowDirt = true
+		w.updateFlow()
+	}
+}
+
+// BenchmarkStepWorld is a tick of a new game as it stands: its guards and wanderers, no wave.
+func BenchmarkStepWorld(b *testing.B) {
+	w := New(42)
+	for i := 0; i < 4; i++ {
+		w.Join("p", string(rune('a'+i)))
+	}
+	for i := 0; i < 100; i++ {
+		w.Step()
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		w.Step()
+	}
+	b.ReportMetric(float64(len(w.Creeps)), "creeps")
+}

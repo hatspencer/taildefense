@@ -356,7 +356,7 @@ func TestEveryTenthWaveFliesInACrateThatOpensForEveryone(t *testing.T) {
 	if !run(w, TickRate*(crateOpen+1), func() bool { return len(w.Crates) == 0 }) {
 		t.Fatal("standing by the crate did not open it")
 	}
-	if b.Gold <= gold || b.Medkits != medkitMax {
+	if b.Gold <= gold || b.Medkits != b.MedkitMax() {
 		t.Fatalf("the teammate got nothing: gold %d → %d, medkits %d", gold, b.Gold, b.Medkits)
 	}
 	w.Wave = 11
@@ -408,13 +408,13 @@ func TestALootOrderShootsOnTheWayAndStillSearches(t *testing.T) {
 	p.HP, p.MaxHP = 1e6, 1e6
 	w.Phase = PhaseWave
 	w.Queue = []Spawn{{At: 1e9}}
-	// A site out in the wilds with open ground 8 tiles off it, straight in from there.
+	// An unguarded site out in the wilds with open ground 8 tiles off it, straight in from there.
 	si := -1
 	var sx, sy float32
 	for i := range w.Sites {
 		s := &w.Sites[i]
 		dx, dy := s.SX-w.CoreX, s.SY-w.CoreY
-		if s.Searched || s.Kind == SiteChurch || solidSite(s.Kind) || dx*dx+dy*dy < 30*30 {
+		if s.Searched || s.Guard > 0 || s.Kind == SiteChurch || solidSite(s.Kind) || dx*dx+dy*dy < 30*30 {
 			continue
 		}
 		for a := 0; a < 16 && si < 0; a++ {
