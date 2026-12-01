@@ -236,6 +236,9 @@ kbd { display: inline-block; min-width: 15px; text-align: center; font: 13px/12p
 .chat .log .lvl1 { color: #b4cc72; } .chat .log .lvl2 { color: #f0886a; } .chat .log .lvl4 { color: var(--khaki); }
 .chat input { pointer-events: auto; width: 100%; margin-top: 6px; font: 18px var(--font); color: var(--bone); background: var(--scan), var(--screen); border: 2px solid var(--black); box-shadow: 0 0 0 2px var(--tape-dk); border-radius: 0; padding: 7px 10px; outline: none; }
 .chat input::placeholder { color: #8a8264; }
+/* Over the field report the chat sits above its dimming, low in the gutter beside the sheet;
+   narrow windows are handled after the .over rules. */
+.chat.ended { z-index: calc(var(--z-over) + 1); bottom: 12px; width: min(540px, calc((100% - 760px) / 2 - 24px)); }
 
 .mode { position: absolute; bottom: calc(var(--bottom-h) + 10px); left: 50%; transform: translateX(-50%); padding: 3px 12px 4px; font-family: var(--small); font-size: 15px; color: var(--amber); pointer-events: none; white-space: nowrap; }
 
@@ -487,6 +490,12 @@ body.cine::before { transform-origin: top; } body.cine::after { transform-origin
 .over .row { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 .over .row button { padding: 8px 18px 9px; font-size: 17px; }
 .over .note { margin-top: 8px; font-family: var(--small); font-size: 14px; color: var(--khaki); }
+/* No gutter beside the sheet for the chat: room under it, and the chat keeps its last two lines. */
+@media (max-width: 1239px) {
+  .over { padding-bottom: 112px; }
+  .chat.ended { width: min(540px, calc(100% - 24px)); }
+  .chat.ended .log div:nth-last-child(n+3) { display: none; }
+}
 
 /* ---------- boot splash ---------- */
 
