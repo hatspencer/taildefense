@@ -582,10 +582,13 @@ func cabins(t []Tile, w, h int, rng *rand.Rand, road []bool, houses []ruin) []ru
 	return houses
 }
 
-// expanseGround cuts the ground the far-out places need, after the landmarks: the quarry, the
-// cabins' clearings, the farmsteads' yards, then the railway round them all. From a generator
-// of its own.
+// expanseGround cuts the ground the far-out places need, after the landmarks: the military
+// base and the radio station's clearing first, each from a generator of its own; then the
+// quarry, the cabins' clearings, the farmsteads' yards and the railway round them all, from
+// another.
 func expanseGround(t []Tile, w, h int, seed uint64, road []bool, houses []ruin) ([]ruin, []RailLine) {
+	houses = militaryBase(t, w, h, rand.New(rand.NewPCG(seed, 0xba5e)), road, houses)
+	houses = radioStation(t, w, h, rand.New(rand.NewPCG(seed, 0x4ad10)), road, houses)
 	rng := rand.New(rand.NewPCG(seed, 0xe4a5e))
 	houses = quarries(t, w, h, rng, road, houses)
 	houses = cabins(t, w, h, rng, road, houses)
@@ -610,6 +613,10 @@ func keepAreas(ruins []ruin) []keepArea {
 			out = append(out, keepArea{x, y, quarryR})
 		case r.cabin:
 			out = append(out, keepArea{x, y, cabinClear + 2})
+		case r.base:
+			out = append(out, baseKeep(r))
+		case r.radio:
+			out = append(out, keepArea{x, y, radioR + 2})
 		}
 	}
 	return out
@@ -814,6 +821,16 @@ func (w *World) roadUnder(s *Site, m int) bool { return w.roadWithin(int(s.SX), 
 // left alone in the fields.
 func (w *World) placeExpanse(sites []Site, ruins []ruin) []Site {
 	rng := rand.New(rand.NewPCG(w.Seed, 0xe4a5))
+	// The military base and the radio station first, from generators of their own, so the
+	// rest lie as they did round them.
+	for _, r := range ruins {
+		switch {
+		case r.base:
+			sites = w.baseSite(rand.New(rand.NewPCG(w.Seed, 0xba5e5)), sites, r)
+		case r.radio:
+			sites = w.radioSites(rand.New(rand.NewPCG(w.Seed, 0x4ad105)), sites, r)
+		}
+	}
 	for _, r := range ruins {
 		switch {
 		case r.farm:
@@ -934,7 +951,22 @@ func (w *World) diggerSite(rng *rand.Rand, sites []Site, r ruin) []Site {
 const (
 	trainGap   = .25 // tiles between two of its cars' footprints, at the least
 	trainClear = 5   // open ground either side of its stretch
+	trainApart = 60  // tiles from the military base and the radio mast, while it can
+	lineApart  = 26  // the power line keeps this far from the base's armoury and the mast, while it can
 )
+
+// nearKind reports whether a site of one of kinds stands within r of x, y.
+func nearKind(sites []Site, x, y, r float32, kinds ...SiteKind) bool {
+	for i := range sites {
+		s := &sites[i]
+		for _, k := range kinds {
+			if dx, dy := s.SX-x, s.SY-y; s.Kind == k && dx*dx+dy*dy < r*r {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // train lays the derailed train on the railway, far out, away from its road crossings, on a
 // stretch with open ground either side, and marks that stretch torn up.
@@ -946,7 +978,7 @@ func (w *World) train(rng *rand.Rand, sites []Site) []Site {
 		for try := 0; try < 120; try++ {
 			s0 := 30 + rng.Float32()*(total-60)
 			x0, y0, _, _ := l.at(lens, s0)
-			if tierAt(x0-w.CoreX, y0-w.CoreY) < 2 && try < 80 {
+			if tierAt(x0-w.CoreX, y0-w.CoreY) < 2 && try < 80 || try < 100 && nearKind(sites, x0, y0, trainApart, SiteBase, SiteMast) {
 				continue
 			}
 			dir := float32(1 - 2*rng.IntN(2))
@@ -956,7 +988,8 @@ func (w *World) train(rng *rand.Rand, sites []Site) []Site {
 				continue
 			}
 			cars, a0, a1 := w.layTrain(rng, sites, l, lens, s0, dir, n)
-			if len(cars) < 4 {
+			// The locomotive and four wagons at the least, while it can.
+			if len(cars) < 4 || len(cars) < 5 && try < 110 {
 				continue
 			}
 			l.Torn = append(l.Torn, [2]float32{railQ(float64(max(a0-2, 0))), railQ(float64(min(a1+3, total)))})
@@ -1128,7 +1161,10 @@ func (w *World) powerLine(rng *rand.Rand, sites []Site) []Site {
 		for i := 1; i < len(pts) && ok; i++ {
 			a, b := pts[i-1], pts[i]
 			for f := 0.; f <= 1; f += .02 {
-				if math.Hypot(a[0]+(b[0]-a[0])*f-cx, a[1]+(b[1]-a[1])*f-cy) < lineClear {
+				x, y := a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f
+				// Round the military base and the radio mast too, while it can: it can't be
+				// wired across the one, and its wires would run through the other's guys.
+				if math.Hypot(x-cx, y-cy) < lineClear || try < 150 && nearKind(sites, float32(x), float32(y), lineApart, SiteBase, SiteMast) {
 					ok = false
 					break
 				}

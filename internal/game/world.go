@@ -58,8 +58,9 @@ type Creep struct {
 	alarm   float32
 	// A stun (stun.go): seconds it is stopped for, and until another can land.
 	stunLeft, stunCool float32
-	// Drawn to the church bell while it rings (church.go).
-	lured bool
+	// Drawn to the church bell while it rings (church.go), or to the radio mast while it
+	// calls (radio.go); the bell outweighs the mast.
+	lured, called bool
 	// Seconds it has tried to move and got nowhere; past jamAfter the crowd stops pushing it
 	// until it has walked jamThrough seconds.
 	jam float32
@@ -474,6 +475,7 @@ type World struct {
 	frenzied  bool // a creep of this wave has frenzied, and the team has been told
 	goals     []int32
 	bell      bell // the church bell (church.go)
+	mast      mast // the radio mast's switch (radio.go)
 	chase     [MaxPlayers]chaseField
 	grid      spatial
 	freeIDs   []uint16
@@ -707,6 +709,9 @@ type ruin struct {
 	// The expanse's ground (expanse.go), each round cx, cy: a farmstead's yard, the quarry's
 	// pit (its long axis towards yaw), a hunter's clearing (its way out towards yaw).
 	farm, quarry, cabin bool
+	// The military base (base.go), laid from its plan as the cemetery is, searched from cx, cy;
+	// and the radio station's cleared ground (radio.go), its mast at cx, cy.
+	base, radio bool
 }
 
 // generate makes the terrain: grass with dirt and sand patches, lakes, forests, ruined

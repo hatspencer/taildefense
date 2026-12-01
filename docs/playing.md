@@ -441,6 +441,21 @@ Out past the middle is a quarantine camp: a wire fence, rows of small tents and 
 Searching the hospital patches you up and turns up kit and a medkit, but the camp's sick are often
 still in the tents.
 
+Far out, as far as the map goes, lies the army's military base: a chain-link fence round a hangar,
+two watchtowers, a helipad and the armoury, its gate towards the middle and a stretch of the fence
+torn down on one side. Two or three of their carriers and tanks are still parked in the yard. The
+armoury holds the best find on the map (a jackpot, something rare besides, rounds for the gun in
+your hands and a medkit), and the base the heaviest garrison: a goliath asleep among the racks, a
+mauler at the door, brutes at the gate and the hangar and many more about the yard. Go as a team,
+ready.
+
+Somewhere else far out stands a radio station: a red-and-white mast on its guys in a clearing and
+its bunker beside it, which holds something rare and a crate of rounds. The set in the mast's
+cabinet still works. Throw its switch (E at the mast) and a Huey brings a supply crate down on the
+base's helipad half a minute later, but the dead hear the radio too: a pack comes in from out of
+sight and walks to the mast, with every wanderer around. The set then needs six minutes to cool
+before it can be thrown again; its beacons burn till then.
+
 After every tenth wave a Huey gunship (surfboards strapped to its side) flies a supply crate out
 beyond the walls, its door gunner working over the zone with a minigun on the way in. The crate comes down under
 a chute and marks itself with green smoke. Stand by it for a few seconds, unhurt, to open it:

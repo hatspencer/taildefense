@@ -802,7 +802,7 @@ func (b *Bot) site(w *game.World, p *game.Player) int {
 	}
 	best, bi := float64(70), -1
 	for i, st := range w.Sites {
-		if st.Searched || !st.Kind.Lootable() || (st.Guards > 0 && int(st.Guard) >= 3 && w.Wave < 8) {
+		if st.Searched || !st.Kind.Lootable() || st.Kind == game.SiteMast || (st.Guards > 0 && int(st.Guard) >= 3 && w.Wave < 8) {
 			continue
 		}
 		d := math.Sqrt(float64(d2(p.X, p.Y, st.SX, st.SY)))

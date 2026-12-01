@@ -551,6 +551,12 @@ func (w *World) act(p *Player, st Stats) int32 {
 			p.Search = 0
 			return -1
 		}
+		if s.Searched && s.Kind == SiteMast {
+			w.toast(p, 2, "someone threw the mast's switch first")
+			o.Kind = OrderIdle
+			p.Search = 0
+			return -1
+		}
 		if s.Searched {
 			w.toast(p, 2, "someone searched the %s first", SiteDefs[s.Kind].lower())
 			o.Kind = OrderIdle

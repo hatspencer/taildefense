@@ -40,11 +40,11 @@ const (
 	SiteWindmill                   // an old stone windmill on open ground: scenery, a solid round tower
 	// The expanse's places, far out (expanse.go): each covers one tile and is solid to
 	// survivors as a box (wreckHalf), the mast and the silo round.
-	SiteBase       // the military base, searched in its armoury (laid by a later pass)
+	SiteBase       // the military base far out, searched in its armoury, held hardest of all (base.go)
 	SiteWagon      // a wagon of the derailed freight train, searched one by one
 	SiteLoco       // the derailed train's locomotive: scenery
-	SiteBunker     // the radio station's bunker (laid by a later pass)
-	SiteMast       // the radio station's mast, switched on like the church's bell (laid by a later pass)
+	SiteBunker     // the radio station's bunker: something rare or better (radio.go)
+	SiteMast       // the radio station's mast: its switch calls a supply drop to the base, and the dead (radio.go)
 	SiteBarn       // the farmstead's barn: a quick search, a good find and a medkit
 	SiteSilo       // the farmstead's grain silo: scenery, a solid round tower
 	SiteTractor    // a tractor in a farmyard or a field: scenery
@@ -116,12 +116,13 @@ var SiteDefs = [NumSiteKinds]SiteDef{
 	// The expanse's (expanse.go): out past the far ring, lightly guarded, each find good at
 	// the least for the walk there. The barn is a fire engine's kit in an hour's work, the cabin
 	// a police cruiser with the hunter's rifle on its rack, a wagon a crate with a bus's nest
-	// now and then. The base, the bunker and the mast are a later pass's; what they say here is
-	// a placeholder in keeping with the checkpoint, the camp and the church.
-	SiteBase:       {Name: "Military base", Search: 7, Luck: 2, Favor: FavorWeapons, Finds: 2, Kit: true, Guard: 3},
+	// now and then. The military base and the radio bunker pay by their own rules (searchBase,
+	// searchBunker), the base the best on the map behind the heaviest garrison; the mast is a
+	// switch, thrown as the church's bell is rung (radio.go).
+	SiteBase:       {Name: "Military base", Search: 7, Luck: 2, Favor: FavorWeapons, Kit: true, Guard: 4},
 	SiteWagon:      {Name: "Freight wagon", Search: 2.5, Luck: 1, Trap: .2, Least: Good},
 	SiteLoco:       {Name: "Locomotive"},
-	SiteBunker:     {Name: "Radio bunker", Search: 5, Luck: 1.5, Favor: FavorGear, Kit: true, Guard: 2},
+	SiteBunker:     {Name: "Radio bunker", Search: 5, Luck: 1.5, Favor: FavorGear, Guard: 2},
 	SiteMast:       {Name: "Radio mast", Search: 2.5},
 	SiteBarn:       {Name: "Barn", Search: 2, Luck: 1, Favor: FavorGear, Kit: true, Least: Good},
 	SiteSilo:       {Name: "Grain silo"},
@@ -170,7 +171,7 @@ var wreckOdds = [3][]struct {
 // Walled reports whether a site is a building searched from inside, rather than a thing in
 // the open.
 func (k SiteKind) Walled() bool {
-	return k == SiteHouse || k == SiteOutpost || k == SiteStation || k == SiteChurch || k == SiteShrine || k >= SiteCheckpoint && k <= SiteCamp
+	return k == SiteHouse || k == SiteOutpost || k == SiteStation || k == SiteChurch || k == SiteShrine || k >= SiteCheckpoint && k <= SiteCamp || k == SiteBase
 }
 
 // outpostFinds is how many finds searching an outpost turns up; the first is rare or better,
@@ -264,6 +265,9 @@ func (w *World) OrderLoot(p *Player, si int) error {
 	if s.Searched && s.Kind == SiteChurch {
 		return errBellRinging
 	}
+	if s.Searched && s.Kind == SiteMast {
+		return errMastResting
+	}
 	if s.Searched {
 		return fmt.Errorf("the %s has been searched already", SiteDefs[s.Kind].lower())
 	}
@@ -277,6 +281,10 @@ func (w *World) search(p *Player, si int) {
 	s := &w.Sites[si]
 	if s.Kind == SiteChurch {
 		w.ringBell(p, si)
+		return
+	}
+	if s.Kind == SiteMast {
+		w.throwSwitch(p, si)
 		return
 	}
 	s.Searched = true
@@ -302,6 +310,12 @@ func (w *World) search(p *Player, si int) {
 		return
 	case SiteCemetery:
 		w.searchCemetery(p, s)
+		return
+	case SiteBase:
+		w.searchBase(p, s)
+		return
+	case SiteBunker:
+		w.searchBunker(p, s)
 		return
 	}
 	r := Junk
@@ -407,11 +421,11 @@ func (w *World) ambush(si int, p *Player) {
 }
 
 // restock fills about a third of the searched sites again and returns how many. The shrine
-// keeps a clock of its own (refillShrines).
+// keeps a clock of its own (refillShrines), as the church's bell and the radio mast do.
 func (w *World) restock() int {
 	n := 0
 	for i := range w.Sites {
-		if k := w.Sites[i].Kind; w.Sites[i].Searched && k.Lootable() && k != SiteChurch && k != SiteShrine && w.rng.IntN(3) == 0 {
+		if k := w.Sites[i].Kind; w.Sites[i].Searched && k.Lootable() && k != SiteChurch && k != SiteShrine && k != SiteMast && w.rng.IntN(3) == 0 {
 			w.Sites[i].Searched, w.Sites[i].Sprung = false, 0
 			if w.Sites[i].Guards == 0 {
 				w.spawnGuards(i)
@@ -710,7 +724,7 @@ func (w *World) placeSites(ruins []ruin) []Site {
 		sites = append(sites, Site{Kind: k, X: int16(x), Y: int16(y), W: uint8(sw), H: uint8(sh), SX: sx, SY: sy, Tier: tier, Guard: g})
 	}
 	for _, h := range ruins {
-		if h.farm || h.quarry || h.cabin {
+		if h.farm || h.quarry || h.cabin || h.base || h.radio {
 			continue // their sites are laid last (expanse.go placeExpanse)
 		}
 		x, y, hw, hh := h.x, h.y, h.w, h.h

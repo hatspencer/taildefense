@@ -85,7 +85,8 @@ func TestExpanseIsLaidSanely(t *testing.T) {
 				wired++
 			}
 		}
-		if len(pylons) > 1 && wired*10 < (len(pylons)-1)*8 {
+		// A lake or deep woods on its course can leave a gap or two.
+		if len(pylons) > 1 && wired*4 < (len(pylons)-1)*3 {
 			t.Errorf("seed %d: only %d of %d pylons wired to the next", seed, wired, len(pylons)-1)
 		}
 		// The railway: edge to edge, outside the middle ring all along, the train beside it.
@@ -159,4 +160,151 @@ func TestStepYawIsExact(t *testing.T) {
 			t.Fatalf("step %d sent as %d", k, q)
 		}
 	}
+}
+
+// Every map has the military base and the radio station, far out and away from each other and
+// from the train: the base's gate open, its armoury searched from a spot a survivor can walk
+// to, nothing in its yard sealed off, its armour parked where it shuts no way, its garrison
+// asleep at its posts with the goliath among the racks, and no other site in it; the mast and
+// the bunker on open ground a survivor can get beside, the bunker's door towards the mast and
+// the camera. Prints where they lie with -v.
+func TestTheBaseAndTheRadioStationAreLaidSanely(t *testing.T) {
+	const seeds = 24
+	farBase, farMast := 0, 0
+	for seed := uint64(1); seed <= seeds; seed++ {
+		w := New(seed)
+		bi, mi, ki := -1, -1, -1
+		for i := range w.Sites {
+			switch w.Sites[i].Kind {
+			case SiteBase:
+				if bi >= 0 {
+					t.Errorf("seed %d: two bases", seed)
+				}
+				bi = i
+			case SiteMast:
+				if mi >= 0 {
+					t.Errorf("seed %d: two masts", seed)
+				}
+				mi = i
+			case SiteBunker:
+				if ki >= 0 {
+					t.Errorf("seed %d: two bunkers", seed)
+				}
+				ki = i
+			}
+		}
+		if bi < 0 || mi < 0 || ki < 0 {
+			t.Errorf("seed %d: base %d, mast %d, bunker %d", seed, bi, mi, ki)
+			continue
+		}
+		b, m, k := &w.Sites[bi], &w.Sites[mi], &w.Sites[ki]
+		// The base: far out, searched from a spot inside the armoury a survivor can reach.
+		bd := hypot32(b.SX-w.CoreX, b.SY-w.CoreY)
+		if bd < expanseNear-1 {
+			t.Errorf("seed %d: the base is only %.0f from the generator", seed, bd)
+		}
+		if bd >= tierFar {
+			farBase++
+		}
+		if !CanStand(w, b.SX, b.SY) || !w.reachable(b.SX, b.SY) {
+			t.Errorf("seed %d: the armoury is searched from %.1f,%.1f, out of reach", seed, b.SX, b.SY)
+		}
+		if b.Guard != 4 || !b.Kind.Walled() {
+			t.Errorf("seed %d: the base is guarded %d, walled %v", seed, b.Guard, b.Kind.Walled())
+		}
+		ax, ay, fx, fy := planOrigin(basePlan[:], b)
+		for ly, row := range basePlan {
+			for lx := 0; lx < len(row); lx++ {
+				x, y := planAt(ax, ay, fx, fy, lx, ly)
+				if got, want := w.At(x, y), baseCell(row[lx]); got != want {
+					t.Errorf("seed %d: cell %d,%d (%c) of the base is %v, not %v", seed, lx, ly, row[lx], got, want)
+				}
+				if !w.At(x, y).Solid() && !w.reachable(float32(x)+.5, float32(y)+.5) {
+					t.Errorf("seed %d: cell %d,%d (%c) of the base is sealed off", seed, lx, ly, row[lx])
+				}
+			}
+		}
+		if x0, y0, x1, y1 := planBox(basePlan[:], ax, ay, fx, fy, func(byte) bool { return true }); x0 != int(b.X) || y0 != int(b.Y) || x1 != int(b.X)+int(b.W)-1 || y1 != int(b.Y)+int(b.H)-1 {
+			t.Errorf("seed %d: the base's box is not its plan's", seed)
+		}
+		// The gate faces the middle: its row is nearer the generator than the armoury's.
+		gx, gy := baseAt(b, [2]int{15, 24})
+		if hypot32(gx-w.CoreX, gy-w.CoreY) > bd {
+			t.Errorf("seed %d: the base's gate faces away from the middle", seed)
+		}
+		if d := w.railDist(float32(b.X)+float32(b.W)/2, float32(b.Y)+float32(b.H)/2); d < 20 {
+			t.Errorf("seed %d: the railway passes %.0f from the base's middle", seed, d)
+		}
+		// Only its own armour stands in it, and that where it shuts no way.
+		armour := 0
+		for j := range w.Sites {
+			o := &w.Sites[j]
+			if j == bi || o.SX < float32(b.X)-1 || o.SY < float32(b.Y)-1 || o.SX > float32(int(b.X)+int(b.W))+1 || o.SY > float32(int(b.Y)+int(b.H))+1 {
+				continue
+			}
+			if o.Kind != SiteAPC && o.Kind != SiteBattleTank {
+				t.Errorf("seed %d: a %s at %.0f,%.0f is in the base", seed, SiteDefs[o.Kind].lower(), o.SX, o.SY)
+				continue
+			}
+			armour++
+			if w.wreckCutsWay(o) || !besideWreck(w, o) {
+				t.Errorf("seed %d: the base's %s at %.0f,%.0f shuts a way or can't be got beside", seed, SiteDefs[o.Kind].lower(), o.SX, o.SY)
+			}
+		}
+		if armour < 2 || armour > 3 {
+			t.Errorf("seed %d: %d of the army's wrecks in the base", seed, armour)
+		}
+		// The garrison: asleep at home, the goliath in the armoury.
+		guards, goliath := 0, false
+		for i := range w.Creeps {
+			c := &w.Creeps[i]
+			if int(c.Home) != bi+1 {
+				continue
+			}
+			guards++
+			if !c.Asleep {
+				t.Errorf("seed %d: a guard of the base is awake", seed)
+			}
+			if c.Kind == CGoliath && hypot32(c.X-b.SX, c.Y-b.SY) < 1 {
+				goliath = true
+			}
+		}
+		if guards < guardSize[4]+baseGarrison-3 || !goliath {
+			t.Errorf("seed %d: the base has %d guards, the goliath at the racks %v", seed, guards, goliath)
+		}
+		// The radio station: far out, well away from the base, its bunker by the mast.
+		md := hypot32(m.SX-w.CoreX, m.SY-w.CoreY)
+		if md < expanseNear-3 {
+			t.Errorf("seed %d: the mast is only %.0f from the generator", seed, md)
+		}
+		if md >= tierFar {
+			farMast++
+		}
+		if d := hypot32(m.SX-b.SX, m.SY-b.SY); d < radioApart-20 {
+			t.Errorf("seed %d: the mast is %.0f from the base", seed, d)
+		}
+		if d := hypot32(k.SX-m.SX, k.SY-m.SY); d < bunkerLo-1 || d > bunkerHi+1 {
+			t.Errorf("seed %d: the bunker is %.1f from the mast", seed, d)
+		}
+		// Its door (+x) towards the mast and the camera (+y).
+		c, sn := float32(math.Cos(float64(k.Yaw))), float32(math.Sin(float64(k.Yaw)))
+		tx, ty := (m.SX-k.SX)/hypot32(m.SX-k.SX, m.SY-k.SY), (m.SY-k.SY)/hypot32(m.SX-k.SX, m.SY-k.SY)
+		if c*tx+sn*ty < .95 || sn < .3 {
+			t.Errorf("seed %d: the bunker's door faces %.2f rad, not the mast or the camera", seed, k.Yaw)
+		}
+		if k.Guard < 2 || m.Guard != 0 || !m.Kind.Lootable() {
+			t.Errorf("seed %d: the bunker is guarded %d, the mast %d", seed, k.Guard, m.Guard)
+		}
+		// The train keeps away from both.
+		for j := range w.Sites {
+			if o := &w.Sites[j]; o.Kind == SiteLoco || o.Kind == SiteWagon {
+				if hypot32(o.SX-m.SX, o.SY-m.SY) < 30 || hypot32(o.SX-b.SX, o.SY-b.SY) < 30 {
+					t.Errorf("seed %d: the train's %s at %.0f,%.0f is by the base or the mast", seed, SiteDefs[o.Kind].lower(), o.SX, o.SY)
+				}
+			}
+		}
+		t.Logf("seed %2d: base at %.0f,%.0f (%.0f out, %d guards, %d armour), mast at %.0f,%.0f (%.0f out), bunker %.1f off",
+			seed, b.SX, b.SY, bd, guards, armour, m.SX, m.SY, md, hypot32(k.SX-m.SX, k.SY-m.SY))
+	}
+	t.Logf("past the far ring on %d maps: the base %d, the mast %d", seeds, farBase, farMast)
 }

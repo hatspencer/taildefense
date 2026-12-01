@@ -614,6 +614,17 @@ above and searched below, with survivors among it for scale.
   tiles like the church: a stone tower mill (tower 5.6 tiles, sails' top tip 10.3, under the
   church's 11.4 spire) on a solid circle of radius 1.1, its lattice sails turning. Each is in
   the lab (`#lab=loot&fig=16` to 19). Heights and the windmill's proportions are defaults.
+- **The military base** (`base.ts`, laid by `places.ts` from `BASE_PLAN`) is built in tiles,
+  piece by piece where the plan puts it: the fence a wall per tile (posts, chain-link, one coil
+  of razor wire a run and a barbed strand each side, thinned to about 440 triangles a tile, as
+  the hundred-odd tiles of it are most of the base's cost), the armoury a pale concrete
+  blockhouse with "ARMORY" and "12" stencilled on it as the Huey wears "U.S. ARMY", the
+  sandbags in runs and corners, the hangar a ribbed half-round in faded grey-green, the towers
+  on lattice legs, the hut, the snapped barrier in red and white, the helipad's slabs with a
+  worn ring and H, a windsock, and the torn stretch lying flat. No terrain block stands under
+  any of them. Over the whole base the frame draws about 240k triangles more than the same
+  view of open ground, outline and shadow passes included. The armoury's lettering and how
+  pale its concrete reads at dusk are defaults.
 - **Not here.** The ruins' walls and the shrine's court are `web/src/scene/terrain.ts` (the
   shrine's plan is shared from `shrine.ts`); the airdropped crate on its way down and the Huey
   are the helicopter's and the effects'. A dropped weapon is the model the survivor carries

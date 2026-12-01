@@ -305,8 +305,20 @@ The expanse's places (`internal/game/expanse.go`), out past the far ring where t
 are laid the same way: one tile each, `sx, sy` its middle, solid to survivors as a box of half
 length by half width at `yaw` (whole 256ths of a turn), the mast and the silo as circles. A
 searched one finds good or better whatever its guard:
-- **Military base (26)**, **Radio bunker (29)**, **Radio mast (30)**: declared, laid by a later
-  change. The base itself is not solid; its walls are.
+- **Military base (26)**, one per map, as far out as there is room: laid from a plan like the
+  checkpoint's (`internal/game/base.go`, `BASE_PLAN` in `places.ts`), so unlike the other
+  expanse kinds `x, y, w, h` is the whole fenced compound and `yaw` the way its rows run
+  (towards the gate and the middle). Walled: searched inside its armoury at `sx, sy`, the plan's
+  `'s'`. The fence, the armoury's walls, the sandbags, the hangar, the towers and the guard hut
+  are rock tiles; the armoury's floor and the helipad are floor. The base itself is not solid.
+  A jackpot, something rare, rounds for the gun in hand and a medkit; the heaviest garrison. Its
+  parked armour are ordinary APC (22) and tank (23) sites inside the box.
+- **Radio bunker (29)**, 1.2 x 0.9, its blast door at its +x: rare or better and a crate of
+  rounds; two guards. **Radio mast (30)**, radius 0.7, 4.5 to 7 tiles from its bunker: not
+  loot but a switch, as the church's bell is: the `loot` op on it throws the switch in its
+  `search` seconds, calling a supply drop to the base's helipad and a pack of the dead to the
+  mast (blast kind 24). Its searched bit stays set (the page lights its beacons) until it can
+  be thrown again, six minutes on.
 - **Freight wagon (27)**, 1.6 x 0.5: four to six of them behind the **Locomotive (28)**, 1.75 x
   0.55, scenery, derailed on the railway's torn stretch, thrown off the line or askew. Each wagon
   is searched on its own, now and then a nest inside; a light guard, one wagon heavier.
@@ -570,7 +582,8 @@ u16  nBlasts          explosions and pulses this tick
                       (four a burst on it, r the burst's size), 21 Worldbreaker going off (at the
                       blade, r its reach; its charges leap as tracers 37), 22 a Tank Buster
                       rocket bursting (as 0, smaller), 23 a creep dying in Hellfire's burn
-                      flaring up (as 16, r its reach: the ground burns a moment round it)
+                      flaring up (as 16, r its reach: the ground burns a moment round it),
+                      24 the radio mast's switch thrown (at the mast, r how far it calls)
 u16  nDeaths          creeps that died this tick
   u16  x, y q8
   u8   kind

@@ -1081,6 +1081,16 @@ export class Effects {
         this.spheres.add(t, x, 1.2, y, 0, 0, 0, 0.6, 0xffd070, 0.4, 2.5, 0, 0.5, 0.12, 1);
         return;
       }
+      case BlastKind.Mast: {
+        // The mast calling: pale rings of static going out from its head and its foot, a spark
+        // at the switch.
+        for (let j = 0; j < 3; j++) {
+          this.rings.add(t + j * 0.6, x, 0.2, y, 0, 0, 0, 2.2, 0xc8e0e8, 0.4, r * 0.6, 0, 0.7, 1, 1.2);
+          this.rings.add(t + j * 0.6 + 0.1, x, 12.2, y, 0, 0, 0, 1.6, 0xff6040, 0.35, r * 0.35, 0, 0.6, 1, 0.8);
+        }
+        this.spheres.add(t, x, 1.0, y, 0, 0, 0, 0.4, 0xd8f0ff, 0.4, 1.8, 0, 0.5, 0.12, 1);
+        return;
+      }
       case BlastKind.Lightning: {
         // A bolt from the sky: a jagged trunk with a branch or two, a white flare, a scorch.
         let px = x + (Math.random() - 0.5) * 6, py = 34, pz = y - 6 + (Math.random() - 0.5) * 4;

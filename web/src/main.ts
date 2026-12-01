@@ -31,7 +31,7 @@ import { Sound } from './sound/sound';
 import { World } from './scene/world';
 import { Game } from './state';
 
-// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&webgl
+// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&webgl
 // A malformed escape is left as typed rather than failing the start.
 function unescape(v: string): string {
   try { return decodeURIComponent(v); } catch { return v; }
@@ -234,6 +234,7 @@ async function main(): Promise<void> {
       rig.setMap(w.w, w.h);
       rig.center(w.core.x, w.core.y);
       centredOnHero = false;
+      if (hooksApplied) applyCam();
       ctl.sel = null;
       ctl.setMode({ k: 'none' });
       ctl.pending.length = 0;
@@ -296,6 +297,7 @@ async function main(): Promise<void> {
       lag: Number(P.get('lag') ?? 0) || 0,
       evo: P.get('evo') ?? undefined,
       breaker: P.has('breaker'),
+      searched: P.has('searched'),
       dark: Number(P.get('dark') ?? 0) || 0,
       cone: Number(P.get('cone') ?? 0) || 0,
       found: P.get('found') ?? undefined,
@@ -319,17 +321,22 @@ async function main(): Promise<void> {
     };
   }
 
+  // #cam=x,y,yawDeg,dist: the view held there, not taken back to the hero when the first
+  // frame with them comes in, nor to the generator by a later welcome.
+  const applyCam = () => {
+    const cam = P.get('cam');
+    if (!cam) return;
+    const [x, y, yaw, d] = cam.split(',').map(Number);
+    rig.follow = false; centredOnHero = true;
+    if (Number.isFinite(x) && Number.isFinite(y)) rig.center(x, y);
+    if (Number.isFinite(yaw)) rig.setYaw(yaw * Math.PI / 180);
+    if (Number.isFinite(d)) rig.setDist(d);
+  };
   // Screenshot and testing hooks, applied once the first frame is in.
   const applyHooks = () => {
     hooksApplied = true;
+    applyCam();
     const cam = P.get('cam');
-    if (cam) {
-      const [x, y, yaw, d] = cam.split(',').map(Number);
-      rig.follow = false;
-      if (Number.isFinite(x) && Number.isFinite(y)) rig.center(x, y);
-      if (Number.isFinite(yaw)) rig.setYaw(yaw * Math.PI / 180);
-      if (Number.isFinite(d)) rig.setDist(d);
-    }
     const mouse = P.get('mouse');
     if (mouse !== undefined || P.has('build')) {
       const [mx, my] = (mouse || '').split(',').map(Number);
@@ -455,8 +462,8 @@ async function main(): Promise<void> {
     if (wd) {
       // Waves are fought at dusk.
       const me = game.me();
-      // A lab view with &night is at dusk too.
-      const goal = game.cur.phase === Phase.Wave || game.cur.phase === Phase.Evac || (labMode && P.has('night')) ? 1 : 0;
+      // A lab view or the demo with &night is at dusk too.
+      const goal = game.cur.phase === Phase.Wave || game.cur.phase === Phase.Evac || (demo && P.has('night')) ? 1 : 0;
       const m = world.night + (goal - world.night) * Math.min(1, dt * 0.6);
       const alive = !!me && (me.flags & PF_ALIVE) !== 0;
       world.setMood(m, me ? game.prx[me.id] : 0, me ? game.pry[me.id] : 0, me ? game.paim[me.id] : 0, alive && !me!.goggles, wd.core.x, wd.core.y);

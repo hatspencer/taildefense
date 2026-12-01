@@ -84,6 +84,7 @@ func (w *World) Step() {
 	w.stepEffects()
 	w.stepPumps()
 	w.stepBell()
+	w.stepMast()
 	w.stepCrates()
 	w.stepEvac()
 	w.stepCreeps()
@@ -484,7 +485,7 @@ func (w *World) stepCreeps() {
 			}
 			w.wakeSite(c)
 		}
-		if c.Home == 0 && !c.Wander && !c.lured {
+		if c.Home == 0 && !c.Wander && !c.lured && !c.called {
 			w.think(c, d)
 		}
 
@@ -496,8 +497,9 @@ func (w *World) stepCreeps() {
 			continue
 		}
 		var mx, my float32
-		// The church bell outweighs home, wandering and a grudge against a structure.
-		lure := tp == nil && c.lured
+		// The church bell, and the radio mast while it calls, outweigh home, wandering and a
+		// grudge against a structure.
+		lure := tp == nil && (c.lured || c.called)
 		if tp == nil && c.Home > 0 && !lure {
 			w.goHome(c, d, speed)
 			continue
@@ -580,12 +582,17 @@ func (w *World) stepCreeps() {
 			if tx < 0 || ty < 0 || tx >= w.W || ty >= w.H {
 				continue
 			}
-			// The generator's field, or the church's while its bell draws them, at a hurry.
+			// The generator's field, or the church's while its bell draws them (the mast's while
+			// it calls), at a hurry.
 			f, gx, gy := &w.flow, w.CoreX, w.CoreY
 			brk = true
 			if lure {
+				f = &w.bell.flow
 				s := &w.Sites[w.bell.site]
-				f, gx, gy = &w.bell.flow, s.SX, s.SY
+				if !c.lured {
+					f, s = &w.mast.flow, &w.Sites[w.mast.site]
+				}
+				gx, gy = s.SX, s.SY
 				speed *= pullPace
 			} else {
 				f, brk = w.fieldFor(c, ti)

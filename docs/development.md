@@ -113,7 +113,8 @@ and `#demo&music=30` the music (50 by default). From disk the music plays outsid
 (a browser gives Web Audio only silence from file://), so it fades but is not filtered; served
 by td it is both. F3's `music` line shows the track wanted, the wave's intensity and each fade.
 `#demo&reticle=off` hides the ground reticle and `#demo&reticlesize=200` sizes it (100 by default).
-`#demo&firstrun` opens the first steps (a real game shows them once per machine), `#demo&phase=over`
+`#demo&searched` starts with every place out there searched (the props open, the radio mast's
+beacons on). `#demo&firstrun` opens the first steps (a real game shows them once per machine), `#demo&phase=over`
 the field report, and `#demo&help`, `#demo&menu` and `#demo&score` the windows.
 `#demo&blades` is a blades game whose survivor has yet to choose, so it opens the blade picker
 (1, 2, 3, a click, or the arrows and Enter pick one).
@@ -178,8 +179,8 @@ every other one for scale and a dropped weapon of each kind at their feet; `&fig
 survivor N. The expanse's sites follow: 20 to 29 the military base's pieces, 30 to 39 the
 railway (a train on its track, laid apart north of the row), 40 to 44 the radio station and the
 power line (bunker, mast, pylon, substation, three pylons wired), 50 to 52 the farmstead (barn,
-silo, tractor) and 60 to 62 the wilds (cabin, lookout, digger). `&night` lights any lab view at
-dusk, as in a wave (the mast's beacons, the bunker's stairwell). Every lab view takes these:
+silo, tractor) and 60 to 62 the wilds (cabin, lookout, digger). `&night` lights any lab view (and the
+demo) at dusk, as in a wave (the mast's beacons, the bunker's stairwell). Every lab view takes these:
 
 | | |
 |---|---|
@@ -207,6 +208,15 @@ device, so always add `&webgl` (and `&vol=0`):
 
     tools/shot.py '#lab=art&vol=0&webgl' screenshots/art-lineup.png --wait 14 --size 1672x941
     tools/shot.py '#demo&nosplash&vol=0&webgl&phase=build' screenshots/art-demo.png
+
+A map td made, rather than the demo's, is a real host looked at the same way: start one on a
+seed with no browser and a home of its own (`HOME=/tmp/tdhome TAILDEFENSE_BROWSER=none ./td host
+--seed 5 --port 7911`), take the "any browser" link it prints, and hand its address to `--url`
+with the token first in the hash and `&cam=x,y,yawDeg,dist` after it to look anywhere on the
+map (the site coordinates are in a test's log: `TestTheBaseAndTheRadioStationAreLaidSanely
+-v`). A game has one tab: take its shots one after another, not side by side.
+
+    tools/shot.py '#TOKEN&webgl&nosplash&nohud&cam=487,311,0,75' screenshots/base.png --url http://127.0.0.1:PORT/ --wait 60
 
 Read the PNG enlarged with `magick in.png -crop 640x400+160+20 +repage -filter point -resize 200% out.png`.
 

@@ -2,11 +2,16 @@ import type * as THREE from 'three/webgpu';
 import { Ruin, SiteKind, type SiteDef } from '../protocol';
 import { darker, mute, PAL } from './palette';
 import { box, cyl, dodeca, merge, part, type Part } from './util';
+import {
+  ammoStack, BASE_WALLS, barrierArm, fallenFloodlight, fenceTorn, flagPole, fuelDrums, generatorSet, guardHut, hangarProp, helipadMarks, tyreStack,
+  wallHeading, wallMask, watchtowerProp, windsock,
+} from './base';
 
 // The places of internal/game/landmarks.go, drawn from the same plans: the army checkpoint
-// across a road, the cemetery, the quarantine camp, and the two house shapes the hamlets
-// brought (a terrace's brick and a burnt-out shell). terrain.ts builds their walls in the
-// styles here; loot.ts stands their props.
+// across a road, the cemetery, the quarantine camp, the military base far out (base.go, its
+// pieces base.ts's), and the two house shapes the hamlets brought (a terrace's brick and a
+// burnt-out shell). terrain.ts builds their walls in the styles here; loot.ts stands their
+// props, and the base's buildings and yard (baseYard).
 
 // The plans, cell for cell as landmarks.go has them. Each plan's 's' is where the site is
 // searched from; its rows run towards the site's yaw, its columns to the yaw's right.
@@ -67,7 +72,39 @@ export const CAMP_PLAN = [
   'wwwwwwwww.....wwwwwwwww',
 ];
 
-const PLANS: Partial<Record<number, string[]>> = { [SiteKind.Checkpoint]: CHECKPOINT_PLAN, [SiteKind.Cemetery]: CEMETERY_PLAN, [SiteKind.Camp]: CAMP_PLAN };
+// internal/game/base.go's: 'f' fence, 'a' the armoury's walls, 'H' hangar, 'T' watchtower, 'g'
+// guard hut, 'S' sandbags; 't' the fence torn down, 'b' the barrier's post, 'p' the helipad,
+// 'V' where the armour may park, '1' to '3' the garrison's posts, and the dressing: 'k'
+// windsock, 'y' flag, 'c' ammunition, 'u' fuel drums, 'G' generator, 'L' floodlight, 'r' tyres.
+export const BASE_PLAN = [
+  'fffffffffffffffffffffffffffffff',
+  'fTT...........................f',
+  'fTT.........aaaaaaa...G.......f',
+  'f.......c...a,,,,,a...........f',
+  'f...........a,,s,,a.......V...f',
+  'f...........a,,,,,a...........f',
+  'f..........yaaadaaa...........f',
+  'f..............1..............f',
+  'f............SSSSS............f',
+  't.........................k...f',
+  't.HHHHHHHH..........pppppp....f',
+  't.HHHHHHHH..........pppppp....f',
+  'f.HHHHHHHH..3.......pppppp....f',
+  'f.HHHHHHHH..........pppppp....f',
+  'f.HHHHHHHH..........pppppp....f',
+  'f.HHHHHHHH..........pppppp....f',
+  'f..u.......r..................f',
+  'f.............................f',
+  'f.....V...........L.......V...f',
+  'f.............................f',
+  'f.........SSS.....SSS.........f',
+  'f.........S.........S......TT.f',
+  'f.............2..2.........TT.f',
+  'f.............................f',
+  'ffffffffffffgb....fffffffffffff',
+];
+
+const PLANS: Partial<Record<number, string[]>> = { [SiteKind.Checkpoint]: CHECKPOINT_PLAN, [SiteKind.Cemetery]: CEMETERY_PLAN, [SiteKind.Camp]: CAMP_PLAN, [SiteKind.Base]: BASE_PLAN };
 
 // The way a site's plan rows run: one of the four, from its yaw.
 export function planFacing(s: SiteDef): [number, number] {
@@ -86,10 +123,14 @@ export function planTile(plan: string[], s: SiteDef, lx: number, ly: number): [n
 // The wall styles of these places, numbered on from terrain.ts's own (its Wall enum), in the
 // order of PLACE_WALLS. Literal numbers: esbuild counts on from a literal only.
 export const PLACE_WALL0 = 11;
-export const enum PlaceWall { Burnt = 11, Sandbag = 12, Barrier = 13, Railing = 14, Wire = 15, Canvas = 16, Grave = 17, Crypt = 18 }
+export const enum PlaceWall { Burnt = 11, Sandbag = 12, Barrier = 13, Railing = 14, Wire = 15, Canvas = 16, Grave = 17, Crypt = 18,
+  // The military base's, base.ts's BASE_WALLS in order: the armoury's concrete, the sandbag
+  // run and corner, the fence's run and corner, a torn stretch; then the tiles under its
+  // buildings, which terrain.ts leaves bare for loot.ts's hangar, towers and hut.
+  Armoury = 19, BagRun = 20, BagCorner = 21, FenceRun = 22, FenceCorner = 23, FenceTorn = 24, Hidden = 25 }
 
-// A gravestone stands alone and is still a wall, not a boulder.
-export function standsAlone(st: number): boolean { return st === PlaceWall.Grave; }
+// A gravestone stands alone and is still a wall, not a boulder; so does any of the base's.
+export function standsAlone(st: number): boolean { return st === PlaceWall.Grave || st >= PlaceWall.Armoury; }
 
 // A ruin's parts merged, worn into the picture's colours (terrain.ts's own ruin()).
 const worn = (ps: Part[]) => merge(ps.map((p) => ({ geo: p.geo, color: mute(p.color, 0.8, 0.18) })));
@@ -165,13 +206,37 @@ export const PLACE_WALLS: { lo: number; hi: number; geo: () => THREE.BufferGeome
     bx(0.3, 0.16, 0.3, 0x5e5c56, 0.25, 1.04, 0),
     bx(0.08, 0.5, 0.02, 0x3e5a26, -0.3, 0.6, 0.44),
   ]) },
+  ...BASE_WALLS,
+  // Hidden: nothing (terrain.ts skips it).
+  { lo: 1, hi: 1, geo: () => merge([]) },
 ];
+
+// The base's wall tiles: each tile of fence or sandbags with the style (run or corner) and the
+// heading that join it to its neighbours of the same kind, the fence joining its torn stretch
+// and the guard hut too; the armoury's walls, and the tiles under the buildings hidden.
+function baseWalls(s: SiteDef): { x: number; y: number; st: number; heading?: number }[] {
+  const at = new Map<string, string>();
+  BASE_PLAN.forEach((row, ly) => [...row].forEach((c, lx) => { const [x, y] = planTile(BASE_PLAN, s, lx, ly); at.set(x + ',' + y, c); }));
+  const out: { x: number; y: number; st: number; heading?: number }[] = [];
+  for (const [k, c] of at) {
+    const [x, y] = k.split(',').map(Number);
+    if (c === 'a') { out.push({ x, y, st: PlaceWall.Armoury }); continue; }
+    if (c === 'H' || c === 'T' || c === 'g') { out.push({ x, y, st: PlaceWall.Hidden }); continue; }
+    if (c !== 'f' && c !== 'S') continue;
+    const kin = c === 'f' ? 'ftg' : 'S';
+    const j = wallHeading(wallMask((dx, dy) => kin.includes(at.get(x + dx + ',' + (y + dy)) ?? ' ')));
+    const st = c === 'f' ? (j.corner ? PlaceWall.FenceCorner : PlaceWall.FenceRun) : j.corner ? PlaceWall.BagCorner : PlaceWall.BagRun;
+    out.push({ x, y, st, heading: j.heading });
+  }
+  return out;
+}
 
 // The style of each of these places' wall tiles: paint(x, y, w, h, style) as terrain.ts's
 // wallStyles has it, called before the houses so a house never restyles them. The hamlets'
 // terraces and shells come after, in houseStyle.
 export function placeStyles(sites: SiteDef[], paint: (x: number, y: number, w: number, h: number, st: number) => void): void {
   for (const s of sites) {
+    if (s.kind === SiteKind.Base) { for (const b of baseWalls(s)) paint(b.x, b.y, 1, 1, b.st); continue; }
     const plan = PLANS[s.kind];
     if (!plan) continue;
     plan.forEach((row, ly) => [...row].forEach((c, lx) => {
@@ -184,10 +249,12 @@ export function placeStyles(sites: SiteDef[], paint: (x: number, y: number, w: n
 }
 
 // Which way a wall tile of these places faces, where it is not to be guessed from its
-// neighbours: the gravestones all face the cemetery's gate.
+// neighbours: the gravestones all face the cemetery's gate; the base's fence and sandbags
+// turn to join their neighbours.
 export function placeHeadings(sites: SiteDef[], w: number): Map<number, number> {
   const out = new Map<number, number>();
   for (const s of sites) {
+    if (s.kind === SiteKind.Base) for (const b of baseWalls(s)) if (b.heading !== undefined) out.set(b.y * w + b.x, b.heading);
     if (s.kind !== SiteKind.Cemetery) continue;
     // The mound (the block's +z) towards the gate, so the stone is read from the path.
     const [fx, fy] = planFacing(s), head = Math.atan2(-fx, fy);
@@ -258,8 +325,61 @@ export function campProp(open: boolean): Part[] {
 
 // Where a place's prop stands: a tile in from its search spot, deeper into the tent or the
 // crypt, its +x towards the plan's yaw.
+// The base's armoury stands centred on its search spot, its door (+x) to the doorway.
 export function placeProp(s: SiteDef): [number, number, number] | null {
   if (!PLANS[s.kind]) return null;
   const [fx, fy] = planFacing(s);
+  if (s.kind === SiteKind.Base) return [s.sx, s.sy, Math.atan2(fy, fx)];
   return [s.sx - fx * 0.9, s.sy - fy * 0.9, Math.atan2(fy, fx)];
+}
+
+// ---- the military base's buildings and yard ----
+
+// Parts built about the origin facing +x, set at x, z (world) turned to map heading yaw.
+function setAt(ps: Part[], x: number, z: number, yaw: number): Part[] {
+  for (const p of ps) p.geo.rotateY(-yaw).translate(x, 0, z);
+  return ps;
+}
+
+// Everything of each base but its wall tiles and its armoury's insides, in world space: the
+// hangar, the watchtowers, the guard hut and the snapped barrier, the helipad and its windsock,
+// the torn fence, the flag and the kit about the yard. One geometry for loot.ts, or null.
+export function baseYard(sites: SiteDef[]): THREE.BufferGeometry | null {
+  const parts: Part[] = [];
+  for (const s of sites) {
+    if (s.kind !== SiteKind.Base) continue;
+    const [fx, fy] = planFacing(s);
+    // Map headings of the plan's +ly (rows, towards the gate) and +lx (columns).
+    const down = Math.atan2(fy, fx), across = Math.atan2(-fx, fy);
+    // The middle of the cells lx0..lx1, ly0..ly1, in world space.
+    const mid = (lx0: number, ly0: number, lx1 = lx0, ly1 = ly0): [number, number] => {
+      const [ax, ay] = planTile(BASE_PLAN, s, lx0, ly0), [bx2, by] = planTile(BASE_PLAN, s, lx1, ly1);
+      return [(ax + bx2) / 2 + 0.5, (ay + by) / 2 + 0.5];
+    };
+    const cells = (c: string) => BASE_PLAN.flatMap((row, ly) => [...row].flatMap((ch, lx) => (ch === c ? [[lx, ly] as [number, number]] : [])));
+    const one = (c: string) => cells(c)[0];
+    const seed = Math.floor(s.sx) * 31 + Math.floor(s.sy) * 17;
+    const jig = (k: number) => (((Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453) % 1) + 1) % 1;
+    // The hangar, its doors (+x) to the yard (+lx).
+    { const [x, z] = mid(2, 10, 9, 15); parts.push(...setAt(hangarProp(), x, z, across)); }
+    // The towers, their searchlights over the yard.
+    const [cx, cz] = mid(15, 12);
+    for (const [lx, ly] of [[1, 1], [27, 21]]) {
+      const [x, z] = mid(lx, ly, lx + 1, ly + 1);
+      parts.push(...setAt(watchtowerProp(), x, z, Math.atan2(cz - z, cx - x)));
+    }
+    // The hut by the gate, its windows to the road; the barrier's post beside it, the arm across
+    // the gateway (+z to +lx).
+    { const [lx, ly] = one('g'), [x, z] = mid(lx, ly); parts.push(...setAt(guardHut(), x, z, down)); }
+    { const [lx, ly] = one('b'), [x, z] = mid(lx, ly); parts.push(...setAt(barrierArm(), x, z, Math.atan2(-fy, -fx))); }
+    // The helipad, the windsock at its corner.
+    { const p = cells('p'), [x, z] = mid(p[0][0], p[0][1], p[p.length - 1][0], p[p.length - 1][1]); parts.push(...setAt(helipadMarks(), x, z, down)); }
+    { const [lx, ly] = one('k'), [x, z] = mid(lx, ly); parts.push(...setAt(windsock(), x, z, 0)); }
+    // The torn stretch of fence, along the side it was in.
+    for (const [lx, ly] of cells('t')) { const [x, z] = mid(lx, ly); parts.push(...setAt(fenceTorn(), x, z, down)); }
+    // The yard's kit, each a little askew.
+    const kit: [string, () => Part[]][] = [['y', flagPole], ['c', ammoStack], ['u', fuelDrums], ['G', generatorSet], ['L', fallenFloodlight], ['r', tyreStack]];
+    kit.forEach(([c, mk], k) => { const [lx, ly] = one(c), [x, z] = mid(lx, ly); parts.push(...setAt(mk(), x, z, across + Math.floor(jig(k) * 4) * Math.PI / 2 + (jig(k + 9) - 0.5) * 0.5)); });
+  }
+  return parts.length ? merge(parts) : null;
 }

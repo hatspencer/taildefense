@@ -32,6 +32,9 @@ const TracerHeli = 34
 type Crate struct {
 	X, Y float32
 	Open float32 // seconds of opening done; it starts over when nobody is at it
+	// radioed is a crate the radio mast called down to the military base (radio.go): it pays
+	// a little less gold than the waves' drops.
+	radioed bool
 }
 
 // heliAt is where the Huey of a drop is over the ground: flying in from X0, Y0 and hanging
@@ -48,13 +51,24 @@ func (w *World) callDrop() {
 	if !ok {
 		return
 	}
-	// In from further out along the same bearing, so it crosses the wilds on the way.
+	w.dropTo(x, y, dropFlight, false)
+	w.note(1, "supply drop inbound: a Huey is bringing a crate in, %s", w.where(x, y))
+}
+
+// dropTo sends a Huey with a crate to x, y, landing in flight seconds. It comes in from further
+// out along the same bearing from the generator, so it crosses the wilds on the way. A radioed
+// one (the mast's, radio.go) is the military base's: its gunner holds fire on the garrison and
+// works only over the survivors, and its crate pays a little less.
+func (w *World) dropTo(x, y, flight float32, radioed bool) {
 	dx, dy := x-w.CoreX, y-w.CoreY
-	d := sqrt32(dx*dx + dy*dy)
+	d := max(sqrt32(dx*dx+dy*dy), 1)
 	fx := min(max(x+dx/d*50, 1), float32(w.W-1))
 	fy := min(max(y+dy/d*50, 1), float32(w.H-1))
-	w.Effects = append(w.Effects, Effect{Kind: EffDrop, X0: fx, Y0: fy, X: x, Y: y, R: 1, Left: dropFlight, Total: dropFlight, Owner: -1})
-	w.note(1, "supply drop inbound: a Huey is bringing a crate in, %s", w.where(x, y))
+	var lv uint8
+	if radioed {
+		lv = 1
+	}
+	w.Effects = append(w.Effects, Effect{Kind: EffDrop, X0: fx, Y0: fy, X: x, Y: y, R: 1, Left: flight, Total: flight, Owner: -1, Lv: lv})
 }
 
 // dropZone picks open ground well outside the walls, clear of the helipad, that a survivor
@@ -95,13 +109,13 @@ func (w *World) dropZone() (float32, float32, bool) {
 func (w *World) stepDrop(e *Effect) {
 	if e.Total-e.Left > 2 {
 		hx, hy := heliAt(e)
-		w.heliGun(hx, hy, &e.R) // R is the gunner's cooldown
+		w.heliGun(hx, hy, &e.R, e.Lv == 1) // R is the gunner's cooldown
 	}
 	if e.Left <= 0 {
 		if len(w.Crates) >= crateMax {
 			w.Crates = w.Crates[1:]
 		}
-		w.Crates = append(w.Crates, Crate{X: e.X, Y: e.Y})
+		w.Crates = append(w.Crates, Crate{X: e.X, Y: e.Y, radioed: e.Lv == 1})
 		w.Blasts = append(w.Blasts, Blast{e.X, e.Y, 1.5, 5})
 		w.note(1, "the supply crate is down %s  ·  stand by it to open it", w.where(e.X, e.Y))
 	}
@@ -135,8 +149,12 @@ func (w *World) stepCrates() {
 }
 
 // openCrate shares a crate out: gold and full medkits for everyone, a good find for the opener.
+// A radioed crate holds radioGold of the gold.
 func (w *World) openCrate(p *Player, c *Crate) {
 	gold := int32(float32(150+25*w.Wave) * w.diff().Gold)
+	if c.radioed {
+		gold = int32(float32(gold) * radioGold)
+	}
 	for _, o := range w.Players {
 		if o.Connected {
 			o.Gold += gold
@@ -168,8 +186,9 @@ func absf(v float32) float32 {
 // heliGun is a Huey's door gunner on its minigun for one tick, from x, y, cool its cooldown.
 // It is there for the survivors: first whatever has one of them in its hands, then whatever
 // is closest to one of them on the ground near the Huey, and only with nobody near, whatever
-// is closest to the Huey. From the air it shoots over walls and trees.
-func (w *World) heliGun(x, y float32, cool *float32) {
+// is closest to the Huey. From the air it shoots over walls and trees. Held (the radioed
+// drop's, over the military base's garrison), it shoots only what is near a survivor.
+func (w *World) heliGun(x, y float32, cool *float32, held bool) {
 	if *cool -= Dt; *cool > 0 {
 		return
 	}
@@ -184,6 +203,9 @@ func (w *World) heliGun(x, y float32, cool *float32) {
 	}
 	for *cool <= 0 {
 		t := w.heliTarget(x, y, near[:n])
+		if t >= 0 && held && !w.nearAny(w.Creeps[t].X, w.Creeps[t].Y, near[:n], heliCover) {
+			t = -1
+		}
 		if t < 0 {
 			*cool = 0
 			return
@@ -218,4 +240,14 @@ func (w *World) heliTarget(x, y float32, near []*Player) int32 {
 		return true
 	})
 	return bi
+}
+
+// nearAny reports whether x, y is within r of one of ps.
+func (w *World) nearAny(x, y float32, ps []*Player, r float32) bool {
+	for _, p := range ps {
+		if dx, dy := p.X-x, p.Y-y; dx*dx+dy*dy < r*r {
+			return true
+		}
+	}
+	return false
 }

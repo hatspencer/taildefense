@@ -49,7 +49,9 @@ export const enum BlastKind { Explosion = 0, Frost, Tesla, Concussion, Airstrike
   // Worldsplitter's cracked ground erupting (a burst on it), and Worldbreaker detonating it.
   Erupt, Breaker,
   // A Tank Buster rocket's burst, and a creep dying under a Hellfire minigun's burn flaring up.
-  Buster, Hell }
+  Buster, Hell,
+  // The radio mast's switch thrown (internal/game/radio.go): the set's squawk, a ring of static.
+  Mast }
 export const enum Weather { Clear = 0, Fog, Rain, Storm, Snow, Drizzle, Thunder, HeavySnow }
 // How much each weather counts as rain (internal/game/weather.go wetness).
 export const WET = [0, 0, 1, 1, 0, 0.3, 0.5, 0];
@@ -89,12 +91,12 @@ export const enum SiteKind {
   Base, Wagon, Loco, Bunker, Mast, Barn, Silo, Tractor, Cabin, Lookout, Digger, Pylon, Substation,
 }
 // A building searched from inside, rather than a thing in the open.
-export function walled(k: number): boolean { return k === SiteKind.House || k === SiteKind.Outpost || k === SiteKind.Station || k === SiteKind.Church || k === SiteKind.Shrine || k >= SiteKind.Checkpoint && k <= SiteKind.Camp; }
+export function walled(k: number): boolean { return k === SiteKind.House || k === SiteKind.Outpost || k === SiteKind.Station || k === SiteKind.Church || k === SiteKind.Shrine || k >= SiteKind.Checkpoint && k <= SiteKind.Camp || k === SiteKind.Base; }
 // Which prop a site shows (scene/loot.ts PROPS): an outpost's stash looks like a house's; the
-// base has none of its own (its pieces are laid from the plan); a wagon's slot is its first
-// look, loot.ts picks the others.
+// base's is its armoury's insides (the rest of it is laid from the plan, places.ts); a wagon's
+// slot is its first look, loot.ts picks the others.
 const PROP = [0, 1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  -1, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36];
+  37, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36];
 export function propKind(k: number): number { return PROP[k] ?? -1; }
 // A vehicle on the road: a car, pickup, cruiser, ambulance, bus, army truck, fire engine, cash
 // van, camper or motorbike.

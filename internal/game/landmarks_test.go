@@ -15,7 +15,7 @@ func TestThePageHasThePlansAsLaid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, plan := range map[string][]string{"CHECKPOINT_PLAN": checkpointPlan[:], "CEMETERY_PLAN": cemeteryPlan[:], "CAMP_PLAN": campPlan[:]} {
+	for name, plan := range map[string][]string{"CHECKPOINT_PLAN": checkpointPlan[:], "CEMETERY_PLAN": cemeteryPlan[:], "CAMP_PLAN": campPlan[:], "BASE_PLAN": basePlan[:]} {
 		m := regexp.MustCompile(`(?s)export const ` + name + ` = \[(.*?)\];`).FindSubmatch(src)
 		if m == nil {
 			t.Errorf("no %s in places.ts", name)

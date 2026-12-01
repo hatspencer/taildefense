@@ -523,19 +523,20 @@ function coil(x0: number, x1: number, y: number, n: number): Part[] {
   const p: Part[] = [];
   for (let i = 0; i < n; i++) {
     const x = x0 + (i + 0.5) * (x1 - x0) / n;
-    p.push(part(torus(0.15, 0.012, 3, 8), WIRE, x, y, 0, 0, PI / 2 + (i % 2 ? 0.35 : -0.35), 0));
+    p.push(part(torus(0.15, 0.012, 3, 6), WIRE, x, y, 0, 0, PI / 2 + (i % 2 ? 0.35 : -0.35), 0));
   }
   return p;
 }
 // One arm of fence from the post in the tile's middle to its +x edge: the chain link, the top
-// rail, the bottom wire, the barbed strands on the post's Y and the coil between them.
+// rail, the bottom wire, the barbed strands on the post's Y and the coil between them. Lean, as
+// the base has about a hundred tiles of it: a strand each side of the Y and a ring of the coil.
 function fenceArm(): Part[] {
   return [
     ...chainLink(0.06, 0.5, FY0, FY1),
     rod(0.05, FY1, 0, 0.5, FY1, 0, 0.045, PAL.steel, 0.045),
     rod(0.05, FY0 + 0.02, 0, 0.5, FY0 + 0.02, 0, 0.025, WIRE),
-    ...[-1, 1].flatMap((s) => [rod(0.05, FTOP, s * 0.2, 0.5, FTOP - 0.03, s * 0.2, 0.026, WIRE), rod(0.05, 1.68, s * 0.12, 0.5, 1.68, s * 0.12, 0.026, WIRE)]),
-    ...coil(0.06, 0.5, 1.72, 2),
+    ...[-1, 1].map((s) => rod(0.05, FTOP, s * 0.2, 0.5, FTOP - 0.03, s * 0.2, 0.026, WIRE)),
+    ...coil(0.06, 0.5, 1.72, 1),
   ];
 }
 // The concrete post in the middle, with its Y of barbed-wire arms.

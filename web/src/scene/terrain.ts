@@ -5,7 +5,7 @@ import { indexed } from './rig';
 import { painted } from './paint';
 import { blend, darker, lighter, mute, PAL } from './palette';
 import { SHRINE_PLAN, shrineTile } from './shrine';
-import { houseStyle, PLACE_WALL0, PLACE_WALLS, placeHeadings, placeStyles, standsAlone } from './places';
+import { houseStyle, PLACE_WALL0, PLACE_WALLS, PlaceWall, placeHeadings, placeStyles, standsAlone } from './places';
 import { box, cyl, dodeca, ico, merge, part, writeMatrix, type Part } from './util';
 import { uSnow, uWet } from './weather';
 
@@ -822,6 +822,8 @@ export class Terrain {
     const heads = placeHeadings(sites, w);
     for (let i = 0; i < walls.length; i += 2) {
       const x = walls[i], y = walls[i + 1], st = style[y * w + x], S = WALLS[st];
+      // Under the military base's hangar, towers and hut: loot.ts stands those.
+      if (st === PlaceWall.Hidden) continue;
       const b = 0.86 + hash(x, y, 11) * 0.22;
       // Each block runs along its wall; a corner or a stub faces any way.
       const across = isRock(x, y - 1) || isRock(x, y + 1), along = isRock(x - 1, y) || isRock(x + 1, y);

@@ -328,7 +328,7 @@ func (w *World) aboard() (aboard, waiting int) {
 }
 
 // doorGunner works the minigun from the evac Huey, covering the survivors (heliGun).
-func (w *World) doorGunner(e *Evac) { w.heliGun(e.X, e.Y, &e.gun) }
+func (w *World) doorGunner(e *Evac) { w.heliGun(e.X, e.Y, &e.gun, false) }
 
 // OrderBoard sends the player to the Huey on the pad to get aboard.
 func (w *World) OrderBoard(p *Player) error {

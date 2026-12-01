@@ -14,6 +14,7 @@ import { Writer } from './encode';
 import { nextLastWave } from '../hud/extend';
 import { type Blocker, Wrecks, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
 import { type DemoMap, generateMap, rng } from './map';
+import { BASE_PLAN } from '../scene/places';
 
 // An evolved gun's tracer kind, by weapon * 2 + branch - 1; none where it fires its gun's own
 // (the Sixth Bullet's heavy round is every sixth).
@@ -36,6 +37,8 @@ const DEMO_EVO_TRACER: Record<number, number> = {
 export interface DemoOptions {
   creeps: number; phase: 'wave' | 'build' | 'over'; wave: number; gold: number; weather?: number; down?: boolean; coreHp?: number; drop?: boolean; fog?: boolean; evac?: boolean; lag?: number;
   evo?: string; dark?: number; cone?: number; found?: string; blades?: boolean; breaker?: boolean;
+  // Every place out there searched already (#demo&searched): the props open, the mast on.
+  searched?: boolean;
 }
 
 // How much each weather counts as rain, as the host's wetness.
@@ -301,7 +304,7 @@ export class DemoHost implements Transport {
 
     // A few sites start picked over, to show both states.
     this.searched = new Uint8Array(this.sites.length);
-    for (let i = 0; i < this.sites.length; i++) this.searched[i] = i % 4 === 3 && !scenery(this.sites[i].kind) ? 1 : 0;
+    for (let i = 0; i < this.sites.length; i++) this.searched[i] = (this.opt.searched || i % 4 === 3) && !scenery(this.sites[i].kind) ? 1 : 0;
     // A snapped pylon or two along the line (searched, for a pylon).
     this.sites.forEach((s, i) => { if (s.kind === SiteKind.Pylon && i % 6 === 2) this.searched[i] = 1; });
 
@@ -356,7 +359,9 @@ export class DemoHost implements Transport {
   // The expanse, as internal/game/expanse.go lays it, cut into the demo's map before its other
   // sites: a railway along the north, its train derailed north-east of the base; a power line
   // along the south past its substation; a hunter's cabin in a clearing, a lookout, and the
-  // quarry with its digger. Returns the sites, the line, and the ground the rest keeps off.
+  // quarry with its digger; the military base out west, its gate east, with a tank and a
+  // carrier in its yard, and the radio station north-east. Returns the sites, the line, and
+  // the ground the rest keeps off.
   private expanse(): { sites: SiteDef[]; line: RailLine; keep: { x: number; y: number; r: number }[] } {
     const cx = W / 2, cy = H / 2, t = this.tiles, sites: SiteDef[] = [], keep: { x: number; y: number; r: number }[] = [];
     const set = (x: number, y: number, k: number) => { if (x > 0 && y > 0 && x < W - 1 && y < H - 1) t[y * W + x] = k; };
@@ -441,6 +446,35 @@ export class DemoHost implements Transport {
       if (n >= 18 && n <= 45 && d < most) { most = d; lx = x; ly = y; }
     }
     if (most < 1e9) { site(SiteKind.Lookout, lx, ly, 0.7); keep.push({ x: lx, y: ly, r: 4 }); }
+    // The military base (internal/game/base.go), its plan's rows running east to the gate: the
+    // armoury searched from 's', a tank and a carrier on two of its 'V's.
+    {
+      const bsx = 80, bsy = 250;
+      let si = 0, sj = 0;
+      BASE_PLAN.forEach((row, ly) => { const lx = row.indexOf('s'); if (lx >= 0) { si = lx; sj = ly; } });
+      // Rows along +x (fx 1, fy 0): cell lx, ly at bsx + (ly - sj), bsy - (lx - si).
+      const at = (lx: number, ly: number): [number, number] => [bsx + ly - sj, bsy - (lx - si)];
+      const [x0] = at(0, 0), [x1] = at(0, BASE_PLAN.length - 1), [, y0] = at(BASE_PLAN[0].length - 1, 0), [, y1] = at(0, 0);
+      for (let y = y0 - 3; y <= y1 + 3; y++) for (let x = x0 - 3; x <= x1 + 3; x++) set(x, y, Tile.Grass);
+      const vs: [number, number][] = [];
+      BASE_PLAN.forEach((row, ly) => [...row].forEach((c, lx) => {
+        const [x, y] = at(lx, ly);
+        set(x, y, 'faHTgS'.includes(c) ? Tile.Rock : ',sdp'.includes(c) ? Tile.Floor : Tile.Dirt);
+        if (c === 'V') vs.push([x, y]);
+      }));
+      sites.push({ kind: SiteKind.Base, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, sx: bsx + 0.5, sy: bsy + 0.5, tier: 2, guard: 4, yaw: 0 });
+      site(SiteKind.BattleTank, vs[0][0], vs[0][1], Math.PI / 2 + 0.06);
+      site(SiteKind.APC, vs[2][0], vs[2][1], -0.05, 2);
+      keep.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: 21 });
+    }
+    // The radio station: the mast in a clearing, its bunker north of it, door to the mast.
+    {
+      const mx = Math.round(cx + 150), my = Math.round(cy - 118);
+      for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) if (dx * dx + dy * dy <= 81) set(mx + dx, my + dy, Tile.Grass);
+      site(SiteKind.Mast, mx, my, Math.PI / 3);
+      site(SiteKind.Bunker, mx, my - 5.5, Math.PI / 2, 2);
+      keep.push({ x: mx, y: my, r: 11 });
+    }
     return { sites, line: { pts, torn: [torn], crossings }, keep };
   }
 
