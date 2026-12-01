@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { color, positionWorld, sin, time } from 'three/tsl';
-import { lootable, propKind, type SiteDef, SiteKind, siteX, siteY, solid, walled } from '../protocol';
+import { lootable, propKind as protoProp, type SiteDef, SiteKind, siteX, siteY, solid, walled } from '../protocol';
 import { apcProp, battleTankProp } from './armor';
 import { BASE_LAB, baseLab } from './base';
 import { heliCrashProp } from './helicrash';
@@ -12,6 +12,7 @@ import { campProp, cemeteryProp, checkpointProp, placeProp } from './places';
 import { blend, darker, lighter, PAL } from './palette';
 import { box, cyl, lin, merge, octa, part, writeMatrix, type Part } from './util';
 import { WINDMILL_HUB, windmillProp, windmillSails } from './windmill';
+import { cabinProp, diggerProp, lookoutProp } from './wilds';
 
 function hash(i: number, s: number): number {
   let h = Math.imul(i * 374761393 + s * 668265263, 1274126177);
@@ -1105,6 +1106,12 @@ const LOCO_PK = PROPS.findIndex(([mk]) => mk === locoProp), WAGON_PK = LOCO_PK +
 function propOf(s: SiteDef): number {
   return s.kind === RAIL_WAGON ? WAGON_PK + wagonLook(s) : s.kind === RAIL_LOCO ? LOCO_PK : propKind(s.kind);
 }
+// The wilds' sites (wilds.ts), drawn by their site kind after the others: the hunter's cabin
+// (34, a person's metres), the fire lookout (35, in tiles), the quarry's digger (36, a vehicle).
+const WILD: [number, (open: boolean) => Part[], number][] = [[34, cabinProp, MAN], [35, lookoutProp, 1], [36, diggerProp, VEH]];
+const WILD_AT = new Map(WILD.map(([k], i) => [k, PROPS.length + i]));
+for (const [, mk, k] of WILD) PROPS.push([mk, k]);
+const propKind = (k: number): number => WILD_AT.get(k) ?? protoProp(k);
 // Wrecks that take a coat of faded paint.
 const PAINTED = new Set<number>([SiteKind.Car, SiteKind.Pickup, SiteKind.Moto]);
 // The glint over the plane is over its hold, not its tail.

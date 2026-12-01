@@ -9,6 +9,7 @@ import { RAIL_KINDS } from './rail';
 import { blend, darker, lighter, mute, PAL } from './palette';
 import { box, cyl, dodeca, merge, part, torus, type Part } from './util';
 import { uSnow, uWet } from './weather';
+import { WILD_REACH, wildKinds, wildSite } from './wilds';
 
 // ---- The wasteland's set dressing ----
 //
@@ -901,7 +902,7 @@ function crop(): THREE.BufferGeometry {
 const KEEP = [1, 1, 0.8, 0.65, 0.5, 0.4];
 // How far from its spot each of the army's wrecks and the windmill reaches, solid box and looks
 // together, in tiles: nothing is laid inside it.
-const ARMY_REACH: Partial<Record<number, number>> = { [SiteKind.APC]: 1.6, [SiteKind.BattleTank]: 2.4, [SiteKind.Heli]: 4.2, [SiteKind.Windmill]: 1.7 };
+const ARMY_REACH: Partial<Record<number, number>> = { [SiteKind.APC]: 1.6, [SiteKind.BattleTank]: 2.4, [SiteKind.Heli]: 4.2, [SiteKind.Windmill]: 1.7, ...WILD_REACH };
 // From this level on, the props that only throw a shadow at full detail throw none.
 const NO_SHADOW_FROM = 3;
 const BLOCK = 32;
@@ -1357,6 +1358,8 @@ export class Wasteland {
     add('scorchStreak', scorchStreak(), 0, 2.6);
     add('flares', flares(), 0, 0.5);
     add('crop', crop(), 0, CROP_L * M / 2);
+    // The wilds' forest and quarry (wilds.ts).
+    for (const [name, geo, shadow, r, tall] of wildKinds()) add(name, geo, shadow, r, tall);
     Object.entries(WRITINGS).forEach(([name, lines]) => add(name, writing(lines), 0, Math.min(2.4, writingHalf(lines) * 0.75)));
     // The railway's dressing (rail.ts), for a line's sides; laid by the wiring step.
     for (const k of RAIL_KINDS) add(k.name, k.geo(), k.shadow, k.r, k.tall);
@@ -1692,6 +1695,11 @@ export class Wasteland {
     }
   }
 
+  // Lays one prop for the wilds' clusters (wilds.ts), as put() does.
+  place(name: string, x: number, z: number, heading: number, opt: { s?: number; tilt?: number; essential?: boolean } = {}): boolean {
+    return this.put(name, x, z, heading, opt);
+  }
+
   // Strews n props from a table round a point, between rIn and rOut of it: what lies round a
   // wreck, a crash or a farm. The same as around(), named for the sites added later.
   strew(table: Pick, x: number, z: number, rIn: number, rOut: number, n: number, seed: number): void {
@@ -1798,6 +1806,8 @@ export class Wasteland {
     if (kind === SiteKind.BattleTank || kind === SiteKind.APC) { this.armorSite(s); return; }
     if (kind === SiteKind.Heli) { this.heliSite(s); return; }
     if (kind === SiteKind.Windmill) { this.millSite(s); return; }
+    // The hunter's cabin, the fire lookout and the quarry's digger (wilds.ts).
+    if (wildSite(this, s)) return;
     switch (kind) {
       case SiteKind.House: {
         // A yard fence half gone, the dead bagged by a wall, what was left behind round it.

@@ -65,6 +65,11 @@ const LOOT_ROW: [number, number][] = [[SiteKind.Crate, 2.6], [SiteKind.Car, 3.4]
   // The military base's pieces (scene/base.ts), &fig=20 to 29.
   ...BASE_LAB_ROW];
 const BASE_AT = LOOT_ROW.length - BASE_LAB_ROW.length;
+  [SiteKind.APC, 3.8], [SiteKind.BattleTank, 4.6], [SiteKind.Heli, 8], [SiteKind.Windmill, 4]];
+// The wilds' sites (scene/wilds.ts) at the row's end, &fig=60 the hunter's cabin, 61 the fire
+// lookout, 62 the quarry's digger.
+const WILD_FIG = 60, WILD_AT = LOOT_ROW.length;
+LOOT_ROW.push([34 as SiteKind, 7], [35 as SiteKind, 6], [36 as SiteKind, 9]);
 
 // The whole row's view keeps to the vehicles before the shrine.
 const SHRINE_AT = LOOT_ROW.findIndex(([k]) => k === SiteKind.Shrine);
@@ -177,6 +182,7 @@ export class Lab {
     if (this.art) return this.fig >= 0 ? this.artSpot(this.fig) : this.artAt();
     if (at === 'loot' && this.fig >= 30) { this.lootRow(); return this.rail!.center(this.fig); }
     if (at === 'loot') { const { at: xs } = this.lootRow(), i = Math.max(0, Math.min(xs.length - 1, this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
+    if (at === 'loot') { const { at: xs } = this.lootRow(), i = Math.max(0, Math.min(xs.length - 1, this.fig >= WILD_FIG ? WILD_AT + this.fig - WILD_FIG : this.fig)); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
     // One kind at rest: its idle column.
     if (/^k\d+$/.test(at)) return [this.x0 + DX, this.y0 + Number(at.slice(1)) * DY];
     if (at === 'fx') return [this.fx() + 4.5, this.y0 + 2.5];
