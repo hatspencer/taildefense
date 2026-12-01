@@ -232,18 +232,23 @@ func (k WeaponKind) Sold() bool { return k < NumWeapons && k != WCrowbar && !Wea
 
 // DualBit marks, in a frame's word of owned weapons, a survivor with a second pistol,
 // DualKatanaBit one with a second katana, PickBit one of a blades game yet to pick a blade,
-// TemperedBit one whose greatsword is tempered, and BreakerBit one whose greatsword has
-// Worldbreaker.
+// TemperedBit one whose greatsword is tempered, BreakerBit one whose greatsword has
+// Worldbreaker, and DualSMGBit one with a second SMG.
 const (
 	DualBit       = 1 << 15
 	DualKatanaBit = 1 << 14
 	PickBit       = 1 << 13
 	TemperedBit   = 1 << 12
 	BreakerBit    = 1 << 11
+	DualSMGBit    = 1 << 10
 )
 
-// Dual is the stats of a pair of pistols: each as the survivor upgraded it, both firing, so
-// twice the rounds a second and twice the magazine.
+// Paired reports whether a second gun of kind k, found, goes in the other hand: the pistol and
+// the SMG.
+func (k WeaponKind) Paired() bool { return k == WPistol || k == WSMG }
+
+// Dual is the stats of a pair of pistols or SMGs: each as the survivor upgraded it, both
+// firing, so twice the rounds a second and twice the magazine.
 func (s Stats) Dual() Stats {
 	s.Rate *= 2
 	s.Mag *= 2
@@ -251,10 +256,10 @@ func (s Stats) Dual() Stats {
 }
 
 // Stats is the numbers of weapon k as ws holds it: its upgrades, a gun's evolution
-// (gunStats), and a second pistol.
+// (gunStats), and a second pistol or SMG.
 func (ws *WeaponState) Stats(k WeaponKind) Stats {
 	s := gunStats(k, ws.Evo, WeaponStats(k, ws.Lv), ws.Lv)
-	if ws.Dual && k == WPistol {
+	if ws.Dual && k.Paired() {
 		s = s.Dual()
 	}
 	if ws.Dual && k == WKatana {

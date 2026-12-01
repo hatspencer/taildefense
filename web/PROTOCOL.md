@@ -363,7 +363,8 @@ u8   nPlayers
                       the pistol's fire rate and magazine; bit 14 a second katana, a pair;
                       bit 13 a blades game's survivor yet to pick their blade (pickBlade);
                       bit 12 a tempered greatsword (a second one forged into it); bit 11 the
-                      greatsword has Worldbreaker
+                      greatsword has Worldbreaker; bit 10 a second SMG, dual SMGs: twice
+                      the SMG's fire rate and magazine
   u8   levels[36]     weapon-major: levels[w*4 + track]
   u32  evo            every weapon's evolution, 0 none or 1..2, two bits a weapon: weapon k's
                       in bits 2k..2k+1 (the pistol's 0-1 .. the greatsword's 16-17); sent

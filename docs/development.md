@@ -185,7 +185,7 @@ survivor N. Every lab view takes these:
 | `&plain` | the bench out on a flat stage in the picture's ground colours, with no terrain, props or loot |
 | `&nohud` | the scene alone (also on `#demo`), and no splash |
 | `&arch=N` | every survivor in archetype N's outfit (0 paramedic, 1 mechanic, 2 hunter, 3 student, 4 builder, 5 nurse, 6 biker, 7 farmer, 8 ex-soldier, 9 office worker) |
-| `&gun=N` | weapon N in every survivor's hands |
+| `&gun=N` | weapon N in every survivor's hands (`#lab=h8&gun=2`: dual SMGs in place of dual pistols) |
 | `&px=N` | the scene pixel's size on screen |
 
 `#lab=kN` looks at creep kind N's idle column, so `#lab=k3&still&plain&nohud&dist=5` is a brute at

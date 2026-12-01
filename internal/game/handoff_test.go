@@ -114,3 +114,47 @@ func TestASecondPistolMakesAPair(t *testing.T) {
 		t.Fatal("picked up a weapon already taken")
 	}
 }
+
+// A second SMG pairs as a second pistol does: found or picked up it goes in the other hand,
+// twice the rounds a second and twice the magazine, and dropping one leaves one.
+func TestASecondSMGMakesAPair(t *testing.T) {
+	w := newBare(9)
+	a, _ := w.Join("ana", "ana@example")
+	b, _ := w.Join("bo", "bo@example")
+	lv := [NumTracks]uint8{1, 2, 1, 0}
+	a.Weapons[WSMG] = WeaponState{Owned: true, Lv: lv, Ammo: 5}
+	a.Cur = WSMG
+	one := a.Weapons[WSMG].Stats(WSMG)
+	if s, ok := w.giveWeapon(a, WSMG, 0); !ok || s != "a second SMG: dual SMGs" {
+		t.Fatalf("no second SMG: %q", s)
+	}
+	ws := a.Weapons[WSMG]
+	two := ws.Stats(WSMG)
+	if !ws.Dual || ws.Lv != lv {
+		t.Fatalf("after the find: %+v", ws)
+	}
+	if two.Damage != one.Damage || two.Pierce != one.Pierce || two.Rate != 2*one.Rate || two.Mag != 2*one.Mag || ws.Ammo != two.Mag {
+		t.Fatalf("one SMG %+v, the pair %+v, %d rounds in them", one, two, ws.Ammo)
+	}
+	if w.canTake(a, WSMG) {
+		t.Fatal("a hand free for a third SMG")
+	}
+	if err := w.DropWeapon(a, WSMG); err != nil {
+		t.Fatal(err)
+	}
+	if ws := a.Weapons[WSMG]; !ws.Owned || ws.Dual || a.Cur != WSMG || len(w.Guns) != 1 || ws.Ammo+w.Guns[0].Ammo != two.Mag {
+		t.Fatalf("after the drop: %+v, in hand %d, %d on the ground", ws, a.Cur, len(w.Guns))
+	}
+	g := w.Guns[0]
+	b.Weapons[WSMG] = WeaponState{Owned: true, Ammo: 1}
+	b.X, b.Y = g.X, g.Y
+	if err := w.OrderPickup(b, g.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !run(w, TickRate, func() bool { return len(w.Guns) == 0 }) {
+		t.Fatal("bo never picked it up")
+	}
+	if ws := b.Weapons[WSMG]; !ws.Dual || ws.Lv != ([NumTracks]uint8{}) {
+		t.Fatalf("bo's pair %+v: their own upgrades, not the dropped one's", ws)
+	}
+}

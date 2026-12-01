@@ -94,7 +94,8 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		mag := int16(0)
 		if p.Cur < game.NumWeapons {
 			ws := game.WeaponState{Lv: p.Lv[p.Cur], Evo: p.Evo[p.Cur],
-				Dual: p.Dual && p.Cur == game.WPistol || p.DualKatana && p.Cur == game.WKatana}
+				Dual: p.Dual && p.Cur == game.WPistol || p.DualKatana && p.Cur == game.WKatana ||
+					p.DualSMG && p.Cur == game.WSMG}
 			mag = ws.Stats(p.Cur).Mag
 		}
 		e.u16(uint16(max(mag, 0)))
@@ -114,6 +115,9 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		}
 		if p.DualKatana {
 			owned |= game.DualKatanaBit
+		}
+		if p.DualSMG {
+			owned |= game.DualSMGBit
 		}
 		if p.Picking {
 			owned |= game.PickBit

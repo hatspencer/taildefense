@@ -1,5 +1,5 @@
 import {
-  Art, ART_TIME, BlastKind, CROWBAR, EffectKind, FISSURE_EVERY, GREAT, OWNED_BREAKER, OWNED_TEMPERED, TRACER_HELI, TRACER_SPLIT, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, K_TESLA, KATANA, OWNED_DUAL, OWNED_DUAL_KATANA, TRACER_FLASH, TRACER_FOLLOW, TRACER_GREAT,
+  Art, ART_TIME, BlastKind, CROWBAR, EffectKind, FISSURE_EVERY, GREAT, OWNED_BREAKER, OWNED_TEMPERED, TRACER_HELI, TRACER_SPLIT, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, K_TESLA, KATANA, OWNED_DUAL, OWNED_DUAL_KATANA, OWNED_DUAL_SMG, SMG, TRACER_FLASH, TRACER_FOLLOW, TRACER_GREAT,
   TRACER_KATANA, TRACER_MOON, THROW_FLIGHT, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, K_SNIPER, TURRET_TRACKS, TRACER_ARC, TRACER_NAPALM, CX_AIR, CX_HELD, K_BAIT, K_CATAPULT, K_ARMORY, K_CANNON, K_CORE, K_FROST, K_GATE, K_GUN, K_MISSILE, K_PYLON, K_WALL, CF_ASLEEP, CF_BURNING, CF_GUARD, CF_STRIKE, CF_WINDUP, Emote, EvacStage, Order, PF_ALIVE, PF_CONNECTED, PF_FIRING, PF_HURT, PF_MOVING, PF_RELOADING, Player, RIFLE, SiteKind, type SiteDef,
 } from './protocol';
 import type { Game } from './state';
@@ -8,7 +8,7 @@ import type { Game } from './state';
 // forth, idle, attacking, hit, burning, asleep, dying), and the survivors beside them, each
 // showing a pose: walking a circle while aiming one way (so strafing and backpedalling show),
 // sprinting, kneeling to search and to revive, reloading, taunting and down, firing dual
-// pistols, and caught and thrown by a mauler, each at its own health so the HUD's team list
+// pistols (dual SMGs with &gun=2), and caught and thrown by a mauler, each at its own health so the HUD's team list
 // shows every state; then the legendaries: the katana's combo, a pair of katanas, Flash Draw,
 // the greatsword's combo, Skyfall, the evolved blades (Moonlit Edge, the greatsword's
 // follow-through), the crowbar's Home Run, plain and Bonebreaker's, and Worldsplitter: a
@@ -370,7 +370,7 @@ export class Lab {
         case 'taunt': p.emote = Emote.Taunt; p.emoteLeft = 1; break;
         case 'down': p.flags = PF_CONNECTED; break;
         case 'shoot': aim = t * 0.7; p.flags |= PF_FIRING; if (t % 2.5 < 0.25) p.flags |= PF_HURT; break;
-        case 'dual': p.cur = 0; p.owned |= OWNED_DUAL; aim = Math.PI / 2 + Math.sin(t) * 0.6; p.flags |= PF_FIRING; break;
+        case 'dual': p.cur = this.gun === SMG ? SMG : 0; p.owned |= p.cur === SMG ? OWNED_DUAL_SMG : OWNED_DUAL; aim = Math.PI / 2 + Math.sin(t) * 0.6; p.flags |= PF_FIRING; break;
         case 'thrown': {
           // Held up for a second, thrown three tiles, then stunned where they land.
           const u = t % 3, hold = 1;

@@ -68,6 +68,7 @@ type PlayerView struct {
 	Owned                                      [game.NumWeapons]bool
 	Dual                                       bool                   // a second pistol, in the other hand
 	DualKatana                                 bool                   // a second katana
+	DualSMG                                    bool                   // a second SMG
 	Tempered, Breaker                          bool                   // the greatsword tempered, and with Worldbreaker
 	Evo                                        [game.NumWeapons]uint8 // each weapon's evolution, 0 none
 	Lv                                         [game.NumWeapons][game.NumTracks]uint8
@@ -654,6 +655,7 @@ func (p *PlayerView) group(d *dec, g int) {
 		owned := d.u16()
 		p.Dual = owned&game.DualBit != 0
 		p.DualKatana = owned&game.DualKatanaBit != 0
+		p.DualSMG = owned&game.DualSMGBit != 0
 		p.Tempered = owned&game.TemperedBit != 0
 		p.Breaker = owned&game.BreakerBit != 0
 		p.Picking = owned&game.PickBit != 0
