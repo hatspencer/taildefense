@@ -869,6 +869,8 @@ export class Hud {
     setClass(document.body, 'cine', leaving);
     const isOver = f.phase === Phase.Over && !leaving;
     show(this.over, isOver);
+    // The chat stays live over the report's dimming, for a last word.
+    setClass(this.chat.root, 'ended', isOver);
     if (!isOver) { delete this.over.dataset.shown; this.overBoard = null; return; }
     if (!this.over.dataset.shown) {
       this.over.dataset.shown = '1';
