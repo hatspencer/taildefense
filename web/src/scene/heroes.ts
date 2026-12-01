@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { color, sin, time, vertexColor } from 'three/tsl';
 import { WEAPON_BASE } from '../demo/defs';
-import { Art, ART_TIME, Emote, GREAT, KATANA, Order, PF_ALIVE, PF_FIRING, PF_HURT, PF_RELOADING, OWNED_DUAL, OWNED_DUAL_KATANA, OWNED_TEMPERED, RIFLE, THROW_FLIGHT } from '../protocol';
+import { Art, ART_TIME, dualIn, Emote, GREAT, KATANA, Order, PF_ALIVE, PF_FIRING, PF_HURT, PF_RELOADING, OWNED_TEMPERED, RIFLE, THROW_FLIGHT } from '../protocol';
 import type { Game } from '../state';
 import { AWM_HELD, AWM_HELD_MUZZLE, awmParts } from './awm';
 import { litMaterial } from './structs';
@@ -15,7 +15,7 @@ interface Hero {
   group: THREE.Group; body: THREE.Group; hips: THREE.Group; torso: THREE.Group; head: THREE.Group; tail: THREE.Group | null; pack: THREE.Group;
   legL: Limb; legR: Limb; armL: Limb; armR: Limb;
   gun: THREE.Group; gunMesh: THREE.Mesh | null; spin: THREE.Group | null; glow: THREE.Mesh | null; flash: THREE.Object3D; finger: THREE.Object3D; hand: THREE.Object3D;
-  gun2: THREE.Group; dual: boolean; alt: boolean; // the second pistol or katana, in the left hand; alt: the last shot was its
+  gun2: THREE.Group; dual: boolean; alt: boolean; // the second pistol, SMG or katana, in the left hand; alt: the last shot was its
   evo: number; // the legendary's evolution its blade is dressed for, and a greatsword tempered (+4)
   // A legendary's swings: the count last seen, when the last began, which of its combo it is,
   // and the blade's pose as it eases between them. art: the weapon art last seen; artEnd when
@@ -104,9 +104,13 @@ const CARRY: Carry[] = [
   carry(HOLDS[6], [0.09, -0.02, -0.22], [0, 0.2, -1.3], true),
 ];
 const AWM_CARRY = carry(AWM_HOLD, [0.08, 0.06, -0.12], [0, -0.62, -0.14]);
-// The second pistol, hanging in the other hand.
+// The second pistol, hanging in the other hand; a pair of SMGs hangs one in each hand as the
+// pistols do.
 const CARRY2 = carry(HOLDS[0], [0.09, -0.02, 0.22], [-0.1, -0.15, -1.2], true);
-const carryOf = (w: number, evo: number): Carry => (isAwm(w, evo) ? AWM_CARRY : CARRY[w] ?? CARRY[0]);
+const SMG_CARRY = carry(HOLDS[2], [0.09, -0.02, -0.22], [0.1, 0.15, -1.2], true);
+const SMG_CARRY2 = carry(HOLDS[2], [0.09, -0.02, 0.22], [-0.1, -0.15, -1.2], true);
+const carryOf = (w: number, evo: number, dual = false): Carry =>
+  (dual && w === 2 ? SMG_CARRY : isAwm(w, evo) ? AWM_CARRY : CARRY[w] ?? CARRY[0]);
 // How much faster than the gun's own each evolution fires (gunevo.go), by weapon * 4 + branch,
 // for the kick and flash a shot gives: the Hand Cannon, Street Sweeper, Anti-Materiel and Battle
 // Rifle.
@@ -620,7 +624,7 @@ export class Heroes {
     return null;
   }
 
-  // A second pistol or katana in the left hand, once found.
+  // A second pistol, SMG or katana in the left hand, once found.
   private setDual(h: Hero, on: boolean): void {
     const kind = on ? h.weapon * 4 + h.evo + 1 : 0;
     if ((h.dual ? h.gun2.userData.kind : 0) === kind) return;
@@ -688,7 +692,7 @@ export class Heroes {
       if (h && h.look !== p.look) { this.group.remove(h.group); h = undefined; }
       if (!h) { h = this.make(p.id, p.look, p.cur); this.heroes.set(p.id, h); }
       this.setWeapon(h, p.cur, p.evo[p.cur] + (p.cur === GREAT && (p.owned & OWNED_TEMPERED) !== 0 ? 4 : 0));
-      this.setDual(h, (p.cur === 0 && (p.owned & OWNED_DUAL) !== 0) || (p.cur === KATANA && (p.owned & OWNED_DUAL_KATANA) !== 0));
+      this.setDual(h, dualIn(p.owned, p.cur));
       h.seen = serial;
       const alive = (p.flags & PF_ALIVE) !== 0;
       // Standing up again (revived or respawned): a little pop.
@@ -971,13 +975,13 @@ export class Heroes {
       }
       // The aimed pose turned back against the torso's blade, then lowered towards the carry;
       // a gun hanging in one hand swings a little with the stride.
-      const C = carryOf(h.weapon, h.evo), swing = Math.sin(ph) * walk * rest;
+      const C = carryOf(h.weapon, h.evo, h.dual), C2 = h.weapon === 2 ? SMG_CARRY2 : CARRY2, swing = Math.sin(ph) * walk * rest;
       if (!leg) {
         if (blade) { QB.setFromAxisAngle(UP, -blade); h.gun.position.applyQuaternion(QB); h.gun.quaternion.premultiply(QB); }
         if (rest > 0.001) {
           V.copy(C.at); if (C.free) V.x += swing * 0.05;
           h.gun.position.lerp(V, rest); h.gun.quaternion.slerp(C.q, rest);
-          if (h.dual) { V.copy(CARRY2.at); V.x -= swing * 0.05; h.gun2.position.lerp(V, rest); h.gun2.quaternion.slerp(CARRY2.q, rest); h.gun2.updateMatrix(); }
+          if (h.dual) { V.copy(C2.at); V.x -= swing * 0.05; h.gun2.position.lerp(V, rest); h.gun2.quaternion.slerp(C2.q, rest); h.gun2.updateMatrix(); }
         }
       }
       h.gun.updateMatrix();

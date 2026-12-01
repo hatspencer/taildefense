@@ -59,7 +59,7 @@ func (w *World) DropWeapon(p *Player, k WeaponKind) error {
 		return errors.New("too many weapons lying about already; pick some up first")
 	}
 	ws := p.Weapons[k]
-	dual := (k == WPistol || k == WKatana) && ws.Dual
+	dual := (k.Paired() || k == WKatana) && ws.Dual
 	other := NumWeapons
 	if dual {
 		other = k
@@ -86,7 +86,7 @@ func (w *World) DropWeapon(p *Player, k WeaponKind) error {
 		}
 		w.Guns = append(w.Guns, Gun{ID: w.gunSerial, Kind: k, Lv: ws.Lv, Evo: ws.Evo, Ammo: half, X: x, Y: y, By: p.ID})
 		p.Weapons[k].Dual = false
-		if k == WPistol {
+		if k.Paired() {
 			p.Weapons[k].Ammo = max(ws.Ammo, 0) - half
 		}
 		w.note(0, "%s dropped one of their %ss%s", p.Name, strings.ToLower(Weapons[k].Name), levelsNote(ws.Lv))
@@ -172,18 +172,18 @@ func (w *World) actPickup(p *Player, o *Order, walk func() bool) bool {
 func (w *World) CanTake(p *Player, k WeaponKind) bool { return w.canTake(p, k) }
 
 // canTake reports whether p has a hand free for a weapon of kind k: one they do not carry,
-// a pistol or a katana to pair with theirs, or a greatsword to temper theirs with.
+// a pistol, an SMG or a katana to pair with theirs, or a greatsword to temper theirs with.
 func (w *World) canTake(p *Player, k WeaponKind) bool {
 	ws := &p.Weapons[k]
 	if !w.allows(k) {
 		return false
 	}
-	return !ws.Owned || (k == WPistol || k == WKatana || k == WGreat) && !ws.Dual
+	return !ws.Owned || (k.Paired() || k == WKatana || k == WGreat) && !ws.Dual
 }
 
 // pickUp hands weapon gi on the ground to p, upgrades and all. What they hold stays in their
-// hands: they switch to it themselves. A pistol to one who carries one goes in the other hand,
-// the pair as upgraded as theirs.
+// hands: they switch to it themselves. A pistol or an SMG to one who carries one goes in the
+// other hand, the pair as upgraded as theirs.
 func (w *World) pickUp(p *Player, gi int) {
 	g := w.Guns[gi]
 	w.Guns = append(w.Guns[:gi], w.Guns[gi+1:]...)
@@ -200,8 +200,8 @@ func (w *World) pickUp(p *Player, gi int) {
 		return
 	}
 	if p.Weapons[g.Kind].Owned {
-		w.dualPistols(p)
-		w.note(0, "%s picked up a second pistol: dual pistols", p.Name)
+		w.dualGuns(p, g.Kind)
+		w.note(0, "%s picked up %s", p.Name, secondNote(g.Kind))
 		return
 	}
 	ws := WeaponState{Owned: true, Lv: g.Lv, Evo: g.Evo, Ammo: g.Ammo, Dual: g.Tempered, Breaker: g.Breaker}

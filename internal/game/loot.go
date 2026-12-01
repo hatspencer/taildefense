@@ -466,11 +466,11 @@ func (w *World) grant(p *Player, r Rarity, f Favor) string {
 }
 
 // unowned picks a weapon p does not own, priced up to most, or NumWeapons when there is none.
-// A second pistol, for one who carries a single one, is among them.
+// A second pistol or SMG, for one who carries a single one, is among them.
 func (w *World) unowned(p *Player, most int32) WeaponKind {
 	var c []WeaponKind
 	for k := WeaponKind(0); k < NumWeapons; k++ {
-		if (!p.Weapons[k].Owned || k == WPistol && !p.Weapons[k].Dual) && k.Sold() && w.allows(k) && Weapons[k].Price <= most {
+		if (!p.Weapons[k].Owned || k.Paired() && !p.Weapons[k].Dual) && k.Sold() && w.allows(k) && Weapons[k].Price <= most {
 			c = append(c, k)
 		}
 	}
@@ -481,12 +481,12 @@ func (w *World) unowned(p *Player, most int32) WeaponKind {
 }
 
 // giveWeapon hands over weapon k with levels on one random track, without putting it in p's
-// hands: they switch to it themselves. A pistol
-// to one who carries one is a second pistol for the other hand, as upgraded as the first.
+// hands: they switch to it themselves. A pistol or an SMG
+// to one who carries one is a second for the other hand, as upgraded as the first.
 func (w *World) giveWeapon(p *Player, k WeaponKind, levels uint8) (string, bool) {
-	if k == WPistol && w.allows(k) && p.Weapons[k].Owned && !p.Weapons[k].Dual {
-		w.dualPistols(p)
-		return "a second pistol: dual pistols", true
+	if k.Paired() && w.allows(k) && p.Weapons[k].Owned && !p.Weapons[k].Dual {
+		w.dualGuns(p, k)
+		return secondNote(k), true
 	}
 	if !w.allows(k) || p.Weapons[k].Owned {
 		return "", false
@@ -503,13 +503,21 @@ func (w *World) giveWeapon(p *Player, k WeaponKind, levels uint8) (string, bool)
 	return article(Weapons[k].Name) + note, true
 }
 
-// dualPistols puts a second pistol in p's other hand, loaded.
-func (w *World) dualPistols(p *Player) {
-	ws := &p.Weapons[WPistol]
+// dualGuns puts a second pistol or SMG (k) in p's other hand, loaded.
+func (w *World) dualGuns(p *Player, k WeaponKind) {
+	ws := &p.Weapons[k]
 	ws.Dual = true
 	if ws.Reload <= 0 {
-		ws.Ammo = ws.Stats(WPistol).Mag
+		ws.Ammo = ws.Stats(k).Mag
 	}
+}
+
+// secondNote is what a second gun of kind k, in the other hand, is called.
+func secondNote(k WeaponKind) string {
+	if k == WSMG {
+		return "a second SMG: dual SMGs"
+	}
+	return "a second pistol: dual pistols"
 }
 
 // giveUpgrade raises a random unmaxed track of weapon k by up to n levels.

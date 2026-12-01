@@ -43,7 +43,7 @@ At level 5 handling that is a magazine 2.25x as big and a reload at 45%.
 | Rocket launcher | +.6 blast radius | 6 blast |
 
 A shotgun load stops a creep 2.5x as long as other weapons' hits, and +.3x more per special level.
-Two pistols (a second found or bought) double the rate and the magazine.
+Two pistols or two SMGs (a second found or picked up) double the rate and the magazine.
 
 ### Cost
 
@@ -104,8 +104,8 @@ down over 1.5 s of not firing, a reload included (`spinIdle`, `spinUp`, `spinDow
 
 Every gun evolves as the blades do (`internal/game/gunevo.go`): once its four tracks add up to
 12 levels (`EvolveAt`), at the armory, into one of two branches, for good. An evolution stays
-with the gun when it is dropped or handed over; a second pistol picked up to make a pair keeps
-the evolution of the one held. No gun has a weapon art, so F stays the dash.
+with the gun when it is dropped or handed over; a second pistol or SMG picked up to make a pair
+keeps the evolution of the one held. No gun has a weapon art, so F stays the dash.
 
 One costs 1500 and twice the gun's price (`EvoCost`); the blades' are 3000 for the crowbar and
 5000 for the katana and the greatsword:

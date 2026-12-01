@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { CameraRig } from './camera';
-import { artCooldown, canTake, dualIn, GREAT, KATANA, OWNED_WEAPONS, EvacStage, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_GATE, K_SNIPER } from './protocol';
+import { artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_GATE, K_SNIPER } from './protocol';
 import type { Effects } from './scene/effects';
 import { structOnRay } from './pick';
 import { SNIPER_DECK, SNIPER_HEAD_Y } from './scene/structs';
@@ -263,7 +263,7 @@ export class Controller {
     const lv = g.lv.some((l) => l > 0) ? ' ' + g.lv.join('/') : '';
     const by = this.game.cur.player(g.by)?.name;
     const take = !me || canTake(me.owned, g.kind);
-    return `${name}${lv}${by ? ` · ${by}'s` : ''} · ${!take ? 'you carry one' : me && me.owned & (1 << g.kind) ? g.kind === GREAT ? 'pick up: temper your greatsword' : `pick up: dual ${g.kind === KATANA ? 'katanas' : 'pistols'}` : 'pick up'}`;
+    return `${name}${lv}${by ? ` · ${by}'s` : ''} · ${!take ? 'you carry one' : me && me.owned & (1 << g.kind) ? g.kind === GREAT ? 'pick up: temper your greatsword' : `pick up: dual ${g.kind === KATANA ? 'katanas' : g.kind === SMG ? 'SMGs' : 'pistols'}` : 'pick up'}`;
   }
 
   // Why G can't drop the weapon in hand, said before the hold starts rather than after it

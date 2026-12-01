@@ -1162,6 +1162,10 @@ game, not a game without the base.
   a lucky find makes it worth upgrading, and keeps looting worth it for whoever would rather
   spend on turrets. The second pistol carries nothing of its own: a pistol found with levels,
   or dropped by a teammate, is just the other hand.
+- **Dual SMGs pair as the pistols do.** A weapon find offers a second SMG to whoever carries
+  one, and an SMG on the ground can be picked up into the other hand: twice the rounds a
+  second and twice the magazine, as upgraded as the first. It is found, never bought, so the
+  SMG's price stays the price of one.
 - **The grenade grows with the game.** Five levels where it had three, from 120 damage to 400,
   wider and quicker each level, and from level 4 it leaves fire burning; a three-level grenade
   stopped mattering by the mid game, when it was the one ability always at hand. Past wave 10

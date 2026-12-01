@@ -3,7 +3,7 @@
 
 // Weapon kinds there are, and the crowbar's: brutal's starting weapon, on the 0 key. The
 // legendary blades, found and never sold, come after it: the katana on 8, the greatsword on 9.
-export const WEAPON_SLOTS = 9, RIFLE = 3, CROWBAR = 6, KATANA = 7, GREAT = 8;
+export const WEAPON_SLOTS = 9, SMG = 2, RIFLE = 3, CROWBAR = 6, KATANA = 7, GREAT = 8;
 export const legendary = (k: number): boolean => k === KATANA || k === GREAT;
 // The weapons with an art on F in place of the dash: the legendaries and the crowbar. Every
 // weapon evolves (weapons[k].evolve); only these have an art.
@@ -103,24 +103,26 @@ export const LOB_WINDUP = 0.7;
 // Seconds a survivor a mauler or a goliath threw is in the air (internal/game/grab.go).
 export const THROW_FLIGHT = 0.7;
 // The bits of a survivor's owned weapons that are a second pistol, found, in the other hand,
-// and a second katana; a survivor of a blades game yet to pick their blade; a greatsword
-// tempered with a second one, and one with Worldbreaker (DualBit, DualKatanaBit, PickBit,
-// TemperedBit and BreakerBit in internal/game/defs.go).
+// a second SMG and a second katana; a survivor of a blades game yet to pick their blade; a
+// greatsword tempered with a second one, and one with Worldbreaker (DualBit, DualSMGBit,
+// DualKatanaBit, PickBit, TemperedBit and BreakerBit in internal/game/defs.go).
 export const OWNED_DUAL = 1 << 15, OWNED_DUAL_KATANA = 1 << 14, OWNED_PICKING = 1 << 13,
-  OWNED_TEMPERED = 1 << 12, OWNED_BREAKER = 1 << 11;
+  OWNED_TEMPERED = 1 << 12, OWNED_BREAKER = 1 << 11, OWNED_DUAL_SMG = 1 << 10;
 // The bits of the owned word that are weapons carried.
 export const OWNED_WEAPONS = (1 << WEAPON_SLOTS) - 1;
 // Whether a survivor who owns these weapons has a hand free for one of kind k: one they do not
-// carry, a pistol or a katana to pair with theirs, or a greatsword to temper theirs with.
+// carry, a pistol, an SMG or a katana to pair with theirs, or a greatsword to temper theirs with.
 export function canTake(owned: number, k: number): boolean {
-  return !(owned & (1 << k)) || (k === 0 && !(owned & OWNED_DUAL)) || (k === KATANA && !(owned & OWNED_DUAL_KATANA)) ||
+  return !(owned & (1 << k)) || (k === 0 && !(owned & OWNED_DUAL)) || (k === SMG && !(owned & OWNED_DUAL_SMG)) ||
+    (k === KATANA && !(owned & OWNED_DUAL_KATANA)) ||
     (k === GREAT && !(owned & OWNED_TEMPERED));
 }
 // Whether a survivor's greatsword is tempered with a second one: it counts as a pair does.
 export const tempered = (owned: number): boolean => (owned & OWNED_TEMPERED) !== 0;
 // Whether the weapon of kind k a survivor holds is a pair.
 export function dualIn(owned: number, k: number): boolean {
-  return (k === 0 && (owned & OWNED_DUAL) !== 0) || (k === KATANA && (owned & OWNED_DUAL_KATANA) !== 0);
+  return (k === 0 && (owned & OWNED_DUAL) !== 0) || (k === SMG && (owned & OWNED_DUAL_SMG) !== 0) ||
+    (k === KATANA && (owned & OWNED_DUAL_KATANA) !== 0);
 }
 // How far a survivor has taken legendary blade k, as td's WeaponState.Mastery (legend.go):
 // its track levels, 5 for an evolution and 5 more for a second katana or a tempered greatsword,

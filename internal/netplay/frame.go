@@ -753,6 +753,9 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 		if p.Weapons[game.WKatana].Dual {
 			owned |= game.DualKatanaBit
 		}
+		if p.Weapons[game.WSMG].Dual {
+			owned |= game.DualSMGBit
+		}
 		if p.Weapons[game.WGreat].Dual {
 			owned |= game.TemperedBit
 		}

@@ -110,9 +110,9 @@ and you keep them when you go down.
 Weapons go up at the armory by track: damage, fire rate, handling and a special of their own.
 Handling is a bigger magazine and a faster reload on a gun, and longer reach on a blade.
 A weapon you find or pick up does not go in your hands: you keep what you hold until you switch
-to it with its number key. Find a second pistol in the loot, or pick up one someone dropped, and it goes in your other hand:
-dual pistols, each as upgraded as yours, fire twice as fast from twice the magazine. Dropping
-one leaves you the other.
+to it with its number key. Find a second pistol or SMG in the loot, or pick up one someone dropped, and it goes in your other hand:
+dual pistols or dual SMGs, each as upgraded as yours, fire twice as fast from twice the
+magazine. Dropping one leaves you the other.
 
 Each gun has its range. The shotgun is brutal within a few tiles and loses up to two thirds of
 its punch by the end of its reach; the rifle hits as hard at 28 tiles as at 1, and once all four of its tracks are at 5 it is drawn as
