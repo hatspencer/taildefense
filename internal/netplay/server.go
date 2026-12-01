@@ -710,6 +710,25 @@ func (s *Server) welcome(p *peer) outMsg {
 		b.u8(st.Guard)
 		b.u8(uint8(int(math.Round(float64(st.Yaw)/(2*math.Pi)*256)) & 255))
 	}
+	// The railway (expanse.go): its points, where it is torn up, where roads cross it.
+	b.uv(uint64(len(w.Rails)))
+	for _, l := range w.Rails {
+		b.uv(uint64(len(l.Pts)))
+		for _, p := range l.Pts {
+			b.u16(qpos(p[0]))
+			b.u16(qpos(p[1]))
+		}
+		b.uv(uint64(len(l.Torn)))
+		for _, t := range l.Torn {
+			b.u16(qpos(t[0]))
+			b.u16(qpos(t[1]))
+		}
+		b.uv(uint64(len(l.Crossings)))
+		for _, c := range l.Crossings {
+			b.u16(qpos(c.At))
+			b.u16(qpos(c.Width))
+		}
+	}
 	return outMsg{MsgWelcome, b.b}
 }
 

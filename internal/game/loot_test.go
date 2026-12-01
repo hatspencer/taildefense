@@ -49,7 +49,7 @@ func TestSitesAreReachableAndFixedBySeed(t *testing.T) {
 	}
 	// Placing sites must not change the terrain a seed makes.
 	w := New(3)
-	g, _ := generate(3, w.W, w.H)
+	g, _, _ := generate(3, w.W, w.H)
 	diff := 0
 	for i := range g {
 		if g[i] != w.Terrain[i] {

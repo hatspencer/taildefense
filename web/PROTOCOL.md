@@ -45,7 +45,7 @@ everything it knows, a terrain message follows).
 ```jsonc
 {
   "t": "welcome",
-  "proto": 32,
+  "proto": 34,
   "version": "a1b2c3d",
   "you": 0,                    // your player id
   "w": 480, "h": 300,          // map size in tiles
@@ -186,7 +186,20 @@ everything it knows, a terrain message follows).
     {"name": "Wrecked APC", "search": 4},
     {"name": "Battle tank", "search": 0},    // scenery: not loot, see below
     {"name": "Crashed helicopter", "search": 4.5},
-    {"name": "Windmill", "search": 0}        // scenery: not loot
+    {"name": "Windmill", "search": 0},       // scenery: not loot
+    {"name": "Military base", "search": 7},  // 26..38: the expanse's places, see below
+    {"name": "Freight wagon", "search": 2.5},
+    {"name": "Locomotive", "search": 0},
+    {"name": "Radio bunker", "search": 5},
+    {"name": "Radio mast", "search": 2.5},
+    {"name": "Barn", "search": 2},
+    {"name": "Grain silo", "search": 0},
+    {"name": "Tractor", "search": 0},
+    {"name": "Hunter's cabin", "search": 2},
+    {"name": "Lookout tower", "search": 0},
+    {"name": "Excavator", "search": 0},
+    {"name": "Pylon", "search": 0},
+    {"name": "Substation", "search": 0}
   ],
   "sites": [                   // index = site id, used in the loot command
     {"kind": 0, "x": 40, "y": 30, "w": 8, "h": 6,  // tiles covered: the house with its walls
@@ -194,7 +207,14 @@ everything it knows, a terrain message follows).
      "tier": 2,                                     // 0 near the base .. 2 far out: better loot
      "guard": 2,                                    // 0 unguarded .. 3 a lair, 4 a garrison: how hard its guards are
      "yaw": 0}                                      // a wreck's heading, radians from +x towards +y; survivors can't walk through it
-  ]
+  ],
+  "rail": {                    // absent on a map with no railway (internal/game/expanse.go)
+    "lines": [
+      {"pts": [[0, 61.5], [4, 61.25]],             // its middle, edge to edge, every 4 tiles, to an eighth of a tile
+       "torn": [[312.5, 341]],                     // torn up under the derailed train: from, to, as distances along it
+       "crossings": [{"at": 118.5, "width": 4}]}   // a dirt road over it: its middle along the line, its width along it
+    ]
+  }
 }
 ```
 
@@ -281,6 +301,35 @@ tile, `sx, sy` its middle, and are solid to survivors (creeps climb over), lying
   mostly and a medkit, always guarded.
 - **Windmill (kind 25)**: scenery like the tank, its tower a solid circle of radius 1.1 tiles;
   `yaw` is the way its sails face.
+The expanse's places (`internal/game/expanse.go`), out past the far ring where the map has room,
+are laid the same way: one tile each, `sx, sy` its middle, solid to survivors as a box of half
+length by half width at `yaw` (whole 256ths of a turn), the mast and the silo as circles. A
+searched one finds good or better whatever its guard:
+- **Military base (26)**, **Radio bunker (29)**, **Radio mast (30)**: declared, laid by a later
+  change. The base itself is not solid; its walls are.
+- **Freight wagon (27)**, 1.6 x 0.5: four to six of them behind the **Locomotive (28)**, 1.75 x
+  0.55, scenery, derailed on the railway's torn stretch, thrown off the line or askew. Each wagon
+  is searched on its own, now and then a nest inside; a light guard, one wagon heavier.
+- **Barn (31)**, 2.2 x 1.5, its doors towards `yaw`: a farmstead's, one per map, two on a third
+  of them. Gear first and a medkit; unguarded or lightly. Its **Grain silo (32)**, radius 0.8,
+  stands behind it, a **Tractor (33)**, 0.85 x 0.5, in its yard or a field (and two or three
+  more alone in the fields), a windmill by its fields. The yard round the barn, about 13 tiles,
+  is open grass off the roads: the page dresses it.
+- **Hunter's cabin (34)**, 1.4 x 1.1, its porch towards `yaw` and the path out: two per map,
+  each in a clearing cut deep in a wood. A rifle first if the searcher has none; lightly guarded.
+- **Lookout tower (35)**, 0.7 x 0.7, at a wood's edge; **Excavator (36)**, 1.3 x 0.6, on the
+  quarry's floor (an oval of sand about 14 by 10 tiles ringed by lone rock tiles, boulders, with
+  one or two ramps in); scenery.
+- **Pylon (37)**, 0.8 x 0.8, `yaw` along the power line: laid edge to edge in list order, each
+  next one 9 to 28 tiles on, so the page wires each to the nearest later pylon 6 to 30 tiles off;
+  searched means snapped (about one in six, from the start). **Substation (38)**, 1.6 x 1.2,
+  by the line: the page runs three wires to it from the nearest pylon within 30 tiles. Scenery.
+
+`rail` is the railway: one line across one side of the map, edge to edge, outside the middle
+ring all along. Its bed, three tiles wide, is floor tiles (2), walked over by everything and
+built on by nothing; where a dirt road crosses it the road's tiles stay dirt. The page lays the
+track and dresses it (`web/src/scene/railplan.ts` dressLine, the same for every player): poles,
+signals, the freight spilled round each torn stretch.
 A house's `ruin` is its shape: 0 cottage, 1 two rooms, 2 L-shaped, 3 barn, 4 shed, 5 collapsed,
 6 terrace (three houses under one roof, party walls between), 7 burnt shell (stubs of wall at the
 corners only).

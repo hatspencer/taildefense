@@ -38,6 +38,21 @@ const (
 	SiteBattleTank                 // a burnt-out battle tank: scenery, nothing in it, but solid (scenery.go)
 	SiteHeli                       // a crashed army helicopter out in the open: its medical kit, guarded
 	SiteWindmill                   // an old stone windmill on open ground: scenery, a solid round tower
+	// The expanse's places, far out (expanse.go): each covers one tile and is solid to
+	// survivors as a box (wreckHalf), the mast and the silo round.
+	SiteBase       // the military base, searched in its armoury (laid by a later pass)
+	SiteWagon      // a wagon of the derailed freight train, searched one by one
+	SiteLoco       // the derailed train's locomotive: scenery
+	SiteBunker     // the radio station's bunker (laid by a later pass)
+	SiteMast       // the radio station's mast, switched on like the church's bell (laid by a later pass)
+	SiteBarn       // the farmstead's barn: a quick search, a good find and a medkit
+	SiteSilo       // the farmstead's grain silo: scenery, a solid round tower
+	SiteTractor    // a tractor in a farmyard or a field: scenery
+	SiteCabin      // a hunter's cabin in a clearing deep in the forest: a quick search, a good find, a rifle if it can
+	SiteLookout    // a ranger's fire lookout at a forest's edge: scenery
+	SiteDigger     // the quarry's excavator on the pit's floor: scenery
+	SitePylon      // a pylon of the power line: scenery; searched means snapped
+	SiteSubstation // the power line's substation: scenery
 	NumSiteKinds
 )
 
@@ -49,6 +64,7 @@ const (
 	FavorWeapons
 	FavorGear
 	FavorGold
+	FavorHunt // weapons, a rifle first: the hunter's cabin
 )
 
 // SiteDef is a kind of loot site.
@@ -62,6 +78,7 @@ type SiteDef struct {
 	Heal   bool    // the search patches the searcher up to full health
 	Kit    bool    // the search turns up a medkit, if there is room for it
 	Guard  uint8   // the least guard level it is ever placed with
+	Least  Rarity  // the least a find is, whatever its guard: the far-out places pay for the walk
 }
 
 // SiteDefs is indexed by SiteKind.
@@ -96,6 +113,24 @@ var SiteDefs = [NumSiteKinds]SiteDef{
 	SiteBattleTank: {Name: "Battle tank"},
 	SiteHeli:       {Name: "Crashed helicopter", Search: 4.5, Luck: 1.25, Favor: FavorGear, Kit: true, Guard: 2},
 	SiteWindmill:   {Name: "Windmill"},
+	// The expanse's (expanse.go): out past the far ring, lightly guarded, each find good at
+	// the least for the walk there. The barn is a fire engine's kit in an hour's work, the cabin
+	// a police cruiser with the hunter's rifle on its rack, a wagon a crate with a bus's nest
+	// now and then. The base, the bunker and the mast are a later pass's; what they say here is
+	// a placeholder in keeping with the checkpoint, the camp and the church.
+	SiteBase:       {Name: "Military base", Search: 7, Luck: 2, Favor: FavorWeapons, Finds: 2, Kit: true, Guard: 3},
+	SiteWagon:      {Name: "Freight wagon", Search: 2.5, Luck: 1, Trap: .2, Least: Good},
+	SiteLoco:       {Name: "Locomotive"},
+	SiteBunker:     {Name: "Radio bunker", Search: 5, Luck: 1.5, Favor: FavorGear, Kit: true, Guard: 2},
+	SiteMast:       {Name: "Radio mast", Search: 2.5},
+	SiteBarn:       {Name: "Barn", Search: 2, Luck: 1, Favor: FavorGear, Kit: true, Least: Good},
+	SiteSilo:       {Name: "Grain silo"},
+	SiteTractor:    {Name: "Tractor"},
+	SiteCabin:      {Name: "Hunter's cabin", Search: 2, Luck: 1, Favor: FavorHunt, Least: Good},
+	SiteLookout:    {Name: "Lookout tower"},
+	SiteDigger:     {Name: "Excavator"},
+	SitePylon:      {Name: "Pylon"},
+	SiteSubstation: {Name: "Substation"},
 }
 
 // Wreck reports whether a site is a vehicle on a road.
@@ -107,9 +142,16 @@ func (k SiteKind) Wreck() bool {
 // there to blow up, and the scenery only to be looked at.
 func (k SiteKind) Lootable() bool { return k != SitePump && k != SiteTank && !k.Scenery() }
 
-// Scenery reports whether a site is only part of the map's look: a battle tank or a windmill,
-// solid to survivors but never searched, guarded or counted as loot.
-func (k SiteKind) Scenery() bool { return k == SiteBattleTank || k == SiteWindmill }
+// Scenery reports whether a site is only part of the map's look: a battle tank, a windmill,
+// the locomotive, a silo, a tractor, a lookout, the digger, a pylon or the substation, solid to
+// survivors but never searched, guarded or counted as loot.
+func (k SiteKind) Scenery() bool {
+	switch k {
+	case SiteBattleTank, SiteWindmill, SiteLoco, SiteSilo, SiteTractor, SiteLookout, SiteDigger, SitePylon, SiteSubstation:
+		return true
+	}
+	return false
+}
 
 // Explosive reports whether a site goes up when shot.
 func (k SiteKind) Explosive() bool { return k == SitePump || k == SiteTank }
@@ -265,7 +307,7 @@ func (w *World) search(p *Player, si int) {
 	r := Junk
 	var got []string
 	for i := 0; i < max(d.Finds, 1); i++ {
-		ri := w.ceil(s, RollRarity(w.rng.Float64(), w.Luck(p, s)))
+		ri := max(w.ceil(s, RollRarity(w.rng.Float64(), w.Luck(p, s))), d.Least)
 		r = max(r, ri)
 		got = append(got, w.grant(p, ri, d.Favor))
 	}
@@ -398,7 +440,7 @@ func (w *World) pick(n, favored int) int {
 func (w *World) grant(p *Player, r Rarity, f Favor) string {
 	good, rare := -1, -1
 	switch f {
-	case FavorWeapons:
+	case FavorWeapons, FavorHunt:
 		good, rare = 0, 1
 	case FavorGear:
 		good, rare = 1, 2
@@ -425,6 +467,11 @@ func (w *World) grant(p *Player, r Rarity, f Favor) string {
 	case Good:
 		switch w.pick(3, good) {
 		case 0:
+			if f == FavorHunt && !p.Weapons[WRifle].Owned {
+				if s, ok := w.giveWeapon(p, WRifle, 0); ok {
+					return s // the hunter's rifle, still on its pegs
+				}
+			}
 			if s, ok := w.giveWeapon(p, w.unowned(p, Weapons[WRifle].Price), 0); ok {
 				return s
 			}
@@ -663,6 +710,9 @@ func (w *World) placeSites(ruins []ruin) []Site {
 		sites = append(sites, Site{Kind: k, X: int16(x), Y: int16(y), W: uint8(sw), H: uint8(sh), SX: sx, SY: sy, Tier: tier, Guard: g})
 	}
 	for _, h := range ruins {
+		if h.farm || h.quarry || h.cabin {
+			continue // their sites are laid last (expanse.go placeExpanse)
+		}
 		x, y, hw, hh := h.x, h.y, h.w, h.h
 		sx, sy := float32(x)+float32(hw)/2, float32(y)+float32(hh)/2
 		if h.station {
@@ -769,7 +819,7 @@ func (w *World) placeSites(ruins []ruin) []Site {
 			continue
 		}
 		// Not on the helipad or by it, placed before the sites: the Huey lands there.
-		if want[k] == 0 || inside(x, y, 4) || w.nearPad(sx, sy, lootClear) || !reach(sx, sy) {
+		if want[k] == 0 || inside(x, y, 4) || w.nearPad(sx, sy, lootClear) || w.kept(sx, sy, 2) || !reach(sx, sy) {
 			continue
 		}
 		wanted := k

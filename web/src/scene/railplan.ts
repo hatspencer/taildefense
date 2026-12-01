@@ -1,4 +1,6 @@
-import { type SiteDef, SiteKind } from '../protocol';
+import { type RailLine, type RailProp, type SiteDef, SiteKind } from '../protocol';
+
+export type { RailLine, RailProp };
 
 // The railway's plan, as data: no three.js here, so the lab (the demo bundle) can lay out a
 // line and a train without pulling the scene in. rail.ts builds the models from it.
@@ -31,20 +33,8 @@ export function wagonLook(s: Pick<SiteDef, 'sx' | 'sy'>): number {
   return 0;
 }
 
-// A stretch of line: the points it runs through (tile centres will do; rail.ts straightens
-// the staircase a grid line makes and rounds its corners), in tiles. torn: stretches, as
-// distances along the line from its first point, where the train came off and tore it up.
-// crossings: where a dirt road crosses it, the road's width along the line. buffers: a buffer
-// stop at its first point, its last, or both (the end of a siding).
-export interface RailLine {
-  pts: [number, number][];
-  torn?: [number, number][];
-  crossings?: { at: number; width: number }[];
-  buffers?: { start?: boolean; end?: boolean };
-}
-// What lies along the line (rail.ts RAIL_KINDS by name, at x, z, heading) and the telegraph
-// wires (from x, y, z to x, y, z, in world units).
-export type RailProp = [string, number, number, number];
+// A line (protocol.ts RailLine) as the page lays it: the lines, what lies along them and the
+// telegraph wires (from x, y, z to x, y, z, in world units).
 export interface RailPlan { lines: RailLine[]; props: RailProp[]; wires: number[][] }
 
 // The telegraph pole (rail.ts railPole): how high its wires hang, and how far either side of

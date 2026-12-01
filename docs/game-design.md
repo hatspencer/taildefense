@@ -737,6 +737,38 @@ and never closes a way. All four are solid to survivors like a wreck; creeps cli
 they climb over any wreck, the windmill's tower too, so none can hold a creep up. The tank and
 the windmill are never searched, guarded, restocked or picked, and bots leave them alone.
 
+### The expanse
+
+The map's rim past the far ring has places of its own that pay for the walk there
+(`internal/game/expanse.go`). Their ground is cut where the tiles are made, after the
+landmarks and from a generator of its own, so it changes the rest of the map round it; their
+sites are laid after every other site, from another. Each searched one finds good or better
+whatever its guard (`SiteDef.Least`), since they are lightly guarded and the walk is the price:
+
+| site | where | what it gives |
+|---|---|---|
+| barn | a farmstead in open country off the roads, one a map and two on a third of them; its silo behind it, a tractor in its yard or field, a windmill by its fields | 2 s: gear first and a medkit; unguarded or lightly |
+| hunter's cabin | two a map, each in a clearing cut deep in a big wood, a path trodden out of it | 2 s: a rifle if the searcher has none, else weapons; lightly guarded |
+| freight wagon | four to six behind the derailed locomotive on the railway, far out, away from its crossings | 2.5 s each, now and then a nest inside; mostly light guards, one wagon heavier |
+| locomotive, silo, tractor, lookout tower, excavator, pylon, substation | the train's head; the farm's; two or three more tractors alone in the fields; two lookouts at the woods' edges; the excavator on the quarry's floor; the power line and its substation | nothing: scenery |
+
+The **railway** runs edge to edge along one side of the map, outside the middle ring all along,
+round the landmarks and as few lakes, woods and hamlets as it can. It is not a tile kind of its
+own: its bed is floor tiles three wide, walked by survivors and creeps alike and built on by
+nothing, a lake it crosses filled in to a bank, the woods cleared back four tiles for its poles,
+and the roads over it left as roads (the welcome names its crossings). The host sends the line,
+its torn stretch and its crossings; the page dresses it. The **quarry** is an oval pit of sand
+about 14 by 10 tiles, ringed by lone rocks that stop a survivor and read as boulders, with one
+or two ramps in. The **power line** strings pylons about every sixteen tiles across the map
+from edge to edge, bending past its substation far out and keeping eighty tiles from the
+generator; a pylon goes where the ground takes one, so a lake or a wood leaves a gap in the
+wires, and one in six stands snapped. Nothing scattered at random lands in a farm's yard, the
+quarry, a clearing or within six tiles of the line.
+
+The train's wagons stand closer than wrecks ever do, so a tile of the wreck grid holds two
+solid sites (`wreckSlots`, and the page's `Wrecks` likewise) and no third is laid where it
+would need one.
+
 ### Shrines
 
 One shrine on every map, out by its edge (its middle within 34 tiles of the edge and 10 tiles

@@ -36,6 +36,33 @@ func wreckHalf(k SiteKind) (float32, float32) {
 		return 1.5, .6 // the fuselage; the tail boom and the rotor blades are only looks
 	case SiteWindmill:
 		return windmillRadius, windmillRadius
+	// The expanse's (expanse.go), from the client's models; the mast and the silo round.
+	case SiteBase:
+		return 0, 0 // not solid: its walls are
+	case SiteWagon:
+		return 1.6, .5
+	case SiteLoco:
+		return 1.75, .55
+	case SiteBunker:
+		return 1.2, .9
+	case SiteMast:
+		return mastRadius, mastRadius
+	case SiteBarn:
+		return 2.2, 1.5
+	case SiteSilo:
+		return siloRadius, siloRadius
+	case SiteTractor:
+		return .85, .5
+	case SiteCabin:
+		return 1.4, 1.1
+	case SiteLookout:
+		return .7, .7
+	case SiteDigger:
+		return 1.3, .6
+	case SitePylon:
+		return .8, .8
+	case SiteSubstation:
+		return 1.6, 1.2
 	}
 	return .82, .44
 }
@@ -81,19 +108,31 @@ func wreckDist(s *Site, x, y float32) float32 {
 	switch s.Kind {
 	case SitePlane:
 		return planeDist(s, x, y)
-	case SiteWindmill:
+	case SiteWindmill, SiteMast, SiteSilo:
+		r, _ := wreckHalf(s.Kind)
 		dx, dy := x-s.SX, y-s.SY
-		return max(sqrt32(dx*dx+dy*dy)-windmillRadius, 0)
+		return max(sqrt32(dx*dx+dy*dy)-r, 0)
 	}
 	hl, hw := wreckHalf(s.Kind)
 	return boxDist(s.SX, s.SY, s.Yaw, hl, hw, x, y)
 }
 
-// solidSite reports whether a survivor walks round a site: a wreck, the plane, or one of the
-// army's wrecks and the windmills out in the wilds (scenery.go).
+// solidSite reports whether a survivor walks round a site: a wreck, the plane, one of the
+// army's wrecks and the windmills out in the wilds (scenery.go), or one of the expanse's
+// places but the base, whose walls are what stands (expanse.go).
 func solidSite(k SiteKind) bool {
-	return k.Wreck() || k == SitePlane || k == SiteAPC || k == SiteBattleTank || k == SiteHeli || k == SiteWindmill
+	return k.Wreck() || k == SitePlane || k >= SiteAPC && k <= SiteWindmill || k >= SiteWagon && k <= SiteSubstation
 }
+
+// The round ones' radii at the foot: the radio mast's and the grain silo's.
+const (
+	mastRadius = .7
+	siloRadius = .8
+)
+
+// wreckSlots is how many solid sites one tile of wreckGrid holds: two, so a derailed train's
+// wagons can stand close along their line, each tile between two of them knowing both.
+const wreckSlots = 2
 
 func abs32(v float32) float32 {
 	if v < 0 {
@@ -102,15 +141,16 @@ func abs32(v float32) float32 {
 	return v
 }
 
-// wreckGrid is, per tile, 1 + the index of the wreck whose box (grown by a survivor's
-// radius) reaches into it, or 0. Wrecks are placed four tiles clear of every other site, and
-// the plane's scar keeps them off it, so one per tile is enough. Built on first use, since a client's replica of the world has its
-// sites only after the welcome.
+// wreckGrid is, per tile, wreckSlots of 1 + the index of a wreck whose box (grown by a
+// survivor's radius) reaches into it, or 0, the first in the site list first. Wrecks are
+// placed four tiles clear of every other site, and the plane's scar keeps them off it; a
+// train's wagons, closer, never more than two to a tile (expanse.go). Built on first use,
+// since a client's replica of the world has its sites only after the welcome.
 func (w *World) wreckGrid() []int16 {
 	if w.wrecks != nil && w.wrecksFor == len(w.Sites) {
 		return w.wrecks
 	}
-	g := make([]int16, w.W*w.H)
+	g := make([]int16, wreckSlots*w.W*w.H)
 	for i := range w.Sites {
 		s := &w.Sites[i]
 		if !solidSite(s.Kind) {
@@ -130,7 +170,11 @@ func (w *World) wreckGrid() []int16 {
 				nx := min(max(s.SX, float32(tx)), float32(tx+1))
 				ny := min(max(s.SY, float32(ty)), float32(ty+1))
 				if wreckDist(s, nx, ny) < PlayerRadius+.75 {
-					g[ty*w.W+tx] = int16(i + 1)
+					c := wreckSlots * (ty*w.W + tx)
+					if g[c] != 0 {
+						c++ // the second slot; a third would take it over
+					}
+					g[c] = int16(i + 1)
 				}
 			}
 		}
@@ -162,8 +206,13 @@ func (w *World) wreckAt(x, y float32) bool {
 	if tx < 0 || ty < 0 || tx >= w.W || ty >= w.H {
 		return false
 	}
-	i := w.wreckGrid()[ty*w.W+tx]
-	return i > 0 && wreckDist(&w.Sites[i-1], x, y) < PlayerRadius
+	g := w.wreckGrid()
+	for c := wreckSlots * (ty*w.W + tx); c < wreckSlots*(ty*w.W+tx+1); c++ {
+		if i := g[c]; i > 0 && wreckDist(&w.Sites[i-1], x, y) < PlayerRadius {
+			return true
+		}
+	}
+	return false
 }
 
 // wreckBlocker is a Blocker with wrecks; the world is one.

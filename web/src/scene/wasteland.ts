@@ -39,6 +39,9 @@ function hash(x: number, y: number, s = 0): number {
 
 // Metres to world units (a 1.8 m survivor is about 1.53), as loot.ts builds its props.
 const M = 0.85;
+// How far from the railway's middle nothing is scattered: its bed, its poles 2.2 off (3.4
+// round a derailment) and its signals (railplan.ts dressLine).
+const RAIL_KEEP = 4.2;
 const PI = Math.PI;
 const OLD_BLOOD = 0x3a2416, BLOOD = 0x3c1c12, BLOOD_HEART = 0x4a2016;
 const BONE = 0xb4aa86, BONE_DARK = 0x948a6a, CHAR = 0x241f18, SCORCH = 0x2e2820, ASH = 0x5a5650;
@@ -1223,6 +1226,11 @@ export class Wasteland {
   private occ: Uint8Array = new Uint8Array(0);
   private wrecks: Wrecks | null = null;
   private keepOff: { x: number; z: number; r: number }[] = [];
+  private railM: Uint8Array = new Uint8Array(0);
+  private railAt(x: number, z: number): boolean {
+    const tx = Math.floor(x), tz = Math.floor(z);
+    return tx >= 0 && tz >= 0 && tx < this.w && tz < this.h && this.railM[tz * this.w + tx] === 1;
+  }
   private boxes: { x0: number; z0: number; x1: number; z1: number }[] = [];
   private cx = 0; private cz = 0; private clear0 = -1;
   private perches: number[][] = [];
@@ -1261,6 +1269,7 @@ export class Wasteland {
     this.rockD = this.distance((t) => t === Tile.Rock, 9);
     this.waterD = this.distance((t) => t === Tile.Water, 3);
     this.occ = new Uint8Array(w * h);
+    this.railM = this.railMask(wd);
     this.wrecks = new Wrecks(sites, w, h);
     for (const s of sites) {
       // Nothing on a site's loot, a pump or an engine; nothing in the landmarks' own ground.
@@ -1297,8 +1306,24 @@ export class Wasteland {
     this.crows = new Crows(this.perches, this.group, mat, [crow(0), crow(1), crow(-1)]);
     console.info(`taildefense: wasteland ${this.levels[0]} props (by detail level ${this.levels.join('/')}), ${this.crows.n} crows`);
     // The map's working arrays are not needed after.
-    this.roadD = this.rockD = this.waterD = this.occ = new Uint8Array(0);
+    this.roadD = this.rockD = this.waterD = this.occ = this.railM = new Uint8Array(0);
     this.ch = new Float32Array(0);
+  }
+
+  // The railway's ground (internal/game/expanse.go): its bed and the poles and signals beside
+  // it (rail.ts dresses them), the tiles within RAIL_KEEP of a line's middle, 1 each.
+  private railMask(wd: Welcome | null): Uint8Array {
+    const { w, h } = this, m = new Uint8Array(w * h);
+    for (const l of wd?.rail?.lines ?? []) for (let i = 0; i + 1 < l.pts.length; i++) {
+      const [ax, az] = l.pts[i], [bx, bz] = l.pts[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) * 2);
+      for (let k = 0; k <= n; k++) {
+        const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
+        for (let tz = Math.floor(z - RAIL_KEEP); tz <= z + RAIL_KEEP; tz++) for (let tx = Math.floor(x - RAIL_KEEP); tx <= x + RAIL_KEEP; tx++) {
+          if (tx >= 0 && tz >= 0 && tx < w && tz < h && Math.hypot(tx + 0.5 - x, tz + 0.5 - z) <= RAIL_KEEP) m[tz * w + tx] = 1;
+        }
+      }
+    }
+    return m;
   }
 
   // How many of each kind there are, for the docs.
@@ -1450,7 +1475,7 @@ export class Wasteland {
     for (const [dx, dz] of pts) {
       const px = x + dx, pz = z + dz, t = this.tile(px, pz);
       if (t !== Tile.Grass && t !== Tile.Dirt && t !== Tile.Sand && t !== Tile.Floor) return false;
-      if (this.wrecks!.at(px, pz, () => false)) return false;
+      if (this.wrecks!.at(px, pz, () => false) || this.railAt(px, pz)) return false;
       if (flat && this.waterD[Math.floor(pz) * this.w + Math.floor(px)] < 2) return false;
     }
     for (const k of this.keepOff) if (Math.hypot(x - k.x, z - k.z) < k.r + r) return false;
@@ -1478,7 +1503,7 @@ export class Wasteland {
     for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) {
       const i = tz * w + tx, t = tiles[i];
       if (t !== Tile.Grass && t !== Tile.Dirt && t !== Tile.Sand && t !== Tile.Floor) return false;
-      if (this.occ[i] || this.waterD[i] < 2 || this.wrecks!.at(tx + 0.5, tz + 0.5, () => false)) return false;
+      if (this.occ[i] || this.railM[i] || this.waterD[i] < 2 || this.wrecks!.at(tx + 0.5, tz + 0.5, () => false)) return false;
       if (t !== Tile.Grass && t !== Tile.Sand) continue;
       let wood = false;
       for (let dy = -2; dy <= 2 && !wood; dy++) for (let dx = -2; dx <= 2; dx++) {
@@ -1948,7 +1973,7 @@ export class Wasteland {
     for (let tz = z0 - 1; tz <= z1 + 1; tz++) for (let tx = x0 - 1; tx <= x1 + 1; tx++) if (tiles[tz * w + tx] === Tile.Tree) return false;
     for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) {
       const i = tz * w + tx, t = tiles[i];
-      if ((t !== Tile.Grass && t !== Tile.Sand && t !== Tile.Dirt) || roadD[i] < 2 || this.occ[i] || this.waterD[i] < 2) return false;
+      if ((t !== Tile.Grass && t !== Tile.Sand && t !== Tile.Dirt) || roadD[i] < 2 || this.occ[i] || this.railM[i] || this.waterD[i] < 2) return false;
       if (t === Tile.Dirt) continue;
       let wood = false;
       for (let dy = -2; dy <= 2 && !wood; dy++) for (let dx = -2; dx <= 2; dx++) if (tiles[(tz + dy) * w + tx + dx] === Tile.Tree) { wood = true; break; }

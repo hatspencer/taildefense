@@ -296,7 +296,24 @@ export interface Welcome {
   // The generator's tiers: gold a pay-in puts in, the top tier, the tiers that unlock the pylon,
   // evolutions (once a turret's tracks add up to evolveAt) and the Overload, and its reach.
   tiers?: { step: number; max: number; pylon: number; evolve: number; evolveAt: number; overload: number; overloadReach: number };
+  // The railway across the map (internal/game/expanse.go), absent on a map with none: its
+  // lines, each dressed by the page (scene/railplan.ts dressLine). The animation lab's line-up
+  // brings its own dressing in props and wires.
+  rail?: { lines: RailLine[]; props?: RailProp[]; wires?: number[][] };
 }
+// A stretch of line: the points it runs through, in tiles (rail.ts straightens the staircase
+// a grid line makes and rounds its corners). torn: stretches, as distances along the line from
+// its first point, where the train came off and tore it up. crossings: where a dirt road
+// crosses it, the road's width along the line. buffers: a buffer stop at its first point, its
+// last, or both (the end of a siding; the lab's only).
+export interface RailLine {
+  pts: [number, number][];
+  torn?: [number, number][];
+  crossings?: { at: number; width: number }[];
+  buffers?: { start?: boolean; end?: boolean };
+}
+// What lies along a line (rail.ts RAIL_KINDS by name, at x, z, heading).
+export type RailProp = [string, number, number, number];
 // pad: the helipad's middle, half its size; reach: how near the Huey a survivor boards, taking
 // board seconds. inbound: from the call to touchdown, the last flight of it in the air and the
 // last settle coming down; wait: how long it stays down, or last once someone is aboard;
