@@ -87,11 +87,12 @@ The outfit you are dealt carries one small passive, about one level of gear's wo
 | nurse | medkits heal 50% instead of 40%, and carries four |
 | biker | moves 8% faster, as one level of Boots, and stacks with it |
 | farmer | 120 max health instead of 100 |
-| ex-soldier | reloads 15% faster |
-| office worker | 10% more gold from their own kills; a turret's or trap's is the team's |
+| ex-soldier | reloads 15% faster, a gun picked up empty too |
+| office worker | 10% more gold from their own kills, the small ones too, as the tenths add up; a turret's or trap's is the team's |
 
-The page doesn't show your passive yet, and the armory still lists a builder the full price and
-lets them build only once they have it.
+The page doesn't name your passive yet, though a nurse's armory and medkit tip show her four
+medkits and their 50%. The armory still lists a builder the full price and lets them build only
+once they have it.
 
 ## Weapons and kit
 

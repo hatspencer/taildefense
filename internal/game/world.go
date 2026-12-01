@@ -213,6 +213,8 @@ type Player struct {
 	walk walker
 	// repairOwed is the part of a gold coin repairs have cost and not yet charged.
 	repairOwed float32
+	// bountyOwed is the part of a gold coin an office worker's kills have earned and not yet paid.
+	bountyOwed float32
 }
 
 // Tally is a survivor's game so far, beyond kills and damage, for the scoreboard and the field

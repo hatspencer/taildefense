@@ -33,6 +33,7 @@ type predictCase struct {
 	Cur      uint8   `json:"cur"`
 	Weather  uint8   `json:"weather"`
 	Amt      float32 `json:"amt"`
+	Look     uint32  `json:"look"` // the archetype only: a student or a biker walks their own way
 	// Per tick after the step: x, y, stamina, winded (1 or 0).
 	Out [][4]float32 `json:"out"`
 }
@@ -126,6 +127,7 @@ func predictCases(w *World) []predictCase {
 		if rng.IntN(3) == 0 {
 			c.Weather, c.Amt = uint8([]WeatherKind{WSnow, WHeavySnow, WRain}[rng.IntN(3)]), float32(rng.IntN(256))/255
 		}
+		c.Look = uint32([]Role{RoleParamedic, RoleStudent, RoleBiker}[rng.IntN(3)])
 		cs = append(cs, c)
 	}
 	return cs
@@ -135,7 +137,7 @@ func predictCases(w *World) []predictCase {
 // down, the order acts, stamina follows, as World.Step has them.
 func (c *predictCase) walk(w *World) {
 	w.Weather, w.WeatherAmt = WeatherKind(c.Weather), c.Amt
-	p := &Player{Alive: true, X: c.X, Y: c.Y, Stamina: c.Stamina, Winded: c.Winded, Sprint: c.Sprint, slowLeft: c.Slow, Cur: WeaponKind(c.Cur)}
+	p := &Player{Alive: true, X: c.X, Y: c.Y, Stamina: c.Stamina, Winded: c.Winded, Sprint: c.Sprint, slowLeft: c.Slow, Cur: WeaponKind(c.Cur), Look: c.Look}
 	p.Gear[GearBoots] = c.Boots
 	if c.Buff > 0 {
 		p.Buff, p.BuffLeft = WeaponKind(c.Buff-1), c.BuffLeft

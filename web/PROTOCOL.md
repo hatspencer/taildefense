@@ -69,7 +69,7 @@ everything it knows, a terrain message follows).
   ],
   "taunt": {"cool": 12, "radius": 12, "time": 5},  // the taunt command: cooldown s, pull radius, s hunted
   "revive": {"reach": 1.6, "time": 2.5, "hp": 0.4}, // stand within reach for time seconds; up with hp*maxHp
-  "medkit": {"heal": 0.4, "time": 3, "max": 3, "cost": 60}, // one heals heal*maxHp over time s; carry max; cost gold
+  "medkit": {"heal": 0.4, "time": 3, "max": 3, "cost": 60}, // one heals heal*maxHp over time s; carry max; cost gold (a nurse: heal 0.5, max 4)
   "goggles": 3000,             // night vision goggles' price: daytime sight at night, instead of the flashlight
   "lastWave": 40,              // the wave whose end calls the evac Huey; 0 for an endless game.
                                // The host may raise it in play (extendWaves): a page then gets
@@ -389,7 +389,9 @@ u8   nPlayers
                       for THROW_FLIGHT (0.7 s) or until something stops them; both also set bit 2
   u32  look           what the survivor looks like, dealt by the host on joining, bits:
                         0-3 archetype (0 paramedic, 1 mechanic, 2 hunter, 3 student, 4 builder,
-                            5 nurse, 6 biker, 7 farmer, 8 ex-soldier, 9 office worker),
+                            5 nurse, 6 biker, 7 farmer, 8 ex-soldier, 9 office worker; also the
+                            survivor's role, whose passive the page follows: a biker's and a
+                            student's walk in predict.ts, a nurse's medkits in the armory),
                         4-6 skin tone (0 deepest .. 7 palest), 7-8 body (0 masc, 1 fem, else androgynous),
                         9-12 hair style, 13-15 hair colour, 16-17 facial hair, 18-19 build,
                         20-21 height, 22-23 glasses when both are 0

@@ -11,16 +11,19 @@
 const f = Math.fround;
 
 // The host's numbers, as float32 like its own: internal/game/commands.go PlayerRadius,
-// world.go Speed (6 tiles a second, 8% more per pair of boots), weather.go playerSpeedMul (8%
-// slower in full snow), noise.go's sprint and stamina, stun.go slowSpeed, abilities.go
-// deadEyeWalk and the SMG ultimate's quarter more speed (orders.go stride), orders.go
-// steerLapse.
+// world.go Speed (6 tiles a second, 8% more per pair of boots, and 8% more for a biker,
+// roles.go bikerSpeed), weather.go playerSpeedMul (8% slower in full snow), noise.go's sprint
+// and stamina (a student's sprint drains 1/1.3 as fast, roles.go studentDrain), stun.go
+// slowSpeed, abilities.go deadEyeWalk and the SMG ultimate's quarter more speed (orders.go
+// stride), orders.go steerLapse.
 const RADIUS = f(0.3);
-const BASE_SPEED = f(6), BOOTS = f(0.08), SNOW_SLOW = f(0.08);
+const BASE_SPEED = f(6), BOOTS = f(0.08), BIKER = f(0.08), SNOW_SLOW = f(0.08);
 const SPRINT_MUL = f(1.6), SLOW_SPEED = f(0.5), DEAD_EYE_WALK = f(0.5), SMG_ULT = f(1.25);
-// sprintDrain * Dt and staminaRegen * Dt are constants to Go, folded exactly and rounded
-// once: by the tick, then.
-const SPRINT_DRAIN = 1 / 6, STAMINA_REGEN = 1 / 8, WINDED_UNTIL = f(0.35);
+// staminaRegen * Dt is a constant to Go, folded exactly and rounded once: by the tick, then.
+// A sprint's drain comes from roles.go sprintDrain() as a float32 (sprintDrain, or for a
+// student sprintDrain * studentDrain = 1/7.8 folded exactly first) and is multiplied by Dt
+// at run time, rounding twice.
+const SPRINT_DRAIN = f(1 / 6), STUDENT_DRAIN = f(5 / 39), STAMINA_REGEN = 1 / 8, WINDED_UNTIL = f(0.35);
 const STEER_LAPSE = f(0.4);
 // weather.go snowfall: how much each weather counts as heavy snow (Snow 4, HeavySnow 7).
 const SNOWFALL = [0, 0, 0, 0, f(0.4), 0, 0, 1];
@@ -31,6 +34,12 @@ const TURN256 = f((2 * Math.PI) / 256);
 const W_PISTOL = 0, W_SMG = 2;
 // The tile kind from which ground is solid (game.TWater), and the gear slot of boots.
 const T_WATER = 4, GEAR_BOOTS = 1;
+
+// A survivor's role (internal/game/roles.go): the archetype in the look's low four bits, in
+// the order of game.ArchetypeNames, each with its passive.
+export const ARCHETYPES = 10;
+export const ROLE_PARAMEDIC = 0, ROLE_STUDENT = 3, ROLE_NURSE = 5, ROLE_BIKER = 6;
+export function roleOf(look: number): number { return (look & 15) % ARCHETYPES; }
 
 // steerTurns is the angle in radians as the host gets it: session.go's quantising of the
 // page's float, which JSON delivers to it as a float32.
@@ -86,11 +95,13 @@ interface Gait {
   slowed: boolean; // a creep's blow still slowing
   marking: boolean; // Dead Eye's marking
   smgUlt: boolean; // the SMG's ultimate, in hand
+  role?: number; // roleOf the survivor's look; none walks as a paramedic does
 }
 
 // stride is orders.go stride: how far the survivor walks this tick, for dt = 1 / tickRate.
 export function stride(g: Gait, dt: number): number {
-  const speed = f(BASE_SPEED * f(1 + f(BOOTS * g.boots)));
+  const bonus = g.role === ROLE_BIKER ? BIKER : 0;
+  const speed = f(BASE_SPEED * f(f(1 + f(BOOTS * g.boots)) + bonus));
   const snowy = f((SNOWFALL[g.weather] ?? 0) * f(g.amt));
   let s = f(f(speed * f(1 - f(SNOW_SLOW * snowy))) * dt);
   if (g.sprinting) s = f(s * SPRINT_MUL);
@@ -100,10 +111,11 @@ export function stride(g: Gait, dt: number): number {
   return s;
 }
 
-// stamina is noise.go stepStamina: spent on a sprint that moved, recovered otherwise. Into out.
-export function stamina(st: number, winded: boolean, sprinting: boolean, moved: boolean, smgUlt: boolean, dt: number, out: { stamina: number; winded: boolean }): void {
+// stamina is noise.go stepStamina: spent on a sprint that moved, recovered otherwise, for a
+// survivor in role (roleOf). Into out.
+export function stamina(st: number, winded: boolean, sprinting: boolean, moved: boolean, smgUlt: boolean, dt: number, out: { stamina: number; winded: boolean }, role = ROLE_PARAMEDIC): void {
   if (sprinting && moved && !smgUlt) {
-    st = f(st - f(SPRINT_DRAIN * dt));
+    st = f(st - f((role === ROLE_STUDENT ? STUDENT_DRAIN : SPRINT_DRAIN) * f(dt)));
     if (st <= 0) { st = 0; winded = true; }
   } else {
     st = Math.min(1, f(st + f(STAMINA_REGEN * dt)));
@@ -235,6 +247,7 @@ export interface Me {
   x: number; y: number; stamina: number; winded: boolean; slow: number;
   buff: number; buffLeft: number; cur: number; gear: ArrayLike<number>;
   alive: boolean; stunned: boolean; held: boolean; airborne: boolean; aboard: boolean; art: number;
+  look: number; // what the survivor looks like, for their role (roleOf)
 }
 
 // The world for one reconcile: what is in the way and the weather.
@@ -252,10 +265,10 @@ const mv = { x: 0, y: 0 }, sm = { stamina: 0, winded: false };
 export function walkTick(me: Me, n: number, steer: boolean, turns: number, sprint: boolean, w: World, dt: number, s: Step): void {
   const buffOn = counting(me.buffLeft, n, dt);
   const smgUlt = buffOn && me.buff === W_SMG + 1 && me.cur === W_SMG;
-  const sprinting = sprint && !s.winded;
+  const sprinting = sprint && !s.winded, role = roleOf(me.look);
   let moved = false;
   if (steer) {
-    gait.boots = me.gear[GEAR_BOOTS] ?? 0; gait.weather = w.weather; gait.amt = w.amt;
+    gait.boots = me.gear[GEAR_BOOTS] ?? 0; gait.weather = w.weather; gait.amt = w.amt; gait.role = role;
     gait.sprinting = sprinting; gait.slowed = counting(me.slow, n, dt);
     gait.marking = buffOn && me.buff === W_PISTOL + 1; gait.smgUlt = smgUlt;
     const d = stride(gait, dt), ang = steerAngle(turns);
@@ -263,7 +276,7 @@ export function walkTick(me: Me, n: number, steer: boolean, turns: number, sprin
     moved = mv.x !== s.x || mv.y !== s.y;
     s.x = mv.x; s.y = mv.y;
   }
-  stamina(s.st, s.winded, sprinting, moved, smgUlt, dt, sm);
+  stamina(s.st, s.winded, sprinting, moved, smgUlt, dt, sm, role);
   s.st = sm.stamina; s.winded = sm.winded;
 }
 

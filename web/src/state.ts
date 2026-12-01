@@ -109,7 +109,7 @@ export class Game {
   private wrecks: Wrecks | null = null;
   private meView: Me = {
     x: 0, y: 0, stamina: 1, winded: false, slow: 0, buff: 0, buffLeft: 0, cur: 0, gear: [0, 0, 0, 0],
-    alive: false, stunned: false, held: false, airborne: false, aboard: false, art: 0,
+    alive: false, stunned: false, held: false, airborne: false, aboard: false, art: 0, look: 0,
   };
   private searched = (i: number) => this.cur.siteSearched(i);
   private passable = (k: number) => k === K_GATE || !!this.welcome?.structs[k]?.floor;
@@ -296,7 +296,7 @@ export class Game {
       v.x = me.x; v.y = me.y; v.stamina = me.stamina; v.winded = me.winded; v.slow = me.slow;
       v.buff = me.buff; v.buffLeft = me.buffLeft; v.cur = me.cur; v.gear = me.gear;
       v.alive = (me.flags & PF_ALIVE) !== 0; v.stunned = me.stunned; v.held = me.held; v.airborne = me.airborne;
-      v.aboard = me.aboard; v.art = me.art;
+      v.aboard = me.aboard; v.art = me.art; v.look = me.look;
       this.walkWorld.weather = f.weather; this.walkWorld.amt = f.weatherAmt;
       this.predict.frame(f.tick, v, this.walkWorld, now);
     }

@@ -206,7 +206,7 @@ func (w *World) pickUp(p *Player, gi int) {
 	}
 	ws := WeaponState{Owned: true, Lv: g.Lv, Evo: g.Evo, Ammo: g.Ammo, Dual: g.Tempered, Breaker: g.Breaker}
 	if ws.Ammo <= 0 {
-		ws.Reload = tunedTimer(WeaponStats(g.Kind, g.Lv).Reload)
+		ws.Reload = tunedTimer(WeaponStats(g.Kind, g.Lv).Reload * p.ReloadMul())
 	}
 	p.Weapons[g.Kind] = ws
 	whose := "their"

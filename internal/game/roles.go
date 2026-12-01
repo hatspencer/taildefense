@@ -22,7 +22,7 @@ const (
 
 // RolePassives describe each role's passive, in the order of ArchetypeNames.
 var RolePassives = [Archetypes]string{
-	"revives 40% faster",
+	"revives in 40% less time",
 	"repairs 50% faster",
 	"guns reach 10% further",
 	"sprints 30% longer",
@@ -120,8 +120,8 @@ func (p *Player) baseHP() float32 {
 	return 100
 }
 
-// reloadMul is the share of a reload's time p takes.
-func (p *Player) reloadMul() float32 {
+// ReloadMul is the share of a reload's time p takes.
+func (p *Player) ReloadMul() float32 {
 	if p.Role() == RoleSoldier {
 		return soldierReload
 	}
@@ -136,10 +136,15 @@ func (p *Player) rangeMul() float32 {
 	return 1
 }
 
-// bounty is the gold a kill by p's own hand pays them.
+// bounty is the gold a kill by p's own hand pays them. An office worker's tenth is carried
+// in bountyOwed until it makes a whole coin, the way repairs charge theirs, so the small kills
+// of a few coins each add up to the tenth more as the big ones do.
 func (p *Player) bounty(g int32) int32 {
-	if p.Role() == RoleOffice {
-		return int32(float32(g) * officeGold)
+	if p.Role() != RoleOffice {
+		return g
 	}
-	return g
+	owed := p.bountyOwed + float32(g)*(officeGold-1)
+	coins := int32(owed)
+	p.bountyOwed = owed - float32(coins)
+	return g + coins
 }
