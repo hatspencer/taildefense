@@ -5,6 +5,7 @@ import { Wrecks } from '../predict';
 import type { Game } from '../state';
 import { indexed } from './rig';
 import { painted } from './paint';
+import { RAIL_KINDS } from './rail';
 import { blend, darker, lighter, mute, PAL } from './palette';
 import { box, cyl, dodeca, merge, part, torus, type Part } from './util';
 import { uSnow, uWet } from './weather';
@@ -1357,6 +1358,8 @@ export class Wasteland {
     add('flares', flares(), 0, 0.5);
     add('crop', crop(), 0, CROP_L * M / 2);
     Object.entries(WRITINGS).forEach(([name, lines]) => add(name, writing(lines), 0, Math.min(2.4, writingHalf(lines) * 0.75)));
+    // The railway's dressing (rail.ts), for a line's sides; laid by the wiring step.
+    for (const k of RAIL_KINDS) add(k.name, k.geo(), k.shadow, k.r, k.tall);
   }
 
   // ---- The map ----
