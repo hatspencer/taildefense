@@ -7,10 +7,11 @@
 // while the shout is fresh, so a frame that comes in long after a stall does not shout late.
 // Nothing here touches the audio: sound.ts plays what it says. Checked by test/taunt.mts.
 
-// The lines, seven, one take of shout_m / shout_f each (samples/impacts.ts), in file order:
-// "Fuck you!", "I like turtles!", "What is your name?", "Cuz I'm a creep, I'm a weirdo..."
-// (sung), "Star Warz is overrated!", "Brother, eww!", "Stop right there, criminal scum!".
-export const TAUNT_LINES = 7;
+// The lines, eight, one take of shout_m / shout_f each (samples/impacts.ts), in file order:
+// "Fuck you!", "I like turtles!", "What is your name?", "'Cause I'm a creep, I'm a weirdo..."
+// (sung), "Star Warz is overrated!", "Brother, eww!", "Stop right there, criminal scum!", "I
+// declare bankruptcy!".
+export const TAUNT_LINES = 8;
 // The seconds left of the taunt's emote (1.6 at the start) below which it is too old to shout.
 export const TAUNT_FRESH = 1;
 // How long a shout played on the key stands in for the frame's, in ms: past it the host most
