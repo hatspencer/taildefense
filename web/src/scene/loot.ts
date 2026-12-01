@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { color, positionWorld, sin, time } from 'three/tsl';
 import { lootable, propKind, type SiteDef, SiteKind, siteX, siteY, solid, walled } from '../protocol';
 import { apcProp, battleTankProp } from './armor';
+import { BASE_LAB, baseLab } from './base';
 import { heliCrashProp } from './helicrash';
 import type { Game } from '../state';
 import { painted } from './paint';
@@ -1121,6 +1122,8 @@ export class Loot {
   // The windmills' sails, turned each frame about their hub (windmill.ts).
   private sails = new THREE.InstancedMesh(merge(windmillSails()), this.mat, 4);
   private mills: number[] = [];
+  // The lab's line-up of the military base's pieces (base.ts), when it has one.
+  private base: THREE.Mesh | null = null;
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
@@ -1147,6 +1150,13 @@ export class Loot {
     for (const m of this.meshes) { this.group.remove(m); m.dispose(); }
     this.meshes = [];
     if (this.roof) { this.group.remove(this.roof); this.roof.geometry.dispose(); this.roof = null; }
+    if (this.base) { this.group.remove(this.base); this.base.geometry.dispose(); this.base = null; }
+    const base = baseLab(sites);
+    if (base) {
+      this.base = new THREE.Mesh(base, this.mat);
+      this.base.castShadow = true; this.base.receiveShadow = true;
+      this.group.add(this.base);
+    }
     const roof = canopy(sites);
     if (roof) {
       this.roof = new THREE.Mesh(roof, this.mat);
@@ -1268,7 +1278,7 @@ export class Loot {
     const lit = game.lightOnly() ? game.vision : null;
     let n = 0;
     for (let i = 0; i < this.sites.length; i++) {
-      if (f.siteSearched(i) || !lootable(this.sites[i].kind) || game.unfound(i)) continue;
+      if (f.siteSearched(i) || !lootable(this.sites[i].kind) || this.sites[i].kind >= BASE_LAB || game.unfound(i)) continue;
       if (lit && !lit.sees(this.px[i], this.pz[i])) continue;
       const k = propKind(this.sites[i].kind), ph = hash(i, 5) * 6.28;
       const s = 1 + 0.18 * Math.sin(t * 3.2 + ph);

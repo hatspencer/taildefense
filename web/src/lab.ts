@@ -3,6 +3,7 @@ import {
   TRACER_KATANA, TRACER_MOON, THROW_FLIGHT, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, K_SNIPER, TURRET_TRACKS, TRACER_ARC, TRACER_NAPALM, CX_AIR, CX_HELD, K_BAIT, K_CATAPULT, K_ARMORY, K_CANNON, K_CORE, K_FROST, K_GATE, K_GUN, K_MISSILE, K_PYLON, K_WALL, CF_ASLEEP, CF_BURNING, CF_GUARD, CF_STRIKE, CF_WINDUP, Emote, EvacStage, Order, PF_ALIVE, PF_CONNECTED, PF_FIRING, PF_HURT, PF_MOVING, PF_RELOADING, Player, RIFLE, SiteKind, type SiteDef,
 } from './protocol';
 import type { Game } from './state';
+import { BASE_LAB_ROW } from './scene/base';
 
 // #lab: the animation bench. Each creep kind in a row, one column per state (walking back and
 // forth, idle, attacking, hit, burning, asleep, dying), and the survivors beside them, each
@@ -59,7 +60,10 @@ const LAB_FACING = 3;
 const LOOT_ROW: [number, number][] = [[SiteKind.Crate, 2.6], [SiteKind.Car, 3.4], [SiteKind.Pickup, 3.6], [SiteKind.Police, 4.2], [SiteKind.Ambulance, 4.4],
   [SiteKind.Bus, 4.8], [SiteKind.Army, 4.2], [SiteKind.Fire, 4.6], [SiteKind.Armored, 3.8], [SiteKind.Camper, 4.2], [SiteKind.Moto, 2.6], [SiteKind.Pump, 2.6],
   [SiteKind.Tank, 3.4], [SiteKind.Station, 3], [SiteKind.House, 3], [SiteKind.Shrine, 24],
-  [SiteKind.APC, 3.8], [SiteKind.BattleTank, 4.6], [SiteKind.Heli, 8], [SiteKind.Windmill, 4]];
+  [SiteKind.APC, 3.8], [SiteKind.BattleTank, 4.6], [SiteKind.Heli, 8], [SiteKind.Windmill, 4],
+  // The military base's pieces (scene/base.ts), &fig=20 to 29.
+  ...BASE_LAB_ROW];
+const BASE_AT = LOOT_ROW.length - BASE_LAB_ROW.length;
 
 // The whole row's view keeps to the vehicles before the shrine.
 const SHRINE_AT = LOOT_ROW.findIndex(([k]) => k === SiteKind.Shrine);
@@ -116,7 +120,9 @@ export class Lab {
     while (f.players.length < 8) f.players.push(new Player());
     f.nPlayers = 8;
     for (let i = 0; i < 8; i++) {
-      const p = f.players[i], [x, y] = [at[i * 2] + 0.2, this.y0 - 14 + 1.6];
+      // Looking at one of the base's pieces, two of them stand in front of it for scale.
+      const near = this.fig >= BASE_AT && i < 2 ? at[this.fig] - LOOT_ROW[this.fig][1] / 2 + 0.6 + i * 0.8 : -1;
+      const p = f.players[i], [x, y] = near >= 0 ? [near, this.y0 - 14 + 3.1 + i * 0.3] : [at[i * 2] + 0.2, this.y0 - 14 + 1.6];
       p.id = i; p.flags = PF_CONNECTED | PF_ALIVE; p.hp = 100; p.maxHp = 100; p.order = Order.Idle; p.emote = Emote.None; p.owned = 0; p.art = Art.None;
       p.look = ART_LIVING[i % 4][2]; p.cur = 0; p.x = x; p.y = y; p.aim = Math.PI / 2;
       this.game.prx[i] = x; this.game.pry[i] = y; this.game.paim[i] = p.aim;
