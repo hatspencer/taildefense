@@ -455,7 +455,8 @@ async function main(): Promise<void> {
     if (wd) {
       // Waves are fought at dusk.
       const me = game.me();
-      const goal = game.cur.phase === Phase.Wave || game.cur.phase === Phase.Evac ? 1 : 0;
+      // A lab view with &night is at dusk too.
+      const goal = game.cur.phase === Phase.Wave || game.cur.phase === Phase.Evac || (labMode && P.has('night')) ? 1 : 0;
       const m = world.night + (goal - world.night) * Math.min(1, dt * 0.6);
       const alive = !!me && (me.flags & PF_ALIVE) !== 0;
       world.setMood(m, me ? game.prx[me.id] : 0, me ? game.pry[me.id] : 0, me ? game.paim[me.id] : 0, alive && !me!.goggles, wd.core.x, wd.core.y);
