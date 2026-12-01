@@ -17,8 +17,9 @@ export type Mode = { k: 'none' } | { k: 'ping' } | { k: 'ability'; slot: number 
 type Pick = { t: 'creep' | 'struct' | 'hero' | 'site' | 'gun'; id: number } | null;
 
 // One ability slot as the HUD shows it. For the ultimate (slot 0), charge is its meter, 0..1,
-// and running the seconds left of one going; left and cool are 0.
-interface AbilityInfo { name: string; desc: string; key: string; range: number; radius: number; cool: number; target: string; level: number; maxLevel: number; left: number; nextCost: number; charge: number; running: number }
+// running the seconds left of one going and ult the weapon whose ultimate it is; left and cool
+// are 0.
+interface AbilityInfo { name: string; desc: string; key: string; range: number; radius: number; cool: number; target: string; level: number; maxLevel: number; left: number; nextCost: number; charge: number; running: number; ult?: number }
 
 // Ability slots, Overwatch style: the weapon's ultimate on Q, then the bought abilities, cast at
 // the cursor the moment the key goes down, but for the grenade; WASD walks.
@@ -523,7 +524,7 @@ export class Controller {
       const u = wd.weapons[run]?.ult;
       if (!u) return null;
       return { name: u.name, desc: u.desc, key: a.key || KEYS[slot], range: u.range, radius: u.radius, cool: 0, target: u.target,
-        level: Math.max(1, me.abLevel[0]), maxLevel: 1, left: 0, nextCost: 0, charge: me.ult, running: me.buff > 0 ? me.buffLeft : 0 };
+        level: Math.max(1, me.abLevel[0]), maxLevel: 1, left: 0, nextCost: 0, charge: me.ult, running: me.buff > 0 ? me.buffLeft : 0, ult: run };
     }
     const art = slot === ART ? wd.weapons[me.cur]?.art : undefined;
     if (art) {
