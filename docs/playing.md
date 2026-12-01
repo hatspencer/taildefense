@@ -60,7 +60,9 @@ into the report, so a last word does not restart the game. Restart on a new map,
 map to try it again.
 
 The field report says how it ended: the wave that broke through and what stood at the generator
-when it fell, or who the Huey left behind. Under the tally it names the MVP (most kills) and
+when it fell, or who the Huey left behind. Under the tally it names the MVP (most kills), whose
+soundbite, if they set one (`END_SOUND`, see [settings](settings.md)), every page plays as the
+game ends, and
 whoever revived, built, turret-killed, hunted bosses or searched the most. The picture td keeps of
 it says the same.
 

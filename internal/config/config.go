@@ -26,6 +26,7 @@ import (
 	"time"
 	"unicode"
 
+	"taildefense/internal/endsound"
 	"taildefense/internal/game"
 	"taildefense/internal/tailnet"
 )
@@ -47,6 +48,7 @@ const (
 	KeyFog          = "FOG"
 	KeyWaves        = "WAVES"
 	KeyMode         = "MODE"
+	KeyEndSound     = "END_SOUND"
 	KeyVolume       = "VOLUME"
 	KeyMusic        = "MUSIC"
 	KeyReticle      = "RETICLE"
@@ -104,6 +106,11 @@ type Key struct {
 	Default func() string
 	// Bool marks an on/off key, which the settings screen toggles rather than edits.
 	Bool bool
+	// Check, when set, is a further test of a value being saved (td config KEY VALUE, the
+	// settings screen, a flag) that reading the file does not repeat: END_SOUND's file is read
+	// and measured when it is set and again when a game starts, not on every run of td. A
+	// file gone bad since is said when the game starts.
+	Check func(string) error
 	// Secret marks a value never shown in clear: `td config` and the settings screen show it
 	// through Show, and the settings screen edits it from an empty field.
 	Secret bool
@@ -141,6 +148,8 @@ var Keys = []Key{
 		Parse: parseVolume, Default: func() string { return strconv.Itoa(DefaultVolume) }},
 	{Name: KeyMusic, Env: "TAILDEFENSE_MUSIC", Help: "music in the game, 0 to 100 of the volume; 0 turns it off",
 		Parse: parseMusic, Default: func() string { return strconv.Itoa(DefaultMusic) }},
+	{Name: KeyEndSound, Env: "TAILDEFENSE_END_SOUND", Help: "your soundbite, played for everyone when you are the game's MVP: the path of " + endsound.Limits + "; empty for none",
+		Parse: parseEndSound, Check: checkEndSound, Default: func() string { return "" }},
 	{Name: KeyReticle, Env: "TAILDEFENSE_RETICLE", Help: "the reticle on the ground under the cursor, where a dash or an airstrike goes",
 		Parse: parseOnOff, Default: func() string { return "on" }, Bool: true},
 	{Name: KeyReticleSize, Env: "TAILDEFENSE_RETICLE_SIZE", Help: "the ground reticle's size, 50 to 300 percent of its own",
@@ -256,6 +265,9 @@ func (p *Prefs) Override(name, raw string) error {
 		return unknownKey(name)
 	}
 	n, err := k.Parse(raw)
+	if err == nil && n != "" && k.Check != nil {
+		err = k.Check(n)
+	}
 	if err != nil {
 		return fmt.Errorf("--%s: %v", strings.ToLower(k.Name), err)
 	}
@@ -337,6 +349,10 @@ func (p *Prefs) Waves() int {
 	return n
 }
 
+// EndSound is the path of the player's soundbite, "" for none. The file is checked when it is
+// set, not here: endsound.Load reads it again when a game starts.
+func (p *Prefs) EndSound() string { return p.Get(KeyEndSound).Value }
+
 // Volume is the game's sound, 0 (off) to 100.
 func (p *Prefs) Volume() int {
 	n, err := strconv.Atoi(p.Get(KeyVolume).Value)
@@ -392,6 +408,11 @@ func Set(name, raw string) (string, error) {
 	n, err := k.Parse(raw)
 	if err != nil {
 		return "", err
+	}
+	if n != "" && k.Check != nil {
+		if err := k.Check(n); err != nil {
+			return "", err
+		}
 	}
 	file, err := readFile()
 	if err != nil {
@@ -557,6 +578,33 @@ func parseMode(s string) (string, error) {
 		return "", err
 	}
 	return m.String(), nil
+}
+
+// parseEndSound takes a path to an MP3, made absolute so it means the same file whichever
+// directory td runs in, with ~ for the home directory; or nothing for none.
+func parseEndSound(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return "", nil
+	}
+	if strings.ContainsAny(s, "\n\r") {
+		return "", fmt.Errorf("%q is not a path", s)
+	}
+	if s == "~" || strings.HasPrefix(s, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		s = filepath.Join(home, s[1:])
+	}
+	return filepath.Abs(s)
+}
+
+// checkEndSound reads the file and measures it, so a file that will not do is refused when it
+// is set rather than found out at the end of a game.
+func checkEndSound(path string) error {
+	_, err := endsound.Load(path)
+	return err
 }
 
 // ParseWaves reads a game length: 20, 30, 40 or endless (0 reads as endless too).

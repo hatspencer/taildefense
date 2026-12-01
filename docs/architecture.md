@@ -41,7 +41,8 @@ Browser                   local td (web.Session)               host td (netplay.
   spot to walk to (the host finds the A* path), a heading for WASD, a target, a purchase. Every
   rule runs on the host, so there's nothing to cheat with.
 - **Frames over UDP, everything else over TCP.** A player's TCP connection carries the
-  handshake, welcomes, commands, acks, toasts, stats and chat, which must all arrive in order.
+  handshake, welcomes, commands, acks, toasts, stats, chat and soundbites, which must all
+  arrive in order.
   Frames go as datagrams once a hello with a token from the TCP welcome has come back over UDP
   from the same tailnet IP: over TCP one lost segment holds every frame behind it for a
   retransmit timeout (a 250-430 ms stall at 1% loss in `./build.sh netsim`), though the next
@@ -67,7 +68,15 @@ Browser                   local td (web.Session)               host td (netplay.
     10 s more. The 64 KB write buffer and the deflater are made only once the hello parsed.
     At most 4 `tailscale whois` run at once; a join waits for a slot within its time.
   - After the join a message is refused, and the connection ended, past its type's cap: 512
-    bytes for a command (at most 268), 64 for anything else (an echo is 12).
+    bytes for a command (at most 268), 1 MiB for a soundbite, 64 for anything else (an echo
+    is 12).
+  - A soundbite (a player's own MP3, `internal/netplay/soundbite.go`) comes at most once a
+    connection: a second ends it. It is checked in the player's reader, off the tick (an MP3
+    of at most 60 s, by walking its frames), and one that is not is dropped with a toast to its
+    sender. The host keeps one per player ID, so at most 8 × 1 MiB, kept after its player
+    leaves (the field report still names them) and dropped when they come back on a new
+    connection. At a game's end only the MVP's is sent, to everyone, once: up to 1 MiB a
+    player each game, ahead of the frame that ends it on TCP.
   - Each player's messages draw on a bucket of 1000 a second with 2000 saved, and a command
     that plans a path at once (a move, a build, a loot: up to 12 ms of A* across the map) on
     one of 30 a second with 90 saved. The honest peaks are a steer every rendered frame while

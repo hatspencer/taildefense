@@ -82,6 +82,9 @@ type Options struct {
 	ReticleSize     int
 	SaveReticle     func(bool) error
 	SaveReticleSize func(int) error
+	// Soundbite is this player's MP3 (the END_SOUND setting, already checked), sent to the host
+	// once on joining and played for everyone when this player is the game's MVP; nil for none.
+	Soundbite []byte
 	// Listen overrides where the page is served, for tests.
 	Listen string
 	// PathTo says how packets reach the host's address, for the page's link badge; nil is
@@ -138,6 +141,10 @@ func Run(ctx context.Context, o Options) (Result, error) {
 		return Result{}, err
 	}
 	defer cl.Close()
+	if len(o.Soundbite) > 0 {
+		// Off to the side: a megabyte to a host far away must not hold up the page.
+		go func() { _ = cl.SendSoundbite(o.Soundbite) }()
+	}
 
 	listen := o.Listen
 	if listen == "" {
@@ -278,6 +285,13 @@ type session struct {
 	cmds  *cmdLog   // commands relayed, awaiting their acks
 	net   *netStats // for the page's F3 readout
 	path  *pathMsg  // how packets reach the host, last asked; nil until known
+	bites uint8     // a bit per player ID with a soundbite, as the host last said
+}
+
+// bitesMsg is the page's soundbites message; see web/PROTOCOL.md.
+type bitesMsg struct {
+	T       string `json:"t"`
+	Players uint8  `json:"players"`
 }
 
 const (
@@ -408,6 +422,27 @@ func (s *session) host(m netplay.Msg) {
 				s.text(s.b, map[string]any{"t": "lastWave", "lastWave": s.wel.LastWave})
 			}
 		}
+	case netplay.MsgSoundbites:
+		// Who has a soundbite: the page waits for the MVP's at the end only if they have one.
+		if mask, err := netplay.DecodeSoundbites(m.Payload); err == nil {
+			s.bites = mask
+			if s.b != nil && s.b.ready {
+				s.text(s.b, bitesMsg{"soundbites", mask})
+			}
+		}
+	case netplay.MsgMVPSound:
+		// The MVP's soundbite, checked as this machine's own setting is: anything else is
+		// dropped, and the page plays its own cue.
+		id, mp3, err := netplay.DecodeMVPSound(m.Payload)
+		if err != nil {
+			if s.o.Log != nil {
+				s.o.Log("%v; the page plays its own cue", err)
+			}
+			return
+		}
+		if s.b != nil && s.b.ready {
+			s.send(s.b, append([]byte{viewSoundbite, id}, mp3...))
+		}
 	case netplay.MsgEcho:
 		// The round trip to the host, for the page's F3 readout.
 		if len(m.Payload) == 12 {
@@ -468,6 +503,7 @@ func (s *session) greet() {
 	m.ReticleSize = s.o.ReticleSize
 	s.text(b, m)
 	s.send(b, terrainMsg(s.wel.Terrain))
+	s.text(b, bitesMsg{"soundbites", s.bites})
 	b.ready = true
 	// A tab opened later learns the path now rather than in up to pathEvery.
 	if s.path != nil {

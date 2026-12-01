@@ -1,0 +1,53 @@
+{
+  "about": "The field report's MVP for each list of players, in the frame's order: web/test/mvp.mts checks src/hud/mvp.ts against it and internal/netplay/soundbite_test.go the host's port, so the soundbite that plays is the MVP the report names. flags is the frame's player flags (1 still here). mvp is the ID, -1 for none.",
+  "cases": [
+    { "name": "most kills", "players": [
+      { "id": 0, "flags": 3, "kills": 10, "damage": 900 },
+      { "id": 1, "flags": 3, "kills": 12, "damage": 100 }
+    ], "mvp": 1 },
+    { "name": "damage breaks a tie of kills", "players": [
+      { "id": 0, "flags": 3, "kills": 12, "damage": 100 },
+      { "id": 1, "flags": 3, "kills": 12, "damage": 101 }
+    ], "mvp": 1 },
+    { "name": "an exact tie goes to the first in the frame", "players": [
+      { "id": 0, "flags": 1, "kills": 7, "damage": 500 },
+      { "id": 1, "flags": 3, "kills": 7, "damage": 500 },
+      { "id": 2, "flags": 3, "kills": 3, "damage": 50 }
+    ], "mvp": 0 },
+    { "name": "an exact tie goes to whoever is still here", "players": [
+      { "id": 0, "flags": 2, "kills": 7, "damage": 500 },
+      { "id": 1, "flags": 1, "kills": 7, "damage": 500 }
+    ], "mvp": 1 },
+    { "name": "one who left can still be MVP", "players": [
+      { "id": 0, "flags": 3, "kills": 4, "damage": 500 },
+      { "id": 1, "flags": 0, "kills": 9, "damage": 10 }
+    ], "mvp": 1 },
+    { "name": "nobody did anything", "players": [
+      { "id": 0, "flags": 3, "kills": 0, "damage": 0 },
+      { "id": 1, "flags": 3, "kills": 0, "damage": 0 }
+    ], "mvp": -1 },
+    { "name": "damage alone", "players": [
+      { "id": 0, "flags": 3, "kills": 0, "damage": 0 },
+      { "id": 1, "flags": 3, "kills": 0, "damage": 1 }
+    ], "mvp": 1 },
+    { "name": "over a billion damage counts as kills", "players": [
+      { "id": 0, "flags": 3, "kills": 6, "damage": 0 },
+      { "id": 1, "flags": 3, "kills": 5, "damage": 2000000000 }
+    ], "mvp": 1 },
+    { "name": "the u32 ceiling", "players": [
+      { "id": 0, "flags": 3, "kills": 4294967295, "damage": 4294967295 },
+      { "id": 1, "flags": 3, "kills": 4294967295, "damage": 4294967294 },
+      { "id": 2, "flags": 3, "kills": 4294967295, "damage": 4294967295 }
+    ], "mvp": 0 },
+    { "name": "eight players", "players": [
+      { "id": 0, "flags": 3, "kills": 30, "damage": 7000 },
+      { "id": 1, "flags": 1, "kills": 41, "damage": 9000 },
+      { "id": 2, "flags": 3, "kills": 41, "damage": 9000 },
+      { "id": 3, "flags": 0, "kills": 41, "damage": 9001 },
+      { "id": 4, "flags": 3, "kills": 2, "damage": 70 },
+      { "id": 5, "flags": 3, "kills": 40, "damage": 99999 },
+      { "id": 6, "flags": 1, "kills": 41, "damage": 8999 },
+      { "id": 7, "flags": 3, "kills": 0, "damage": 0 }
+    ], "mvp": 3 }
+  ]
+}

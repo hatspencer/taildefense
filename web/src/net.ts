@@ -7,6 +7,8 @@ export interface Handlers {
   onTerrain(tiles: Uint8Array): void;
   onFrame(buf: ArrayBuffer): void;
   onText(msg: TextMsg): void;
+  // The MVP's soundbite at a game's end: their player ID and the MP3 (binary, type 3).
+  onSoundbite?(id: number, mp3: ArrayBuffer): void;
   onConn(state: ConnState, detail?: string): void;
 }
 
@@ -32,6 +34,7 @@ export function dispatch(h: Handlers, data: string | ArrayBuffer): boolean {
   const type = new Uint8Array(data, 0, 1)[0];
   if (type === 1) h.onFrame(data);
   else if (type === 2) h.onTerrain(new Uint8Array(data, 1));
+  else if (type === 3 && data.byteLength > 2) h.onSoundbite?.(new Uint8Array(data, 1, 1)[0], data.slice(2));
   return false;
 }
 

@@ -273,7 +273,7 @@ func newModel(o Options) *Model {
 	m := &Model{o: o, sess: o.Session, prefs: o.Prefs, width: 80, height: 24, started: now, now: now}
 	m.splash = !o.NoSplash && o.Last == nil && ui.Motion()
 	m.addr.max = 255
-	m.field.max = 64
+	m.field.max = 1024 // room for END_SOUND's path; the field shows the part around the cursor
 	// The first launch of a freshly updated td says what came with it, once.
 	if n, ok := cli.LastNews(); ok && !n.Seen && cli.SameCommit(n.To, o.Version) {
 		m.news = &n

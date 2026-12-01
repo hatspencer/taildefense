@@ -105,6 +105,25 @@ func (l *lineInput) view(mark bool) string {
 	return before + ui.StyleSelected.Render(at) + after
 }
 
+// viewIn is view in at most room cells: a value longer than that, such as a path, shows the part
+// around the cursor with … where it is cut, so what is typed is always on screen.
+func (l *lineInput) viewIn(mark bool, room int) string {
+	if room < 4 || len(l.r)+1 <= room {
+		return l.view(mark)
+	}
+	start := max(0, l.pos-(room-2))
+	end := min(len(l.r), start+room-2)
+	part := lineInput{r: l.r[start:end], pos: l.pos - start}
+	s := part.view(mark)
+	if start > 0 {
+		s = "…" + s
+	}
+	if end < len(l.r) {
+		s += "…"
+	}
+	return s
+}
+
 // cursorMark stands where the cursor is in a frame drawn for the terminal. An APC string, so
 // anything that measures the line counts it as no width; render takes it out again and
 // puts the terminal's cursor there.

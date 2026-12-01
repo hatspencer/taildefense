@@ -543,7 +543,8 @@ func (m *Model) settingsView(room int) []string {
 			value = ui.StyleDim.Render("—") // nothing set, as the Slack keys are by default
 		}
 		if i == m.scursor && m.editing {
-			value = m.field.view(m.markCursor)
+			// What fits past the key, with the source left to fall off the end.
+			value = m.field.viewIn(m.markCursor, m.width-len(gutter)-2-(width+1)-2)
 		}
 		src := string(v.Source)
 		if v.Source == config.SourceEnv {

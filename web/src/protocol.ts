@@ -342,7 +342,9 @@ export interface NetStatsMsg {
 // How packets reach the host, as tailscale says, soon after joining and about every 10 s.
 type LinkPath = 'direct' | 'derp' | 'peer-relay' | 'idle' | 'local';
 export interface PathMsg { t: 'path'; path: LinkPath; via?: string }
-export type TextMsg = Welcome | Toast | Status | End | DifficultyMsg | LastWaveMsg | NetMsg | AckMsg | NetStatsMsg | PathMsg;
+// Who has a soundbite: a bit per player ID. Sent after the welcome and whenever it changes.
+interface SoundbitesMsg { t: 'soundbites'; players: number }
+export type TextMsg = Welcome | Toast | Status | End | DifficultyMsg | LastWaveMsg | NetMsg | AckMsg | NetStatsMsg | PathMsg | SoundbitesMsg;
 
 // seq, optional on any command, is the page's own count for it, echoed in its ack.
 export type Command = (
