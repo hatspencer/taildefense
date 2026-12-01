@@ -275,7 +275,8 @@ func (w *World) breakHold(i int32) {
 				break
 			}
 		}
-		w.note(1, "the %s's slam is broken", Creeps[c.Kind].Name)
+		// No note: only a blade breaks a slam, in the swinger's own sight, and a cleave across
+		// a pack would fill the team's log with one line a creep.
 	}
 	if c.grip > 0 {
 		c.grip, c.grab = 0, grabs[c.Kind].every
