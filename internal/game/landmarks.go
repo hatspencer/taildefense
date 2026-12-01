@@ -56,7 +56,7 @@ func planBox(plan []string, ax, ay, fx, fy int, only func(c byte) bool) (x0, y0,
 
 // landmark reports whether a ruin is one of the map's places rather than a house.
 func (r ruin) landmark() bool {
-	return r.outpost || r.station || r.plane || r.church || r.shrine || r.checkpoint || r.cemetery || r.camp || r.farm || r.quarry || r.cabin
+	return r.outpost || r.station || r.plane || r.church || r.shrine || r.checkpoint || r.cemetery || r.camp || r.farm || r.quarry || r.cabin || r.base || r.radio
 }
 
 // clashes reports whether the box x0, y0 to x1, y1 comes within gap of a landmark.
@@ -457,8 +457,9 @@ const (
 
 // yard lays a walled place from its plan somewhere at least near tiles from the middle,
 // clear of the other landmarks and open to the rest of the map, its last row towards the
-// middle; ground is what its '.' cells are. mark sets what kind of place the ruin is.
-func yard(t []Tile, w, h int, rng *rand.Rand, road []bool, houses []ruin, plan []string, near float64, ground Tile, mark func(*ruin)) []ruin {
+// middle; cell is the tile each of its cells is laid as. mark sets what kind of place the
+// ruin is.
+func yard(t []Tile, w, h int, rng *rand.Rand, road []bool, houses []ruin, plan []string, near float64, cell func(byte) Tile, mark func(*ruin)) []ruin {
 	open := openFromMiddle(t, w, h)
 	pw, pl := len(plan[0]), len(plan)
 	r := max(pw, pl)/2 + yardClear
@@ -486,14 +487,7 @@ func yard(t []Tile, w, h int, rng *rand.Rand, road []bool, houses []ruin, plan [
 	for ly, row := range plan {
 		for lx := 0; lx < len(row); lx++ {
 			x, y := planAt(ax, ay, fx, fy, lx, ly)
-			switch row[lx] {
-			case '.':
-				t[y*w+x] = ground
-			case ',', 's':
-				t[y*w+x] = TFloor
-			default:
-				t[y*w+x] = TRock
-			}
+			t[y*w+x] = cell(row[lx])
 			if row[lx] == 's' {
 				out.cx, out.cy = x, y
 			}
@@ -506,14 +500,28 @@ func yard(t []Tile, w, h int, rng *rand.Rand, road []bool, houses []ruin, plan [
 	return append(houses, out)
 }
 
+// walledCell is the tile of a walled yard's cell: ground its '.', floor its ',' and the 's'
+// it is searched from, wall the rest.
+func walledCell(ground Tile) func(byte) Tile {
+	return func(c byte) Tile {
+		switch c {
+		case '.':
+			return ground
+		case ',', 's':
+			return TFloor
+		}
+		return TRock
+	}
+}
+
 // cemetery lays the cemetery far out.
 func cemetery(t []Tile, w, h int, rng *rand.Rand, road []bool, houses []ruin) []ruin {
-	return yard(t, w, h, rng, road, houses, cemeteryPlan[:], tierMid+12, TGrass, func(r *ruin) { r.cemetery = true })
+	return yard(t, w, h, rng, road, houses, cemeteryPlan[:], tierMid+12, walledCell(TGrass), func(r *ruin) { r.cemetery = true })
 }
 
 // camp lays the quarantine camp out past the middle ring.
 func camp(t []Tile, w, h int, rng *rand.Rand, road []bool, houses []ruin) []ruin {
-	return yard(t, w, h, rng, road, houses, campPlan[:], tierMid, TDirt, func(r *ruin) { r.camp = true })
+	return yard(t, w, h, rng, road, houses, campPlan[:], tierMid, walledCell(TDirt), func(r *ruin) { r.camp = true })
 }
 
 // risenFrom is somewhere in the cemetery's yard for one of its dead to come up out of.

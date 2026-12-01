@@ -133,13 +133,14 @@ func (w *World) structsIn(x, y, r, dmg float32) {
 }
 
 // hatch spills n swarmers round x, y within r, on open ground; a mother's brood (from
-// mother, if any) keeps to her site if she guards one, and answers the bell with her.
+// mother, if any) keeps to her site if she guards one, and answers the bell (or the radio
+// mast) with her.
 func (w *World) hatch(x, y float32, n int, r float32, mother *Creep) {
 	var home int16
 	var hx, hy float32
-	lured := false
+	lured, called := false, false
 	if mother != nil {
-		home, hx, hy, lured = mother.Home, mother.HX, mother.HY, mother.lured
+		home, hx, hy, lured, called = mother.Home, mother.HX, mother.HY, mother.lured, mother.called
 	}
 	for j := 0; j < n; j++ {
 		a := w.rng.Float64() * 2 * math.Pi
@@ -152,7 +153,7 @@ func (w *World) hatch(x, y float32, n int, r float32, mother *Creep) {
 			return
 		}
 		b := &w.Creeps[len(w.Creeps)-1]
-		b.Home, b.HX, b.HY, b.lured = home, hx, hy, lured
+		b.Home, b.HX, b.HY, b.lured, b.called = home, hx, hy, lured, called
 	}
 }
 

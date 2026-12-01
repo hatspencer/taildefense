@@ -243,7 +243,7 @@ func (w *World) nearestPlayer(x, y, r float32) *Player {
 
 // creepTarget is the survivor a creep goes for this tick, or nil.
 func (w *World) creepTarget(c *Creep, d *CreepDef) *Player {
-	if c.Home > 0 && !c.lured {
+	if c.Home > 0 && !c.lured && !c.called {
 		if dx, dy := c.X-c.HX, c.Y-c.HY; dx*dx+dy*dy > guardLeash*guardLeash {
 			c.Returning, c.Hunt = true, -1
 		}
@@ -323,17 +323,24 @@ func (w *World) spawnGuards(si int) {
 		return
 	}
 	df := w.diff()
-	n := int(math.Round(float64(float32(guardSize[lv]+w.Wave/5) * df.Guard)))
+	size := guardSize[lv]
+	if s.Kind == SiteBase {
+		size += baseGarrison
+	}
+	n := int(math.Round(float64(float32(size+w.Wave/5) * df.Guard)))
 	hp := df.Guard * (1 + .15*float32(lv))
 	for j := 0; j < max(n, 1); j++ {
 		k := CWalker
 		r := w.rng.IntN(10)
+		bk, isBase := w.baseGuard(j)
 		switch {
+		case s.Kind == SiteBase && isBase:
+			k = bk
 		case lv == 4 && j == 0 && s.Kind == SiteOutpost:
 			k = bossKind(si) // the outpost's warlord, out of reach early on
-		case lv == 4 && j == 1 && w.Wave >= 15:
+		case lv == 4 && j == 1 && w.Wave >= 15 && s.Kind != SiteBase:
 			k = CMauler
-		case lv == 4 && j <= 2:
+		case lv == 4 && j <= 2 && s.Kind != SiteBase:
 			k = CBrute
 		case s.Kind == SiteShrine && j == 0 && w.Wave >= 12:
 			k = CMauler // the shrine's champion
@@ -350,7 +357,9 @@ func (w *World) spawnGuards(si int) {
 		}
 		for try := 0; try < 10; try++ {
 			var x, y float32
-			if s.Kind == SiteStation {
+			if s.Kind == SiteBase {
+				x, y = w.basePost(s, j)
+			} else if s.Kind == SiteStation {
 				x, y = w.stationPost(s, j)
 			} else if s.Kind == SitePlane {
 				x, y = w.planePost(s)

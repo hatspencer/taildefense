@@ -769,6 +769,52 @@ The train's wagons stand closer than wrecks ever do, so a tile of the wreck grid
 solid sites (`wreckSlots`, and the page's `Wrecks` likewise) and no third is laid where it
 would need one.
 
+#### The military base
+
+One a map, past the far ring wherever the map has room for a 31 by 25 compound there, nearer
+(but never inside the expanse's edge) where it has not (`internal/game/base.go`). It is laid
+from a tile plan as the cemetery and the camp are, its gate towards the middle: a chain-link
+fence (wall tiles) with a stretch on one side torn down to walk through, a guard hut and a
+snapped barrier at the gate, the armoury (a concrete blockhouse 7 by 5, walls a tile thick, its
+doorway in the middle of a long side) searched from inside, a hangar 8 by 6 and two
+watchtowers, all solid; sandbag runs covering the gate and the armoury's door, a 6 by 6
+helipad of concrete walked over, and two or three of the army's carriers and tanks parked in
+the yard as ordinary sites (the first a tank; each where it shuts no way).
+
+It pays the best of any place on the map, because it is the furthest and the hardest: 7 s in
+the armoury gives a **jackpot** (the launcher, or a pile of gold with a share for everyone),
+something **rare or better** besides, a crate of rounds (two levels on the gun in hand, or a
+good find if it can take no more) and a medkit, the army's weapons first. An outpost's lair
+gives three finds, the first rare. It is held the hardest too: a garrison six over a lair's
+(18 at the start on normal, scaled by difficulty and a fifth of the wave like any guard), the
+**goliath** asleep among the racks, a **mauler** at the armoury's door, brutes inside the gate
+and before the hangar (a mauler there too from wave 12), the rest about the yard. A prepared
+team (turrets have no reach out there; guns levelled, medkits, someone to revive) clears it;
+one survivor alone at wave 3 does not.
+
+#### The radio station
+
+One a map, far out and at least 90 tiles from the base, in a round clearing off the roads: a
+red-and-white lattice mast on its guys and, 4.5 to 7 tiles off, its bunker, the blast door
+towards the mast and the camera (`internal/game/radio.go`). The railway's train and the power
+line keep clear of it and of the base while they can.
+
+The **bunker** (5 s, two guards) is searched like a lair: something rare or better, gear first,
+with good odds of better, and a crate of rounds (a level on the gun in hand).
+
+The **mast** is a switch, thrown in 2.5 s as the church's bell is rung, and it trades a crate
+for a fight. Thrown, the radio still reaches the army: a Huey brings a crate down on the
+base's helipad 30 s later (beside the mast, on a map without a base), its door gunner holding
+fire on the garrison and working only over survivors; the crate is a supply drop's (full
+medkits for everyone, a rare find for the opener) with 60% of its gold. But the dead hear it too: a pack of 8 plus 1.5 a wave
+(times difficulty's count, at most 48) comes in out of sight in three groups 30 to 42 tiles off
+and walks to the mast, and every wanderer within 60 tiles comes with it. They come for 45 s and
+then stay where they stand as wanderers; the set cools 6 minutes before the switch can be
+thrown again (refused with a toast till then; the mast's beacons burn while it cools). Bots
+never throw it. So the switch is worth throwing by a team that holds the mast or has already
+cleared the base: the drop lands where the garrison was, and the pack comes to where they are
+not.
+
 ### Shrines
 
 One shrine on every map, out by its edge (its middle within 34 tiles of the edge and 10 tiles

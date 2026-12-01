@@ -54,7 +54,7 @@ func TestSceneryIsLaidSanely(t *testing.T) {
 				if wreckDist(s, o.SX, o.SY) < 2.5 {
 					t.Errorf("seed %d: the %s at %.0f,%.0f is on site %d (%s)", seed, name, s.SX, s.SY, j, SiteDefs[o.Kind].Name)
 				}
-				if o.Kind.Walled() && s.SX > float32(o.X)-2 && s.SY > float32(o.Y)-2 && s.SX < float32(int(o.X)+int(o.W))+2 && s.SY < float32(int(o.Y)+int(o.H))+2 {
+				if o.Kind.Walled() && !(o.Kind == SiteBase && (s.Kind == SiteAPC || s.Kind == SiteBattleTank)) && s.SX > float32(o.X)-2 && s.SY > float32(o.Y)-2 && s.SX < float32(int(o.X)+int(o.W))+2 && s.SY < float32(int(o.Y)+int(o.H))+2 {
 					t.Errorf("seed %d: the %s at %.0f,%.0f is in the %s", seed, name, s.SX, s.SY, SiteDefs[o.Kind].lower())
 				}
 			}
@@ -74,7 +74,8 @@ func TestSceneryIsLaidSanely(t *testing.T) {
 				farms++
 			}
 		}
-		if n[SiteBattleTank] < 2 || n[SiteBattleTank] > 8 || n[SiteAPC] > 7 || n[SiteHeli] < 1 || n[SiteHeli] > 4 || n[SiteWindmill] < 1 || n[SiteWindmill] > 3+farms {
+		// The military base parks two or three more of its own (base.go).
+		if n[SiteBattleTank] < 2 || n[SiteBattleTank] > 8+3 || n[SiteAPC] > 7+2 || n[SiteHeli] < 1 || n[SiteHeli] > 4 || n[SiteWindmill] < 1 || n[SiteWindmill] > 3+farms {
 			t.Errorf("seed %d: %d APCs, %d tanks, %d helicopters, %d windmills", seed, n[SiteAPC], n[SiteBattleTank], n[SiteHeli], n[SiteWindmill])
 		}
 		for k := range total {

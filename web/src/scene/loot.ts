@@ -2,16 +2,16 @@ import * as THREE from 'three/webgpu';
 import { color, positionWorld, sin, time } from 'three/tsl';
 import { lootable, propKind, type SiteDef, SiteKind, siteX, siteY, solid, walled } from '../protocol';
 import { apcProp, battleTankProp } from './armor';
-import { BASE_LAB, baseLab } from './base';
+import { armouryProp, BASE_LAB, baseLab } from './base';
 import { heliCrashProp } from './helicrash';
 import type { Game } from '../state';
 import { painted } from './paint';
 import { locoProp, RailView, WAGON_LOOKS } from './rail';
 import { wagonLook } from './railplan';
-import { campProp, cemeteryProp, checkpointProp, placeProp } from './places';
+import { baseYard, campProp, cemeteryProp, checkpointProp, placeProp } from './places';
 import { bunkerProp, mastProp, pylonProp, RadioLayer, substationProp } from './radio';
 import { blend, darker, lighter, PAL } from './palette';
-import { box, cyl, lin, merge, octa, part, writeMatrix, type Part } from './util';
+import { box, concat, cyl, lin, merge, octa, part, writeMatrix, type Part } from './util';
 import { WINDMILL_HUB, windmillProp, windmillSails } from './windmill';
 import { cabinProp, diggerProp, lookoutProp } from './wilds';
 import { barnProp, FARM_SCALE, siloProp, tractorProp } from './farm';
@@ -1105,6 +1105,8 @@ const PROPS: [(open: boolean) => Part[], number][] = [[houseProp, MAN], [carProp
   // line (radio.ts).
   [WAGON_LOOKS[0], VEH], [locoProp, VEH], [bunkerProp, 1], [mastProp, 1], [barnProp, FARM_SCALE], [siloProp, FARM_SCALE], [tractorProp, FARM_SCALE],
   [cabinProp, MAN], [lookoutProp, 1], [diggerProp, VEH], [pylonProp, 1], [substationProp, 1],
+  // The military base's armoury, its insides (base.ts); its walls are terrain.ts's.
+  [armouryProp, 1],
   // A wagon's other looks, after the table (propOf).
   ...WAGON_LOOKS.slice(1).map((mk): [(open: boolean) => Part[], number] => [mk, VEH])];
 const WAGON_MORE = PROPS.length - (WAGON_LOOKS.length - 1);
@@ -1141,7 +1143,8 @@ export class Loot {
   // The windmills' sails, turned each frame about their hub (windmill.ts).
   private sails = new THREE.InstancedMesh(merge(windmillSails()), this.mat, 4);
   private mills: number[] = [];
-  // The lab's line-up of the military base's pieces (base.ts), when it has one.
+  // The military bases' buildings and yards (places.ts baseYard), and the lab's line-up of
+  // their pieces (base.ts), when it has one.
   private base: THREE.Mesh | null = null;
   // The railway's track and dressing, while the lab hands a plan over (rail.ts).
   private rail = new RailView(this.group, this.mat);
@@ -1174,7 +1177,9 @@ export class Loot {
     this.meshes = [];
     if (this.roof) { this.group.remove(this.roof); this.roof.geometry.dispose(); this.roof = null; }
     if (this.base) { this.group.remove(this.base); this.base.geometry.dispose(); this.base = null; }
-    const base = baseLab(sites);
+    // The lab's line-up of the base's pieces, and every military base's buildings and yard.
+    const lab = baseLab(sites), yard = baseYard(sites);
+    const base = lab && yard ? concat([lab, yard]) : lab ?? yard;
     if (base) {
       this.base = new THREE.Mesh(base, this.mat);
       this.base.castShadow = true; this.base.receiveShadow = true;

@@ -436,6 +436,8 @@ export class Sound {
         case BlastKind.Revived: at('revived_' + this.voiceOf(f.players, f.nPlayers, x, y), 0.7); break;
         case BlastKind.GuardsWake: if (this.once('alert', 2)) at('alert', 0.75, 1.6); break;
         case BlastKind.Bell: at('bell', 1, 12); break;
+        // The mast's switch: the knife switch home, the set squawking into life.
+        case BlastKind.Mast: at('switch', 0.9, 2); at('radio_chat', 0.8, 4); break;
         case BlastKind.Bile: at('bile', 0.9, 1.6); break;
         case BlastKind.Bleed: at('bleed', 0.7, 1.4); break;
         case BlastKind.Skyfall: at('slam', 1.1, 2); break;

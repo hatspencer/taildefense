@@ -155,6 +155,11 @@ export class Controller {
     for (let i = 0; i < wd.sites.length; i++) {
       const s = wd.sites[i];
       if (!lootable(s.kind) || g.unfound(i)) continue;
+      // The military base is picked at its armoury, not anywhere in its yard.
+      if (s.kind === SiteKind.Base) {
+        if (Math.abs(bx - s.sx) < 3.5 && Math.abs(bz - s.sy) < 3.5 && site < 0) site = i;
+        continue;
+      }
       if (walled(s.kind)) {
         if (bx >= s.x && bx < s.x + s.w && bz >= s.y && bz < s.y + s.h && site < 0) site = i;
         continue;
@@ -190,6 +195,7 @@ export class Controller {
     const f = this.game.cur;
     if (s.kind === SiteKind.Church) return `${name} · ${f.siteSearched(i) ? 'the bell is still swinging' : 'ring the bell: every creep on the map comes'}`;
     if (s.kind === SiteKind.Cemetery && !f.siteSearched(i)) return `${name} · rob the crypt, and the graves open`;
+    if (s.kind === SiteKind.Mast) return `${name} · ${f.siteSearched(i) ? 'the set is still cooling' : 'throw the switch: a supply drop to the base, and the dead come to the mast'}`;
     const wary = this.game.guardsLeft(i) === -2 ? (s.guard ?? 0) > 0 : f.siteGuards(i) > 0;
     return `${name} · ${f.siteSearched(i) ? 'searched' : wary ? 'search, if you dare' : 'search'}`;
   }

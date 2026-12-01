@@ -5,6 +5,7 @@
     tools/shot.py '#demo&nosplash&vol=0' screenshots/art-demo.png --wait 30 --size 1600x900
     tools/shot.py '#lab=3' screenshots/art-walk.png --frames 6 --every 0.15   # art-walk-0.png ...
     tools/shot.py '#demo&nosplash' out.png --eval 'document.title'              # prints the value
+    tools/shot.py '#TOKEN&cam=300,200,0,60' out.png --url http://127.0.0.1:PORT/  # a running td's map
 
 Loads internal/web/dist/index.html of the checkout this file is in (build it first with
 ./build.sh web) from file://, waits for the scene (shaders take a while to compile), and
@@ -151,13 +152,14 @@ def main():
     ap.add_argument('--click', default='', help="a click at 'x,y' (viewport pixels) before the first shot")
     ap.add_argument('--eval', default='', help='a JavaScript expression to evaluate after the wait; its value is printed')
     ap.add_argument('--page', default='', help='another HTML file to load instead of the built client')
+    ap.add_argument('--url', default='', help="a page to load instead, e.g. a running td's 'http://127.0.0.1:PORT/'; the hash goes after it")
     a = ap.parse_args()
 
     chrome = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium') or shutil.which('chromium-browser')
     if not chrome:
         sys.exit('shot: no google-chrome or chromium on PATH (set CHROME)')
     index = a.page or os.path.join(ROOT, 'internal/web/dist/index.html')
-    if not os.path.exists(index):
+    if not a.url and not os.path.exists(index):
         sys.exit(f'shot: {index} is missing; run ./build.sh web first')
     w, h = (int(v) for v in a.size.split('x'))
     profile = tempfile.mkdtemp(prefix='td-shot-')
@@ -187,7 +189,7 @@ def main():
         page.call('Network.enable')
         page.call('Network.setCacheDisabled', cacheDisabled=True)
         page.call('Emulation.setDeviceMetricsOverride', width=w, height=h, deviceScaleFactor=1, mobile=False)
-        page.call('Page.navigate', url='file://' + os.path.abspath(index) + a.hash)
+        page.call('Page.navigate', url=(a.url.split('#')[0] if a.url else 'file://' + os.path.abspath(index)) + a.hash)
         page.wait(a.wait)
         if a.click:
             x, y = (float(v) for v in a.click.split(','))
