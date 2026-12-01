@@ -31,7 +31,7 @@ When a game ends the page draws the field report as a PNG and POSTs it to
 in `screenshots/` under td's install folder and answers `{"path": "~/…/taildefense-….png"}`.
 
 On every (re)connection the server sends, in order: the `welcome` JSON, the terrain binary
-message, then frames. A reload of the page therefore resumes the same game.
+message, `soundbites`, then frames. A reload of the page therefore resumes the same game.
 
 ## Server → browser
 
@@ -316,6 +316,21 @@ Tiles: 0 grass, 1 dirt (roads), 2 floor (base concrete), 3 sand, 4 water, 5 tree
 Tile (x, y) covers world coordinates [x, x+1) × [y, y+1). Positions below are in tiles,
 quantised to 1/8: a `q8` value v is the coordinate v / 8.
 
+### Soundbite (binary, type 3)
+
+```
+u8   3
+u8   player ID       the game's MVP, as the host reckons it
+u8   mp3[...]        the rest of the message: their soundbite
+```
+
+Sent once at a game's end, when its MVP has a soundbite, from the host to every player; td
+has checked it is an MP3 of at most 60 s and 1 MiB and drops anything else. It may come before
+the frame that ends the game (frames over TCP queue behind it) or after it (frames over UDP).
+The page plays only its first 15 s, fading out over the last second of those (a shorter one
+plays to its end, without a fade), through the music cues' bus, so the `volume` and `music`
+settings apply to it as to them. A welcome forgets it.
+
 ### Frame (binary, type 1)
 
 All little-endian. Counts precede their lists.
@@ -545,7 +560,16 @@ u8   nPings           spots players marked for the team this tick
 {"t": "ack", "seq": 41, "wire": 1207, "tick": 5120, "ms": 55.2}         // the host applied your commands up to this one
 {"t": "netstats", ...}                                                  // about every 2 s: how the link is doing, for F3
 {"t": "path", "path": "derp", "via": "fra"}                             // ~2 s after joining, then about every 10 s: how packets reach the host
+{"t": "soundbites", "players": 5}                                       // after each welcome and whenever it changes: who has a soundbite
 ```
+
+`soundbites` says which players brought a soundbite (their `END_SOUND`, see
+docs/settings.md): bit `i` of `players` is player ID `i`. A welcome forgets it, and the next
+`soundbites` after it says again. At the frame whose `phase` turns Over the page finds the MVP as
+the field report does (`src/hud/mvp.ts`). If that player's bit is set it waits up to 3 s for the
+soundbite message (binary, type 3) naming that player and plays it in place of the `victory` or
+`defeat` cue; if it does not come, will not decode, decodes longer than 60 s, or names someone
+else, the cue plays instead. Never both. Without the bit the cue plays at once.
 
 `path` is how tailscale sends this machine's packets to the host, for F3 and the link badge:
 `direct`, `derp` (through a Tailscale DERP server; `via` is its region code), `peer-relay`

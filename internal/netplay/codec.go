@@ -31,7 +31,7 @@ import (
 // Proto is the wire protocol version. A host refuses a client with a different one and names
 // both versions, so the fix (td update) is obvious. Beyond the protocol, a host only lets in a
 // player running the same td (SameVersion).
-const Proto = 32
+const Proto = 33
 
 // DefaultPort is where a host listens.
 const DefaultPort = 7787
@@ -55,6 +55,10 @@ const (
 	MsgResync   byte = 15 // c->s: a delta is missing for good; send a keyframe
 	MsgSeqFrame byte = 16 // s->c: u32 seq, then a frame; what MsgFrame is once UDP was offered
 	MsgWaves    byte = 17 // s->c, to everyone: u8 the last wave the host extended the game to, 0 endless
+	// Soundbites (soundbite.go): each player's own MP3, played for everyone when they are MVP.
+	MsgSoundbite  byte = 18 // c->s, once a connection: the player's MP3, at most endsound.MaxBytes
+	MsgSoundbites byte = 19 // s->c, to everyone: u8 a bit per player ID that has a soundbite
+	MsgMVPSound   byte = 20 // s->c, to everyone at a game's end: u8 the MVP's ID, then their MP3
 )
 
 // maxMessage bounds what a peer may make us allocate.

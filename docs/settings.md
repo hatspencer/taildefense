@@ -39,6 +39,20 @@ where you left it.
 the music off and leaves the sound. It is this machine's own too, with its own slider under
 the volume's in the menu.
 
+`END_SOUND` is your soundbite: the path of an MP3 that every player hears when a game ends with
+you as its MVP (the field report's, most kills), won or lost, in place of the music cue the game
+ends on. It is empty by default, which is none. The file is an MP3 of at most 60 s and 1 MiB,
+and only its first 15 s play, the last second of those fading out; a shorter one plays to its
+end. `td config end_sound ~/sounds/mine.mp3` or the launcher's settings read and measure the
+file before keeping its path and say what is wrong with one that will not do; `td config
+end_sound ""` clears it. It is yours whether you host or join: td reads it again as a game
+starts and sends it to the host, which keeps it while the game and its restarts last and sends
+it to everyone when you are MVP. A file gone or changed into something else since is said in the
+terminal, and you play without it. An MVP with no soundbite, or one that has not reached a page
+within 3 s of the end, gets the usual victory or defeat cue there; bots have none. It plays
+through the same mix as the other music cues, so each listener's own `VOLUME` and `MUSIC` set
+how loud it is, and change it live; either at `0` silences it.
+
 `RETICLE` is `on` by default: a small reticle lies on the ground under the cursor, so you can see
 where a dash, a weapon art, an airstrike or an ultimate aimed at the cursor will go. Even on, it
 appears only once you have one of those: the dash or the airstrike bought, the crowbar or a

@@ -111,10 +111,17 @@ func TestFramesSayWhatMatters(t *testing.T) {
 	if got := ansi.Strip(km.frame()); !strings.Contains(got, last.Does) {
 		t.Errorf("scrolled to the end, keys lacks %q:\n%s", last.Does, got)
 	}
+	// At 80x24 the list scrolls, and says so; a taller window holds it all.
 	set := ansi.Strip(Frame(Options{}, 80, 24, FrameSettings))
-	for _, want := range []string{"name", "tester", "port", "7787", "browser", "slack_token", "slack_channel"} {
+	for _, want := range []string{"name", "tester", "port", "7787", "end_sound", "browser", "↓ more"} {
 		if !strings.Contains(set, want) {
 			t.Errorf("settings lacks %q:\n%s", want, set)
+		}
+	}
+	set = ansi.Strip(Frame(Options{}, 120, 36, FrameSettings))
+	for _, want := range []string{"end_sound", "slack_token", "slack_channel"} {
+		if !strings.Contains(set, want) {
+			t.Errorf("settings at 120x36 lacks %q:\n%s", want, set)
 		}
 	}
 }

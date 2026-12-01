@@ -220,7 +220,7 @@ func Dial(ctx context.Context, addr string, h Hello) (*Client, Welcome, error) {
 
 func (c *Client) read(br *bufio.Reader) {
 	for {
-		typ, p, err := readMsg(br)
+		typ, p, err := readMsgMax(br, hostLimit)
 		if err != nil {
 			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, net.ErrClosed) {
 				err = errors.New("the host ended the game or went away")

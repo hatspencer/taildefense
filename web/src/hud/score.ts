@@ -1,6 +1,7 @@
 import { EvacStage, PF_ALIVE, PF_CONNECTED, Phase, type Frame, type Player, type Welcome } from '../protocol';
 import { cssHex, playerColor } from '../scene/util';
 import { readLook } from '../scene/look';
+import { bestOf, byStanding, mvpScore } from './mvp';
 
 // What the scoreboard says about one survivor, for the Tab window, the field report and the
 // screenshot of it alike.
@@ -88,15 +89,16 @@ interface Award { title: string; why: string; row: ScoreRow }
 export function awards(rows: ScoreRow[]): Award[] {
   const out: Award[] = [];
   const got = new Map<number, number>();
-  const best = (v: (r: ScoreRow) => number) => rows.reduce<ScoreRow | null>((b, r) => (v(r) > (b ? v(b) : 0) ? r : b), null);
+  const best = (v: (r: ScoreRow) => number) => bestOf(rows, v);
   const give = (title: string, v: (r: ScoreRow) => number, why: (r: ScoreRow) => string) => {
     const r = best(v);
     if (!r || (got.get(r.p.id) ?? 0) >= 2) return;
     got.set(r.p.id, (got.get(r.p.id) ?? 0) + 1);
     out.push({ title, why: why(r), row: r });
   };
-  // MVP: kills, with damage dealt to break a tie.
-  give('MVP', (r) => r.p.kills + r.p.damage / 1e9, (r) => `${r0(r.p.kills)} kills · ${r0(r.p.damage)} damage`);
+  // MVP: kills, with damage dealt to break a tie (mvp.ts; the rows come in its order, so this
+  // is mvp() of the players, whose soundbite the end cue plays).
+  give('MVP', (r) => mvpScore(r.p), (r) => `${r0(r.p.kills)} kills · ${r0(r.p.damage)} damage`);
   give('Medic', (r) => r.p.revives, (r) => `${r.p.revives} ${r.p.revives === 1 ? 'teammate' : 'teammates'} revived`);
   give('Engineer', (r) => r.p.built, (r) => `${r.p.built} built`);
   give('Turret boss', (r) => r.p.turret, (r) => `${r0(r.p.turret)} damage by turrets`);
@@ -111,7 +113,7 @@ function r0(n: number): string { return Math.floor(n).toLocaleString('en-US'); }
 export function scoreRows(wd: Welcome, f: Frame): ScoreRow[] {
   const nt = wd.tracks.length;
   return f.players.slice(0, f.nPlayers)
-    .sort((a, b) => (b.flags & PF_CONNECTED) - (a.flags & PF_CONNECTED) || b.kills - a.kills || b.damage - a.damage)
+    .sort(byStanding)
     .map((p) => {
       const chips: ScoreRow['chips'] = [];
       wd.weapons.forEach((w, k) => {

@@ -214,6 +214,8 @@ async function main(): Promise<void> {
       splash?.progress(0.25);
       game.reset(w);
       sound.reset();
+      // A soundbite is of this game: told again after every welcome.
+      sound.cues.forget();
       const vol = w.volume ?? (P.has('vol') ? Number(P.get('vol')) : 70);
       sound.synth.setVolume(vol);
       hud.setVolume(sound.synth.volume);
@@ -269,7 +271,9 @@ async function main(): Promise<void> {
       else if (m.t === 'ack') game.onAck(m);
       else if (m.t === 'netstats') game.netStats = m;
       else if (m.t === 'path') { path = m; hud.link(path, game.rttAvg); }
+      else if (m.t === 'soundbites') sound.cues.soundbites(m.players);
     },
+    onSoundbite(id, mp3) { sound.cues.soundbite(id, mp3); },
     onConn(state, detail) {
       hud.setConn(state, detail);
       if (kiosk) kiosk.armed = state !== 'ended';

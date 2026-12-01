@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"taildefense/internal/endsound"
 	"taildefense/internal/game"
 	"taildefense/internal/tailnet"
 )
@@ -111,6 +112,11 @@ type Server struct {
 	tickGap             Window
 	// overTold is whether this game's end went to cfg.GameOver; a restart clears it.
 	overTold bool
+	// Each player's soundbite by ID (soundbite.go), kept when they leave and over a restart, as
+	// the field report keeps citing them; a player's next connection starts without one. The
+	// readers hand them over on biteCh, checked.
+	bites  [game.MaxPlayers][]byte
+	biteCh chan biteMsg
 
 	// Frames over UDP (udp.go): a socket per listener (nil where there is none), what they
 	// read, the players by token, and what numbers the frames: the seq of this tick's, the
@@ -208,6 +214,7 @@ func Listen(cfg ServerConfig) (*Server, error) {
 		leaveCh: make(chan *peer, 16),
 		cmdCh:   make(chan cmdMsg, 256),
 		echoCh:  make(chan cmdMsg, 16),
+		biteCh:  make(chan biteMsg),
 		done:    make(chan struct{}),
 		udpCh:   make(chan udpIn, 256),
 		ctlCh:   make(chan ctlMsg, 16),
@@ -286,7 +293,8 @@ const (
 	maxHandshakes      = 128
 	maxHandshakesPerIP = 8
 	// After the join: a command is at most 268 bytes (its text is cut to 255), an echo 12,
-	// MsgUDPOK and MsgResync empty.
+	// MsgUDPOK and MsgResync empty. A soundbite is at most endsound.MaxBytes, and one a
+	// connection: a second ends it, as a message over its cap does.
 	maxCmdMsg   = 512
 	maxSmallMsg = 64
 	// Every message a player sends spends a token of the first bucket; a command that walks a
@@ -306,8 +314,11 @@ const (
 
 // msgLimit is the most bytes a joined player's message of type typ may claim.
 func msgLimit(typ byte) uint64 {
-	if typ == MsgCmd {
+	switch typ {
+	case MsgCmd:
 		return maxCmdMsg
+	case MsgSoundbite:
+		return endsound.MaxBytes
 	}
 	return maxSmallMsg
 }
@@ -560,6 +571,7 @@ func (s *Server) reader(p *peer, br *bufio.Reader) {
 	msgs := bucket{rate: msgRate, burst: msgBurst}
 	paths := bucket{rate: pathRate, burst: pathBurst}
 	var cmd Cmd
+	bitten := false // the connection's one soundbite came
 	for {
 		// A message larger than any a client sends ends the connection.
 		typ, b, err := readMsgMax(br, msgLimit)
@@ -570,6 +582,12 @@ func (s *Server) reader(p *peer, br *bufio.Reader) {
 			if cmd, err = decodeCmd(b); err != nil {
 				return
 			}
+		}
+		if typ == MsgSoundbite {
+			if bitten {
+				return
+			}
+			bitten = true
 		}
 		now := time.Now()
 		wait := msgs.take(now)
@@ -605,6 +623,17 @@ func (s *Server) reader(p *peer, br *bufio.Reader) {
 			case <-s.done:
 				return
 			}
+		case MsgSoundbite:
+			// Checked here, off the tick: walking a megabyte of frames takes a millisecond or so.
+			m := biteMsg{p: p, mp3: b}
+			if _, m.err = endsound.Check(b); m.err != nil {
+				m.mp3 = nil
+			}
+			select {
+			case s.biteCh <- m:
+			case <-s.done:
+				return
+			}
 		}
 	}
 }
@@ -637,6 +666,8 @@ func (s *Server) tickLoop() {
 			}
 		case m := <-s.ctlCh:
 			s.control(m.p, m.typ, time.Now())
+		case m := <-s.biteCh:
+			s.soundbite(m)
 		case in := <-s.udpCh:
 			s.udpDatagram(in, time.Now())
 		case <-t.C:
@@ -692,6 +723,12 @@ func (s *Server) join(p *peer) {
 	p.needKey = true
 	p.out <- s.welcome(p)
 	s.offerUDP(p)
+	// A player back on a new connection brings their soundbite again, or none now.
+	if s.bites[pl.ID] != nil {
+		s.bites[pl.ID] = nil
+		s.tellBites()
+	}
+	p.out <- outMsg{MsgSoundbites, []byte{s.biteMask()}}
 	s.peers = append(s.peers, p)
 	p.result <- nil
 	if len(s.bots) < s.cfg.Bots {
@@ -1022,6 +1059,7 @@ func (s *Server) tick() {
 	}
 	if w.Phase == game.PhaseOver && !s.overTold {
 		s.overTold = true
+		s.sendMVPSound(w)
 		if s.cfg.GameOver != nil {
 			s.cfg.GameOver(s.gameEnd(w))
 		}

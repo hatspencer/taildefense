@@ -20,12 +20,12 @@
     mode           standard  (default)
     volume         70  (default)
     music          50  (default)
+    end_sound      —  (default)
     reticle        on  (default)
     reticle_size   100  (default)
     browser        auto  (default)
     slack_token    —  (default)
     slack_channel  —  (default)
-
 
 
 

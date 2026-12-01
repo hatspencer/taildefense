@@ -12,6 +12,8 @@ import (
 const (
 	viewFrame   = 1
 	viewTerrain = 2
+	// The MVP's soundbite: u8 their player ID, then the MP3.
+	viewSoundbite = 3
 )
 
 // viewEncoder writes the browser's frame: the whole replica every tick, laid out as
