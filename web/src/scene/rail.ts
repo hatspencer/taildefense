@@ -523,7 +523,7 @@ export function trackParts(line: RailLine, opt: TrackOpts = {}): Part[] {
   const crossAt = (s: number, pad = 0) => crossings.find((c) => Math.abs(s - c.at) <= c.width / 2 + pad);
   const railY = (BED_H + SLEEPER_H + RAIL_H / 2) * T;
   // The bed: a trapezoid cut every half tile or so, its top in three bands (the stones between
-  // the rails darker with oil), each piece a shade of its own.
+  // the rails darker with oil), one shade all along.
   const n = Math.max(1, Math.ceil(total / 0.5)), step = total / n;
   const prof: [number, number][] = [[-BED_FOOT, 0], [-BED_TOP, BED_H], [-GAUGE - 0.2, BED_H], [GAUGE + 0.2, BED_H], [BED_TOP, BED_H], [BED_FOOT, 0]];
   const ring = (s: number) => {
@@ -538,9 +538,9 @@ export function trackParts(line: RailLine, opt: TrackOpts = {}): Part[] {
     for (let k = 0; k < prof.length - 1; k++) {
       // The shoulders the brown of the stones gone to dirt, so the bed sinks into the ground
       // rather than standing on it like a kerb.
-      const hk = hash(seed, mid * 8, k);
-      const band = k === 2 ? (rip ? DIRT : OILY) : k === 0 || k === 4 ? (hk < 0.5 ? BALLAST_EDGE : BALLAST_DARK) : rip && h < 0.5 ? PAL.dirtDark : BALLAST;
-      const c = hk < 0.25 ? lighter(band, 0.07) : hk > 0.75 ? darker(band, 0.88) : band;
+      // One shade along the whole length, so a curve reads as one ribbon rather than a chain
+      // of pieces.
+      const c = k === 2 ? (rip ? DIRT : OILY) : k === 0 || k === 4 ? BALLAST_EDGE : rip && h < 0.5 ? PAL.dirtDark : BALLAST;
       // Wound so the faces look up and out.
       tri(prev[k], prev[k + 1], cur[k], c); tri(prev[k + 1], cur[k + 1], cur[k], c);
     }

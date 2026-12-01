@@ -165,7 +165,7 @@ func TestStepYawIsExact(t *testing.T) {
 // Every map has the military base and the radio station, far out and away from each other and
 // from the train: the base's gate open, its armoury searched from a spot a survivor can walk
 // to, nothing in its yard sealed off, its armour parked where it shuts no way, its garrison
-// asleep at its posts with the goliath among the racks, and no other site in it; the mast and
+// asleep at its posts with the goliath before the armoury, and no other site in it; the mast and
 // the bunker on open ground a survivor can get beside, the bunker's door towards the mast and
 // the camera. Prints where they lie with -v.
 func TestTheBaseAndTheRadioStationAreLaidSanely(t *testing.T) {
@@ -254,7 +254,8 @@ func TestTheBaseAndTheRadioStationAreLaidSanely(t *testing.T) {
 		if armour < 2 || armour > 3 {
 			t.Errorf("seed %d: %d of the army's wrecks in the base", seed, armour)
 		}
-		// The garrison: asleep at home, the goliath in the armoury.
+		// The garrison: asleep at home, the goliath before the armoury (too big for its room).
+		gx0, gy0 := baseAt(b, baseCells['0'][0])
 		guards, goliath := 0, false
 		for i := range w.Creeps {
 			c := &w.Creeps[i]
@@ -265,12 +266,12 @@ func TestTheBaseAndTheRadioStationAreLaidSanely(t *testing.T) {
 			if !c.Asleep {
 				t.Errorf("seed %d: a guard of the base is awake", seed)
 			}
-			if c.Kind == CGoliath && hypot32(c.X-b.SX, c.Y-b.SY) < 1 {
+			if c.Kind == CGoliath && hypot32(c.X-gx0, c.Y-gy0) < 1 {
 				goliath = true
 			}
 		}
 		if guards < guardSize[4]+baseGarrison-3 || !goliath {
-			t.Errorf("seed %d: the base has %d guards, the goliath at the racks %v", seed, guards, goliath)
+			t.Errorf("seed %d: the base has %d guards, the goliath at its post %v", seed, guards, goliath)
 		}
 		// The radio station: far out, well away from the base, its bunker by the mast.
 		md := hypot32(m.SX-w.CoreX, m.SY-w.CoreY)

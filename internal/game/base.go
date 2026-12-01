@@ -18,16 +18,17 @@ import (
 //
 // It pays the best of any place on the map: the armoury's racks hold a jackpot, something rare
 // besides, a crate of rounds for the gun in hand and a medkit. It is held the hardest too: a
-// goliath asleep among the racks, a mauler at the door, brutes at the gate and the hangar,
-// and the rest of a garrison half again the size of an outpost's about the yard.
+// goliath asleep in the yard before the sandbags that cover the armoury's door (too big for the
+// armoury's three-tile room), a mauler at the door, brutes at the gate and the hangar, and the
+// rest of a garrison half again the size of an outpost's about the yard.
 
 // basePlan, as the cemetery's: x across, y along towards the gate, the last row towards the
 // middle. Wall (TRock): 'f' the fence, 'a' the armoury's walls, 'H' the hangar, 'T' a
 // watchtower, 'g' the guard hut, 'S' sandbags. Floor: ',' the armoury's, 's' where it is
 // searched from, 'd' its doorway, 'p' the helipad. The rest is the yard's dirt: '.', 't' where
 // the fence was torn down, 'b' the barrier's post, 'V' where a carrier or a tank may be parked,
-// the garrison's posts ('1' outside the armoury's door, '2' inside the gate, '3' before the
-// hangar's doors), and the page's dressing ('k' windsock, 'y' flag, 'c' ammunition, 'u' fuel
+// the garrison's posts ('0' before the sandbags covering the armoury's door, '1' outside the
+// door itself, '2' inside the gate, '3' before the hangar's doors), and the page's dressing ('k' windsock, 'y' flag, 'c' ammunition, 'u' fuel
 // drums, 'G' generator, 'L' a fallen floodlight, 'r' tyres).
 var basePlan = [...]string{
 	"fffffffffffffffffffffffffffffff",
@@ -40,7 +41,7 @@ var basePlan = [...]string{
 	"f..............1..............f",
 	"f............SSSSS............f",
 	"t.........................k...f",
-	"t.HHHHHHHH..........pppppp....f",
+	"t.HHHHHHHH.....0....pppppp....f",
 	"t.HHHHHHHH..........pppppp....f",
 	"f.HHHHHHHH..3.......pppppp....f",
 	"f.HHHHHHHH..........pppppp....f",
@@ -147,13 +148,14 @@ func (w *World) baseSite(rng *rand.Rand, sites []Site, r ruin) []Site {
 	return sites
 }
 
-// basePost is where guard j of base s sleeps: the first among the armoury's racks, the next at
-// its door, two inside the gate, one before the hangar, the rest anywhere about the yard.
+// basePost is where guard j of base s sleeps: the first before the sandbags covering the
+// armoury's door, the next at the door, two inside the gate, one before the hangar, the rest
+// anywhere about the yard.
 func (w *World) basePost(s *Site, j int) (float32, float32) {
 	var c [2]int
 	switch {
 	case j == 0:
-		return s.SX, s.SY
+		c = baseCells['0'][0]
 	case j == 1:
 		c = baseCells['1'][0]
 	case j <= 3:
@@ -168,7 +170,7 @@ func (w *World) basePost(s *Site, j int) (float32, float32) {
 	return x + (w.rng.Float32()-.5)*.6, y + (w.rng.Float32()-.5)*.6
 }
 
-// baseGuard is the kind of guard j of a base: a goliath among the racks, a mauler at the door,
+// baseGuard is the kind of guard j of a base: a goliath before the armoury, a mauler at its door,
 // brutes at the gate and before the hangar (a mauler there too once the waves are hard), and
 // the yard's left to the usual roll (ok false).
 func (w *World) baseGuard(j int) (CreepKind, bool) {
