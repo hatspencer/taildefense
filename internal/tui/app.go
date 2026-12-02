@@ -195,6 +195,7 @@ const (
 	itemUpdate
 	itemRestart
 	itemUninstall
+	itemSupport
 	itemQuit
 )
 
@@ -202,7 +203,8 @@ var itemLabels = map[menuItem]string{
 	itemHost: "Host a game", itemJoin: "Join a game", itemSettings: "Settings", itemKeys: "Keys",
 	itemChangelog: "Changelog", itemDoctor: "Doctor", itemScreenshots: "Screenshots",
 	itemReport: "Report bug or issue",
-	itemUpdate: "Check for updates", itemRestart: "Restart into the new td", itemUninstall: "Uninstall", itemQuit: "Quit",
+	itemUpdate: "Check for updates", itemRestart: "Restart into the new td", itemUninstall: "Uninstall",
+	itemSupport: "Support taildefense", itemQuit: "Quit",
 }
 
 // rescanEvery is how often the join screen looks again on its own.
@@ -435,7 +437,7 @@ func (m *Model) menu() []menuItem {
 	if m.sess.Installed {
 		items = append(items, itemUninstall) // a td run from a checkout has nothing to remove
 	}
-	return append(items, itemQuit)
+	return append(items, itemSupport, itemQuit)
 }
 
 // updateOffered is a last game that ended because the host runs another protocol.
@@ -649,6 +651,9 @@ var clipboardTool = ui.RunClipboardTool
 // ReportURL is the repository's bug report form, which Report bug or issue opens.
 const ReportURL = "https://github.com/hatspencer/taildefense/issues/new?template=bug.yml"
 
+// SupportURL is where Support taildefense leads: the page to buy its author a coffee.
+const SupportURL = "https://bit.ly/support-taildefense"
+
 // openURL opens a link in the system's browser; tests replace it.
 var openURL = platform.OpenURL
 
@@ -727,6 +732,13 @@ func (m *Model) menuKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				m.say(true, "no browser opened (%v); report at %s", err, ReportURL)
 			} else {
 				m.say(false, "opened %s", ReportURL)
+			}
+		case itemSupport:
+			// Said either way, as the report form's address is.
+			if err := openURL(SupportURL); err != nil {
+				m.say(true, "no browser opened (%v); support at %s", err, SupportURL)
+			} else {
+				m.say(false, "opened %s", SupportURL)
 			}
 		case itemUpdate:
 			return m, m.foregroundUpdate()

@@ -352,6 +352,8 @@ func (m *Model) itemHint(it menuItem) string {
 		return "open the folder of finished games' scoreboards"
 	case itemReport:
 		return "open GitHub's bug report form in your browser"
+	case itemSupport:
+		return "buy the author a coffee, in your browser"
 	case itemRestart:
 		return "start the updated td in place of this one"
 	case itemUninstall:
