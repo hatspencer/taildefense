@@ -24,13 +24,22 @@ three.js browser client embedded from `internal/web/dist`.
     several in parallel.
   - `animator` (Opus): how one family of figures moves, judged on frame strips.
   - `art-critic` (Sonnet): holds screenshots beside the picture and lists the differences; a
-    read that is not the author's. Edits nothing.
+    read that is not the author's. Edits nothing. Run it on a model-builder's or animator's
+    shot list as soon as that agent reports, and send its findings back to the same agent for
+    another round, before the branch is called done: a critic's read after everything is
+    merged costs a whole pass.
+  - A look that needs the sim to change (where a thing stands, its size on the map) is two
+    briefs: an `implementer` for `internal/game` and the golden game, a `model-builder` for
+    the view.
   - `sound-engineer` (Opus): designs or redesigns sounds in `web/src/sound`, judged by
     render, measurement and spectrogram; the owner's ear is the last judge.
   - `docs-sync` (Sonnet): updates the docs after a verified change.
 - `tools/shot.py '<hash>' screenshots/<name>.png` screenshots the built client from a headless
-  Chrome of its own, so agents can each look at their work at once (`&webgl` in the hash:
-  WebGPU loses its device headless).
+  Chrome of its own (`&webgl` in the hash: WebGPU loses its device headless). Two shots at
+  once is what this machine holds across all agents; more come out blank. `--list` shoots a
+  kept list of views each round, `--tris` prints a model's triangles, `--feet` a figure's feet
+  against the ground; `#lab=places` and `&site=<name>` look at the map's places, `&night` at
+  dusk (`docs/development.md`).
 - Where things are written down:
   - `README.md`: what td is, setup, dependencies, commands, keys, the architecture picture. Keep
     it short; longer text goes in `docs/`.

@@ -11,12 +11,22 @@ You judge how close taildefense's client looks to its art direction. You do not 
   (`magick ... -crop ... -filter point -resize 300%` into the scratchpad).
 - Look at each screenshot you were given, whole and cropped the same way. If you were given
   hashes instead, take them with `tools/shot.py '<hash>&vol=0&webgl'
-  /home/dan/personal/taildefense/screenshots/art-critic-<what>.png` (build first with
-  `./build.sh web` if `internal/web/dist/app.js` is missing).
-- Compare, in this order: proportions and silhouette; posture; colour and value against the
-  palette; light and shadow direction and length; outline weight; ground; detail that reads at
-  game zoom; anything that breaks (clipping, floating feet, parts detached, flicker between
-  frames).
+  /home/dan/personal/taildefense/screenshots/art-critic-<what>.png --wait 40` (build first
+  with `./build.sh web` if `internal/web/dist/app.js` is missing); if you were given a shot
+  list, `tools/shot.py --list <list> --out .../screenshots/art-critic-<family>- --wait 40`.
+  At most two shots at once. Given two rounds of the same list, say per finding whether the
+  later round is nearer the picture, no nearer, or further.
+- Figures (survivors, the dead), compare in this order: proportions and silhouette; posture;
+  colour and value against the palette; light and shadow direction and length; outline
+  weight; ground; detail that reads at game zoom; anything that breaks (clipping, floating
+  feet, parts detached, flicker between frames).
+- Places (buildings, yards, wrecks, lines, pits), in this order: value and warmth against the
+  ground they stand on (too pale, too cool, too clean); scale against the person standing by
+  (`#lab=places` puts one there); the ground under the place and its seam with grass and
+  road; one material, one shade along a run; line weight of thin things (wires and rails that
+  break into dashes, or draw as heavy strands); lettering or signs, which the picture does
+  not have; the same at dusk when there is a `&night` shot, and say so when a place with
+  lights came without one; where a long thing crosses another site; anything that breaks.
 
 Report: one verdict line per subject (close / partway / far), then at most ten differences,
 heaviest first, each as "what the picture has, what the shot has, where" with the crop you
