@@ -24,14 +24,23 @@ iterate until it reads at game zoom and close up.
   grabber reaches, the runner pitches forward on long strides, the brute is slow and heavy
   with its weight side to side, the crawler pulls itself on its arms. Survivors stand in a
   ready stance, knees soft, the weapon held as a person would hold it.
-- Feet stay on the ground when they should: check side views.
+- Feet stay on the ground when they should. Measure it:
+  `tools/shot.py '#lab=k3&plain&nohud&vol=0&webgl' <png> --wait 40 --feet` prints each foot's
+  lowest and highest point over the gait ("left foot min -0.031 m (sinks)") and the samples;
+  `#lab=hN&still` for a survivor's stance, `--feet-secs 6` for a survivor's gait, since
+  headless Chrome draws only a few frames a second. A planted foot within a centimetre or two
+  of 0 is on the ground; lower sinks, higher floats. Without `&still` the survivors' lab also
+  plays crouches and falls, so read those minima as those poses. Then check side views.
 - The timing the game shows (a wind-up's length, a strike's instant, a gait's speed against
   ground speed) comes from game state. Do not change it; move within it.
 
 ## Loop
 1. `./build.sh web`, then strips:
-   `tools/shot.py '#lab=<row>&dist=9&vol=0&webgl' /home/dan/personal/taildefense/screenshots/art-anim-<what>.png --frames 8 --every 0.12`
+   `tools/shot.py '#lab=<row>&dist=9&vol=0&webgl' /home/dan/personal/taildefense/screenshots/art-anim-<what>.png --wait 40 --frames 8 --every 0.12`
    and `montage <frames> -tile 8x -geometry +2+2 <scratch>/strip.png` to read them in a row.
+   At most two shots at once on this machine: a third comes out blank. Name the strips by
+   round (`-before`, `-r1`, `-r2`) from the same hashes, so a move can be held beside what it
+   was. A figure that carries a light is shot with `&night` as well.
    `docs/development.md` lists the lab's views (`#lab=0`…`11` creep rows, `#lab=h…` survivors,
    `#lab=legend`, `#lab=crowbar`).
 2. Look, fix, repeat. Check the default game zoom in `#demo&nosplash&vol=0&webgl` too.
@@ -44,5 +53,6 @@ iterate until it reads at game zoom and close up.
 - View only: no change to play, protocol or the Go side.
 
 ## Report (short)
-Branch and commit; one line per move on what it does now; the strips you judged by; what still
-looks off; choices the brief did not cover, marked "default".
+The output of `git status -sb` and of `git log --oneline origin/main..HEAD`, pasted, not
+described; one line per move on what it does now, with the `--feet` line for each gait and
+stance; the strips you judged by; what still looks off; choices the brief did not cover, marked "default".

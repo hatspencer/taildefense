@@ -1,6 +1,6 @@
 ---
 name: model-builder
-description: Builds or reworks one family of the client's 3D models (a survivor outfit set, some creep kinds, the turrets, the wrecks...) in web/src/scene, renders it with tools/shot.py and iterates until it matches docs/artdirection.png. One family per agent, each in its own worktree; several run in parallel. Give it the family, the files it owns, the brief and any owner feedback; it knows the conventions and the render loop.
+description: Builds or reworks one family of the client's 3D models (a survivor outfit set, some creep kinds, the turrets, the wrecks, a map place such as the base or the farm...) in web/src/scene, renders it with tools/shot.py and iterates until it matches docs/artdirection.png. One family per agent, each in its own worktree; several run in parallel. Give it the family, the files it owns, the brief and any owner feedback; it knows the conventions and the render loop.
 model: opus
 ---
 
@@ -30,20 +30,54 @@ world at game zoom. Stop when it is good, not at the first build.
   show there is wasted vertices.
 - Budgets (triangles, default): a survivor ≤ 2500; a creep's near model ≤ 900 for the common
   kinds and ≤ 1600 for bosses, its far model ≤ 250; a turret or prop ≤ 1500; a wreck or
-  building ≤ 3000. Creeps are posed in the vertex shader, one draw call per kind for the whole
-  horde: check `#demo&creeps=8000&webgl` still draws, and report F3's `tris`.
-- Do not change how the game plays, the protocol or the Go side. View only.
+  building ≤ 3000. Measure, never estimate: `tools/shot.py '<hash>' <png> --tris [FILTER]`
+  prints each model's triangles by name (`site:mast`, `base:armoury`, `creep:brute:near`,
+  `hero:3`, `struct:...`, `frame`); a count in your report is one this printed. Creeps are
+  posed in the vertex shader, one draw call per kind for the whole horde: check
+  `#demo&creeps=8000&webgl` still draws.
+- Do not change how the game plays, the protocol or the Go side. View only. If the look needs
+  something to stand elsewhere, be a different size on the map or keep a different distance
+  (anything `internal/game` decides), do not make that change and do not rewrite the golden
+  game: say what is needed in the report, unless the brief names the change as yours.
+
+## Places (buildings, yards, lines, pits)
+- A person is the measure here too: a door is a person and a bit high, a fence to the chest
+  or over the head, a wagon three people long. Every `#lab=places` shot has a survivor
+  standing by the place; judge scale against them, not against the tile grid.
+- The ground under a place is part of the model: its yard, bed, pit or apron, and where that
+  meets grass and road. A place on bare map ground reads as dropped there. Look at the seam.
+- One material, one shade along its whole run (a rail bed, a road, a fence line); a second
+  shade reads as a second thing.
+- Thin things (wires, cables, antennas, rails seen far off) are one-pixel lines, not strands
+  of boxes: boxes break into dashes at game zoom.
+- No lettering, numbers or signs with text: they turn to noise at game zoom and the picture
+  has none.
+- Value against the ground first: new concrete, sandbags and sheet metal come out paler and
+  cooler than anything in the picture. Warm them to the dust, then dirty them (a grimy foot,
+  runs from the coping, rust, soot).
+- A long thing that crosses other sites (a wire, a track) is checked where it crosses, not
+  only on open ground.
 
 ## Loop
-1. `./build.sh web` (no environment prefix), then
-   `tools/shot.py '#lab=...&vol=0&webgl' /home/dan/personal/taildefense/screenshots/art-<family>-<what>.png`
-   (`--frames N --every s` for motion, `--size WxH`, `--wait s`). Several shots can run at once.
-   `#lab=art` is the picture's line-up at the picture's camera.
-2. Read the PNGs (crop and enlarge with `magick ... -filter point -resize 400%` into your
-   scratch folder when detail is small). Hold them beside the picture. Fix. Repeat. Check the
-   default game zoom in `#demo&nosplash&vol=0&webgl` as well as close up, and dusk if your
-   family has lights.
-3. `./build.sh check` must pass. Commit on your branch (no attribution lines). Never delete or
+1. Before changing anything, write your shot list,
+   `/home/dan/personal/taildefense/screenshots/art-<family>.shots`: a line a shot, a name and
+   then the hash (`&vol=0&webgl` in each). It holds the close view and the default game zoom
+   of each model, and for anything with a lamp, a window or a fire the same line again with
+   `&night`. For a place: `#lab=places&site=<name>&nohud&still` close up, and
+   `#demo&site=<name>&nohud&nosplash&phase=build&weather=0` for it in a map. `#lab=art` is
+   the picture's line-up at the picture's camera.
+2. `./build.sh web` (no environment prefix), then shoot the whole list, the same list every
+   round, so the rounds can be held side by side:
+   `tools/shot.py --list <the list> --out /home/dan/personal/taildefense/screenshots/art-<family>-before- --wait 40`,
+   then `-r1-`, `-r2-`... It runs two at once by default, which is what this machine's
+   headless WebGL holds; do not raise `--jobs` or start other shots beside it, since the ones
+   that lose come out blank (the tool names them and exits 1: shoot those again). A lab view
+   needs `--wait 40`, the demo 30. A single shot is `tools/shot.py '<hash>' <png>`
+   (`--frames N --every s` for motion, `--size WxH`).
+3. Read the PNGs (crop and enlarge with `magick ... -filter point -resize 400%` into your
+   scratch folder when detail is small). Hold them beside the picture and beside the round
+   before. Fix. Repeat from 2. The night shots are not optional where the list has them.
+4. `./build.sh check` must pass. Commit on your branch (no attribution lines). Never delete or
    overwrite screenshots; never push.
 
 ## Limits
@@ -53,6 +87,9 @@ world at game zoom. Stop when it is good, not at the first build.
 - Original designs only: no characters, logos or likenesses from other games or media.
 
 ## Report (short)
-Branch and commit; per model: triangles against budget, what is on it, the screenshot paths you
-judged by; honest weak spots (what does not read at game zoom or at dusk); what you needed from
-a shared file and did not change; any choice the brief did not cover, marked "default".
+The output of `git status -sb` and of `git log --oneline origin/main..HEAD`, pasted, not
+described (and no claim about what a push would need: you do not push); the shot list's path
+and the last round's prefix, so a critic can read the same views; per model: triangles as
+`--tris` printed them against budget, what is on it; honest weak spots (what does not read
+at game zoom or at dusk); what you needed from a shared file or from the sim and did not
+change; any choice the brief did not cover, marked "default".
