@@ -1,7 +1,7 @@
 import type { Controller } from '../controller';
 import { CROWBAR, GREAT, OWNED_BREAKER, PF_ARMORY, Phase, tempered, weaponKey, type Player, type WeaponDef, type Welcome } from '../protocol';
 import { ROLE_NURSE, roleOf } from '../predict';
-import { el, esc, fmtGold, show } from './dom';
+import { el, esc, fmtGold, patch, show } from './dom';
 
 type Tab = 'weapons' | 'gear' | 'abilities';
 
@@ -53,8 +53,9 @@ export class Armory {
     for (const [t, b] of this.tabs) b.classList.toggle('on', t === this.tab);
     this.title.innerHTML = `<span class="tape">Armory</span><span class="wallet crt">${fmtGold(me.gold)}g</span>`;
     this.title.style.display = 'contents';
-    const b = this.body;
-    b.innerHTML = '';
+    // Gold changes the window nearly every tick in a big wave: it is drawn afresh and patched
+    // onto the one on screen, which keeps its buttons, so a click on one still lands.
+    const b = el('div', this.body.className);
     if (!at) {
       const away = el('div', 'away', b);
       el('span', '', away, 'You are away from the armory. Browse from here, then walk over to buy and upgrade.');
@@ -147,6 +148,7 @@ export class Armory {
         btn(el('td', '', tr), max ? 'max' : `${lvl ? 'Upgrade' : 'Learn'} <span class="gold">${fmtGold(cost)}g</span>`, cost, !max, () => ctl.send({ op: 'buyAbility', slot: si }), 'primary');
       });
     }
+    patch(this.body, b);
   }
 
   // A weapon's evolution, a gun's or a blade's, as a block under its row: the two branches as
