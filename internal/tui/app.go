@@ -32,16 +32,19 @@ import (
 type ActionKind int
 
 const (
-	ActionQuit    ActionKind = iota
-	ActionHost               // host a game on the PORT setting and play it
-	ActionJoin               // join Addr
-	ActionRestart            // re-exec the installed td after the player's update
+	ActionQuit      ActionKind = iota
+	ActionHost                 // host a game on the PORT setting and play it
+	ActionJoin                 // join Addr
+	ActionRestart              // re-exec the installed td after the player's update
+	ActionUninstall            // remove the installed td, which the player has confirmed
 )
 
 // Action is the launcher's answer.
 type Action struct {
 	Kind ActionKind
 	Addr string // ActionJoin: host, host:port or IP
+	// Purge is ActionUninstall removing the settings and screenshots too.
+	Purge bool
 }
 
 // Outcome is how the last game went, shown when the launcher opens again.
@@ -57,6 +60,8 @@ type Outcome struct {
 // for a game, so the state lives here under a lock rather than in a model gone by then.
 type Session struct {
 	Checker *cli.UpdateChecker // nil when td is not installed
+	// Installed is whether this td is the installed one, which the menu offers to uninstall.
+	Installed bool
 
 	mu         sync.Mutex
 	update     cli.SelfUpdate
@@ -74,9 +79,9 @@ type Session struct {
 	docRunning bool
 }
 
-// NewSession starts a session. u may be nil.
+// NewSession starts a session. u may be nil, when td is not installed.
 func NewSession(u *cli.UpdateChecker) *Session {
-	return &Session{Checker: u, update: cli.SelfUpdate{State: cli.UpdateUnknown}}
+	return &Session{Checker: u, Installed: u != nil, update: cli.SelfUpdate{State: cli.UpdateUnknown}}
 }
 
 func (s *Session) Update() cli.SelfUpdate {
@@ -173,6 +178,7 @@ const (
 	screenChangelog
 	screenDoctor
 	screenKeys
+	screenUninstall
 )
 
 type menuItem int
@@ -188,6 +194,7 @@ const (
 	itemReport
 	itemUpdate
 	itemRestart
+	itemUninstall
 	itemQuit
 )
 
@@ -195,7 +202,7 @@ var itemLabels = map[menuItem]string{
 	itemHost: "Host a game", itemJoin: "Join a game", itemSettings: "Settings", itemKeys: "Keys",
 	itemChangelog: "Changelog", itemDoctor: "Doctor", itemScreenshots: "Screenshots",
 	itemReport: "Report bug or issue",
-	itemUpdate: "Check for updates", itemRestart: "Restart into the new td", itemQuit: "Quit",
+	itemUpdate: "Check for updates", itemRestart: "Restart into the new td", itemUninstall: "Uninstall", itemQuit: "Quit",
 }
 
 // rescanEvery is how often the join screen looks again on its own.
@@ -236,6 +243,8 @@ type Model struct {
 	dscroll int
 	// keys: the first row shown
 	kscroll int
+	// uninstall: the choice picked out, Cancel until moved
+	ucursor int
 
 	// settings
 	scursor int
@@ -422,6 +431,9 @@ func (m *Model) menu() []menuItem {
 		items = append(items, itemRestart)
 	} else {
 		items = append(items, itemUpdate) // always there: it says whether one is waiting
+	}
+	if m.sess.Installed {
+		items = append(items, itemUninstall) // a td run from a checkout has nothing to remove
 	}
 	return append(items, itemQuit)
 }
@@ -616,6 +628,8 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.doctorKey(k)
 	case screenKeys:
 		return m.keysKey(k)
+	case screenUninstall:
+		return m.uninstallKey(k)
 	}
 	return m.menuKey(k)
 }
@@ -718,9 +732,45 @@ func (m *Model) menuKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, m.foregroundUpdate()
 		case itemRestart:
 			return m.quit(Action{Kind: ActionRestart})
+		case itemUninstall:
+			// Asked on a screen of its own, Cancel first and picked: nothing goes on one enter.
+			m.screen, m.ucursor, m.notice = screenUninstall, uninstallCancel, ""
 		case itemQuit:
 			return m.quit(Action{Kind: ActionQuit})
 		}
+	}
+	return m, nil
+}
+
+// The uninstall screen's choices, in the order shown.
+const (
+	uninstallCancel = iota
+	uninstallKeep
+	uninstallPurge
+	uninstallChoices
+)
+
+// uninstallKey is the uninstall screen: Cancel, keep the settings, or remove everything. An
+// uninstall closes the launcher, since the td it runs from is gone after; main does the
+// removing and says what went.
+func (m *Model) uninstallKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch keyName(k) {
+	case "up", "k":
+		m.ucursor = (m.ucursor + uninstallChoices - 1) % uninstallChoices
+	case "down", "j", "tab":
+		m.ucursor = (m.ucursor + 1) % uninstallChoices
+	case "q", "esc":
+		m.screen = screenMenu
+		m.say(false, "nothing uninstalled")
+	case "enter", "space":
+		switch m.ucursor {
+		case uninstallKeep:
+			return m.quit(Action{Kind: ActionUninstall})
+		case uninstallPurge:
+			return m.quit(Action{Kind: ActionUninstall, Purge: true})
+		}
+		m.screen = screenMenu
+		m.say(false, "nothing uninstalled")
 	}
 	return m, nil
 }
