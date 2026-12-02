@@ -22,6 +22,7 @@ import (
 	"taildefense/internal/cli"
 	"taildefense/internal/config"
 	"taildefense/internal/game"
+	"taildefense/internal/platform"
 	"taildefense/internal/tailnet"
 	"taildefense/internal/ui"
 	"taildefense/internal/web"
@@ -184,6 +185,7 @@ const (
 	itemChangelog
 	itemDoctor
 	itemScreenshots
+	itemReport
 	itemUpdate
 	itemRestart
 	itemQuit
@@ -192,6 +194,7 @@ const (
 var itemLabels = map[menuItem]string{
 	itemHost: "Host a game", itemJoin: "Join a game", itemSettings: "Settings", itemKeys: "Keys",
 	itemChangelog: "Changelog", itemDoctor: "Doctor", itemScreenshots: "Screenshots",
+	itemReport: "Report bug or issue",
 	itemUpdate: "Check for updates", itemRestart: "Restart into the new td", itemQuit: "Quit",
 }
 
@@ -414,7 +417,7 @@ func (m *Model) ensureTick() tea.Cmd {
 }
 
 func (m *Model) menu() []menuItem {
-	items := []menuItem{itemHost, itemJoin, itemSettings, itemKeys, itemChangelog, itemDoctor, itemScreenshots}
+	items := []menuItem{itemHost, itemJoin, itemSettings, itemKeys, itemChangelog, itemDoctor, itemScreenshots, itemReport}
 	if m.sess.Update().State == cli.UpdateUpdated {
 		items = append(items, itemRestart)
 	} else {
@@ -629,6 +632,12 @@ func copyText(text string) tea.Cmd {
 // clipboardTool is ui.RunClipboardTool, swapped by a test that must not reach the real one.
 var clipboardTool = ui.RunClipboardTool
 
+// ReportURL is the repository's bug report form, which Report bug or issue opens.
+const ReportURL = "https://github.com/hatspencer/taildefense/issues/new?template=bug.yml"
+
+// openURL opens a link in the system's browser; tests replace it.
+var openURL = platform.OpenURL
+
 func (m *Model) foregroundUpdate() tea.Cmd {
 	m.notice = ""
 	return tea.ExecProcess(cli.ForegroundUpdate(), func(err error) tea.Msg { return fgUpdateMsg{err} })
@@ -697,6 +706,13 @@ func (m *Model) menuKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				m.say(true, "screenshots: %v", err)
 			} else {
 				m.say(false, "opened %s", dir)
+			}
+		case itemReport:
+			// The URL is said either way: xdg-open can start and still find no browser.
+			if err := openURL(ReportURL); err != nil {
+				m.say(true, "no browser opened (%v); report at %s", err, ReportURL)
+			} else {
+				m.say(false, "opened %s", ReportURL)
 			}
 		case itemUpdate:
 			return m, m.foregroundUpdate()

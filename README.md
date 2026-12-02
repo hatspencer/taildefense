@@ -40,7 +40,7 @@ WebGL 2 where WebGPU isn't available. Any current Chrome, Edge, Firefox or Safar
 
 | command | what it does |
 |---|---|
-| `td` | launcher: host (←/→ picks the difficulty, w the game's length, f turns fog of war on or off, m the mode (standard, or blades: no guns), y copies the join command for your friends), join (lists the games on your tailnet), settings, the game's keys, a changelog of the latest commits with yours marked, the doctor's checks, update status. It opens with a short splash (any key skips it, `--no-splash` or `--no-anim` turns it off) |
+| `td` | launcher: host (←/→ picks the difficulty, w the game's length, f turns fog of war on or off, m the mode (standard, or blades: no guns), y copies the join command for your friends), join (lists the games on your tailnet), settings, the game's keys, a changelog of the latest commits with yours marked, the doctor's checks, the scoreboards' folder, a bug report form on GitHub (the address is shown when no browser opens), update status. It opens with a short splash (any key skips it, `--no-splash` or `--no-anim` turns it off) |
 | `td host [--port N] [--seed S] [--name NAME] [--difficulty D] [--waves W] [--mode M] [--bots N]` | host a game and play it in the browser; `--bots N` brings up to 3 bots to play beside you (also for `td` and `td serve`) |
 | `td join HOST[:PORT] [--name NAME]` | join a game by tailnet name or address |
 | `td serve [--port N] [--seed S] [--difficulty D] [--waves W] [--mode M] [--bots N]` | headless dedicated host; logs to stdout until interrupted |

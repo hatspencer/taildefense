@@ -18,7 +18,7 @@
     Changelog
     Doctor
     Screenshots
+    Report bug or issue
     Restart into the new td
     Quit
-
   ↑↓ move · enter choose · q quit · ? help

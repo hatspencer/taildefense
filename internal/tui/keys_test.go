@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -208,6 +210,40 @@ func TestYCopiesTheJoinCommand(t *testing.T) {
 	}
 	if len(got) != 1 || got[0] != want {
 		t.Errorf("clipboard tool got %q, want %q", got, want)
+	}
+}
+
+// Report bug or issue opens the bug report form through the opener, and says the address
+// where it can be copied when no browser opens.
+func TestReportOpensTheBugForm(t *testing.T) {
+	m := menuModel(t)
+	var opened []string
+	var fail error
+	old := openURL
+	openURL = func(u string) error { opened = append(opened, u); return fail }
+	t.Cleanup(func() { openURL = old })
+	m.cursor = -1
+	for i, it := range m.menu() {
+		if it == itemReport {
+			m.cursor = i
+		}
+	}
+	if m.cursor < 0 {
+		t.Fatal("the menu has no Report bug or issue")
+	}
+	if send(m, keyEnter) != nil {
+		t.Error("opening the form returned a command")
+	}
+	if len(opened) != 1 || opened[0] != ReportURL {
+		t.Errorf("opened %q, want %q", opened, ReportURL)
+	}
+	if m.bad || !strings.Contains(m.notice, ReportURL) {
+		t.Errorf("after opening: notice %q bad %v", m.notice, m.bad)
+	}
+	fail = errors.New("no xdg-open")
+	send(m, keyEnter)
+	if !m.bad || !strings.Contains(m.notice, ReportURL) || !strings.Contains(m.notice, "no xdg-open") {
+		t.Errorf("when no browser opens: notice %q bad %v", m.notice, m.bad)
 	}
 }
 
