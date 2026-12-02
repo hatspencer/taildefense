@@ -5,20 +5,20 @@
   ✘ could not join pal: this host runs game protocol 2 and you run 1; whoever
     is older: td update
 
-  Settings  saved to <config>/prefs
+  Settings  changes save at once, to <config>/prefs
 
   ▶ name           tester  (default)
       your name in games, as the others see it
     port           7787  (default)
-    difficulty     normal  (default)
-    fog            off  (default)
-    waves          40  (default)
-    mode           standard  (default)
-    volume         70  (default)
-    music          50  (default)
+    difficulty     ◂ normal ▸  (default)
+    fog            ○── off  (default)
+    waves          ◂ 40 ▸  (default)
+    mode           ◂ standard ▸  (default)
+    volume         ██████████████░░░░░░  70%  (default)
+    music          ██████████░░░░░░░░░░  50%  (default)
     end_sound      —  (default)
-    reticle        on  (default)
-    reticle_size   100  (default)
-    browser        auto  (default)
+    reticle        ━━● on  (default)
+    reticle_size   ████░░░░░░░░░░░░░░░░ 100%  (default)
+    browser        ◂ auto ▸  (default)
     ↓ more
   ↑↓ move · enter edit · esc back · ? help

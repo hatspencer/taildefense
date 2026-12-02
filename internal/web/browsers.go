@@ -50,6 +50,17 @@ var candidates = []candidate{
 	{"safari", "Safari", "safari", nil, "Safari.app/Contents/MacOS/Safari"},
 }
 
+// The settings screen steps BROWSER through the browsers installed here.
+func init() {
+	config.InstalledBrowsers = func() []string {
+		var out []string
+		for _, b := range Browsers() {
+			out = append(out, b.ID)
+		}
+		return out
+	}
+}
+
 // Browsers lists the browsers installed here, best for the game first.
 func Browsers() []Browser {
 	var out []Browser

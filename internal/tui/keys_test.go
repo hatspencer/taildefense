@@ -166,9 +166,9 @@ func TestPasteIsTypingWhereSomethingIsTyped(t *testing.T) {
 	if !m.editing {
 		t.Fatal("enter did not open the setting")
 	}
-	m.field.set("")
+	m.input.SetValue("")
 	send(m, tea.PasteMsg{Content: "Ada"})
-	if got := m.field.value(); got != "Ada" {
+	if got := m.input.Value(); got != "Ada" {
 		t.Errorf("setting after paste = %q", got)
 	}
 }

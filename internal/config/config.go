@@ -114,7 +114,20 @@ type Key struct {
 	// Secret marks a value never shown in clear: `td config` and the settings screen show it
 	// through Show, and the settings screen edits it from an empty field.
 	Secret bool
+	// Choices, when set, is every value the key takes, in the order the settings screen steps
+	// through them: taken from the code that defines them (the game's difficulties, modes
+	// and lengths, the browsers installed), so the screen cannot offer one Parse refuses.
+	Choices func() []string
+	// Custom marks a key with Choices that also takes a value of its own: BROWSER's command,
+	// which the settings screen lets be typed.
+	Custom bool
+	// Min, Max and Step make a number in a range, which the settings screen slides Step at a
+	// time; zero for a key that is not one.
+	Min, Max, Step int
 }
+
+// Ranged is whether the key is a number in a range, slid rather than typed.
+func (k Key) Ranged() bool { return k.Max > k.Min && k.Step > 0 }
 
 // Show is a value as it may be shown: itself, or for a secret key its first five characters
 // and its last four with the rest elided, xoxb-…a1b2. A secret too short to keep most of it
@@ -137,29 +150,65 @@ var Keys = []Key{
 	{Name: KeyPort, Env: "TAILDEFENSE_PORT", Help: "port games are hosted and looked for on",
 		Parse: parsePort, Default: func() string { return strconv.Itoa(DefaultPort) }},
 	{Name: KeyDifficulty, Env: "TAILDEFENSE_DIFFICULTY", Help: "how hard the games you host are: easy, normal, hard or brutal",
-		Parse: parseDifficulty, Default: func() string { return strings.ToLower(game.DefaultDifficulty.String()) }},
+		Parse: parseDifficulty, Choices: difficultyChoices, Default: func() string { return strings.ToLower(game.DefaultDifficulty.String()) }},
 	{Name: KeyFog, Env: "TAILDEFENSE_FOG", Help: "fog of war in the games you host: only what the team can see is shown",
 		Parse: parseOnOff, Default: func() string { return "off" }, Bool: true},
 	{Name: KeyWaves, Env: "TAILDEFENSE_WAVES", Help: "how long the games you host are: 20, 30 or 40 waves, then the evac; or endless",
-		Parse: parseWaves, Default: func() string { return FormatWaves(game.DefaultLastWave) }},
+		Parse: parseWaves, Choices: wavesChoices, Default: func() string { return FormatWaves(game.DefaultLastWave) }},
 	{Name: KeyMode, Env: "TAILDEFENSE_MODE", Help: "the kind of game you host: standard, or blades (no guns; everyone picks a crowbar, katana or greatsword)",
-		Parse: parseMode, Default: func() string { return game.ModeStandard.String() }},
+		Parse: parseMode, Choices: modeChoices, Default: func() string { return game.ModeStandard.String() }},
 	{Name: KeyVolume, Env: "TAILDEFENSE_VOLUME", Help: "sound in the game, 0 to 100; 0 turns it off",
-		Parse: parseVolume, Default: func() string { return strconv.Itoa(DefaultVolume) }},
+		Parse: parseVolume, Default: func() string { return strconv.Itoa(DefaultVolume) }, Min: 0, Max: 100, Step: 5},
 	{Name: KeyMusic, Env: "TAILDEFENSE_MUSIC", Help: "music in the game, 0 to 100 of the volume; 0 turns it off",
-		Parse: parseMusic, Default: func() string { return strconv.Itoa(DefaultMusic) }},
+		Parse: parseMusic, Default: func() string { return strconv.Itoa(DefaultMusic) }, Min: 0, Max: 100, Step: 5},
 	{Name: KeyEndSound, Env: "TAILDEFENSE_END_SOUND", Help: "your soundbite, played for everyone when you are the game's MVP: the path of " + endsound.Limits + "; empty for none",
 		Parse: parseEndSound, Check: checkEndSound, Default: func() string { return "" }},
 	{Name: KeyReticle, Env: "TAILDEFENSE_RETICLE", Help: "the reticle on the ground under the cursor, where a dash or an airstrike goes",
 		Parse: parseOnOff, Default: func() string { return "on" }, Bool: true},
 	{Name: KeyReticleSize, Env: "TAILDEFENSE_RETICLE_SIZE", Help: "the ground reticle's size, 50 to 300 percent of its own",
-		Parse: parseReticleSize, Default: func() string { return strconv.Itoa(DefaultReticleSize) }},
+		Parse: parseReticleSize, Default: func() string { return strconv.Itoa(DefaultReticleSize) },
+		Min: MinReticleSize, Max: MaxReticleSize, Step: 10},
 	{Name: KeyBrowser, Env: "TAILDEFENSE_BROWSER", Help: "what opens the game: auto (best browser, full screen), default, chrome, firefox…, none or a command",
-		Parse: parseBrowser, Default: func() string { return BrowserAuto }},
+		Parse: parseBrowser, Choices: browserChoices, Custom: true, Default: func() string { return BrowserAuto }},
 	{Name: KeySlackToken, Env: "TAILDEFENSE_SLACK_TOKEN", Help: "the Slack bot token (xoxb-…) that announces the games you host; empty is off",
 		Parse: parseSlackToken, Default: func() string { return "" }, Secret: true},
 	{Name: KeySlackChannel, Env: "TAILDEFENSE_SLACK_CHANNEL", Help: "the Slack channel the games you host are announced in: #name or an ID such as C0123ABCD",
 		Parse: parseSlackChannel, Default: func() string { return "" }},
+}
+
+// InstalledBrowsers lists the browsers installed here by the name BROWSER takes, best for the
+// game first. The web package, which knows them and imports this one, sets it.
+var InstalledBrowsers = func() []string { return nil }
+
+func difficultyChoices() []string {
+	var out []string
+	for d := game.Difficulty(0); d < game.NumDifficulties; d++ {
+		out = append(out, strings.ToLower(d.String()))
+	}
+	return out
+}
+
+func modeChoices() []string {
+	var out []string
+	for m := game.Mode(0); m < game.NumModes; m++ {
+		out = append(out, m.String())
+	}
+	return out
+}
+
+func wavesChoices() []string {
+	var out []string
+	for _, n := range game.LastWaves {
+		out = append(out, FormatWaves(n))
+	}
+	return out
+}
+
+// browserChoices is auto, the system's, each browser installed, and none.
+func browserChoices() []string {
+	out := []string{BrowserAuto, BrowserDefault}
+	out = append(out, InstalledBrowsers()...)
+	return append(out, BrowserNone)
 }
 
 // Lookup finds a key by name, in any case.
