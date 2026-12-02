@@ -81,38 +81,8 @@ export function indexed(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   return out;
 }
 
-// Critically damped-ish second-order motion towards a goal (after t3ssel8r): f is how fast it
-// follows in Hz, z its damping (below 1 overshoots), r its response (above 1 anticipates,
-// below 0 winds up the wrong way first).
-export class Spring {
-  y: number; v = 0;
-  private xp: number;
-  private k1: number; private k2: number; private k3: number;
-  constructor(f: number, z: number, r: number, x0 = 0) {
-    this.k1 = z / (Math.PI * f);
-    this.k2 = 1 / ((2 * Math.PI * f) ** 2);
-    this.k3 = (r * z) / (2 * Math.PI * f);
-    this.y = x0; this.xp = x0;
-  }
-  update(dt: number, x: number): number {
-    if (dt <= 0) return this.y;
-    const xd = (x - this.xp) / dt;
-    this.xp = x;
-    // Sub-steps keep it stable when a frame is long.
-    const k2 = Math.max(this.k2, dt * dt / 2 + dt * this.k1 / 2, dt * this.k1);
-    this.y += dt * this.v;
-    this.v += dt * (x + this.k3 * xd - this.y - this.k1 * this.v) / k2;
-    return this.y;
-  }
-  // A kick, in units per second.
-  kick(v: number): void { this.v += v; }
-  reset(x: number): void { this.y = x; this.xp = x; this.v = 0; }
-}
-
-// The shortest signed turn from a to b.
-export function wrapAngle(a: number): number { return Math.atan2(Math.sin(a), Math.cos(a)); }
-// a turned towards b by at most k of the way.
-export function turnTowards(a: number, b: number, k: number): number { return a + wrapAngle(b - a) * Math.min(1, k); }
+// The springs and angle helpers live in spring.ts, free of three.js for the tests.
+export { AngleSpring, Spring, turnTowards, wrapAngle } from './spring';
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();

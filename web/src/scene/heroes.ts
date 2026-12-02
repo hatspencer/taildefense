@@ -7,7 +7,7 @@ import { AWM_HELD, AWM_HELD_MUZZLE, awmParts } from './awm';
 import { litMaterial } from './structs';
 import { Body, type Look, readLook, shade } from './look';
 import { darker, lighter, blend, mute, PAL } from './palette';
-import { ik2, Spring, turnTowards, wrapAngle } from './rig';
+import { AngleSpring, ik2, Spring, turnTowards, wrapAngle } from './rig';
 import { box, cyl, merge, part, type Part, playerColor, sphere } from './util';
 
 interface Limb { upper: THREE.Group; lower: THREE.Group }
@@ -27,7 +27,7 @@ interface Hero {
   ready: number; firedAt: number; // the gun up at aim (1) or carried low (0); when it last fired
   sprint: number; leap: number; hurt: boolean; flyAt: number; // when a throw took them off their feet, -1 on them
   x: number; y: number; vx: number; vy: number; legYaw: number; dirSign: number; fresh: boolean;
-  leanX: Spring; leanZ: Spring; aim: Spring; flinch: Spring; tailS: Spring; packS: Spring; kick: Spring;
+  leanX: Spring; leanZ: Spring; aim: AngleSpring; flinch: Spring; tailS: Spring; packS: Spring; kick: Spring;
 }
 
 // A pose blend towards a goal at rate k per second.
@@ -582,7 +582,7 @@ export class Heroes {
       shout, stars, goggles, marker, cross, progress, look, wd: L.width, ht: L.height, weapon: -1, color: c,
       phase: 0, seen: 0, down: false, pop: 0, shotAt: -1e9, crouch: 0, downAmt: 0, taunt: 0, reload: 0, ready: 0, firedAt: -1e9, sprint: 0, leap: 0, hurt: false, flyAt: -1,
       x: 0, y: 0, vx: 0, vy: 0, legYaw: 0, dirSign: 1, fresh: true,
-      leanX: new Spring(2.2, 0.45, 0), leanZ: new Spring(2.2, 0.45, 0), aim: new Spring(4.5, 0.75, 1.6), flinch: new Spring(3, 0.3, 0),
+      leanX: new Spring(2.2, 0.45, 0), leanZ: new Spring(2.2, 0.45, 0), aim: new AngleSpring(4.5, 0.75, 1.6), flinch: new Spring(3, 0.3, 0),
       tailS: new Spring(1.8, 0.25, 0), packS: new Spring(3.5, 0.3, 0), kick: new Spring(9, 0.35, 0),
     };
     this.setWeapon(h, weapon, 0);
@@ -911,8 +911,9 @@ export class Heroes {
       h.hips.rotation.set(Math.sin(ph) * 0.05 * walk + 0.07 * still, -h.legYaw + Math.sin(ph) * (0.14 + 0.06 * run) * walk + 0.08 * still, 0);
       // Breath: the chest rising and falling, slow at rest.
       const breath = Math.sin(t * 1.6 + h.color) * 0.018 * (alive ? 1 : 0.4);
-      const aimGoal = h.aim.y + wrapAngle(aim - h.aim.y);
-      const ay2 = h.aim.update(dt, aimGoal);
+      // An angle spring: its goal is unwrapped against the goal before, never against its own
+      // output, which could step the goal a whole turn and set the torso spinning (spring.ts).
+      const ay2 = h.aim.update(dt, aim);
       const flinch = h.flinch.update(dt, 0);
       const kick = h.kick.update(dt, 0);
       const tn = h.taunt;
