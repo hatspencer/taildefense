@@ -1,0 +1,8 @@
+# Measuring a reference only; nothing here builds a take.
+yt-dlp==2026.11.23
+demucs==4.1.0
+torch==2.15.0
+soundfile==0.14.0
+praat-parselmouth==0.4.7
+numpy==2.5.5
+matplotlib==3.11.2

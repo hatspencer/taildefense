@@ -25,22 +25,42 @@ the measured contour transposed to each voice's own level. The shout chain then 
 others, with the measured word stress put back after its compressor.
 
 "'Cause I'm a creep, I'm a weirdo..." (`shout_m_3`, `shout_f_3`) is sung: a tribute to the
-chorus phrase of Radiohead's "Creep", written down from memory as notes and lengths; no part of
-any Radiohead recording was downloaded, sampled, cloned or converted, and only that one phrase is
-used. Piper spoke it as two whole phrases, "'Cause I'm a creep." and "I'm a weirdo.", so the
-consonants keep their own length and joins; Praat (praat-parselmouth, PSOLA) stretched only the
-vowels (at most 3x the man's, 2x the woman's) and put each on its note, the tune in semitones
-from its main note: 'cause -3, I'm -2, a -2, creep 0 / I'm -3, a -3, weir +1, do -3, held 0.18,
-0.16, 0.11, 0.48 / 0.16, 0.11, 0.30, 0.48 s, a 0.10 s breath between the halves, the last vowel
-sagging 1 st and fading 12 dB. The key is each voice's own: the tune's average put on the
-median of Piper's natural reading, rounded to the semitone, which made the man's main note G#2
-(103.8 Hz) and the woman's A#3 (233.1 Hz). The chain ran lighter than a shout (3:1, little
-drive, the slap echoes at a third of the others' level) so the notes stay on
-pitch. An earlier take spoke each syllable alone ("Cuz.", "I'm.", ...) and stretched each to
-its note; its "cuz" was trimmed at its quiet edges, faded in over its k, set 3 dB under and held
-0.13 s, and could not be heard at all, and the whole line read as "a speed and a weirdo" to a
-speech recognizer. Every take kept was one the recognizer (faster-whisper, base and small
-models) heard as "'Cause I'm a creep, I'm a weirdo" after MP3 encoding.
+chorus phrase of Radiohead's "Creep", only that one phrase, sung on the record's own timing and
+pitch line, measured as numbers; no part of the recording was used, sampled, cloned or converted.
+The numbers were read off the song's second chorus (the official audio, its vocal separated
+with demucs, Praat's pitch and intensity at 10 ms), from a copy kept outside this repository and
+deleted once they were written down in `tools/voice/creep.py`, which builds the takes (see
+`tools/voice/README.md`). In semitones from G3, measured: "but I'm a" on -0.3, +1.1 falling to 0,
+then +2.4 to +3.0; "creep" scooping to +4.1 in 0.06 s and held 0.80 s, sung "cree-eep" (13 dB
+down for 0.08 s, 5 dB for 0.1 s, then a re-attack at +5.6 settling to +4.2), its tail fading
+over 0.15 s; 3.85 s of rest; "I'm" 0.37 s falling from +1.4 to -0.9 and back, "a" +2.3,
+"weir" scooping to +4.6 and held 1.05 s sinking to +4.0, no vibrato; "do" landing on -0.4,
+sinking to -1.0 and held 0.57 s, gliding down 3.4 st over 0.24 s, then held 1.47 s on -3.8
+with a vibrato of 4.7 Hz (zero crossings 0.21 s apart, spectrum peak 4.6 Hz), +-0.6 st (0.85
+to 1.6 st peak to peak), setting in 0.15 s after the note lands and full by 0.30 s, the note
+sagging to -4.6 in its last 0.12 s while it fades 15 dB over the hold and then out. Our
+"'cause" is given 0.08 s more than the song's "but"; the 3.85 s rest is cut to 1.0 s of
+silence (the song's whole rest is kept in a listening copy only), and the p of "creep", which
+the song all but swallows, is put back at full level with the tail falling only 6 dB, since
+without it both recognizers heard "Cree" or "creed". Guessed, not measured: the vibrato's
+phase and its even depth (the song's swings vary), and the man's octave. The man sings in G an
+octave under the song (G2, 98 Hz, his notes 73 to 135 Hz), the woman in the song's own octave
+(G3, 196 Hz, 145 to 271 Hz). Piper said the halves whole: both "'Cause I'm a creep." and then
+the man the phonemes /aɪm ɐ wˈɪɹdoːoːoː ænd/, the woman /aɪm ɐ wˈiədoːoːoː ænd/ (a pure,
+repeated o so the hold has Piper's own vowel to stretch rather than its falling, creaky
+phrase end; the "and"s are cut away, and of the held o only the first 70%, before it
+leans toward the "and", is used). Praat (praat-parselmouth, PSOLA) kept every consonant at
+Piper's length (squeezed at most 40% where the song runs a word on), kept 25 ms at each edge of
+each vowel and stretched the rest onto the measured onsets (the held "weir" 7.6-9x, the held
+o 11-15x, "creep" 6.3-6.8x), and replaced the pitch with the measured line. The chain ran
+lighter than a shout (3:1, a little drive) and dry: a slap echo over a held note was heard as its pitch moving. The
+held o is levelled before the measured fade is laid on, then the line is levelled to -12 LUFS
+on its loudest 400 ms like the others. Two earlier takes are replaced: one sung syllable by
+syllable, whose "cuz" (trimmed, faded in over its k, set 3 dB under) could not be heard at all,
+and one written down from memory (a 0.1 s break between the halves, a short last note) that did
+not follow the record. Every take kept was one that faster-whisper's base and small models both
+heard as "'Cause I'm a creep, I'm a weirdo" after MP3 encoding, at the shipped gap and at the
+song's full one.
 
 "Brother, eww!" (`shout_m_5`, `shout_f_5`), "Stop right there, criminal scum!" (`shout_m_6`,
 `shout_f_6`) and "I declare bankruptcy!" (`shout_m_7`, `shout_f_7`) follow deliveries the owner

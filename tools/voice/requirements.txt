@@ -1,0 +1,8 @@
+piper-tts==1.8.0
+onnx==1.23.2
+onnxruntime==1.32.0
+praat-parselmouth==0.4.7
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+numpy==2.5.5
+matplotlib==3.11.2
