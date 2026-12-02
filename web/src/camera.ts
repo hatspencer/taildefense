@@ -28,14 +28,15 @@ const FIGURE_VIEW = 1.75 * Math.cos(TILT * Math.PI / 180) + 0.12;
 
 // The view: camera-controls orbiting a ground point with the tilt locked. Middle drag and
 // Alt+wheel turn it, the wheel dollies. Left and right buttons stay free for the game.
-// The target follows the hero until the player pans; Space resumes following.
+// The target follows the hero until the player looks elsewhere (the arrows, the minimap);
+// moving the hero again or a Space tap resumes following.
 export class CameraRig {
   controls: CameraControls;
-  // Follow the hero (until a pan). locked: follow always, panning disabled.
+  // Follow the hero (until a look elsewhere). locked: follow always, except during a scan.
   follow = true;
   locked = false;
-  // scan: looking elsewhere from the minimap or a click on the HUD (the generator, a teammate,
-  // T's turret). It holds off following and the lock until the hero is moved again (a fresh
+  // scan: looking elsewhere with the arrows, the minimap or a click on the HUD (the generator,
+  // a teammate, T's turret). It holds off following and the lock until the hero is moved again (a fresh
   // WASD press or a Space tap calls resume), so a key already held or the lock cannot pull the
   // view back while the player looks.
   scan = false;
@@ -132,10 +133,10 @@ export class CameraRig {
   }
 
   // Pans along the ground by screen-relative amounts in tiles: dx right, dy up the screen.
-  // truck() would move along the tilted view plane and lift the target off the ground.
+  // truck() would move along the tilted view plane and lift the target off the ground. A pan
+  // is a scan, locked or not, walking or not: the view stays until the hero is moved again.
   pan(dx: number, dy: number): void {
-    if (this.locked) return;
-    this.follow = false;
+    this.scan = true; this.follow = false;
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     this.pending.x += dx * c - dy * s;
     this.pending.z += -dx * s - dy * c;

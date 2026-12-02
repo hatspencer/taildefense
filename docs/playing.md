@@ -37,8 +37,9 @@ is gone.
 
 On the minimap, left-drag moves the view, right-click walks you there and Alt+click pings. The
 view stays where the map put it, even with a walking key held or the camera locked, until you
-move your hero again: a fresh press of W, A, S or D, or a tap of Space. Clicking the generator's
-chip or a teammate's portrait, or T for the next turret, looks the same way.
+move your hero again: a fresh press of W, A, S or D, or a tap of Space. The arrow keys look
+around the same way, while you walk too, and so do clicking the generator's chip or a
+teammate's portrait and T for the next turret.
 
 A ping shows for 5 s: rings on the ground and a beacon with your name over the spot, a pulse on
 everyone's minimap, and an arrow at the edge of the screen for anyone looking elsewhere. Pings

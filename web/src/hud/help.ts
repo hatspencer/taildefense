@@ -44,7 +44,7 @@ const HELP: { title: string; rows: Row[] }[] = [
     title: 'Camera and map',
     rows: [
       ['Wheel', 'zoom · Alt+wheel or middle-drag rotates'],
-      ['Arrows · screen edge', 'look around; walking brings the view back'],
+      ['Arrows', 'look around, walking or not; a fresh WASD press brings the view back'],
       [`${k('Space')} tap`, 'back to you · twice: lock the view to you'],
       [`${k('N')} hold`, 'look at the generator · twice: walk back to it'],
       [k('M'), 'big map; click to look (until you move again), right-click to walk there'],

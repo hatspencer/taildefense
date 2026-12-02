@@ -52,7 +52,7 @@ var GameKeys = []GameKey{
 	{"camera", "wheel", "zoom"},
 	{"camera", "middle-drag", "rotate the view"},
 	{"camera", "Alt+wheel", "rotate the view"},
-	{"camera", "arrows, edges", "look around; walking brings the view back"},
+	{"camera", "arrows", "look around; a new WASD press brings the view back"},
 	{"camera", "Space tap", "back to your hero; twice locks the view to it"},
 	{"camera", "N hold", "look at the generator"},
 	{"camera", "M", "big map, and back"},

@@ -29,7 +29,7 @@
   camera    wheel            zoom
             middle-drag      rotate the view
             Alt+wheel        rotate the view
-            arrows, edges    look around; walking brings the view back
+            arrows           look around; a new WASD press brings the view back
             Space tap        back to your hero; twice locks the view to it
             N hold           look at the generator
   1–32 of 45
