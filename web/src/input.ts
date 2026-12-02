@@ -102,8 +102,8 @@ export class Input {
     if (!list.length) { this.hud.flash('no turrets standing'); return; }
     const n = (list.indexOf(ctl.selectedStruct()) + 1) % list.length, id = list[n];
     ctl.sel = { t: 'struct', id };
-    this.rig.locked = false; this.rig.follow = false;
-    this.rig.center(f.sX[id] + f.sW[id] / 2, f.sY[id] + f.sH[id] / 2, true);
+    this.rig.locked = false;
+    this.rig.lookAt(f.sX[id] + f.sW[id] / 2, f.sY[id] + f.sH[id] / 2, true);
     this.hud.flash(`turret ${n + 1} of ${list.length}`);
   }
 
@@ -133,24 +133,27 @@ export class Input {
     this.hud.flash(`Delete again to sell the ${d.name.toLowerCase()} for ${sellValue(d, f, s, wd!.sellFraction)}g`);
   }
 
-  // N, held: the view on the generator; let go, back to how it was. Tapped twice, the hero walks there.
+  // N, held: the view on the generator; let go, back to how it was. Tapped twice, the hero walks
+  // there. Held, it is a scan (CameraRig.scan); if the hero was moved again meanwhile, that
+  // ended it and the view stays on them.
   private lastN = 0;
   private lastE = 0;
-  private coreHeld: { follow: boolean; locked: boolean } | null = null;
+  private coreHeld: { follow: boolean; scan: boolean } | null = null;
   private holdCore(on: boolean): void {
     const rig = this.rig, wd = this.ctl.game.welcome;
     if (on) {
       if (this.coreHeld || !wd) return;
-      this.coreHeld = { follow: rig.follow, locked: rig.locked };
-      rig.follow = false; rig.locked = false;
-      rig.center(wd.core.x, wd.core.y, true);
+      this.coreHeld = { follow: rig.follow, scan: rig.scan };
+      rig.lookAt(wd.core.x, wd.core.y, true);
       return;
     }
     if (!this.coreHeld) return;
-    rig.follow = this.coreHeld.follow; rig.locked = this.coreHeld.locked;
+    const was = this.coreHeld;
     this.coreHeld = null;
+    if (!rig.scan) return;
+    rig.follow = was.follow; rig.scan = was.scan;
     const me = this.ctl.me();
-    if (rig.follow && me) rig.center(me.x, me.y, true);
+    if ((rig.follow || rig.locked) && !rig.scan && me) rig.center(me.x, me.y, true);
   }
 
   // G, held for DROP_HOLD ms: the weapon in hand goes on the ground for a teammate. Let go
@@ -178,7 +181,7 @@ export class Input {
     const now = performance.now();
     if (now - this.lastSpace < 400) { this.rig.locked = !this.rig.locked; this.hud.flash(this.rig.locked ? 'camera locked to hero' : 'camera unlocked'); }
     this.lastSpace = now;
-    this.rig.follow = true;
+    this.rig.resume();
     const me = this.ctl.me();
     if (me) this.rig.center(me.x, me.y, true);
   }
@@ -209,7 +212,13 @@ export class Input {
     if (k.startsWith('Arrow')) { e.preventDefault(); this.keys.add(k); return; }
     // Sent at once rather than on the next animation frame, which can be a whole frame late
     // (or much later on a throttled page); steerKeys only sends when the angle changed.
-    if (STEER[e.code]) { e.preventDefault(); this.steer.add(e.code); this.steerKeys(); return; }
+    // A fresh press (not auto-repeat, not a key already down) moves the hero again, which ends
+    // a scan of the map (CameraRig.scan); a key held since before the scan does not.
+    if (STEER[e.code]) {
+      e.preventDefault();
+      if (!e.repeat && !this.steer.has(e.code)) this.rig.resume();
+      this.steer.add(e.code); this.steerKeys(); return;
+    }
     // Shift is the grenade. While placing or pinging, Shift held through a click keeps the
     // mode, so there the grenade waits for the key to come up with no click in between.
     if (k === 'Shift') {
@@ -287,7 +296,8 @@ export class Input {
     if (this.keys.has('ArrowDown')) dy -= 1;
     // Edge pan only once the mouse has really moved over the page (headless runs sit at 0,0).
     // Clamped into the page, since leave and fractional coordinates can land past the edge.
-    if (this.moved && this.inWin && document.hasFocus()) {
+    // Not while the minimap is being dragged: its captured pointer can reach the window's edge.
+    if (this.moved && this.inWin && document.hasFocus() && !this.hud.minimap.dragging) {
       const x = Math.min(Math.max(this.ex, 0), w - 1), y = Math.min(Math.max(this.ey, 0), h - 1);
       if (x <= EDGE) dx -= 1; else if (x >= w - 1 - EDGE) dx += 1;
       if (y <= EDGE) dy += 1; else if (y >= h - 1 - EDGE) dy -= 1;
@@ -299,7 +309,8 @@ export class Input {
   }
 
   // Walks the hero the way WASD points on screen, turned onto the map by the camera's yaw, and
-  // keeps the camera on them meanwhile. True while walking, which holds off panning.
+  // keeps the camera on them meanwhile, unless the player is scanning the map (CameraRig.scan).
+  // True while walking, which holds off panning.
   private steerKeys(): boolean {
     let dx = 0, dy = 0;
     for (const c of this.steer) { dx += STEER[c][0]; dy += STEER[c][1]; }
@@ -314,7 +325,7 @@ export class Input {
       this.steerAng = ang; this.steerAt = now;
       this.ctl.send({ op: 'steer', x: ang, on: true });
     }
-    this.rig.follow = true;
+    if (!this.rig.scan) this.rig.follow = true;
     return true;
   }
 }
