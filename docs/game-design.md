@@ -1650,15 +1650,23 @@ about -29, ambience -32 to -42, footsteps under -45.
   (its timing, pitch line and stress only; nothing of the recording is used) and Piper's words
   are stretched and re-pitched onto it. The creep line is sung, not said:
   the chorus phrase of Radiohead's "Creep" (the dead are creeps, so the joke is double), on the
-  tune's pitch line (in G: B C C, D held, B B, D sharp, B), the last note sagging and fading
-  away for the "...", with less compression and drive than a shout so the notes stay on pitch;
-  nothing of the record is used, only the words on those notes. Words come before the tune:
-  Piper reads each half of the phrase whole and only its vowels are stretched onto the notes,
-  so every consonant keeps its own length, and each voice sings in the key nearest its own
-  speaking pitch (the man around G sharp, the woman around A sharp) rather than being pulled
-  to the song's. The first take built it syllable by syllable, and its "'cause", trimmed,
-  faded in and set under the rest, was not heard at all; the line is now checked with a speech
-  recognizer, which must hear every word, before a take is kept. "Star Warz is overrated!" is
+  record's own timing and pitch line, measured as numbers from the vocal of its second chorus
+  (nothing of the record is used): "creep" scooped up and held almost a second, sung
+  "cree-eep", then a real break before "I'm a weirdo", the "weir" held a second, and the long
+  "do-o-o" stepping down onto its low note and held a second and a half with the song's
+  vibrato (4.7 Hz, about a semitone peak to peak, setting in a beat after the note lands) as it
+  fades. The owner asked for that: the take written down from memory had a breath where the
+  song rests two bars and a short last note. The song's rest of nearly 4 s would be dead air in
+  a game, so the line rests 1 s and runs 6.7 s; the held notes are never shortened. Words come
+  before the tune: Piper reads each half of the phrase whole and only its vowels are stretched
+  onto the notes, so every consonant keeps its own length; the long o is read as a repeated pure
+  vowel with a word after it, cut away, since a phrase's last vowel falls and creaks and will
+  not hold; the song all but swallows the p of "creep", but here it is put back, or "creep" is
+  heard as "Cree". The man sings in G an octave under the song, the woman in its own octave.
+  The first take built it syllable by syllable, and its "'cause", trimmed, faded in and set
+  under the rest, was not heard at all; every take is now checked with a speech recognizer,
+  which must hear every word, before it is kept. The script that builds it, and the numbers, are
+  in `tools/voice/`. "Star Warz is overrated!" is
   a hot take declared at full shout, Piper's own line widened. "Brother, eww!" is a disgusted
   remark more than a shout, lighter on the drive: a flat "brother" that scoops up, a beat, then
   a long "eww" that climbs and slides down in disgust, its timing and pitch measured from the
@@ -1671,7 +1679,7 @@ about -29, ambience -32 to -42, footsteps under -45.
   "I", "declare" rising, then "bankruptcy" climbing to a high "-cy" held over a second and
   dropped; the clip's long pauses are cut short, the rest is on its clock. All five sit at the
   others' level (their loudest 400 ms at -12 LUFS); the sung line and "bankruptcy" are the
-  longest, 2.6 to 2.9 s and 3.9 s, where the others run 0.9 to 2.1 s.
+  longest, 6.7 s and 3.9 s, where the others run 0.9 to 2.1 s.
   One revived gasps for air, recorded. Both are a man's or a woman's voice.
 - **Music only at the turns.** A few seconds of recorded music (`web/src/sound/cues/`, CC0,
   credited in its `CREDITS.md`, apart from the sound effects' recordings) mark when the night turns: a
