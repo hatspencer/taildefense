@@ -1380,7 +1380,11 @@ choice, not a cheat guard.
   knee bent and the pelvis dropped on that side, the chest breathing; firing, the off foot
   steps forward into a crouched stance. Downed, a survivor lies with one knee drawn up.
 - **Springs carry the weight.** Lean, recoil, flinch, a pack bouncing and hair swinging all run
-  through damped springs, so motion settles instead of snapping.
+  through damped springs, so motion settles instead of snapping. The torso turns to the aim on
+  an angle spring whose goal is unwrapped against the goal before it, not against where the
+  torso is: unwrapped against the torso, a quick pair of aim jumps that swung it past the far
+  side stepped the goal a whole turn, the spring read that as a huge speed and the torso spun
+  on until the aim jumped again (`web/test/spring.mts` keeps the cases that did).
 - **Creeps are crowds of people.** Shirt, trousers, skin and hair are picked per creep, and each
   one has its own gait offset and head tilt. A badly hurt walker or runner may lose an arm.
 - **Creeps are skinned on the GPU** so thousands can animate at once. The CPU only writes a few
