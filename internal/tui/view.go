@@ -605,13 +605,30 @@ func (m *Model) keysView(room int) []string {
 }
 
 // uninstallView asks how to uninstall: Cancel, picked out to begin with, or one of the two
-// ways, each with what it removes under it.
+// ways, each with what it removes under it; and, a way chosen, whether that is really meant,
+// No picked out to begin with.
 func (m *Model) uninstallView() []string {
 	out := []string{gutter + ui.StyleBold.Render("Uninstall td") + "  " + ui.StyleDim.Render("the launcher closes after, and says what went"), ""}
 	choices := [uninstallChoices][2]string{
 		uninstallCancel: {"Cancel", "keep td as it is"},
 		uninstallKeep:   {"Uninstall, keep my settings", "td, its link on PATH and its records go; settings and screenshots stay"},
 		uninstallPurge:  {"Uninstall and remove everything", "td and all it wrote go: settings, screenshots, browser profiles"},
+	}
+	if m.usure {
+		c := choices[m.ucursor]
+		out = append(out, gutter+ui.StyleBold.Render("Are you sure?")+"  "+c[0], gutter+ui.StyleDim.Render(c[1]), "")
+		yes := "Yes, uninstall"
+		if m.ucursor == uninstallPurge {
+			yes = ui.StyleRed.Render("Yes, remove everything")
+		}
+		for i, label := range []string{"No, keep td", yes} {
+			if (i == 1) == m.uyes {
+				out = append(out, gutter+ui.StyleAccent.Render("▶ ")+ui.StyleBold.Render(label))
+			} else {
+				out = append(out, gutter+"  "+label)
+			}
+		}
+		return out
 	}
 	for i, c := range choices {
 		label, desc := c[0], ui.StyleDim.Render(c[1])
@@ -651,6 +668,8 @@ func (m *Model) footer() []string {
 	switch {
 	case m.typing || m.editing:
 		keys = "enter save · esc cancel"
+	case m.screen == screenUninstall && m.usure:
+		keys = "↑↓ move · enter choose · y yes · n/esc cancel"
 	case m.screen == screenUninstall:
 		keys = "↑↓ move · enter choose · esc cancel"
 	case m.help:

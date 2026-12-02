@@ -210,7 +210,7 @@ launcher updated itself: it goes back to main's tip on its own unless `td config
 
 ## Uninstalling
 
-`td uninstall`, or Uninstall on the launcher's menu (right below the update item, and only when
+`td uninstall`, or Uninstall on the launcher's menu (the last item above Quit, and only when
 the td running is the installed one), removes td in one of two ways.
 
 Keeping the settings, the default, it removes what `td install` put in place: the link
@@ -237,6 +237,7 @@ install. On a terminal `td uninstall` asks first, naming which of the two it is 
 anything but y is no; `-y` (`--yes`) goes ahead without asking, and without a terminal it refuses
 unless given `-y`. The launcher asks on a screen of its own: Cancel (picked out to begin with,
 and what esc does), Uninstall, keep my settings, or Uninstall and remove everything, each with
-what it removes under it. Either uninstall closes the launcher, since the td it runs from is gone,
+what it removes under it, and then, for either uninstall, "Are you sure?" with No picked out
+(y says yes; n, esc or enter on No leaves td as it is). Either uninstall closes the launcher, since the td it runs from is gone,
 and prints what went. A running td removing its own binary is fine on Linux and macOS, the two
 systems td runs on. A checkout's `./build.sh install` or the one-line installer puts td back.

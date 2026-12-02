@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -247,8 +248,8 @@ func TestReportOpensTheBugForm(t *testing.T) {
 	}
 }
 
-// Support taildefense opens the support page through the same opener, below Uninstall (or
-// the update item, for a td that is not installed), and says the address either way.
+// Support taildefense opens the support page through the same opener, below the update
+// item, and says the address either way.
 func TestSupportOpensTheSupportPage(t *testing.T) {
 	m := menuModel(t)
 	var opened []string
@@ -260,7 +261,7 @@ func TestSupportOpensTheSupportPage(t *testing.T) {
 	if n := len(items); n < 3 || items[n-3] != itemUpdate || items[n-2] != itemSupport || items[n-1] != itemQuit {
 		t.Fatalf("menu = %v, want ... Update, Support, Quit", items)
 	}
-	m.cursor = len(items) - 2
+	m.cursor = slices.Index(items, itemSupport)
 	if send(m, keyEnter) != nil {
 		t.Error("opening the support page returned a command")
 	}

@@ -247,6 +247,8 @@ type Model struct {
 	kscroll int
 	// uninstall: the choice picked out, Cancel until moved
 	ucursor int
+	// uninstall: asking "are you sure?" about the way chosen, and whether Yes is picked out
+	usure, uyes bool
 
 	// settings
 	scursor int
@@ -434,10 +436,11 @@ func (m *Model) menu() []menuItem {
 	} else {
 		items = append(items, itemUpdate) // always there: it says whether one is waiting
 	}
+	items = append(items, itemSupport)
 	if m.sess.Installed {
 		items = append(items, itemUninstall) // a td run from a checkout has nothing to remove
 	}
-	return append(items, itemSupport, itemQuit)
+	return append(items, itemQuit)
 }
 
 // updateOffered is a last game that ended because the host runs another protocol.
@@ -652,7 +655,7 @@ var clipboardTool = ui.RunClipboardTool
 const ReportURL = "https://github.com/hatspencer/taildefense/issues/new?template=bug.yml"
 
 // SupportURL is where Support taildefense leads: the page to buy its author a coffee.
-const SupportURL = "https://bit.ly/support-taildefense"
+const SupportURL = "https://buymeacoffee.com/dszalay"
 
 // openURL opens a link in the system's browser; tests replace it.
 var openURL = platform.OpenURL
@@ -745,8 +748,10 @@ func (m *Model) menuKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case itemRestart:
 			return m.quit(Action{Kind: ActionRestart})
 		case itemUninstall:
-			// Asked on a screen of its own, Cancel first and picked: nothing goes on one enter.
+			// Asked on a screen of its own, Cancel first and picked, and then once more: nothing
+			// goes on one enter, or on two.
 			m.screen, m.ucursor, m.notice = screenUninstall, uninstallCancel, ""
+			m.usure, m.uyes = false, false
 		case itemQuit:
 			return m.quit(Action{Kind: ActionQuit})
 		}
@@ -762,10 +767,27 @@ const (
 	uninstallChoices
 )
 
-// uninstallKey is the uninstall screen: Cancel, keep the settings, or remove everything. An
-// uninstall closes the launcher, since the td it runs from is gone after; main does the
-// removing and says what went.
+// uninstallKey is the uninstall screen: Cancel, keep the settings, or remove everything, and
+// for either way of uninstalling an "are you sure?" after, with No picked out. An uninstall
+// closes the launcher, since the td it runs from is gone after; main does the removing and
+// says what went.
 func (m *Model) uninstallKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.usure {
+		switch keyName(k) {
+		case "up", "k", "down", "j", "tab", "left", "right", "h", "l":
+			m.uyes = !m.uyes
+		case "q", "esc", "n":
+			m.screen = screenMenu
+			m.say(false, "nothing uninstalled")
+		case "enter", "space", "y":
+			if m.uyes || keyName(k) == "y" {
+				return m.quit(Action{Kind: ActionUninstall, Purge: m.ucursor == uninstallPurge})
+			}
+			m.screen = screenMenu
+			m.say(false, "nothing uninstalled")
+		}
+		return m, nil
+	}
 	switch keyName(k) {
 	case "up", "k":
 		m.ucursor = (m.ucursor + uninstallChoices - 1) % uninstallChoices
@@ -775,11 +797,9 @@ func (m *Model) uninstallKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.screen = screenMenu
 		m.say(false, "nothing uninstalled")
 	case "enter", "space":
-		switch m.ucursor {
-		case uninstallKeep:
-			return m.quit(Action{Kind: ActionUninstall})
-		case uninstallPurge:
-			return m.quit(Action{Kind: ActionUninstall, Purge: true})
+		if m.ucursor != uninstallCancel {
+			m.usure, m.uyes = true, false
+			return m, nil
 		}
 		m.screen = screenMenu
 		m.say(false, "nothing uninstalled")
