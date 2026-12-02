@@ -15,8 +15,8 @@
     Screenshots
     Report bug or issue
     Restart into the new td
-    Uninstall
     Support taildefense
+    Uninstall
     Quit
 
 
