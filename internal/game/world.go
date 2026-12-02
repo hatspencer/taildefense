@@ -501,6 +501,8 @@ type World struct {
 	rooms      []int16 // per tile, the walled site it is inside (discover.go)
 	roomsFor   int     // len(Sites) when rooms was built
 	lit        Seen    // at night, the ground in sight this tick (discover.go)
+	scopes     []scope // at night, per player, their thermal vision this tick (discover.go)
+	scopeR2    float32 // the square of how far thermal vision reaches this tick
 }
 
 // MapW and MapH are the map's size in tiles.

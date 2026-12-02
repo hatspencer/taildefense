@@ -250,12 +250,13 @@ export class Labels {
     }
     c.globalAlpha = 1;
 
-    // Big creeps always show their health; the hovered and selected one too.
-    for (let i = 0; i < f.nCreeps; i++) {
+    // Big creeps always show their health; the hovered and selected one too, a thermal
+    // silhouette our own scope shows (state.ts scoped) only then.
+    for (let i = 0; i < f.nCreeps + game.nThermal; i++) {
       const id = f.cId[i], k = f.cKind[i];
       const def = wd.creeps[k];
-      const focused = id === focus.hoverCreep || id === focus.selCreep;
-      if (!focused && !(def && def.size >= 2 && f.cHp[i] < 255)) continue;
+      const focused = (id === focus.hoverCreep || id === focus.selCreep) && game.scoped(i);
+      if (!focused && (i >= f.nCreeps || !(def && def.size >= 2 && f.cHp[i] < 255))) continue;
       const r = def ? def.radius : 0.45;
       const a = clarity(game.rx[i], game.ry[i]);
       // Just over the head as the model is drawn (the scene knows each kind's height), not

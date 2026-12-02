@@ -169,7 +169,7 @@ func TestNightShotsOnlyFindWhatIsSeen(t *testing.T) {
 		// With only the one in the dark left, a gun at night has nothing to aim at.
 		w.Creeps[0].X = p.X - 30
 		w.grid.build(w.Creeps)
-		if got := w.nearestSeen(p.X, p.Y, 28); (got < 0) != (w.diff().Dark > 0) {
+		if got := w.nearestSeen(p, 28); (got < 0) != (w.diff().Dark > 0) {
 			t.Fatalf("%s: picked target %d", d, got)
 		}
 	}

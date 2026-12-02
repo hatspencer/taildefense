@@ -42,7 +42,9 @@ it here along with the code.
   it. What one survivor finds the
   whole team keeps, and the host remembers it, so a survivor who joins late or reloads starts
   from the team's map. A survivor can only aim at what the team can see: bullets and
-  swings go straight through the dead out in the dark, and guns only pick targets in sight.
+  swings go straight through the dead out in the dark, and guns only pick targets in sight;
+  the one exception is a survivor with an evolved rifle in hand, who may shoot what their
+  own scope's thermal vision shows (below).
   A blast (a grenade, a rocket, an airstrike, a fuel pump) and the fire it leaves burn
   whatever stands in them, seen or not: they are thrown at a place, not at a creep, and they
   are what a survivor reaches for against the dead in the dark, a sleeping site of them in
@@ -986,17 +988,27 @@ take one's place.
   - Napalm's burning ground is a tenth of the rocket's damage a second, and a Hellfire flare-up
     lights only its neighbours, who don't flare in turn, at most three a tick, so a burning
     crowd spreads its fire without clearing the map.
-- **An evolved rifle sees heat.** The rifle is the long gun, and its reach was wasted on what the
-  team can't see. Either evolution in a living survivor's hands shows every creep hidden from
-  the team within the rifle's reach that tick as a flat red silhouette, to everyone. It is the
-  page's alone: the frame already carries every creep, and the page hides those out of sight
-  (`state.ts`), so thermal vision only keeps some of them on screen, and the host, the golden
-  game and the protocol are untouched. In hand and not owned, so carrying it is a choice that
-  costs the other guns; out to its reach, so it is the rifle's sight and not a map hack; for the
-  team, so the one carrying it scouts for the rest. It shows and does not make targetable: a
-  silhouette can't be clicked, aimed at, heard or shown on the minimap, and the host's own
-  sight rules what a gun can hit, so it tells you where to turn without firing through a wall
-  for you. Drawn without the fog, as one flat red, so it can't be taken for a creep in sight.
+- **An evolved rifle sees heat, and its carrier shoots what it sees.** The rifle is the long
+  gun, and its reach was wasted on what the team can't see. Either evolution in the hands of a
+  living survivor not aboard the Huey shows every creep hidden from the team within the rifle's
+  reach that tick as a flat red silhouette, to everyone. In hand and not owned, so carrying it
+  is a choice that costs the other guns; out to its reach, so it is the rifle's sight and not a
+  map hack. It began as a sight only, the page's alone, but a scope you can't shoot through
+  was the owner's complaint, so now (the owner's decision) the carrier shoots what the scope
+  shows and the rest have to light it up themselves: on the host a creep out of the team's
+  sight is a target for a survivor whose own evolved rifle reaches it (`discover.go`
+  `thermal`, `scoped`, `hiddenTo`), for their auto-aim, their attack orders and their bullets,
+  and for no one else's; a second carrier gets only what their own scope reaches. Carrier only,
+  so the scope is the sniper's and the team still needs its lights at night. The line of fire
+  is the usual one (`clearShot`, a bullet stopped where `blocksShot` says): a silhouette behind
+  a tree is not a shot, and an attack order walks round it as for a creep in sight. The page
+  keeps the same rule (`state.ts` `hideUnseen`, `scoped`): its own survivor, carrying, may
+  click, hover and order an attack on the silhouettes within their scope, which the page then
+  indexes like seen creeps, and a target dropped from the scope is dropped as one walking into
+  the dark. The silhouettes stay off the minimap and unheard, and are drawn without the fog,
+  as one flat red, so they can't be taken for a creep in sight. Turrets keep their own eyes.
+  Nothing is added to the protocol: every frame already carries every creep and every
+  survivor's gun in hand and evolutions.
 - **Each evolution looks and sounds like what it became**, without new models or sounds: a
   tint or a small part on the gun (`evoDress`), a round of its own (the protocol's evolution
   tracer kinds), and the bank's sounds retuned and layered: the heavy ones lower and louder,
