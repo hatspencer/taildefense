@@ -396,7 +396,10 @@ Most sites are guarded like little dungeons: creeps sleep around them, from a fe
 lair with a brute. You can search one with the guards still about, if you dare. Better guarded
 sites hold better loot, and the quiet ones near the base only ever give gold, small upgrades and
 now and then something more. Guards wake when you get close or shoot one, and give up and walk
-home if you lead them too far away. In fog they notice you later.
+home if you lead them too far away. In fog they notice you later. A guard you hurt stays hurt:
+it heals only once it has been left alone a while, so a turret, a grenade or an airstrike can
+wear a site down from afar. At night your shots go through what nobody's light is on, but a
+blast or its fire hurts whatever is in it.
 
 Out by the edge, beside a road, stands a gas station. Its counter always gives a weapon you
 don't have yet, and it is held hard: a garrison sleeps round the pumps and more of the dead hide

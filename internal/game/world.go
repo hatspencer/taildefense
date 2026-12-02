@@ -44,6 +44,7 @@ type Creep struct {
 	HX, HY    float32
 	Asleep    bool
 	Returning bool
+	sore      float32 // seconds before a hurt guard, left alone, heals when it settles at home (guardQuiet)
 	// A wanderer roams the wastes until a tenth wave calls it in; HX, HY is where it walks.
 	Wander bool
 	// A sprinter outruns a survivor in bursts while it chases one; sprint is the burst left,
@@ -394,6 +395,7 @@ type World struct {
 	pumpsFor   int        // len(Sites) when pumpIdx was built
 	turretFire bool       // while turrets fire, so their damage is counted as theirs
 	burning    bool       // while burning ground does its damage, which stuns nothing
+	blasting   bool       // while a blast does its damage, which, like burning ground, finds creeps in the dark
 	dotting    bool       // while a hit is one tick of damage over time (dot)
 	trap       bool       // while a fuel pump or an engine blows up or burns, so its kills pay the team
 	pot        int32      // shared bounties that did not divide evenly, carried to the next
