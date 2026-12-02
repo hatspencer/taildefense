@@ -1,0 +1,56 @@
+name: Bug report
+description: Something in td or the game is broken
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. This page is public: `td doctor` prints your Tailscale login,
+        tailnet name, machine name and tailnet IP. Replace those with `x` before you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: td version
+      description: The output of `td version --offline`.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows (WSL2)
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it happened
+      options:
+        - Installing or updating
+        - Finding or joining a game
+        - In the game
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: td doctor
+      description: The output of `td doctor`, with your login, tailnet name, machine names and IPs replaced by `x`.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: How many players, direct or relayed (DERP), the browser, a screenshot or the error in the browser console.
