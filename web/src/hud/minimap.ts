@@ -73,10 +73,12 @@ export class Minimap {
     this.last = 0;
   }
 
-  private look(x: number, y: number): void {
-    this.ctl.rig.follow = false;
-    this.ctl.rig.center(x, y, false);
-  }
+  // Until the hero is moved again (CameraRig.scan), held keys and the lock notwithstanding.
+  private look(x: number, y: number): void { this.ctl.rig.lookAt(x, y, false); }
+
+  // A left drag on the map is under way: edge panning holds off meanwhile (input.ts), since
+  // the pointer is captured and can be dragged out to the window's edge.
+  get dragging(): boolean { return this.drag; }
 
   private toWorld(e: PointerEvent): [number, number] {
     const r = this.canvas.getBoundingClientRect();

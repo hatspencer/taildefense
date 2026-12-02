@@ -137,7 +137,7 @@ export class Hud {
     base.onclick = () => {
       const c = ctl.game.welcome?.core;
       if (!c) return;
-      ctl.rig.follow = false; ctl.rig.center(c.x, c.y, false);
+      ctl.rig.lookAt(c.x, c.y);
       const id = ctl.game.structAtTile(Math.floor(c.x), Math.floor(c.y));
       if (id >= 0) { this.buildCard = false; ctl.sel = { t: 'struct', id }; }
     };
@@ -713,7 +713,7 @@ export class Hud {
           const q = ctl.game.cur.player(id);
           if (!q) return;
           if (q.flags & PF_CONNECTED && !(q.flags & PF_ALIVE) && !q.aboard) ctl.send({ op: 'revive', p: id });
-          else { ctl.rig.follow = false; ctl.rig.center(q.x, q.y, false); }
+          else ctl.rig.lookAt(q.x, q.y);
         };
         this.mates.set(id, { root, resp, fill, what });
       }

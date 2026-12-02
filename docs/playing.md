@@ -35,7 +35,10 @@ fight. It can't be undone, so the first click asks and a second within 3 s does 
 tells everyone. Once the last wave is cleared and the Huey is called it is too late, and the button
 is gone.
 
-On the minimap, left-drag moves the view, right-click walks you there and Alt+click pings.
+On the minimap, left-drag moves the view, right-click walks you there and Alt+click pings. The
+view stays where the map put it, even with a walking key held or the camera locked, until you
+move your hero again: a fresh press of W, A, S or D, or a tap of Space. Clicking the generator's
+chip or a teammate's portrait, or T for the next turret, looks the same way.
 
 A ping shows for 5 s: rings on the ground and a beacon with your name over the spot, a pulse on
 everyone's minimap, and an arrow at the edge of the screen for anyone looking elsewhere. Pings

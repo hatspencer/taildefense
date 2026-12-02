@@ -34,6 +34,11 @@ export class CameraRig {
   // Follow the hero (until a pan). locked: follow always, panning disabled.
   follow = true;
   locked = false;
+  // scan: looking elsewhere from the minimap or a click on the HUD (the generator, a teammate,
+  // T's turret). It holds off following and the lock until the hero is moved again (a fresh
+  // WASD press or a Space tap calls resume), so a key already held or the lock cannot pull the
+  // view back while the player looks.
+  scan = false;
   private mapW = 1; private mapH = 1;
   private ray = new THREE.Raycaster();
   private ndc = new THREE.Vector2();
@@ -97,8 +102,18 @@ export class CameraRig {
 
   // Called every frame with the hero's position while following.
   track(x: number, z: number): void {
+    if (this.scan) return;
     if (this.follow || this.locked) this.center(x, z, true);
   }
+
+  // Looks at (x, z) until the hero is moved again: see scan.
+  lookAt(x: number, z: number, smooth = false): void {
+    this.scan = true; this.follow = false;
+    this.center(x, z, smooth);
+  }
+
+  // The hero moved again: the scan is over and the view follows them.
+  resume(): void { this.scan = false; this.follow = true; }
 
   zoom(steps: number): void { void this.controls.dolly(-steps * 3 * LENS, true); }
   // close: a lab's close-up, nearer than the game lets the wheel go.
