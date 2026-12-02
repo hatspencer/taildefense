@@ -41,9 +41,12 @@ it here along with the code.
   what stands on it drawn in faint lines, once they have moved on. A site out there can't be hovered, walked to or used until someone has seen
   it. What one survivor finds the
   whole team keeps, and the host remembers it, so a survivor who joins late or reloads starts
-  from the team's map. A survivor can only hit what the team can see: bullets,
-  blasts and swings go straight through the dead out in the dark, and guns only pick
-  targets in sight. The whole base, everything within building range of the generator, is
+  from the team's map. A survivor can only aim at what the team can see: bullets and
+  swings go straight through the dead out in the dark, and guns only pick targets in sight.
+  A blast (a grenade, a rocket, an airstrike, a fuel pump) and the fire it leaves burn
+  whatever stands in them, seen or not: they are thrown at a place, not at a creep, and they
+  are what a survivor reaches for against the dead in the dark, a sleeping site of them in
+  an unlit yard above all. The whole base, everything within building range of the generator, is
   always in sight (on every difficulty), and each turret sees a little past what it shoots,
   so what a turret out on the edge can see, the whole team can see and shoot. Nor
   does anyone keep count of a site's guards: its skulls say how hard it is, never how many
@@ -519,6 +522,14 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
 - **Guards like a little dungeon.** Creeps sleep around a site. They wake when you get close
   or shoot one, and give up and walk home if you lead them too far. You may search with the
   guards still about, if you dare. A hit stops the search.
+  A guard settling at its post heals only if nothing has hurt it for 8 s (`guardQuiet`), so
+  leading one off and leaving it resets it, but what a turret, a blast or a sniper takes off
+  stays off: a guard hit by something with nobody in reach (a turret, an airstrike called
+  from afar) settles back at once, and healing it there undid every hit short of a kill, so
+  a turret could shoot a sleeping guard for ever. A grenade, rocket or fire thrown from
+  further than a shot provokes (16 tiles) still brings a guard or a wanderer after the
+  thrower while they are within a hunt's reach (30); from further than that it stays put,
+  hurt. Turret fire still provokes nothing.
 - **Outposts.** Three overrun forts far out, held by a garrison and its warlord. They give three
   finds, the first one rare at least. They're hard early on, and a goal for later. Every brute
   and abomination slams the ground every few seconds once a survivor comes within its ring

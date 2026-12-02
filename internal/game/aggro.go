@@ -146,7 +146,14 @@ func (w *World) provoke(c *Creep) {
 		return
 	}
 	p := w.Players[w.shooter]
-	if dx, dy := c.X-p.X, c.Y-p.Y; dx*dx+dy*dy > provokeMax*provokeMax {
+	reach := float32(provokeMax)
+	if (c.Home > 0 || c.Wander) && (w.blasting || w.burning) {
+		// A grenade, rocket or fire thrown from further off still brings a guard or a
+		// wanderer after the thrower while they are near enough for a hunt to last; an
+		// airstrike called from across the map has nobody in reach, and it stays put, hurt.
+		reach = huntLose
+	}
+	if dx, dy := c.X-p.X, c.Y-p.Y; dx*dx+dy*dy > reach*reach {
 		return
 	}
 	if c.Home > 0 || c.Wander {
@@ -288,14 +295,22 @@ func (w *World) wakeSite(c *Creep) {
 	w.Blasts = append(w.Blasts, Blast{x, y, 1.5, 10})
 }
 
-// goHome walks a guard back to its post and puts it to sleep there, healed. A guard that
-// cannot find its way back settles where it is.
+// guardQuiet is how long a guard has to go unhurt before settling at its post heals it. A
+// guard shot by a turret or a blast thrown from out of its reach has nobody to go for and
+// settles at once; healed then, anything that did not kill it in one hit was undone the same
+// tick. Led off and left alone, it still comes home healed.
+const guardQuiet = 8
+
+// goHome walks a guard back to its post and puts it to sleep there, healed if nothing has
+// hurt it for guardQuiet seconds. A guard that cannot find its way back settles where it is.
 func (w *World) goHome(c *Creep, d *CreepDef, speed float32) {
 	dx, dy := c.HX-c.X, c.HY-c.Y
 	dd := dx*dx + dy*dy
 	if dd < 1 {
 		c.Asleep, c.Returning = true, false
-		c.HP = c.MaxHP
+		if c.sore <= 0 {
+			c.HP = c.MaxHP
+		}
 		return
 	}
 	c.think -= Dt

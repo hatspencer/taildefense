@@ -444,6 +444,9 @@ func (w *World) stepCreeps() {
 		if c.crack > 0 {
 			c.crack -= Dt
 		}
+		if c.sore > 0 {
+			c.sore -= Dt
+		}
 		if c.Burn > 0 {
 			if c.Burn -= Dt; c.Burn <= 0 {
 				c.hell = 0
@@ -1284,7 +1287,9 @@ func (w *World) dot(i int32, dps float32, owner int8) {
 // does.
 func (w *World) hit(i int32, dmg float32, owner int8, stun float32) {
 	c := &w.Creeps[i]
-	if c.HP <= 0 || owner >= 0 && w.hidden(c) {
+	// Out in the dark a survivor's aim can't find a creep (hidden), but a blast or burning
+	// ground hurts whatever stands in it, seen or not.
+	if c.HP <= 0 || owner >= 0 && !w.blasting && !w.burning && w.hidden(c) {
 		return
 	}
 	crit := w.crit > 0 && owner >= 0 && !w.dotting && !w.burning && w.rng.Float32() < w.crit
@@ -1309,6 +1314,7 @@ func (w *World) hit(i int32, dmg float32, owner int8, stun float32) {
 	}
 	dealt := min(d, c.HP) // what the creep had left: overkill charges nothing
 	c.HP -= d
+	c.sore = guardQuiet
 	w.provoke(c)
 	if owner >= 0 && !w.turretFire && !w.burning && !w.dotting {
 		c.flinch()
@@ -1344,6 +1350,8 @@ func (w *World) hit(i int32, dmg float32, owner int8, stun float32) {
 }
 
 func (w *World) explode(x, y, r, dmg float32, owner int8, kind uint8) {
+	was := w.blasting
+	w.blasting = true
 	w.grid.each(x, y, r, func(i int32) bool {
 		c := &w.Creeps[i]
 		dx, dy := c.X-x, c.Y-y
@@ -1354,6 +1362,7 @@ func (w *World) explode(x, y, r, dmg float32, owner int8, kind uint8) {
 		w.damage(i, dmg*(1-.5*sqrt32(dd)/r), owner)
 		return true
 	})
+	w.blasting = was
 	w.pumpsIn(x, y, r, owner, pumpChain)
 	w.Blasts = append(w.Blasts, Blast{x, y, r, kind})
 }
