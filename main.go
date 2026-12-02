@@ -40,7 +40,7 @@ usage:
                                  volume, music, end_sound, reticle, reticle_size, browser,
                                  slack_token, slack_channel
                                  (td config KEY --reset returns one to its default)
-  td frame [--width W] [--height H] [--view menu|join|settings|keys|changelog|doctor|help|splash] [--at S]
+  td frame [--width W] [--height H] [--view menu|join|settings|keys|changelog|doctor|help|splash|uninstall] [--at S]
                                  render one launcher frame from demo data (--at: seconds
                                  into the splash)
   td bench [--wave N] [--players P] [--seconds S] [--seed S]
@@ -48,6 +48,8 @@ usage:
   td install [-f]                install this binary to ~/.taildefense, linked from ~/.local/bin
   td update [-f] [-b BRANCH] [-c COMMIT]
                                  clone, build in a container, reinstall
+  td uninstall [-y] [--purge]    remove the install and its link, keeping your settings and
+                                 screenshots; --purge removes those too (asks first; -y does not)
   td version [--offline] [--json]  this build, its source, whether an update waits
 
 flags:
@@ -78,8 +80,8 @@ update flags:
 `
 
 type opts struct {
-	json, force, offline, noAnim, noColor      bool
-	noSplash                                   bool
+	json, force, offline, noAnim, noColor, yes bool
+	noSplash, purge                            bool
 	at                                         float64
 	launcherFrame, noBrowser                   bool
 	port, width, height                        int
@@ -113,6 +115,9 @@ func run(args []string) int {
 	fs.BoolVar(&o.json, "json", false, "")
 	fs.BoolVar(&o.force, "f", false, "")
 	fs.BoolVar(&o.force, "force", false, "")
+	fs.BoolVar(&o.yes, "y", false, "")
+	fs.BoolVar(&o.yes, "yes", false, "")
+	fs.BoolVar(&o.purge, "purge", false, "")
 	fs.BoolVar(&o.offline, "offline", false, "")
 	fs.BoolVar(&o.noAnim, "no-anim", false, "")
 	fs.BoolVar(&o.noColor, "no-color", false, "")
@@ -202,6 +207,10 @@ func run(args []string) int {
 		ui.Errorf("--json is for td ls and td version only")
 		return 2
 	}
+	if (o.yes || o.purge) && cmd != "uninstall" {
+		ui.Errorf("-y and --purge are for td uninstall only")
+		return 2
+	}
 	if set["bots"] {
 		switch {
 		case cmd != "" && cmd != "launch" && cmd != "host" && cmd != "serve":
@@ -263,6 +272,8 @@ func run(args []string) int {
 		return cli.Install(os.Stdout, o.force)
 	case "update":
 		return cli.Update(os.Stdout, uo)
+	case "uninstall":
+		return cli.Uninstall(os.Stdout, os.Stdin, cli.UninstallOptions{Yes: o.yes, Purge: o.purge})
 	case "version":
 		return cli.PrintVersion(os.Stdout, cli.VersionOptions{Offline: o.offline, JSON: o.json})
 	case "help":
@@ -301,6 +312,10 @@ func launcher(prefs *config.Prefs, noSplash bool, bots int) int {
 		switch act.Kind {
 		case tui.ActionQuit:
 			return 0
+		case tui.ActionUninstall:
+			// The launcher has asked already. The binary this runs from is gone after, so
+			// there is no launcher to go back to.
+			return cli.Uninstall(os.Stdout, os.Stdin, cli.UninstallOptions{Yes: true, Purge: act.Purge})
 		case tui.ActionRestart:
 			// Returns only when the exec failed; otherwise this process is the new td now.
 			err := cli.Restart(os.Args[1:])

@@ -207,3 +207,36 @@ pin. A host and its players still need the same commit, so a pinned host's playe
 one. A commit from before pins existed knows nothing of the record, and is also from when the
 launcher updated itself: it goes back to main's tip on its own unless `td config autoupdate off`
 (a setting that td still had), which `td update -c` says when it installs one.
+
+## Uninstalling
+
+`td uninstall`, or Uninstall on the launcher's menu (right below the update item, and only when
+the td running is the installed one), removes td in one of two ways.
+
+Keeping the settings, the default, it removes what `td install` put in place: the link
+`~/.local/bin/td` if it points at the installed binary (any other file or link there is left
+alone, and said so), the binary `~/.taildefense/td` (and a `td.new` an interrupted install left),
+the records beside it (`.version`, `.repo`, `.branch`, `.pin`, `.sha256`), the launcher's caches
+there (`selfcheck`, `.news`, a half-written `.selfcheck-*`), and any update clone a killed `td
+update` left in `~/.cache`. td sets up no timer, service or cron job, since it never updates
+itself, so there is nothing else to undo. The settings in `~/.config/taildefense` and the
+screenshots in `~/.taildefense/screenshots` stay, and the output says where.
+
+Removing everything (`td uninstall --purge`) also takes what td wrote for the player: the
+screenshots it saved (`taildefense-*.png` in `~/.taildefense/screenshots`), the settings file
+`prefs` (and a half-written `.prefs-*`), and the `browser` folder of profiles td's browsers keep
+for the game, all in the config folder (`TAILDEFENSE_CONFIG_DIR`, else
+`$XDG_CONFIG_HOME/taildefense`, else `~/.config/taildefense`). The game page's own saved state
+goes with those profiles; what a page opened in your everyday browser saved stays in that
+browser. A file td did not write is never removed, and a folder goes only once nothing is left in
+it, so a prefix or config folder pointed at a shared place loses only td's files; the output lists
+what it removed and what it left. An `end_sound` file is yours and stays.
+
+`TAILDEFENSE_PREFIX` and `TAILDEFENSE_BIN_DIR` point either way elsewhere, as they do the
+install. On a terminal `td uninstall` asks first, naming which of the two it is about to do, and
+anything but y is no; `-y` (`--yes`) goes ahead without asking, and without a terminal it refuses
+unless given `-y`. The launcher asks on a screen of its own: Cancel (picked out to begin with,
+and what esc does), Uninstall, keep my settings, or Uninstall and remove everything, each with
+what it removes under it. Either uninstall closes the launcher, since the td it runs from is gone,
+and prints what went. A running td removing its own binary is fine on Linux and macOS, the two
+systems td runs on. A checkout's `./build.sh install` or the one-line installer puts td back.

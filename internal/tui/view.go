@@ -61,6 +61,8 @@ func (m *Model) title() string {
 		return "td · doctor"
 	case m.screen == screenKeys:
 		return "td · game keys"
+	case m.screen == screenUninstall:
+		return "td · uninstall"
 	}
 	return "td"
 }
@@ -113,8 +115,15 @@ func (m *Model) render(live bool) (string, *tea.Cursor) {
 		body = m.doctorView(elapsed, h-len(head)-1)
 	case m.screen == screenKeys:
 		body = m.keysView(h - len(head) - len(foot))
+	case m.screen == screenUninstall:
+		body = m.uninstallView()
 	default:
 		body = m.menuView(w)
+		// Every item in view, Quit included: a short header when the menu is longer than
+		// the window under the wordmark (an install's menu with a notice above it at 24 rows).
+		if len(head)+len(body)+len(foot) > h {
+			head = m.header(w, 0)
+		}
 	}
 
 	room := h - len(head) - len(foot)
@@ -345,6 +354,8 @@ func (m *Model) itemHint(it menuItem) string {
 		return "open GitHub's bug report form in your browser"
 	case itemRestart:
 		return "start the updated td in place of this one"
+	case itemUninstall:
+		return "remove td from this machine, keeping your settings or not; asks first"
 	}
 	return ""
 }
@@ -591,6 +602,30 @@ func (m *Model) keysView(room int) []string {
 	return append(out, gutter+ui.StyleDim.Render(fmt.Sprintf("%d–%d of %d", m.kscroll+1, end, len(lines))))
 }
 
+// uninstallView asks how to uninstall: Cancel, picked out to begin with, or one of the two
+// ways, each with what it removes under it.
+func (m *Model) uninstallView() []string {
+	out := []string{gutter + ui.StyleBold.Render("Uninstall td") + "  " + ui.StyleDim.Render("the launcher closes after, and says what went"), ""}
+	choices := [uninstallChoices][2]string{
+		uninstallCancel: {"Cancel", "keep td as it is"},
+		uninstallKeep:   {"Uninstall, keep my settings", "td, its link on PATH and its records go; settings and screenshots stay"},
+		uninstallPurge:  {"Uninstall and remove everything", "td and all it wrote go: settings, screenshots, browser profiles"},
+	}
+	for i, c := range choices {
+		label, desc := c[0], ui.StyleDim.Render(c[1])
+		if i == uninstallPurge {
+			label = ui.StyleRed.Render(label)
+		}
+		if i == m.ucursor {
+			out = append(out, gutter+ui.StyleAccent.Render("▶ ")+ui.StyleBold.Render(label))
+		} else {
+			out = append(out, gutter+"  "+label)
+		}
+		out = append(out, gutter+"    "+desc)
+	}
+	return out
+}
+
 func (m *Model) helpView() []string {
 	out := []string{gutter + ui.StyleBold.Render("Keys") + "  " + ui.StyleDim.Render("any key closes"), ""}
 	// The group named once, on its first row, so every binding fits on a line of its own.
@@ -614,6 +649,8 @@ func (m *Model) footer() []string {
 	switch {
 	case m.typing || m.editing:
 		keys = "enter save · esc cancel"
+	case m.screen == screenUninstall:
+		keys = "↑↓ move · enter choose · esc cancel"
 	case m.help:
 		keys = "any key closes"
 	case m.screen == screenJoin:
@@ -674,6 +711,7 @@ const (
 	FrameDoctor    = "doctor"
 	FrameKeys      = "keys"
 	FrameSplash    = "splash"
+	FrameUninstall = "uninstall"
 )
 
 // Frame renders one launcher frame without a terminal, from synthetic data: a tailnet, two
@@ -685,6 +723,7 @@ func Frame(o Options, width, height int, view string) string {
 		o.Session.setTailnet(tailnet.Self{Running: true, Host: "box", DNSName: "box.tail1234.ts.net",
 			IPs: []string{"100.64.0.7"}, Login: "ada@example.com", Name: "Ada Lovelace"}, nil)
 		o.Session.setUpdate(cli.SelfUpdate{State: cli.UpdateUpdated, Version: "abc1234", After: "def5678"})
+		o.Session.Installed = true
 	}
 	if o.Version == "" {
 		o.Version = "abc1234"
@@ -738,6 +777,8 @@ func Frame(o Options, width, height int, view string) string {
 		}
 	case FrameKeys:
 		m.screen = screenKeys
+	case FrameUninstall:
+		m.screen = screenUninstall
 	case FrameSplash:
 		at := o.SplashAt
 		if at <= 0 {

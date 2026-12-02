@@ -1,9 +1,4 @@
-
-  ▄▄▄▄▄▄  ▄▄▄▄  ▄▄ ▄▄     ▄▄▄▄▄  ▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄  ▄▄  ▄▄▄▄▄ ▄▄▄▄▄▄
-  ▀▀▀▀▀▀ ▀█  ▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀     ▀▀     ▀▀     ▀▀▀▄▀▀ ▀▀     ▀▀
-    ▀▀   ▀▀▀▀▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀▀▀▀  ▀▀▀▀▀  ▀▀▀▀▀  ▀▀ ▀▀▀  ▀▀▀▀▄ ▀▀▀▀▀
-    ▀▀   ▀▀  ▀▀ ▀▀ ▀▀▀▀▀▀ ▀▀▄▄▀▀ ▀▀▄▄▄▄ ▀▀     ▀▀▄▄▄▄ ▀▀  ▀▀ ▄▄▄▄▀▀ ▀▀▄▄▄▄
-  co-op wave defense over your tailnet
+  TAIL DEFENSE  co-op wave defense over your tailnet
 
   td abc1234  ✔ updated abc1234 → def5678 · R restart now
   ● box  100.64.0.7  ada@example.com
@@ -20,5 +15,10 @@
     Screenshots
     Report bug or issue
     Restart into the new td
+    Uninstall
     Quit
+
+
+
+
   ↑↓ move · enter choose · q quit · ? help
