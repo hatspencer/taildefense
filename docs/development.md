@@ -179,8 +179,22 @@ every other one for scale and a dropped weapon of each kind at their feet; `&fig
 survivor N. The expanse's sites follow: 20 to 29 the military base's pieces, 30 to 39 the
 railway (a train on its track, laid apart north of the row), 40 to 44 the radio station and the
 power line (bunker, mast, pylon, substation, three pylons wired), 50 to 52 the farmstead (barn,
-silo, tractor) and 60 to 62 the wilds (cabin, lookout, digger). `&night` lights any lab view (and the
-demo) at dusk, as in a wave (the mast's beacons, the bunker's stairwell). Every lab view takes these:
+silo, tractor) and 60 to 62 the wilds (cabin, lookout, digger). `#lab=places` is the map's
+places themselves, as the demo lays them, each cut out with the ground round it (its trees, rocks
+and water too where they are the place: the base, the quarry, the cabin, the farm, the church,
+the lookout) and laid in rows on plain grass, with a survivor standing in front of each for
+scale: the military base, the crashed plane, the substation and its pylons, the train on its
+stretch of track, the quarry, the cabin, the farm, the radio mast, the church, the lookout, and
+the APC, the crashed helicopter and the bus (the battle tank and the windmill come inside the
+base and the farm; the demo lays no other wreck far enough out to cut). With no `&site` it
+looks at all of them. `&site=NAME` (in a lab view or on `#demo`) points the camera at the first
+site of that kind, from `&yaw` and `&dist` (by default about the place's size): a kind's number
+or its name in `SITE_NAMES` (`web/src/demo/places.ts`: `base`, `plane`, `substation`, `loco`,
+`digger`, `cabin`, `barn`, `mast`, `church`, `lookout`, `apc`, `heli`, `bus`, ...) or one of
+`train`, `quarry`, `farm`, `radio`, `tank`, `armoury`; on `#demo` the haze then centres on the
+view, not on the survivor back at the base. `&night` lights any lab view (places too) and the
+demo at dusk from the first frame, as in a wave (the mast's beacons, the bunker's stairwell),
+the camera where the day shot has it. Every lab view takes these:
 
 | | |
 |---|---|
@@ -200,7 +214,8 @@ game's 40-pixel figure enlarged, not a finer one; `&px=2` shows the model at ful
 
 `tools/shot.py '<hash>' screenshots/<name>.png` takes the screenshot: it loads the built client
 (`./build.sh web` first) from `file://` in a headless Chrome of its own, waits (`--wait`, 22 s
-by default; 14 is enough for a lab) and writes the PNG. `--size 1920x1080` sets the window,
+by default; a lab view on `&plain` wants 40, more than its first frame, since its shaders build
+late) and writes the PNG. `--size 1920x1080` sets the window,
 `--frames N --every S` takes a run of them, `--keys` and `--click` press and click first,
 `--eval` prints a JavaScript value, `--page` loads another build's `index.html` to compare
 with. Each run is its own Chrome, so several can run at once. Headless Chrome loses its WebGPU
@@ -208,6 +223,43 @@ device, so always add `&webgl` (and `&vol=0`):
 
     tools/shot.py '#lab=art&vol=0&webgl' screenshots/art-lineup.png --wait 14 --size 1672x941
     tools/shot.py '#demo&nosplash&vol=0&webgl&phase=build' screenshots/art-demo.png
+
+A shot that drew nothing (the fog's flat colour: the shaders still building) warns on stderr.
+The places want `--wait 40`: they build every model the map has.
+
+    tools/shot.py '#lab=places&site=mast&nohud&still&vol=0&webgl' screenshots/mast.png --wait 40
+    tools/shot.py '#lab=places&site=mast&nohud&still&night&vol=0&webgl' screenshots/mast-night.png --wait 40
+    tools/shot.py '#demo&site=substation&nohud&nosplash&vol=0&webgl&phase=build&weather=0' screenshots/sub.png --wait 30
+
+`--list FILE` takes a run of shots, a line each: a name, then the hash (a `#` line, or ` #`
+after the hash, is a comment). Each is written to `--out PREFIX` + name + `.png` (a directory
+if the prefix ends in `/`), `--jobs N` at once, with this run's `--wait` and `--size`. The
+default, 2, is what was measured safe on an 18-thread machine: twelve `#lab=kN&still&plain`
+shots at `--wait 40` all drew with 2 at once (5 min) and lost one with 3 or 4; eight demo shots
+at `--wait 30` all drew with 3 and lost 8 with 4; the thirteen places at `--wait 40` all drew
+with 3. Each Chrome draws in software, so more at once only starves them all. A shot that
+fails or draws nothing is named (`FAIL file:line name: why`) and the run exits 1.
+
+    tools/shot.py --list shots.txt --out screenshots/places- --wait 40
+
+`window.tdDebug` (`web/src/debug.ts`, in the demo's bundle, so on `#demo` and `#lab` only) is
+for measuring models. `tdDebug.tris(filter)` gives every model's triangles by name: `site:NAME`
+and `site:NAME:open` (a place's or wreck's prop, as drawn), `base:yard` (the base's merged
+buildings) and `base:NAME` (each of them alone: `armoury`, `hangar`, `watchtower`, ...),
+`creep:NAME:near|far`, `hero:N`, `struct:NAME`, and `frame`, the last frame's. `--tris
+[FILTER]` prints them. `tdDebug.feet(fig, secs)` measures where a figure's feet are against the
+ground (y 0): a survivor's (`h0`) as drawn, every frame for `secs` (`--feet-secs`, 2 by default;
+headless Chrome draws three or four frames a second), a creep's (`k3`) posed on the CPU from
+its joint tables, as the shader poses it, over one walk cycle and at rest. Below -0.01 m a foot
+sinks, above 0.03 it never touches. With `&still` a survivor stands at rest; without it the lab
+plays its poses, crouches and falls included. `--feet [FIG]` prints it (the hash's figure by
+default) and the samples; neither needs the picture drawn, so a short `--wait` will do:
+
+    tools/shot.py '#lab=art&plain&nohud&vol=0&webgl' /tmp/a.png --wait 14 --tris base:
+    tools/shot.py '#lab=k3&plain&nohud&vol=0&webgl' /tmp/k.png --wait 14 --feet
+    k3: left foot min -0.008 m (on the ground), max 0.132; right foot min 0.008 m (on the ground), max 0.133; at rest left 0.000 right -0.014
+
+`--each` with `--frames` runs `--eval` at every frame, printed after its PNG.
 
 A map td made, rather than the demo's, is a real host looked at the same way: start one on a
 seed with no browser and a home of its own (`HOME=/tmp/tdhome TAILDEFENSE_BROWSER=none ./td host

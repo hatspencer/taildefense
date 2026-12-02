@@ -159,12 +159,16 @@ export class FogOfWar {
     return 1 - t * t * (3 - 2 * t) * this.uHaze.value;
   }
 
+  // The haze centres on the view even with your survivor up (#demo&site=, looking at a place
+  // far from them).
+  atView = false;
+
   // The haze follows your survivor, or the view with none up, and reaches as far as you see.
   private haze(game: Game, dt: number, tx: number, tz: number): void {
     const f = game.cur, me = game.me(), k = Math.min(1, dt * 1.5);
     const see = game.welcome ? sightMul(f.weather, f.weatherAmt) : 1;
     const up = me && me.flags & PF_ALIVE;
-    if (up) this.uEye.value.set(game.prx[me.id], game.pry[me.id]);
+    if (up && !this.atView) this.uEye.value.set(game.prx[me.id], game.pry[me.id]);
     else this.uEye.value.set(tx, tz);
     // With a flashlight the haze sits out at the end of its beam; goggles see as by day.
     const r = (up && me.goggles ? DAY_SIGHT : game.welcome?.cone || game.welcome?.dark || DAY_SIGHT) * (up && me.cur === RIFLE ? RIFLE_SIGHT : 1) * see;

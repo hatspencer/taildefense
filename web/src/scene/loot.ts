@@ -1182,6 +1182,7 @@ export class Loot {
     const base = lab && yard ? concat([lab, yard]) : lab ?? yard;
     if (base) {
       this.base = new THREE.Mesh(base, this.mat);
+      this.base.name = 'baseYard';
       this.base.castShadow = true; this.base.receiveShadow = true;
       this.group.add(this.base);
     }
@@ -1245,6 +1246,8 @@ export class Loot {
       const m = new THREE.InstancedMesh(this.geos[k], this.mat, cap);
       m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+      // Named for the lab's triangle count (debug.ts): the prop and whether searched.
+      m.name = 'loot'; m.userData.prop = k >> 1; m.userData.open = (k & 1) === 1;
       this.meshes.push(m);
       this.group.add(m);
     }

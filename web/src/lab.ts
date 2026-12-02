@@ -5,6 +5,7 @@ import {
 import type { Game } from './state';
 import { BASE_LAB_ROW } from './scene/base';
 import { railLab, type RailLab } from './scene/railplan';
+import { placeSites, siteView, standBy } from './demo/places';
 
 // #lab: the animation bench. Each creep kind in a row, one column per state (walking back and
 // forth, idle, attacking, hit, burning, asleep, dying), and the survivors beside them, each
@@ -191,6 +192,7 @@ export class Lab {
   // of them ('h0'..'h19'), or the crowbar's Home Run ('crowbar'), or Worldsplitter
   // ('worldsplitter'), or the turret shots ('fx').
   center(at = ''): [number, number] {
+    if (at === 'places') return this.placesAt();
     if (this.art) return this.fig >= 0 ? this.artSpot(this.fig) : this.artAt();
     if (at === 'loot' && railFig(this.fig)) { this.lootRow(); return this.rail!.center(this.fig); }
     if (at === 'loot') { const { at: xs } = this.lootRow(), i = rowOf(this.fig); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
@@ -325,6 +327,7 @@ export class Lab {
     let fresh = false;
     if (now - this.last >= 1000 / (wd.tickRate || 20)) { this.last = now; g.frames++; this.tick++; fresh = true; }
     if (this.art) { this.stepArt(); return fresh; }
+    if (this.places) { this.stepPlaces(); return fresh; }
     if (this.loot) { this.stepLoot(); return fresh; }
     const kinds = wd.creeps.length;
     let n = 0;
@@ -670,6 +673,39 @@ export class Lab {
       if (!shown.has(id)) { g.hiddenAt[id] = g.frames; g.indexById[id] = -1; }
     }
     return n;
+  }
+
+  // #lab=places: the demo's map made of one of each place on plain grass (demo/places.ts,
+  // the host lays it), a survivor standing in front of each for scale. &site=name or kind
+  // looks at the first of that kind, &fig=N at place N; the default distance is the place's
+  // size (viewDist), which &dist overrides.
+  private places: SiteDef[] | null = null;
+  viewDist = 0;
+  private placesAt(): [number, number] {
+    const wd = this.game.welcome!, P = new URLSearchParams(location.hash.slice(1));
+    this.places = placeSites(wd.sites);
+    const spec = P.get('site') ?? (this.fig >= 0 && this.places[this.fig] ? String(this.places[this.fig].kind) : '');
+    const v = spec ? siteView(wd.sites, spec) : null;
+    if (v) { this.viewDist = v.dist; return [v.x, v.y]; }
+    // The whole lot: the middle of every place's spot.
+    const xs = this.places.map((s) => s.sx), ys = this.places.map((s) => s.sy);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    this.viewDist = Math.max(x1 - x0, y1 - y0) * 0.75;
+    return [(x0 + x1) / 2, (y0 + y1) / 2];
+  }
+  private stepPlaces(): void {
+    const g = this.game, f = g.cur, ps = this.places!;
+    f.nCreeps = 0; f.nBlasts = 0; f.nTracers = 0; f.nDeaths = 0; f.nEffects = 0;
+    while (f.players.length < ps.length) f.players.push(new Player());
+    f.nPlayers = ps.length;
+    ps.forEach((s, i) => {
+      const p = f.players[i], [x, y] = standBy(s);
+      p.id = i; p.flags = PF_CONNECTED | PF_ALIVE; p.hp = 100; p.maxHp = 100; p.heal = 0; p.order = Order.Idle; p.channel = 0;
+      p.emote = Emote.None; p.emoteLeft = 0; p.sprinting = false; p.held = false; p.airborne = false; p.stunned = false;
+      p.owned = 0; p.evo.fill(0); p.art = Art.None; p.artFrac = 0; p.artCool = 0;
+      p.look = ART_LIVING[i % 4][2]; p.cur = this.gun >= 0 ? this.gun : 0; p.x = x; p.y = y; p.aim = 1.2;
+      g.prx[i] = x; g.pry[i] = y; g.paim[i] = p.aim;
+    });
   }
 
   // A supply Huey held in its hover, its door gunner firing every other frame at a mark that
