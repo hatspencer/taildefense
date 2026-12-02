@@ -876,8 +876,13 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
   and the letters they used to take (I, L, X) are free. Walls and gates stay picked after each
   one, because they go down in lines; a turret is one decision, so it places once and Shift
   keeps it.
-- **The camera follows while you walk.** Arrows and the screen edge still look away, and the
-  next step brings it back. The minimap's right-click still walks you there by path.
+- **The camera follows while you walk.** The arrows and a drag on the minimap look away, even
+  while a walking key is held or the camera is locked, and the view stays there until the hero
+  is moved again: a fresh WASD press (not one already held) or a Space tap brings it back. A
+  held key that pulled the view back every frame made the map impossible to scan on the move.
+  Panning at the screen edge is gone: the owner would rather look around with the arrow keys,
+  which leave the pointer free for aiming and the HUD. The minimap's
+  right-click still walks you there by path.
 - **Numbers are the inventory.** 1 is the medkit, the thing reached for in a hurry; 2–7 the
   weapons in the order they are bought, 0 the crowbar. A weapon run dry reloads in
   the background, so switching to a loaded one is the fast way out of an empty magazine and

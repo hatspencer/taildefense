@@ -462,7 +462,7 @@ async function main(): Promise<void> {
       const ride = me?.aboard || game.cur.evac === EvacStage.Departing ? helis.evacAt() : null;
       if (ride) rig.center(ride.x, ride.y, true);
     }
-    input.update(viewDt, W, H);
+    input.update(viewDt);
     rig.update(viewDt);
     sound.listen(game, world.camera, rig.tx, rig.tz, rig.dist);
     world.followSun(rig.tx, rig.tz, rig.span(), rig.yaw);

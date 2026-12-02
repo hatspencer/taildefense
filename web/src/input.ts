@@ -3,18 +3,8 @@ import { type Controller, KEYS } from './controller';
 import type { Hud } from './hud/hud';
 import { CROWBAR, GREAT, KATANA, K_ARMORY, PF_ALIVE, sellValue } from './protocol';
 
-// Edge-pan band in CSS pixels; wide enough for fractional display scaling, where the last
-// device pixel can land a pixel or more inside the reported edge.
-const EDGE = 12;
 // How long G is held to drop the weapon in hand, in ms.
 export const DROP_HOLD = 1000;
-// Full screen however it came about: the Fullscreen API (F11 in the page), or a browser
-// started full screen or as a kiosk, which td does and which the API knows nothing of.
-function fullScreen(): boolean {
-  if (document.fullscreenElement || matchMedia('(display-mode: fullscreen)').matches) return true;
-  return window.innerWidth >= screen.width - 2 && window.innerHeight >= screen.height - 2;
-}
-
 // Pan speed in tiles per second per tile of camera distance.
 const PAN_SPEED = 1.2;
 
@@ -42,15 +32,12 @@ export class Input {
   private steerAt = 0;
   private lastSpace = 0;
   private spaceAt = 0; // when Space went down, 0 while it is up
-  private moved = false;
-  // The pointer anywhere in the window (the HUD covers the screen edges), for edge panning.
-  private ex = -1; private ey = -1; private inWin = false;
   onRetroToggle: () => void = () => {};
   private dropTimer = 0; // G held: drops the weapon in hand when it fires
   private shiftTap = false; // Shift down while placing or pinging, with no click since
 
   constructor(canvas: HTMLCanvasElement, private ctl: Controller, private rig: CameraRig, private hud: Hud) {
-    canvas.addEventListener('pointermove', (e) => { ctl.mx = e.clientX; ctl.my = e.clientY; ctl.mouseIn = true; this.moved = true; });
+    canvas.addEventListener('pointermove', (e) => { ctl.mx = e.clientX; ctl.my = e.clientY; ctl.mouseIn = true; });
     canvas.addEventListener('pointerleave', () => { ctl.mouseIn = false; });
     canvas.addEventListener('pointerdown', (e) => {
       ctl.mx = e.clientX; ctl.my = e.clientY; ctl.mouseIn = true; ctl.shift = e.shiftKey;
@@ -59,21 +46,8 @@ export class Input {
       else if (e.button === 2) ctl.rightClick();
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    // Edge panning tracks the pointer on the window in the capture phase, so nothing over the
-    // HUD can swallow it. Leaving the page at an edge in full screen keeps that edge: with
-    // fractional scaling the browser reports the last pixel row or column as outside the page
-    // and fires a leave while the pointer sits pinned there, and no move follows to restore it.
-    const track = (e: PointerEvent | MouseEvent) => { this.ex = e.clientX; this.ey = e.clientY; this.inWin = true; this.moved = true; };
-    window.addEventListener('pointermove', track, { capture: true, passive: true });
-    window.addEventListener('pointerdown', (e) => { track(e); this.shiftTap = false; }, { capture: true, passive: true });
-    document.addEventListener('mouseleave', (e) => {
-      ctl.mouseIn = false;
-      const w = window.innerWidth, h = window.innerHeight;
-      const x = Number.isFinite(e.clientX) ? e.clientX : this.ex, y = Number.isFinite(e.clientY) ? e.clientY : this.ey;
-      const atEdge = x <= EDGE || y <= EDGE || x >= w - EDGE || y >= h - EDGE;
-      if (fullScreen() && atEdge) { this.ex = x; this.ey = y; return; }
-      this.inWin = false;
-    });
+    // Any click, on the view or the HUD, comes between a Shift press and its release.
+    window.addEventListener('pointerdown', () => { this.shiftTap = false; }, { capture: true, passive: true });
     window.addEventListener('blur', () => { this.shiftTap = false; this.keys.clear(); this.steer.clear(); this.spaceUp(false); this.holdCore(false); this.holdDrop(false); });
     window.addEventListener('keydown', (e) => this.down(e));
     window.addEventListener('keyup', (e) => {
@@ -286,22 +260,16 @@ export class Input {
     }
   }
 
-  // Per frame: WASD walking, arrow keys and screen-edge panning.
-  update(dt: number, w: number, h: number): void {
-    if (this.steerKeys()) return;
+  // Per frame: WASD walking, and the arrow keys looking around the map. The arrows work while
+  // walking and with the camera locked: a pan is a scan (CameraRig.scan), so the view stays
+  // where it was panned to until the hero is moved again by a fresh WASD press or a Space tap.
+  update(dt: number): void {
+    this.steerKeys();
     let dx = 0, dy = 0;
     if (this.keys.has('ArrowLeft')) dx -= 1;
     if (this.keys.has('ArrowRight')) dx += 1;
     if (this.keys.has('ArrowUp')) dy += 1;
     if (this.keys.has('ArrowDown')) dy -= 1;
-    // Edge pan only once the mouse has really moved over the page (headless runs sit at 0,0).
-    // Clamped into the page, since leave and fractional coordinates can land past the edge.
-    // Not while the minimap is being dragged: its captured pointer can reach the window's edge.
-    if (this.moved && this.inWin && document.hasFocus() && !this.hud.minimap.dragging) {
-      const x = Math.min(Math.max(this.ex, 0), w - 1), y = Math.min(Math.max(this.ey, 0), h - 1);
-      if (x <= EDGE) dx -= 1; else if (x >= w - 1 - EDGE) dx += 1;
-      if (y <= EDGE) dy += 1; else if (y >= h - 1 - EDGE) dy -= 1;
-    }
     if (dx || dy) {
       const s = PAN_SPEED * this.rig.dist * dt;
       this.rig.pan(dx * s, dy * s);
@@ -310,7 +278,7 @@ export class Input {
 
   // Walks the hero the way WASD points on screen, turned onto the map by the camera's yaw, and
   // keeps the camera on them meanwhile, unless the player is scanning the map (CameraRig.scan).
-  // True while walking, which holds off panning.
+  // True while walking.
   private steerKeys(): boolean {
     let dx = 0, dy = 0;
     for (const c of this.steer) { dx += STEER[c][0]; dy += STEER[c][1]; }

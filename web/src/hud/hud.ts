@@ -857,8 +857,8 @@ export class Hud {
         if (p.id !== me!.id && p.flags & PF_CONNECTED && p.flags & PF_ALIVE) mates++;
       }
       const sub = mates > 0
-        ? `a teammate can revive you here · or respawn at base in<span class="n">${me!.respawn}s</span><br><span class="look">look around meanwhile: arrows, the screen edge or the map</span>`
-        : `no teammate is standing · respawn at base in<span class="n">${me!.respawn}s</span><br><span class="look">look around meanwhile: arrows, the screen edge or the map</span>`;
+        ? `a teammate can revive you here · or respawn at base in<span class="n">${me!.respawn}s</span><br><span class="look">look around meanwhile: the arrows or the map</span>`
+        : `no teammate is standing · respawn at base in<span class="n">${me!.respawn}s</span><br><span class="look">look around meanwhile: the arrows or the map</span>`;
       if (this.downed.sub.innerHTML !== sub) this.downed.sub.innerHTML = sub;
       show(this.downed.bar, me!.revived > 0);
       this.downed.fill.style.transform = `scaleX(${me!.revived.toFixed(3)})`;
