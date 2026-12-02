@@ -126,12 +126,17 @@ One costs 1500 and twice the gun's price (`EvoCost`); the blades' are 3000 for t
 The cluster MIRV is the ultimate's own rocket whatever the launcher evolved into, and Dead Eye
 fires the pistol's plain numbers. Under any other ultimate an evolved gun keeps its evolution.
 
-**Thermal vision.** A living survivor with an evolved rifle in hand, either branch, shows the
-whole team every creep hidden from it (out in the fog of war, or in a dark room nobody has
-walked into) within the rifle's reach as it is that tick (28, less in fog), as a flat red
-silhouette. It only shows them: they can't be clicked, aimed at or heard, and the host's rules
-don't change. It is the page's alone (`web/src/state.ts`), from what every frame already
-carries.
+**Thermal vision.** A living survivor not aboard the Huey with an evolved rifle in hand, either
+branch, shows the whole team every creep hidden from it (out in the fog of war, or in the dark
+at night) within the rifle's reach as it is that tick (28, less in fog), as a flat red
+silhouette. The carrier, and only the carrier, may shoot what their own scope shows: their
+gun's auto-aim takes it, they can click or hover it and order an attack on it, as on a creep
+in sight, provided the line of fire is clear by the usual rule (trees, rocks and buildings
+stop a shot; an attack order walks round them). Everyone else has to light it up first, and a
+second carrier gets only what their own scope reaches. The silhouettes stay off the minimap
+and unheard. The host's rule is `internal/game/discover.go` (`thermal`, `scoped`, `hiddenTo`),
+the page's `web/src/state.ts` (`hideUnseen`, `scoped`): one rule, kept in step, from what
+every frame already carries.
 
 How they look and sound (`web/src/scene/effects.ts`, `heroes.ts` `evoDress`,
 `web/src/sound/sound.ts`), from the bank's own sounds retuned and layered:

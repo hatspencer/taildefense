@@ -159,9 +159,11 @@ launcher 5500. A gun keeps its evolution when you drop it or hand it over, and F
 Picking up a second pistol to make a pair keeps the evolution of the one you hold.
 
 An evolved rifle, either one, gives thermal vision while it is in a living survivor's hands:
-every creep hidden in the fog of war or in a dark room nobody has entered yet, within the
-rifle's range, shows to the whole team as a red silhouette. You see where they are, nothing
-more: you can't click or aim at them until they are in sight. Each evolution has its own round
+every creep hidden in the fog of war or the dark, within the rifle's range, shows to the whole
+team as a red silhouette. The one holding the rifle can shoot them: their gun aims at what
+their own scope shows, and they can click one to attack it, as long as nothing (a tree, a rock,
+a building) stands in the line of fire; behind one, they walk round it. Everyone else sees
+where they are and nothing more, and has to bring a light to shoot them. Each evolution has its own round
 and its own mark on the gun, and the Anti-Materiel rifle is the sniper tower's green AWM.
 
 ### Legendary blades

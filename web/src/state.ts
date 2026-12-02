@@ -132,14 +132,20 @@ export class Game {
   hiddenAt = new Uint32Array(MAX_CREEPS);
   // Thermal vision: creeps out of the team's sight that an evolved rifle in a living survivor's
   // hands picks up within its range. They are left in the current frame past nCreeps, at
-  // [nCreeps, nCreeps + nThermal), so only what asks for them (the creeps' renderer, drawing
-  // them as red silhouettes, and the interpolation feeding it) sees them; to everything else
-  // they are hidden as before (hiddenAt, indexById -1). Nothing is sent or asked of the host:
-  // the sim's own idea of what is hidden, and so what can be shot, is untouched.
+  // [nCreeps, nCreeps + nThermal), so what loops over the seen creeps (the minimap, sound, the
+  // music's count) passes them by, and hiddenAt marks them hidden as before; the creeps'
+  // renderer draws them all as red silhouettes, for the whole team. Only the carrier may shoot
+  // what their own scope shows (the host's rule, internal/game/discover.go thermal and
+  // hiddenTo), so those of them within this page's own survivor's scope (scoped) are targets
+  // as seen creeps are: indexById finds them, and picking, the rings, the hovered or selected
+  // one's bar and the creep panel reach past nCreeps for them. The rest stay indexById -1, and
+  // a target that leaves the scope is dropped as one walking into the dark is. Whether a shot
+  // gets there is the host's to say: a clear line, as for a creep in sight.
   nThermal = 0;
   private thId = new Uint16Array(MAX_CREEPS); private thX = new Float32Array(MAX_CREEPS); private thY = new Float32Array(MAX_CREEPS);
   private thKind = new Uint8Array(MAX_CREEPS); private thHp = new Uint8Array(MAX_CREEPS); private thFlags = new Uint8Array(MAX_CREEPS);
   private thTarget = new Uint8Array(MAX_CREEPS); private thFx = new Uint8Array(MAX_CREEPS);
+  private thMine = new Uint8Array(MAX_CREEPS);
   private thSrc: number[] = [];
 
   // setLastWave follows the host extending the game; an endless game has no helipad.
@@ -227,6 +233,7 @@ export class Game {
     for (const g of f.pings) this.pings.push({ ...g, at: now });
     while (this.pings.length && (now - this.pings[0].at > PING_LIFE || this.pings.length > 24)) this.pings.shift();
     const contiguous = f.tick === prevTick + 1 || f.tick === prevTick;
+    const backN = this.back.nCreeps + this.nThermal;
     this.nThermal = 0;
     if (this.vision && this.welcome) this.hideUnseen(f, serial);
 
@@ -241,10 +248,10 @@ export class Game {
     const bo = this.brOld, bn = this.brNew, slot = next % H, prev = top % H;
 
     const prevIndex = this.indexById, hx = this.hx, hy = this.hy;
-    for (let i = 0; i < this.back.nCreeps; i++) prevIndex[this.back.cId[i]] = -1;
+    for (let i = 0; i < backN; i++) prevIndex[this.back.cId[i]] = -1;
     for (let i = 0; i < f.nCreeps + this.nThermal; i++) {
       const id = f.cId[i], x = f.cX[i], y = f.cY[i], k = f.cKind[i], base = id * H;
-      if (i < f.nCreeps) prevIndex[id] = i;
+      if (this.scoped(i)) prevIndex[id] = i;
       const known = this.seen[id] === serial - 1 && contiguous && this.kindById[id] === k;
       const dx = x - hx[base + prev], dy = y - hy[base + prev];
       if (known && dx * dx + dy * dy < 9) {
@@ -405,18 +412,30 @@ export class Game {
     return !!this.welcome?.dark && !!this.vision && !this.vision.found(i);
   }
 
+  // Whether creep i of the current frame is a target for this page's survivor: any seen
+  // creep, and past nCreeps one thermal vision shows within their own scope.
+  scoped(i: number): boolean {
+    const n = this.cur.nCreeps;
+    return i < n || (i < n + this.nThermal && this.thMine[i - n] === 1);
+  }
+
   private hideUnseen(f: Frame, serial: number): void {
     const v = this.vision!, wd = this.welcome!;
     v.update(f, wd, this.fogged());
-    // Who has thermal vision: a living survivor with an evolved rifle (either branch) in hand,
-    // out to the rifle's reach as the host has it this tick (fog shortens the guns). Neither
-    // evolution changes the rifle's reach (gunevo.go).
+    // Who has thermal vision: a living survivor, not aboard the Huey, with an evolved rifle
+    // (either branch) in hand, out to the rifle's reach as the host has it this tick (fog
+    // shortens the guns). Neither evolution changes the rifle's reach (gunevo.go). The host's
+    // thermal (internal/game/discover.go) is the same rule, and lets the whole team shoot what
+    // it shows to its carrier alone: keep the two in step.
     const src = this.thSrc;
     src.length = 0;
     const reach = (wd.weapons[RIFLE]?.range ?? 28) * (f.weather === Weather.Fog ? 1 - 0.25 * f.weatherAmt : 1);
+    let mine = -1;
     for (let i = 0; i < f.nPlayers; i++) {
       const p = f.players[i];
-      if (p.flags & PF_ALIVE && !p.aboard && p.cur === RIFLE && p.evo[RIFLE]) src.push(p.x, p.y);
+      if (!(p.flags & PF_ALIVE) || p.aboard || p.cur !== RIFLE || !p.evo[RIFLE]) continue;
+      if (p.id === wd.you) mine = src.length;
+      src.push(p.x, p.y);
     }
     const r2 = reach * reach;
     let n = 0, m = 0;
@@ -426,6 +445,9 @@ export class Game {
         for (let j = 0; j < src.length; j += 2) {
           const dx = f.cX[i] - src[j], dy = f.cY[i] - src[j + 1];
           if (dx * dx + dy * dy > r2) continue;
+          // Ours to shoot only if our own scope reaches it, not just another carrier's.
+          const mx = mine < 0 ? 0 : f.cX[i] - src[mine], my = mine < 0 ? 0 : f.cY[i] - src[mine + 1];
+          this.thMine[m] = mine >= 0 && mx * mx + my * my <= r2 ? 1 : 0;
           this.thId[m] = f.cId[i]; this.thX[m] = f.cX[i]; this.thY[m] = f.cY[i]; this.thKind[m] = f.cKind[i];
           this.thHp[m] = f.cHp[i]; this.thFlags[m] = f.cFlags[i]; this.thTarget[m] = f.cTarget[i]; this.thFx[m] = f.cFx[i];
           m++;

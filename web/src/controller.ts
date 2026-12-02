@@ -125,10 +125,13 @@ export class Controller {
       if (d < 1 && d < bd) { bd = d; best = { t: 'hero', id: p.id }; }
     }
     // A quick box test first: most creeps are nowhere near the ray. A creep just off the
-    // cursor is remembered: next to a loot site it still wins over the site.
+    // cursor is remembered: next to a loot site it still wins over the site. Those thermal
+    // vision shows (past nCreeps) are picked as the seen are when our own scope shows them
+    // (state.ts scoped): the host lets the carrier shoot them.
     const minx = Math.min(ax, bx) - 3, maxx = Math.max(ax, bx) + 3, minz = Math.min(az, bz) - 3, maxz = Math.max(az, bz) + 3;
     let near: Pick = null, nd = Infinity;
-    for (let i = 0; i < f.nCreeps; i++) {
+    for (let i = 0; i < f.nCreeps + g.nThermal; i++) {
+      if (!g.scoped(i)) continue;
       const x = g.rx[i], z = g.ry[i];
       if (x < minx || x > maxx || z < minz || z > maxz) continue;
       const r = (wd.creeps[f.cKind[i]]?.radius ?? 0.45) + 0.2;

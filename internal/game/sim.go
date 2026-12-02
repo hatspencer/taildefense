@@ -947,13 +947,13 @@ func (w *World) clearShot(x0, y0, x1, y1 float32) bool {
 
 // nearestVisible is the closest living creep within r of x, y that a shot from there
 // reaches, or -1: the one to shoot, rather than one behind a wall.
-func (w *World) nearestVisible(x, y, r float32) int32 { return w.nearestShot(x, y, r, false) }
+func (w *World) nearestVisible(x, y, r float32) int32 { return w.nearestShot(x, y, r, false, -1) }
 
-func (w *World) nearestShot(x, y, r float32, seen bool) int32 {
+func (w *World) nearestShot(x, y, r float32, seen bool, owner int8) int32 {
 	best, bi := r*r, int32(-1)
 	w.grid.each(x, y, r, func(i int32) bool {
 		c := &w.Creeps[i]
-		if c.HP <= 0 || seen && w.hidden(c) {
+		if c.HP <= 0 || seen && w.hiddenTo(c, owner) {
 			return true
 		}
 		dx, dy := c.X-x, c.Y-y
@@ -965,8 +965,11 @@ func (w *World) nearestShot(x, y, r float32, seen bool) int32 {
 	return bi
 }
 
-// nearestSeen is nearestVisible for a survivor's gun: at night, only what the team can see.
-func (w *World) nearestSeen(x, y, r float32) int32 { return w.nearestShot(x, y, r, true) }
+// nearestSeen is nearestVisible for survivor p's gun: at night, only what the team can see,
+// or p's own thermal vision shows.
+func (w *World) nearestSeen(p *Player, r float32) int32 {
+	return w.nearestShot(p.X, p.Y, r, true, int8(p.ID))
+}
 
 func (w *World) nearestCreep(x, y, r float32) int32 {
 	best, bi := r*r, int32(-1)
@@ -1131,7 +1134,7 @@ func (w *World) hitscan(owner int8, x, y, ang, rng, dmg float32, pierce int, bur
 	cands := w.hitBuf[:0]
 	w.rayCells(x, y, dx, dy, maxT, func(i int32) {
 		c := &w.Creeps[i]
-		if c.HP <= 0 || w.hidden(c) {
+		if c.HP <= 0 || w.hiddenTo(c, owner) {
 			return
 		}
 		ox, oy := c.X-x, c.Y-y
@@ -1287,9 +1290,10 @@ func (w *World) dot(i int32, dps float32, owner int8) {
 // does.
 func (w *World) hit(i int32, dmg float32, owner int8, stun float32) {
 	c := &w.Creeps[i]
-	// Out in the dark a survivor's aim can't find a creep (hidden), but a blast or burning
-	// ground hurts whatever stands in it, seen or not.
-	if c.HP <= 0 || owner >= 0 && !w.blasting && !w.burning && w.hidden(c) {
+	// Out in the dark a survivor's aim can't find a creep (hiddenTo: hidden, and not in their own
+	// scope's thermal vision), but a blast or burning ground hurts whatever stands in it, seen
+	// or not.
+	if c.HP <= 0 || owner >= 0 && !w.blasting && !w.burning && w.hiddenTo(c, owner) {
 		return
 	}
 	crit := w.crit > 0 && owner >= 0 && !w.dotting && !w.burning && w.rng.Float32() < w.crit

@@ -452,7 +452,7 @@ func (w *World) act(p *Player, st Stats) int32 {
 	}
 	switch o.Kind {
 	case OrderIdle, OrderHold:
-		return w.nearestSeen(p.X, p.Y, st.Range)
+		return w.nearestSeen(p, st.Range)
 	case OrderSteer:
 		if p.steerLeft -= Dt; p.steerLeft <= 0 {
 			o.Kind = OrderIdle
@@ -463,16 +463,16 @@ func (w *World) act(p *Player, st Stats) int32 {
 			p.X, p.Y = nx, ny
 			p.Aim = float32(math.Atan2(float64(o.Y), float64(o.X)))
 		}
-		return w.nearestSeen(p.X, p.Y, st.Range)
+		return w.nearestSeen(p, st.Range)
 	case OrderMove:
 		// The walk never stops for a creep, but the hero shoots on the way as WASD does: E or N
 		// twice, the minimap and the bots all walk by this order.
 		if !walk() {
 			o.Kind = OrderIdle
 		}
-		return w.nearestSeen(p.X, p.Y, st.Range)
+		return w.nearestSeen(p, st.Range)
 	case OrderAttackMove:
-		if t := w.nearestSeen(p.X, p.Y, st.Range); t >= 0 {
+		if t := w.nearestSeen(p, st.Range); t >= 0 {
 			// Fighting pauses the walk; its progress check must not count the pause.
 			p.walk.check = .5
 			p.walk.cx, p.walk.cy = p.X, p.Y
@@ -484,12 +484,12 @@ func (w *World) act(p *Player, st Stats) int32 {
 		return -1
 	case OrderAttack:
 		t := w.creepIndex(o.Target)
-		if t >= 0 && w.hidden(&w.Creeps[t]) {
-			t = -1 // gone into the dark
+		if t >= 0 && w.hiddenTo(&w.Creeps[t], int8(p.ID)) {
+			t = -1 // gone into the dark, or out of the hero's own scope
 		}
 		if t < 0 {
 			o.Kind = OrderIdle
-			return w.nearestSeen(p.X, p.Y, st.Range)
+			return w.nearestSeen(p, st.Range)
 		}
 		c := &w.Creeps[t]
 		dx, dy := c.X-p.X, c.Y-p.Y
@@ -587,7 +587,7 @@ func (w *World) act(p *Player, st Stats) int32 {
 			w.toast(p, 2, "cannot get there to search")
 			o.Kind = OrderIdle
 		}
-		return w.nearestSeen(p.X, p.Y, st.Range)
+		return w.nearestSeen(p, st.Range)
 	case OrderRevive:
 		if !w.actRevive(p, o) {
 			o.Kind = OrderIdle

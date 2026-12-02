@@ -66,8 +66,41 @@ func (w *World) discover() {
 		}
 		w.lightDisc(s.CX(), s.CY(), r, -1)
 	}
+	w.thermal(mul)
 	slices.Sort(w.Found)
 	w.findPad()
+}
+
+// scope is where a survivor's thermal vision looks from this tick, if they have it.
+type scope struct {
+	x, y float32
+	on   bool
+}
+
+// thermal notes who has thermal vision this tick: a living survivor, not aboard the Huey,
+// with an evolved rifle (either branch) in hand. It sees creeps' heat out to the rifle's
+// reach as fog shortens it (mul, rangeMul); neither evolution changes that reach (gunevo.go).
+// Only the carrier may shoot what their own scope shows (hiddenTo); the rest of the team has
+// to light it up. The page draws the same creeps as red silhouettes, and lets its own
+// survivor pick them, by the same rule: keep this and hideUnseen in web/src/state.ts in step.
+func (w *World) thermal(mul float32) {
+	w.scopes = w.scopes[:0]
+	for _, p := range w.Players {
+		on := p.Alive && !p.Aboard && p.Cur == WRifle && p.evo(WRifle) != 0
+		w.scopes = append(w.scopes, scope{p.X, p.Y, on})
+	}
+	r := Weapons[WRifle].Range * mul
+	w.scopeR2 = r * r
+}
+
+// scoped reports whether owner's own thermal vision shows creep c this tick.
+func (w *World) scoped(owner int8, c *Creep) bool {
+	if owner < 0 || int(owner) >= len(w.scopes) || !w.scopes[owner].on {
+		return false
+	}
+	e := w.scopes[owner]
+	dx, dy := c.X-e.x, c.Y-e.y
+	return dx*dx+dy*dy <= w.scopeR2
 }
 
 // rifleSight is how much further a survivor with a rifle in hand sees: the scope.
@@ -148,6 +181,13 @@ func (w *World) hidden(c *Creep) bool {
 	}
 	tx, ty := int(c.X), int(c.Y)
 	return c.X < 0 || c.Y < 0 || tx >= w.W || ty >= w.H || !w.lit.Has(ty*w.W+tx)
+}
+
+// hiddenTo is hidden for a shot of owner's (-1: nobody's): a creep the team can't see that
+// owner's own thermal vision shows is theirs to shoot. Whether the shot gets there is the
+// usual rule: auto-aim and an attack order ask clearShot, and a bullet stops at what blocks it.
+func (w *World) hiddenTo(c *Creep, owner int8) bool {
+	return w.hidden(c) && !w.scoped(owner, c)
 }
 
 func (w *World) lightRect(x0, y0, rw, rh int) {
