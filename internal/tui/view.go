@@ -341,6 +341,8 @@ func (m *Model) itemHint(it menuItem) string {
 		return "check tailscale, the browser and what updates need"
 	case itemScreenshots:
 		return "open the folder of finished games' scoreboards"
+	case itemReport:
+		return "open GitHub's bug report form in your browser"
 	case itemRestart:
 		return "start the updated td in place of this one"
 	}
