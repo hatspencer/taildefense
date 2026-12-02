@@ -116,7 +116,8 @@ async function main(): Promise<void> {
   // #lab=art is the reference line-up, held beside docs/artdirection.png: on plain ground,
   // still, with no HUD. &plain, &still and &nohud give any other lab view the same.
   const artLab = labMode && P.get('lab') === 'art';
-  const plain = labMode && (artLab || P.has('plain')), still = labMode && (artLab || P.has('still'));
+  // #lab=places is a plain map of its own: &plain would take its ground away.
+  const plain = labMode && (artLab || P.has('plain')) && P.get('lab') !== 'places', still = labMode && (artLab || P.has('still'));
   if (artLab || P.has('nohud')) document.body.classList.add('nohud');
   // still: the moment every pose holds at, 0 while time runs.
   let heldAt = 0;
@@ -301,6 +302,7 @@ async function main(): Promise<void> {
       dark: Number(P.get('dark') ?? 0) || 0,
       cone: Number(P.get('cone') ?? 0) || 0,
       found: P.get('found') ?? undefined,
+      places: labMode && P.get('lab') === 'places',
     };
     demoKit = await loadDemo();
     // #lab=sound: the sound bench over the lab.
@@ -325,6 +327,15 @@ async function main(): Promise<void> {
   // frame with them comes in, nor to the generator by a later welcome.
   const applyCam = () => {
     const cam = P.get('cam');
+    // #demo&site=name or kind: the first site of that kind, from &yaw and &dist (the place's
+    // size by default); a lab view takes &site itself.
+    const site = !cam && !labMode && demoKit && game.welcome && P.has('site') ? demoKit.siteView(game.welcome.sites, P.get('site')!) : null;
+    if (site) {
+      rig.follow = false; centredOnHero = true; fow.atView = true;
+      rig.center(site.x, site.y);
+      rig.setYaw((Number(P.get('yaw')) || 0) * Math.PI / 180);
+      rig.setDist(Number(P.get('dist')) || site.dist);
+    }
     if (!cam) return;
     const [x, y, yaw, d] = cam.split(',').map(Number);
     rig.follow = false; centredOnHero = true;
@@ -430,7 +441,7 @@ async function main(): Promise<void> {
         // zoom the scene pixel grows by as much, so a survivor stays about 40 of them tall
         // (#px=N to see it finer). The line-up's default is the picture's framing.
         const rest = CameraRig.restDist(window.innerHeight / (world.pixel || 2));
-        const d = Number(P.get('dist')) || (artLab ? (P.has('fig') ? 3 : Math.max(6.45, 11.5 * H / W)) : 26);
+        const d = Number(P.get('dist')) || lab.viewDist || (artLab ? (P.has('fig') ? 3 : Math.max(6.45, 11.5 * H / W)) : 26);
         if (!P.has('px') && world.pixel > 0 && d < rest) { labPixel = Math.max(world.pixel, Math.round(world.pixel * rest / d)); world.setPixel(labPixel); }
         // A close-up looks at a figure's middle, not its feet: the ground point behind it
         // that the camera sees there.
@@ -464,7 +475,9 @@ async function main(): Promise<void> {
       const me = game.me();
       // A lab view or the demo with &night is at dusk too.
       const goal = game.cur.phase === Phase.Wave || game.cur.phase === Phase.Evac || (demo && P.has('night')) ? 1 : 0;
-      const m = world.night + (goal - world.night) * Math.min(1, dt * 0.6);
+      // &night is dusk from the first frame, not a fade into it, so a held lab view (&still) and
+      // the day shot beside it differ only in the light.
+      const m = demo && P.has('night') ? 1 : world.night + (goal - world.night) * Math.min(1, dt * 0.6);
       const alive = !!me && (me.flags & PF_ALIVE) !== 0;
       world.setMood(m, me ? game.prx[me.id] : 0, me ? game.pry[me.id] : 0, me ? game.paim[me.id] : 0, alive && !me!.goggles, wd.core.x, wd.core.y);
       effects.dark = Math.min(1, Math.max(m, weather.look.dark));

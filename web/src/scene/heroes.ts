@@ -519,6 +519,7 @@ export class Heroes {
       hips.add(upper);
       this.mesh(F.thigh[i], upper, 0, HIP, z);
       this.mesh(F.shin[i], lower, 0, HIP - THIGH, z);
+      upper.name = i ? 'legR' : 'legL';
       return { upper, lower };
     };
     const lz = legZ(L.body) * K, legL = leg(0, lz), legR = leg(1, -lz);
@@ -572,6 +573,8 @@ export class Heroes {
     cross.visible = false;
     g.add(marker, progress, cross);
     g.scale.setScalar(GROUP);
+    // Named for the lab's triangle count and feet (debug.ts).
+    g.name = 'hero'; g.userData.id = id;
     this.group.add(g);
     const h: Hero = {
       group: g, body, hips, torso, head, tail, pack, legL, legR, armL, armR, gun, gunMesh: null, spin: null, glow: null, flash, finger, hand, gun2, dual: false, alt: false,

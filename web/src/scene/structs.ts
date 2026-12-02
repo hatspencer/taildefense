@@ -909,6 +909,7 @@ export class Structs {
     const f = game.cur;
     const kind = f.sKind[i], b = this.buildKind(kind);
     const g = new THREE.Group();
+    g.name = 'struct'; g.userData.kind = kind;
     const w = f.sW[i], h = f.sH[i];
     g.position.set(f.sX[i] + w / 2, 0, f.sY[i] + h / 2);
     const body = new THREE.Mesh(b.body, this.mat);

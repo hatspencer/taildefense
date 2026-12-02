@@ -15,6 +15,7 @@ import { nextLastWave } from '../hud/extend';
 import { type Blocker, Wrecks, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
 import { type DemoMap, generateMap, rng } from './map';
 import { BASE_PLAN } from '../scene/places';
+import { placesMap } from './places';
 
 // An evolved gun's tracer kind, by weapon * 2 + branch - 1; none where it fires its gun's own
 // (the Sixth Bullet's heavy round is every sixth).
@@ -39,6 +40,9 @@ export interface DemoOptions {
   evo?: string; dark?: number; cone?: number; found?: string; blades?: boolean; breaker?: boolean;
   // Every place out there searched already (#demo&searched): the props open, the mast on.
   searched?: boolean;
+  // #lab=places: one of each place on plain grass, cut out of the map with its ground
+  // (demo/places.ts), nothing else out there.
+  places?: boolean;
 }
 
 // How much each weather counts as rain, as the host's wetness.
@@ -206,8 +210,13 @@ export class DemoHost implements Transport {
     this.welcome.core = { x: W / 2 + 0.5, y: H / 2 + 0.5 };
     const far = this.expanse();
     this.sites = this.placeSites(m).filter((s) => !far.keep.some((k) => Math.hypot(s.x + s.w / 2 - k.x, s.y + s.h / 2 - k.y) < k.r)).concat(far.sites);
+    let lines = [far.line];
+    if (opt.places) {
+      const r = m.ring, p = placesMap(this.tiles, this.sites, lines, W, H, [r.x0 - 4, r.y0 - 4, r.x1 + 4, r.y1 + 4]);
+      this.tiles = p.tiles; this.sites = p.sites; lines = p.lines;
+    }
     this.welcome.sites = this.sites;
-    this.welcome.rail = { lines: [far.line] };
+    this.welcome.rail = { lines };
     this.welcome.fogOfWar = !!opt.fog;
     if (opt.dark) {
       this.welcome.dark = opt.dark;
@@ -304,9 +313,10 @@ export class DemoHost implements Transport {
 
     // A few sites start picked over, to show both states.
     this.searched = new Uint8Array(this.sites.length);
-    for (let i = 0; i < this.sites.length; i++) this.searched[i] = (this.opt.searched || i % 4 === 3) && !scenery(this.sites[i].kind) ? 1 : 0;
+    // (#lab=places: none, unless &searched.)
+    for (let i = 0; i < this.sites.length; i++) this.searched[i] = (this.opt.searched || (i % 4 === 3 && !this.opt.places)) && !scenery(this.sites[i].kind) ? 1 : 0;
     // A snapped pylon or two along the line (searched, for a pylon).
-    this.sites.forEach((s, i) => { if (s.kind === SiteKind.Pylon && i % 6 === 2) this.searched[i] = 1; });
+    if (!this.opt.places) this.sites.forEach((s, i) => { if (s.kind === SiteKind.Pylon && i % 6 === 2) this.searched[i] = 1; });
 
     this.cAlive.fill(0);
     this.cSite.fill(-1); this.cHunt.fill(255); this.cHuntT.fill(0); this.cState.fill(0);

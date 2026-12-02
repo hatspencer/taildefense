@@ -6,6 +6,13 @@
     tools/shot.py '#lab=3' screenshots/art-walk.png --frames 6 --every 0.15   # art-walk-0.png ...
     tools/shot.py '#demo&nosplash' out.png --eval 'document.title'              # prints the value
     tools/shot.py '#TOKEN&cam=300,200,0,60' out.png --url http://127.0.0.1:PORT/  # a running td's map
+    tools/shot.py '#lab=places&site=mast&vol=0&webgl' x.png --tris mast            # triangles, by model
+    tools/shot.py '#lab=h0&vol=0&webgl' x.png --feet                               # feet over a gait
+    tools/shot.py --list shots.txt --out screenshots/r1- --wait 14                 # a shot list
+
+A shot list has a shot a line, its name and then its hash ('#' starts a comment); every line
+is shot with the same --size and --wait into --out + name + '.png' (--out a directory if it
+ends in '/'), at most --jobs at once. Exit 1 naming the lines that failed or came out blank.
 
 Loads internal/web/dist/index.html of the checkout this file is in (build it first with
 ./build.sh web) from file://, waits for the scene (shaders take a while to compile), and
@@ -15,6 +22,7 @@ threw or nothing was drawn.
 """
 import argparse
 import base64
+import concurrent.futures
 import json
 import os
 import shutil
@@ -26,6 +34,8 @@ import tempfile
 import time
 import urllib.request
 
+# Below this the shot is blank (Page.shot).
+BLANK = 0.03
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -134,16 +144,78 @@ class Page:
         return r.get('result', {}).get('value')
 
     def shot(self, path):
+        """Writes the PNG; returns how much its brightness varies (the standard deviation of
+        its luma, 0..1, over a 160 by 100 copy): a shot that drew nothing, only the fog's
+        colour under the grain, comes out near 0.01, a scene from 0.05 up."""
         r = self.call('Page.captureScreenshot', format='png')
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         with open(path, 'wb') as f:
             f.write(base64.b64decode(r['data']))
+        return self.eval('new Promise((ok) => { const i = new Image(); i.onload = () => {'
+                         ' const c = document.createElement("canvas"); c.width = 160; c.height = 100;'
+                         ' const x = c.getContext("2d"); x.drawImage(i, 0, 0, 160, 100);'
+                         ' const d = x.getImageData(0, 0, 160, 100).data; let s = 0, s2 = 0;'
+                         ' for (let k = 0; k < d.length; k += 4) { const l = (0.3 * d[k] + 0.59 * d[k + 1] + 0.11 * d[k + 2]) / 255; s += l; s2 += l * l; }'
+                         ' const n = d.length / 4; ok(Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2))); };'
+                         ' i.onerror = () => ok(1); i.src = "data:image/png;base64,' + r['data'] + '"; })')
+
+
+def shoot_list(a):
+    """Every line of the list --list names, at most --jobs at once, each its own run of this
+    script with the same size and wait."""
+    shots = []
+    for n, line in enumerate(open(a.list).read().splitlines(), 1):
+        # A comment is a line starting '#', or ' #' after the hash (a hash has a '#' of its own).
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        name, hsh = (line.split(None, 1) + [''])[:2]
+        hsh = hsh.split(' #', 1)[0].strip()
+        if not hsh:
+            sys.exit(f'shot: {a.list}:{n}: a name and then a hash')
+        shots.append((n, name, hsh))
+    out = a.prefix
+    if out.endswith('/'):
+        os.makedirs(out, exist_ok=True)
+    fails = []
+
+    def one(shot):
+        n, name, hsh = shot
+        path = f'{out}{name}.png'
+        cmd = [sys.executable, os.path.abspath(__file__), hsh, path, '--wait', str(a.wait), '--size', a.size, '--fail-blank']
+        if a.page:
+            cmd += ['--page', a.page]
+        if a.url:
+            cmd += ['--url', a.url]
+        t0 = time.time()
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=a.wait * 3 + 90)
+        except subprocess.TimeoutExpired:
+            return n, name, path, f'timed out after {time.time() - t0:.0f} s'
+        if r.returncode == 2:
+            return n, name, path, 'blank: nothing drawn (a longer --wait?)'
+        if r.returncode != 0:
+            return n, name, path, (r.stderr.strip().splitlines() or [f'exit {r.returncode}'])[-1]
+        if not os.path.exists(path):
+            return n, name, path, 'no PNG written'
+        return n, name, path, ''
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as ex:
+        for n, name, path, err in ex.map(one, shots):
+            if err:
+                fails.append((n, name, err))
+                print(f'FAIL {a.list}:{n} {name}: {err}', file=sys.stderr)
+            else:
+                print(path)
+    if fails:
+        print(f'shot: {len(fails)} of {len(shots)} failed: ' + ', '.join(f'{n} ({name})' for n, name, _ in fails), file=sys.stderr)
+        sys.exit(1)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('hash', help="the page's hash, e.g. '#lab=h0' or '#demo&nosplash'")
-    ap.add_argument('out', help='PNG to write; with --frames, out-0.png, out-1.png, ...')
+    ap.add_argument('hash', nargs='?', help="the page's hash, e.g. '#lab=h0' or '#demo&nosplash'")
+    ap.add_argument('out', nargs='?', help='PNG to write; with --frames, out-0.png, out-1.png, ...')
     ap.add_argument('--wait', type=float, default=22, help='seconds to wait before the first shot (default 22)')
     ap.add_argument('--size', default='1280x800', help='viewport, WxH (default 1280x800)')
     ap.add_argument('--frames', type=int, default=1, help='shots to take')
@@ -153,7 +225,22 @@ def main():
     ap.add_argument('--eval', default='', help='a JavaScript expression to evaluate after the wait; its value is printed')
     ap.add_argument('--page', default='', help='another HTML file to load instead of the built client')
     ap.add_argument('--url', default='', help="a page to load instead, e.g. a running td's 'http://127.0.0.1:PORT/'; the hash goes after it")
+    ap.add_argument('--each', action='store_true', help='with --frames, evaluate --eval at every frame, printed after its PNG')
+    ap.add_argument('--tris', nargs='?', const='', default=None, metavar='FILTER',
+                    help="print each model's triangles (tdDebug.tris; names containing FILTER), demo and lab only")
+    ap.add_argument('--feet', nargs='?', const='', default=None, metavar='FIG',
+                    help="print each foot's lowest point over a gait (tdDebug.feet) for FIG, hN or kN (default: the #lab view's)")
+    ap.add_argument('--feet-secs', type=float, default=2, help="seconds a survivor's feet are sampled for (default 2)")
+    ap.add_argument('--fail-blank', action='store_true', help='exit 2 when a shot drew nothing (--list passes it)')
+    ap.add_argument('--list', default='', help="a shot list: a line each, a name and a hash; shoots them all (with --out, --jobs)")
+    ap.add_argument('--out', dest='prefix', default='', help="with --list, what goes before each name: a prefix ('screenshots/r1-') or a directory ('shots/r1/')")
+    ap.add_argument('--jobs', type=int, default=2, help='with --list, shots at once (default 2: with 3 or more, lab shots come out blank; docs/development.md)')
     a = ap.parse_args()
+    if a.list:
+        shoot_list(a)
+        return
+    if not a.hash or not a.out:
+        ap.error('a hash and a PNG to write, or --list')
 
     chrome = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium') or shutil.which('chromium-browser')
     if not chrome:
@@ -201,19 +288,44 @@ def main():
             for kind in ('keyDown', 'keyUp'):
                 page.call('Input.dispatchKeyEvent', type=kind, key=key, code=code, text=key if kind == 'keyDown' and len(key) == 1 else '')
             page.wait(0.3)
-        if a.eval:
+        if a.eval and not a.each:
             print(json.dumps(page.eval(a.eval)))
+        if a.tris is not None:
+            counts = page.eval(f'window.tdDebug ? tdDebug.tris({json.dumps(a.tris)}) : null')
+            if counts is None:
+                print('shot: no tdDebug on this page (only #demo and #lab have it)', file=sys.stderr)
+                rc = 1
+            else:
+                for k, v in counts.items():
+                    print(f'{k:40} {v:8}')
+        if a.feet is not None:
+            r = page.eval(f'window.tdDebug ? tdDebug.feet({json.dumps(a.feet)}, {a.feet_secs}).catch((e) => ({{error: String(e)}})) : null')
+            if not r or 'error' in r:
+                print(f"shot: feet: {(r or {}).get('error', 'no tdDebug on this page')}", file=sys.stderr)
+                rc = 1
+            else:
+                print(r['text'])
+                print('left  ' + ' '.join(f'{v:.3f}' for v in r['series']['left']))
+                print('right ' + ' '.join(f'{v:.3f}' for v in r['series']['right']))
         base, ext = os.path.splitext(a.out)
+        blank = False
         for i in range(a.frames):
             path = a.out if a.frames == 1 else f'{base}-{i}{ext}'
-            page.shot(path)
+            if (page.shot(path) or 0) < BLANK:
+                blank = True
             print(path)
+            if a.eval and a.each:
+                print(json.dumps(page.eval(a.eval)))
             if i + 1 < a.frames:
                 page.wait(a.every)
         for e in page.errors:
             print('console error:', e, file=sys.stderr)
         if page.errors:
             rc = 1
+        if blank:
+            print('shot: nothing was drawn, only the fog colour (the shaders still building? a longer --wait)', file=sys.stderr)
+            if a.fail_blank and not rc:
+                rc = 2
     finally:
         proc.terminate()
         try:

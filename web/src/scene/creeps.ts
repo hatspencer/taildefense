@@ -359,6 +359,9 @@ export class Creeps {
         mesh.frustumCulled = false;
         mesh.castShadow = !heat;
         mesh.receiveShadow = false;
+        // Named for the lab's triangle count and feet (debug.ts), which pose the same tables.
+        mesh.name = 'creep'; mesh.userData.kind = i; mesh.userData.lod = heat ? 'heat' : g === geo ? 'near' : 'far';
+        mesh.userData.rig = r; mesh.userData.scale = scale;
         this.group.add(mesh);
         return { mesh, fx, buf, n: 0 };
       };
