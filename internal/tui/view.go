@@ -539,13 +539,16 @@ func (m *Model) doctorView(elapsed time.Duration, room int) []string {
 // the one picked out, and its help, in view, so a short window or a long error over it never
 // hides a setting for good.
 func (m *Model) settingsView(room int) []string {
-	out := []string{gutter + ui.StyleBold.Render("Settings") + "  " + ui.StyleDim.Render("saved to "+prefsPath()), ""}
-	var rows []string
-	at := 0    // the picked-out setting's row
-	width := 0 // the longest key's, so every value lines up past it
-	for _, k := range config.Keys {
-		width = max(width, len(k.Name))
+	// No save step and nothing to confirm: every change is written as it is made, and says so
+	// up front. Shorter where a long path would push the point off the line.
+	saves := "changes save as you make them, to " + prefsPath()
+	if len(gutter)+len("Settings  ")+ansi.StringWidth(saves) > m.width {
+		saves = "changes save at once, to " + prefsPath()
 	}
+	out := []string{gutter + ui.StyleBold.Render("Settings") + "  " + ui.StyleDim.Render(saves), ""}
+	var rows []string
+	at := 0 // the picked-out setting's row
+	width := keyColumn()
 	for i, k := range config.Keys {
 		v := m.prefs.Get(k.Name)
 		mark := "  "
@@ -553,19 +556,12 @@ func (m *Model) settingsView(room int) []string {
 			mark = ui.StyleAccent.Render("▶ ")
 			at = len(rows)
 		}
-		value := ui.StyleCyan.Render(k.Show(v.Value))
-		if v.Value == "" {
-			value = ui.StyleDim.Render("—") // nothing set, as the Slack keys are by default
-		}
-		if i == m.scursor && m.editing {
-			// What fits past the key, with the source left to fall off the end.
-			value = m.field.viewIn(m.markCursor, m.width-len(gutter)-2-(width+1)-2)
-		}
+		value := m.settingValue(k, v, i == m.scursor)
 		src := string(v.Source)
 		if v.Source == config.SourceEnv {
 			src = k.Env + " overrides"
 		}
-		rows = append(rows, fmt.Sprintf("%s%s%s %s  %s", gutter, mark, ui.StyleBold.Render(pad(strings.ToLower(k.Name), width+1)),
+		rows = append(rows, fmt.Sprintf("%s%s%s %s  %s", gutter, mark, ui.StyleBold.Render(pad(strings.ToLower(k.Name), width)),
 			value, ui.StyleDim.Render("("+src+")")))
 		if i == m.scursor {
 			rows = append(rows, gutter+"    "+ui.StyleDim.Render(k.Help))
@@ -677,7 +673,7 @@ func (m *Model) footer() []string {
 	case m.screen == screenJoin:
 		keys = "↑↓ move · enter join · a address · r rescan · esc back · ? help"
 	case m.screen == screenSettings:
-		keys = "↑↓ move · enter edit · esc back · ? help"
+		keys = m.settingsHint()
 	case m.screen == screenChangelog:
 		keys = "↑↓ scroll · r read again · esc back · ? help"
 	case m.screen == screenDoctor:

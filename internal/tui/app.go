@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -253,7 +254,7 @@ type Model struct {
 	// settings
 	scursor int
 	editing bool
-	field   lineInput
+	input   textinput.Model // the setting being typed, while editing
 
 	ticking bool
 	splash  bool // the boot splash is playing
@@ -289,7 +290,6 @@ func newModel(o Options) *Model {
 	m := &Model{o: o, sess: o.Session, prefs: o.Prefs, width: 80, height: 24, started: now, now: now}
 	m.splash = !o.NoSplash && o.Last == nil && ui.Motion()
 	m.addr.max = 255
-	m.field.max = 1024 // room for END_SOUND's path; the field shows the part around the cursor
 	// The first launch of a freshly updated td says what came with it, once.
 	if n, ok := cli.LastNews(); ok && !n.Seen && cli.SameCommit(n.To, o.Version) {
 		m.news = &n
@@ -550,7 +550,7 @@ func (m *Model) paste(s string) tea.Model {
 	case m.typing:
 		m.addr.insert(s)
 	case m.editing:
-		m.field.insert(s)
+		m.input, _ = m.input.Update(tea.PasteMsg{Content: s})
 	case m.help:
 		m.help = false
 	}
@@ -943,58 +943,6 @@ func (m *Model) typeAddr(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.quit(Action{Kind: ActionJoin, Addr: a})
 	}
 	m.addr.key(k)
-	return m, nil
-}
-
-func (m *Model) settingsKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	n := len(config.Keys)
-	switch keyName(k) {
-	case "up", "k":
-		m.scursor = (m.scursor + n - 1) % n
-	case "down", "j", "tab":
-		m.scursor = (m.scursor + 1) % n
-	case "q", "esc":
-		m.screen = screenMenu
-	case "enter", "space":
-		key := config.Keys[m.scursor]
-		if key.Bool {
-			next := "on"
-			if config.ParseOnOff(m.prefs.Get(key.Name).Value, true) {
-				next = "off"
-			}
-			m.save(key, next)
-			return m, nil
-		}
-		m.editing = true
-		// A secret is edited from an empty field: the stored one is never put on screen,
-		// and an empty field left as it is changes nothing.
-		if key.Secret {
-			m.field.set("")
-		} else {
-			m.field.set(m.prefs.Get(key.Name).Value)
-		}
-	}
-	return m, nil
-}
-
-func (m *Model) editSetting(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	switch k.Code {
-	case tea.KeyEscape:
-		m.editing = false
-		return m, nil
-	case tea.KeyEnter:
-		key := config.Keys[m.scursor]
-		if key.Secret && strings.TrimSpace(m.field.value()) == "" {
-			m.editing = false
-			m.say(false, "%s unchanged; td config %s --reset clears it", strings.ToLower(key.Name), strings.ToLower(key.Name))
-			return m, nil
-		}
-		if m.save(key, m.field.value()) {
-			m.editing = false
-		}
-		return m, nil
-	}
-	m.field.key(k)
 	return m, nil
 }
 

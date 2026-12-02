@@ -61,7 +61,7 @@ func TestASettingBeingEditedShowsTheCursor(t *testing.T) {
 	if !m.editing {
 		t.Fatal("enter did not open the setting")
 	}
-	m.field.set("Ada")
+	m.input.SetValue("Ada")
 	v := m.View()
 	if v.Cursor == nil {
 		t.Fatal("no cursor while editing a setting")

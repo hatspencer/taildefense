@@ -19,6 +19,6 @@
   changelog   ↑↓ pgup pgdn   scroll
               r              read the changelog again
   doctor      r              run the checks again
-  settings    enter          edit a setting, or flip an on/off one
-              esc            cancel an edit
+  settings    ← → h l        slide a level, step a choice, flip on or off
+              enter          type a setting, a level or a browser command
   any key closes

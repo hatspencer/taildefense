@@ -5,6 +5,20 @@ README lists the commands; `td config` shows each setting and where its value ca
 
 ## Settings
 
+The launcher's Settings screen lists every setting with the control its kind takes, and saves
+a change the moment it is made, to the same file `td config` writes; it says so above the list.
+There is no Save step and nothing to confirm: every step of a slider, picker or switch is saved
+as it happens, and esc goes back without undoing any. Only a field being typed is dropped by
+esc. `VOLUME`, `MUSIC` and
+`RETICLE_SIZE` are sliders: ←/→ (or h/l) move one by 5 (the reticle's size by 10) to the next
+step, no further than its range, and enter types an exact number. `FOG` and `RETICLE` are
+switches that ←/→, enter or space flip. `DIFFICULTY`, `WAVES` and `MODE` are pickers that ←/→
+step through their values, round the end; enter and space go to the next. `BROWSER` is a picker
+too, through `auto`, `default`, each browser installed and `none`, and enter types a command
+instead. The rest (`NAME`, `PORT`, `END_SOUND` and the Slack keys) are typed after enter; esc
+leaves a field as it was, unsaved. A setting its environment variable overrides says so beside its value,
+and a change to it is saved with a warning that the shell's value still wins.
+
 `DIFFICULTY` is `easy`, `normal` (the default), `hard` or `brutal`, for the games you host. It
 scales creep health and wave size, gold, the time between waves, how tough the loot guards are
 and how long a downed player can be revived (20 s on normal). Hard and brutal are played at night:

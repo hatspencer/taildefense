@@ -8,12 +8,9 @@ import (
 	"taildefense/internal/ui"
 )
 
-// lineInput is a one-line text field. Hand written rather than taken from bubbles because the
-// launcher needs exactly this much editing (type, move, delete) and the module list stays
-// the handful of terminal libraries the rest of the family uses. bubbles' textinput would
-// bring the module and a clipboard library with it, a key map (ctrl+v reading the clipboard,
-// word moves) the launcher does not want, styles to reset and its own cursor to offset, for
-// about as many lines as this whole file.
+// lineInput is the join screen's one-line address field: type, move, delete. The settings
+// screen types through bubbles' textinput (settings.go), set up the same way: no styles, no
+// clipboard key, the terminal's own cursor put where cursorMark stands.
 type lineInput struct {
 	r   []rune
 	pos int

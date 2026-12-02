@@ -28,6 +28,7 @@ var Keys = []KeyHelp{
 	{"↑↓ pgup pgdn", "scroll", "changelog"},
 	{"r", "read the changelog again", "changelog"},
 	{"r", "run the checks again", "doctor"},
-	{"enter", "edit a setting, or flip an on/off one", "settings"},
-	{"esc", "cancel an edit", "settings"},
+	{"← → h l", "slide a level, step a choice, flip on or off", "settings"},
+	{"enter", "type a setting, a level or a browser command", "settings"},
+	{"esc", "cancel what is being typed", "settings"},
 }

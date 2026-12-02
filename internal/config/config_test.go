@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -329,5 +330,47 @@ func TestDefaultNamePrefersTheTailnetFirstName(t *testing.T) {
 	}
 	if n := resolveName(func() string { return "" }); n != "tester" {
 		t.Errorf("fallback: %q", n)
+	}
+}
+
+// Every choice the settings screen offers is a value the key takes as it is, the default
+// among them; every range's ends parse, a step past them does not, and the default is a step.
+func TestChoicesAndRangesAreValues(t *testing.T) {
+	isolate(t)
+	for _, k := range Keys {
+		if k.Choices != nil {
+			choices := k.Choices()
+			if len(choices) < 2 {
+				t.Errorf("%s: choices %q", k.Name, choices)
+			}
+			found := false
+			for _, c := range choices {
+				if n, err := k.Parse(c); err != nil || n != c {
+					t.Errorf("%s: choice %q parses to %q, %v", k.Name, c, n, err)
+				}
+				found = found || c == k.Default()
+			}
+			if !found {
+				t.Errorf("%s: the default %q is not a choice: %q", k.Name, k.Default(), choices)
+			}
+		}
+		if k.Ranged() {
+			for _, n := range []int{k.Min, k.Max} {
+				if _, err := k.Parse(strconv.Itoa(n)); err != nil {
+					t.Errorf("%s: %d refused: %v", k.Name, n, err)
+				}
+			}
+			for _, n := range []int{k.Min - k.Step, k.Max + k.Step} {
+				if _, err := k.Parse(strconv.Itoa(n)); err == nil {
+					t.Errorf("%s: %d taken, out of range", k.Name, n)
+				}
+			}
+			if d, _ := strconv.Atoi(k.Default()); d%k.Step != 0 {
+				t.Errorf("%s: default %d is not a step of %d", k.Name, d, k.Step)
+			}
+		}
+		if k.Choices != nil && (k.Bool || k.Ranged()) || k.Bool && k.Ranged() {
+			t.Errorf("%s is more than one kind of control", k.Name)
+		}
 	}
 }
