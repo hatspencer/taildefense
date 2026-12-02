@@ -247,6 +247,36 @@ func TestReportOpensTheBugForm(t *testing.T) {
 	}
 }
 
+// Support taildefense opens the support page through the same opener, below Uninstall (or
+// the update item, for a td that is not installed), and says the address either way.
+func TestSupportOpensTheSupportPage(t *testing.T) {
+	m := menuModel(t)
+	var opened []string
+	var fail error
+	old := openURL
+	openURL = func(u string) error { opened = append(opened, u); return fail }
+	t.Cleanup(func() { openURL = old })
+	items := m.menu()
+	if n := len(items); n < 3 || items[n-3] != itemUpdate || items[n-2] != itemSupport || items[n-1] != itemQuit {
+		t.Fatalf("menu = %v, want ... Update, Support, Quit", items)
+	}
+	m.cursor = len(items) - 2
+	if send(m, keyEnter) != nil {
+		t.Error("opening the support page returned a command")
+	}
+	if len(opened) != 1 || opened[0] != SupportURL {
+		t.Errorf("opened %q, want %q", opened, SupportURL)
+	}
+	if m.bad || !strings.Contains(m.notice, SupportURL) {
+		t.Errorf("after opening: notice %q bad %v", m.notice, m.bad)
+	}
+	fail = errors.New("no xdg-open")
+	send(m, keyEnter)
+	if !m.bad || !strings.Contains(m.notice, SupportURL) || !strings.Contains(m.notice, "no xdg-open") {
+		t.Errorf("when no browser opens: notice %q bad %v", m.notice, m.bad)
+	}
+}
+
 // The alternate screen is declared with every frame: one that left it out would drop the
 // launcher back onto the shell's screen mid-run.
 func TestEveryFrameDeclaresTheAltScreen(t *testing.T) {
