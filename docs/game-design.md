@@ -532,7 +532,7 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
   further than a shot provokes (16 tiles) still brings a guard or a wanderer after the
   thrower while they are within a hunt's reach (30); from further than that it stays put,
   hurt. Turret fire still provokes nothing.
-- **Outposts.** Three overrun forts far out, held by a garrison and its warlord. They give three
+- **Outposts.** Six overrun forts far out, held by a garrison and its warlord. They give three
   finds, the first one rare at least. They're hard early on, and a goal for later. Every brute
   and abomination slams the ground every few seconds once a survivor comes within its ring
   (6 tiles for a brute, 9 for an abomination): the ring shows on the ground for about a second
