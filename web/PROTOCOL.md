@@ -47,7 +47,7 @@ everything it knows, a terrain message follows).
   "t": "welcome",
   "proto": 34,
   "version": "a1b2c3d",
-  "you": 0,                    // your player id
+  "you": 0,                    // your player id; a restart's welcome may say another (below)
   "w": 480, "h": 300,          // map size in tiles
   "seed": "1234567",           // string: it is a uint64
   "host": "box",               // the host machine
@@ -244,6 +244,13 @@ is then sent a `lastWave` message (td's host sends its players a one-byte messag
 difficulty), the news line says who extended it, and a page loaded later, or a player who
 joins or comes back, is welcomed with the new value. At 0 (endless) the welcome has no `evac`
 and the page forgets the one it had. A restart keeps the extended length.
+
+A player ID is a place in the game, 0 to 7. A restart keeps only the players connected,
+numbered again from 0 in the order they were, so its welcome's `you` may differ from the last
+one, as may everyone else's IDs. Mid-game an ID can change hands: a newcomer to a game whose 8
+places are taken gets the place of whoever has been gone longest, and the next frame's player
+record under that ID has the newcomer's name, look and fresh survivor in it, with the
+structures (`owner`) of the one before.
 
 Loot sites are fixed for a map. A house is a ruin of rock tiles with a doorway; the
 searcher stands inside at `sx, sy`; an outpost is a walled fort searched in its keep. A wreck

@@ -75,7 +75,9 @@ Browser                   local td (web.Session)               host td (netplay.
     of at most 60 s, by walking its frames), and one that is not is dropped with a toast to its
     sender. The host keeps one per player ID, so at most 8 × 1 MiB, kept after its player
     leaves (the field report still names them) and dropped when they come back on a new
-    connection. At a game's end only the MVP's is sent, to everyone, once: up to 1 MiB a
+    connection or a newcomer takes their place. A restart keeps only the connected players'
+    and moves them to their new IDs: the new game holds only who is connected, numbered again
+    (`game.World.Restart`), and the host finds each peer's and each bot's player in it by login. At a game's end only the MVP's is sent, to everyone, once: up to 1 MiB a
     player each game, ahead of the frame that ends it on TCP.
   - Each player's messages draw on a bucket of 1000 a second with 2000 saved, and a command
     that plans a path at once (a move, a build, a loot: up to 12 ms of A* across the map) on

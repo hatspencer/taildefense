@@ -193,6 +193,7 @@ type Player struct {
 	noise            float32 // seconds until firing makes noise again
 	Dry              uint8   // searches in a row that found little, which makes the next luckier
 	lastAct          uint32  // the tick of the player's last command
+	leftAt           uint32  // the tick they last left, for a newcomer to a full game (Join)
 	Look             uint32  // what the survivor looks like, dealt on joining; see Look
 
 	// A legendary in hand (legend.go): swings so far, for the page to time each; the
