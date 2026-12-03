@@ -1324,6 +1324,10 @@ const (
 	OpEvolveWeapon // A a legendary's weapon kind, B branch 1 or 2
 	OpPickBlade    // A the weapon kind a blades game's survivor starts with
 	OpExtendWaves  // the last wave one step up the ladder; the host only
+
+	// NumOps is one past the last op, not an op: keep it last, and the fuzzers in
+	// internal/playtest send every op there is.
+	NumOps
 )
 
 // Cmd is a discrete request from a player. X and Y are tiles, sent to 1/8; T names a creep
