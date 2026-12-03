@@ -91,7 +91,8 @@ it needs no Go, Node or container at run time, and the page fetches nothing from
 Everyone who joins is dealt a survivor: a paramedic, mechanic, hunter, student, builder, nurse,
 biker, farmer, ex-soldier or office worker, each with their own face, skin, body, build and hair.
 A team gets as many different outfits as it can, all worn in the player's colour, and you keep
-yours if you drop out and come back. Each outfit carries one small passive that fits it, such as
+yours if you drop out and come back, unless all 8 places filled while you were gone and a
+newcomer took yours. Each outfit carries one small passive that fits it, such as
 the paramedic's faster revives or the ex-soldier's faster reloads; `docs/playing.md` lists them.
 
 You walk with WASD and your hero fights by itself: walking, standing or holding, it shoots the

@@ -1038,28 +1038,48 @@ func (s *Server) restart(same bool) {
 	if same {
 		seed, on = s.world.Seed, "the same map"
 	}
-	nw := s.world.Restart(seed)
+	old := s.world
+	nw := old.Restart(seed)
 	s.world = nw
+	// The new game has only those connected, numbered again (game.World.Restart): each peer,
+	// bot and soundbite follows its player by login, and the welcome says the new ID.
+	byLogin := map[string]*game.Player{}
+	for _, p := range nw.Players {
+		byLogin[p.Login] = p
+	}
+	var bites [game.MaxPlayers][]byte
+	for _, p := range old.Players {
+		if np := byLogin[p.Login]; np != nil && p.Connected {
+			bites[np.ID] = s.bites[p.ID]
+		}
+	}
+	s.bites = bites
 	// Nothing sent about the old map is a base for the new one: every peer gets a key frame.
 	s.enc = Encoder{}
 	s.overTold = false
 	s.epoch++
 	s.hist = nil
+	mask := outMsg{MsgSoundbites, []byte{s.biteMask()}}
 	for _, p := range s.peers {
-		p.player = nw.Players[p.player.ID]
+		p.player = byLogin[p.player.Login]
 		p.needKey = true
 		p.dropKey = false // the keyframe now is for the new map, not a catch-up
 		// Over UDP it could arrive before the welcome and be dropped as of a map to come.
 		p.keyTCP = true
 		select {
 		case p.out <- s.welcome(p):
+			// After each welcome, who has a soundbite, by the new IDs.
+			select {
+			case p.out <- mask:
+			default:
+			}
 		default:
 			p.conn.Close()
 		}
 	}
-	// The bots keep their survivors and start the new game fresh.
+	// The bots keep their survivors, under their new IDs, and start the new game fresh.
 	for i, b := range s.bots {
-		s.bots[i] = s.newBot(b.ID)
+		s.bots[i] = s.newBot(byLogin[old.Players[b.ID].Login].ID)
 	}
 	s.cfg.Log("restarted on %s", on)
 }

@@ -91,6 +91,14 @@ it here along with the code.
 - **Pause.** Any player can pause, and any player can resume; the banner names who paused. If
   the pauser leaves, the game resumes. Friends playing together decide among themselves; no
   votes, no host privilege.
+- **A place is kept, not held for ever.** A game has 8 places, bots included. Someone who
+  drops out comes back to their own survivor, gold and loadout, so a dropped connection costs
+  nothing. But a host left running (`td serve`) sees many logins over a day, and a place held by
+  everyone who ever joined would fill it for good. So a newcomer to a game whose 8 places are
+  taken gets the place of whoever has been gone longest: a fresh survivor, as any joiner, in
+  that player's ID, and what was built from it stays standing under the newcomer. Nobody is put
+  out while a place is free, nor anyone playing, bots included; the game is full only when all
+  8 are. A restart begins with only those connected, numbered again from 0.
 
 ## Waves
 

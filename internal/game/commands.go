@@ -55,7 +55,9 @@ func Move(b Blocker, x, y, dx, dy float32) (float32, float32) {
 }
 
 // Join adds a player, or reconnects the one with the same login, who keeps their gold and
-// loadout.
+// loadout. A newcomer to a game whose MaxPlayers slots are all taken gets the slot of the
+// player who has been gone longest, if anyone has left: a fresh survivor under that ID, who
+// inherits only what was built from it. The game is full when everyone in it is connected.
 func (w *World) Join(name, login string) (*Player, error) {
 	for _, p := range w.Players {
 		if p.Login == login {
@@ -69,14 +71,34 @@ func (w *World) Join(name, login string) (*Player, error) {
 			return p, nil
 		}
 	}
-	if len(w.Players) >= MaxPlayers {
-		return nil, fmt.Errorf("the game is full (%d players)", MaxPlayers)
+	id := len(w.Players)
+	if id >= MaxPlayers {
+		id = w.longestGone()
+		if id < 0 {
+			return nil, fmt.Errorf("the game is full (%d players)", MaxPlayers)
+		}
 	}
-	p := &Player{ID: uint8(len(w.Players)), Name: name, Login: login, Connected: true, lastAct: w.Tick, Look: w.dealLook()}
+	p := &Player{ID: uint8(id), Name: name, Login: login, Connected: true, lastAct: w.Tick, Look: w.dealLook(id)}
 	w.resetPlayer(p)
-	w.Players = append(w.Players, p)
+	if id < len(w.Players) {
+		w.Players[id] = p
+	} else {
+		w.Players = append(w.Players, p)
+	}
 	w.note(0, "%s joined as %s", name, p.Archetype())
 	return p, nil
+}
+
+// longestGone is the slot of the player who left first of those not connected, -1 if
+// everyone is.
+func (w *World) longestGone() int {
+	best := -1
+	for i, p := range w.Players {
+		if !p.Connected && (best < 0 || p.leftAt < w.Players[best].leftAt) {
+			best = i
+		}
+	}
+	return best
 }
 
 func (w *World) resetPlayer(p *Player) {
@@ -105,9 +127,11 @@ func (w *World) resetPlayer(p *Player) {
 	p.X, p.Y = w.standNear(w.CoreX-3+n, w.CoreY+3.8)
 }
 
-// Leave marks a player gone. They stay in the roster so a reconnect picks up where they were.
+// Leave marks a player gone. They stay in the roster so a reconnect picks up where they were,
+// until a newcomer to a full game takes their slot (Join).
 func (w *World) Leave(p *Player) {
 	p.Connected = false
+	p.leftAt = w.Tick
 	p.Firing = false
 	p.Sprint = false
 	if w.Paused == int8(p.ID) {
@@ -570,15 +594,20 @@ func (w *World) Give(p *Player, to int, g int32) error {
 	return nil
 }
 
-// Restart begins a new game with the same players, everything reset, on the map of seed: the
-// world's own seed deals the same map again.
+// Restart begins a new game with the players connected now, everything reset, on the map of
+// seed: the world's own seed deals the same map again. Those who left are not carried over, so
+// their slots are free; the rest are numbered again from 0 in the order they were, and the
+// host finds each of its players in the new game by login.
 func (w *World) Restart(seed uint64) *World {
 	nw := NewGame(seed, w.Diff)
 	nw.FogOfWar = w.FogOfWar
 	nw.Mode = w.Mode
 	nw.LastWave = w.LastWave
 	for _, p := range w.Players {
-		np := &Player{ID: p.ID, Name: p.Name, Login: p.Login, Connected: p.Connected, Look: p.Look}
+		if !p.Connected {
+			continue
+		}
+		np := &Player{ID: uint8(len(nw.Players)), Name: p.Name, Login: p.Login, Connected: true, Look: p.Look}
 		nw.resetPlayer(np)
 		nw.Players = append(nw.Players, np)
 	}
@@ -637,11 +666,14 @@ func (p *Player) Archetype() string {
 //	16-17 facial hair, 18-19 build, 20-21 height, 22-23 glasses when both are 0
 //
 // Everything is random but the archetype, which comes from a shuffled bag so a team gets
-// as many different outfits as it can before any repeats.
-func (w *World) dealLook() uint32 {
+// as many different outfits as it can before any repeats. The survivor in slot, if any, is
+// being replaced and does not count.
+func (w *World) dealLook(slot int) uint32 {
 	var used [Archetypes]int
-	for _, p := range w.Players {
-		used[int(p.Look&15)%Archetypes]++
+	for i, p := range w.Players {
+		if i != slot {
+			used[int(p.Look&15)%Archetypes]++
+		}
 	}
 	least := len(w.Players)
 	for _, n := range used {

@@ -160,7 +160,10 @@ after a phone's hotspot drops out for a moment (F3 says which, and why, on its `
 on the other end of a player's TCP connection, which the tailnet vouches for, can take that
 player's frames over UDP. `TAILDEFENSE_NO_UDP=1`, on the host or a player, keeps every frame on
 TCP. Players are identified by their tailnet login (`tailscale whois`), so someone who drops
-and rejoins keeps their gold and weapons.
+and rejoins keeps their gold and weapons. A game holds 8, bots included. Someone who left keeps
+their place until a newcomer needs it: once all 8 places are taken, a newcomer gets the place of
+whoever has been gone longest, a fresh survivor who keeps what was built from it, and the game
+is full only when all 8 are playing. A restart starts with only those still there.
 
 The game page is served only on `127.0.0.1`, on a random port. Its URL carries a random token, and
 the page's WebSocket refuses a wrong token or a page from another origin. One tab plays at a time;
