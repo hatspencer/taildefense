@@ -26,7 +26,7 @@ it here along with the code.
 
 | | Easy | Normal | Hard | Brutal |
 |---|---|---|---|---|
-| before wave 1 | 40 s | 20 s | 25 s | 30 s |
+| before wave 1 | everyone ready | everyone ready | everyone ready | everyone ready |
 | break between waves | 20 s | 15 s | 18 s | 20 s |
 | long break, after every 5th wave | 75 s | 60 s | 60 s | 60 s |
 | starting weapon | pistol | pistol | pistol | crowbar |
@@ -73,6 +73,20 @@ it here along with the code.
 - **Brutal's base starts bare.** The generator, the armory and the four gun turrets, but no walls
   and no gates: the dead walk straight in, and every wall is one the team chose to pay for.
 
+- **Wave 1 waits for everyone.** The opening break has no clock: it lasts until every
+  connected person has pressed Ready, then counts down 3 s, and whoever joins or unreadies in
+  those 3 s is in it as it is. Someone joining before then must ready too; someone leaving
+  is no longer waited for. Nobody is hurried through the first-run steps, the armory or the
+  map by a timer they didn't know was running, and a friend still reading holds the game for
+  the rest, as they would at a table. A host's bots are never waited for, and ready once the
+  people have. Bots play the opening as the countdown it once was (40, 20, 25 and 30 s by
+  difficulty, `First`): they ready near its end like any break, and with 3 s of it left at the
+  latest, so a game of bots (the playtests, the golden game) still starts about when it did.
+  With nobody ready the opening never ends, so a host nobody has joined sits in it.
+- **A game nobody is on holds.** While no person is connected the host doesn't step the world
+  at all, before wave 1 or in the middle of a wave, with or without its bots: a game is played
+  by people, and one everyone has left waits where it was for the first of them back. A pause
+  whose pauser leaves still lifts; with nobody left the hold keeps the game where it is.
 - **Short breaks** (15 s on Normal) keep the pressure on: enough to shop, repair and drop a
   turret, not enough to wander off. If everyone presses Ready, the countdown jumps to 3 s.
 - **A long break after every fifth wave** (a minute on Normal) is the time to explore and loot.

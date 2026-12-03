@@ -160,13 +160,16 @@ type Replica struct {
 	Tier               uint8
 	TierPaid, TierCost uint16
 	OverloadReady      bool
-	Players            []PlayerView
-	Searched           []bool  // per loot site, from the welcome's list
-	Guards             []uint8 // per loot site, its living guards
-	Crates             []CrateView
-	Guns               []GunView // weapons on the ground
-	Evac               EvacView  // the evac Huey, once called
-	Seen               game.Seen // the ground the team has found, at night; nil otherwise
+	// Before wave 1, a bit for each player the game waits for to ready (World.WaitingOn); 0
+	// once it counts down, and after.
+	WaitingOn uint8
+	Players   []PlayerView
+	Searched  []bool  // per loot site, from the welcome's list
+	Guards    []uint8 // per loot site, its living guards
+	Crates    []CrateView
+	Guns      []GunView // weapons on the ground
+	Evac      EvacView  // the evac Huey, once called
+	Seen      game.Seen // the ground the team has found, at night; nil otherwise
 
 	Alive  bitset
 	CX, CY [game.MaxCreeps]float32 // current position
@@ -519,6 +522,7 @@ func (r *Replica) header(d *dec) {
 	r.Affix, r.NextAffix, r.NextFrom = game.Affix(d.u8()), game.Affix(d.u8()), d.u8()
 	r.Tier, r.TierPaid, r.TierCost = d.u8(), d.u16(), d.u16()
 	r.OverloadReady = d.u8()&1 != 0
+	r.WaitingOn = d.u8()
 	nsv := d.uv()
 	if nsv > 4096 {
 		d.err = fmt.Errorf("%d loot sites", nsv)

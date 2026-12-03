@@ -479,6 +479,7 @@ func (e *Encoder) header(b *enc, w *game.World, atArmory func(*game.Player) bool
 		ov = 1
 	}
 	b.u8(ov)
+	b.u8(w.WaitingOn())
 	// Per loot site: searched in bit 7, living guards below; small enough to send whole.
 	b.uv(uint64(len(w.Sites)))
 	for i := range w.Sites {

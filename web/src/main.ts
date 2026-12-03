@@ -303,6 +303,7 @@ async function main(): Promise<void> {
       evo: P.get('evo') ?? undefined,
       breaker: P.has('breaker'),
       searched: P.has('searched'),
+      waiting: P.has('waiting'),
       dark: Number(P.get('dark') ?? 0) || 0,
       cone: Number(P.get('cone') ?? 0) || 0,
       found: P.get('found') ?? undefined,

@@ -2,7 +2,6 @@ package netplay
 
 import (
 	"testing"
-	"time"
 
 	"taildefense/internal/game"
 )
@@ -11,16 +10,8 @@ import (
 // once however many ticks it stays over, and again for the game after a restart.
 func TestGameOverIsToldOncePerGame(t *testing.T) {
 	var ends []GameEnd
-	s := &Server{
-		cfg: ServerConfig{Seed: 3, Version: "test", Host: "box",
-			Log:      func(string, ...any) {},
-			GameOver: func(e GameEnd) { ends = append(ends, e) }},
-		world:   game.NewGame(3, game.DiffNormal),
-		byTok:   map[uint64]*peer{},
-		tickGap: Window{Span: 10 * time.Second},
-		started: time.Now(),
-	}
-	s.publishInfo()
+	s, _ := biteServer(t, 1) // someone on it, or the world holds
+	s.cfg.GameOver = func(e GameEnd) { ends = append(ends, e) }
 	ticks := func(n int) {
 		for range n {
 			s.tick()

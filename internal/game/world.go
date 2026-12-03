@@ -159,6 +159,7 @@ type Player struct {
 	Tally     Tally
 	Ready     bool
 	Connected bool
+	Bot       bool // a survivor the host plays itself beside people: the opening never waits for one
 	Firing    bool
 	Moving    bool
 	Hurt      float32

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three/webgpu';
 import type { ConnState } from '../net';
-import { CROWBAR, KATANA, dualIn, legendary, weaponKey, EvacStage, K_ARMORY, K_CORE, stickyKind, Emote, Order, PF_ALIVE, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, type Player, TTrack, TURRET_TRACKS, type Welcome, repairCost, sellValue, turretRange, WEAPON_SLOTS, K_GATE, COMPASS, CX_ARMOURED, CX_FRENZY, CX_HASTY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, GREAT, OWNED_BREAKER, tempered } from '../protocol';
+import { CROWBAR, KATANA, dualIn, legendary, weaponKey, EvacStage, K_ARMORY, K_CORE, stickyKind, Emote, Order, PF_ALIVE, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, type Frame, type Player, TTrack, TURRET_TRACKS, type Welcome, repairCost, sellValue, turretRange, WEAPON_SLOTS, K_GATE, COMPASS, CX_ARMOURED, CX_FRENZY, CX_HASTY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, GREAT, OWNED_BREAKER, tempered } from '../protocol';
 import { type Controller, KEYS } from '../controller';
 import { kbd, keyboard } from '../keys';
 import { cssHex, playerColor } from '../scene/util';
@@ -746,7 +746,10 @@ export class Hud {
     const ctl = this.ctl, f = ctl.game.cur, me = ctl.me();
     const of = wd.lastWave ? ` of ${wd.lastWave}` : ''; // the game's length, which the host may extend
     let wave: string;
-    if (f.phase === Phase.Build) {
+    if (f.phase === Phase.Build && f.waitingOn) {
+      // The opening has no clock: wave 1 comes once everyone has pressed Ready.
+      wave = `<span class="lbl">wave 1${of} waits for</span><span class="phase">${esc(this.waitingFor(f, me?.id))}</span>${forecast(wd, f.nextAffix, f.nextFrom)}`;
+    } else if (f.phase === Phase.Build) {
       const left = Math.max(0, f.phaseLeft / 10 - (now - ctl.game.frameAt) / 1000);
       wave = `<span class="lbl">wave ${f.wave + 1}${of} in</span><span class="phase">${Math.ceil(left)}s</span>${isBoss(f.wave + 1) ? BOSS_TAG : ''}${forecast(wd, f.nextAffix, f.nextFrom)}`;
     } else if (f.phase === Phase.Wave) wave = `<span class="lbl">wave</span>${f.wave}${of && `<span class="lbl">${of}</span>`}<span class="lbl">·</span><span class="phase">${fmtGold(f.left)}</span><span class="lbl">creeps left</span>${isBoss(f.wave) ? BOSS_TAG : ''}${forecast(wd, f.affix, 0)}`;
@@ -786,6 +789,8 @@ export class Hud {
     show(this.top.readies, build);
     setClass(this.top.ready, 'on', !!me && (me.flags & PF_READY) !== 0);
     setText(this.top.ready, me && me.flags & PF_READY ? 'Ready ✓' : 'Ready');
+    const tip = f.waitingOn ? 'Ready: wave 1 comes once everyone is (Y)' : 'Ready for the next wave (Y)';
+    if (this.top.ready.title !== tip) this.top.ready.title = tip;
     if (build) {
       let dots = '';
       for (let i = 0; i < f.nPlayers; i++) {
@@ -794,6 +799,19 @@ export class Hud {
       }
       if (this.top.readies.innerHTML !== dots) this.top.readies.innerHTML = dots;
     }
+  }
+
+  // Who the opening waits for to ready: "you", "you and bo", "ann, bo and cy", three named at
+  // most and then how many more.
+  private waitingFor(f: Frame, me: number | undefined): string {
+    const names: string[] = [];
+    if (me !== undefined && f.waitingOn & (1 << me)) names.push('you');
+    for (let i = 0; i < f.nPlayers; i++) {
+      const p = f.players[i];
+      if (p.id !== me && f.waitingOn & (1 << p.id)) names.push(p.name);
+    }
+    const shown = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names;
+    return shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0] ?? 'everyone';
   }
 
   // The base chip: a segmented bar coloured by how much is left, flashing when it is hit and
@@ -820,7 +838,7 @@ export class Hud {
     const g = this.ctl.game, f = g.cur;
     const sec = (now - g.frameAt) / 1000;
     const evac = f.phase === Phase.Evac && f.evac === EvacStage.Landed && f.pausedBy < 0;
-    const left = evac ? f.evacLeft - sec : f.phase === Phase.Build && f.pausedBy < 0 ? f.phaseLeft / 10 - sec : 0;
+    const left = evac ? f.evacLeft - sec : f.phase === Phase.Build && f.pausedBy < 0 && !f.waitingOn ? f.phaseLeft / 10 - sec : 0;
     // The Huey's last ten seconds on the pad; for one aboard, all of them.
     const on = left > 0 && left <= (evac ? (this.ctl.me()?.aboard ? 999 : 10) : 5);
     show(this.countEl.root, on);

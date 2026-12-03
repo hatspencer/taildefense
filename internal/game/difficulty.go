@@ -28,7 +28,7 @@ type DifficultyDef struct {
 	Count  float32 // wave size
 	Gold   float32 // bounties, wave bonuses and gold finds
 	Start  int32   // gold a survivor starts with
-	First  float32 // seconds before the first wave
+	First  float32 // the opening break as the bots play it (FirstBreak); it waits for people
 	Build  float32 // seconds between waves
 	Rest   float32 // the long break after every fifth wave, to go out exploring and looting
 	Revive float32 // seconds a downed survivor can be revived before respawning at the base
@@ -76,6 +76,16 @@ func ParseDifficulty(s string) (Difficulty, error) {
 }
 
 func (w *World) diff() *DifficultyDef { return &Difficulties[w.Diff] }
+
+// FirstBreak is what a break has left as a bot reckons it. The opening (Waiting) has no
+// clock, so there it is what the game's first First seconds have left, as long as the opening
+// once ran: a bot takes that long to shop, build and look about before it readies.
+func (w *World) FirstBreak() float32 {
+	if !w.Waiting() {
+		return w.PhaseLeft
+	}
+	return w.diff().First - float32(w.Tick)*Dt
+}
 
 // SetDifficulty changes the difficulty mid-game. What it scales is read as it is needed, so
 // the change shows from here on: the next creeps' health, the next wave's size, gold, the

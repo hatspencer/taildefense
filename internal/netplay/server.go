@@ -112,6 +112,9 @@ type Server struct {
 	tickGap             Window
 	// overTold is whether this game's end went to cfg.GameOver; a restart clears it.
 	overTold bool
+	// holding is whether the world is held, nobody being connected: no tick runs, bots and
+	// all, until someone is (tick). True from the start.
+	holding bool
 	// Each player's soundbite by ID (soundbite.go), kept when they leave and over a restart, as
 	// the field report keeps citing them; a player's next connection starts without one. The
 	// readers hand them over on biteCh, checked.
@@ -221,6 +224,7 @@ func Listen(cfg ServerConfig) (*Server, error) {
 		byTok:   map[uint64]*peer{},
 		started: time.Now(),
 		tickGap: Window{Span: 10 * time.Second},
+		holding: true,
 	}
 	s.world.FogOfWar = cfg.FogOfWar
 	s.lastStats = s.started // the first stats once there are 2 s of ticks to tell of
@@ -766,6 +770,7 @@ func (s *Server) addBots() {
 			s.cfg.Log("%s could not join: %v", name, err)
 			return
 		}
+		pl.Bot = true
 		s.bots = append(s.bots, s.newBot(pl.ID))
 		s.cfg.Log("%s joined", name)
 	}
@@ -1086,6 +1091,24 @@ func (s *Server) restart(same bool) {
 
 func (s *Server) tick() {
 	now := time.Now()
+	// With nobody connected the world holds where it is: a game nobody is in is not played,
+	// by the bots either. The gap is not a tick running late, and the first tick back is
+	// measured from itself.
+	if len(s.peers) == 0 {
+		if !s.holding {
+			s.holding = true
+			s.cfg.Log("nobody is connected: the game holds")
+			s.publishInfo()
+		}
+		s.lastTick = time.Time{}
+		return
+	}
+	if s.holding {
+		s.holding = false
+		if s.world.Tick > 0 {
+			s.cfg.Log("the game carries on")
+		}
+	}
 	if !s.lastTick.IsZero() {
 		s.tickGap.Add(now, float64(now.Sub(s.lastTick))/float64(time.Millisecond))
 	}

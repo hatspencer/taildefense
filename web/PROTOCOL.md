@@ -45,7 +45,7 @@ everything it knows, a terrain message follows).
 ```jsonc
 {
   "t": "welcome",
-  "proto": 34,
+  "proto": 35,
   "version": "a1b2c3d",
   "you": 0,                    // your player id; a restart's welcome may say another (below)
   "w": 480, "h": 300,          // map size in tiles
@@ -409,7 +409,7 @@ u32  tick
 u8   phase            0 build (between waves), 1 wave, 2 over (generator destroyed, or the evac
                       Huey gone), 3 evac (the last wave is over: the Huey is coming, waiting or leaving)
 u16  wave             current wave number (0 before the first)
-u16  phaseLeft        deciseconds until the next wave, build phase only
+u16  phaseLeft        deciseconds until the next wave, build phase only; still while waitingOn
 u32  left             creeps holding the wave open: still to spawn, alive anywhere (fog or not),
                       and on a tenth wave the wanderers until they rush, at least 1 while the rush
                       is to come; guards do not count
@@ -428,6 +428,10 @@ u8   tier             the generator's tier, 1 to tiers.max
 u16  tierPaid         gold paid into the next tier so far
 u16  tierCost         gold the next tier takes in all (more with more players); 0 at the top
 u8   overload         1: the generator's Overload can go off now (tier, a wave, not yet used)
+u8   waitingOn        before wave 1, bit id set for each player the game waits for to ready: every
+                      connected person not ready yet (never a bot). The opening break has no clock:
+                      phaseLeft stands still until everyone is ready, then drops to 3 s and runs
+                      out whoever joins or unreadies. 0 once it counts down, and after wave 1
 
 u8   nPlayers
   u8   id
@@ -732,7 +736,7 @@ fall on its clock. The demo host acks numbered commands too.
 {"op": "evolveWeapon", "w": 7, "branch": 2}  // at the armory: evolve weapon 7 (any weapon carried) into its branch 1 or 2 (weapons[w].evolve), for weapons[w].evoCost; branch 3 on the greatsword (8) buys its Worldbreaker (weapons[8].breaker)
 {"op": "pickBlade", "w": 7}                   // a blades game: the blade to start with, one of startBlades, once
 {"op": "overload"}                           // the generator's Overload, once a wave from tier tiers.overload
-{"op": "ready",   "on": true}                // ready for the next wave (all ready: starts in 3 s)
+{"op": "ready",   "on": true}                // ready for the next wave (all ready: starts in 3 s; wave 1 waits for it)
 {"op": "restart", "on": true}                // a new game, only once the game is over: on the same map, or (false) a new one
 {"op": "difficulty", "kind": 2}              // the host only: change the difficulty from here on
 {"op": "extendWaves"}                        // the host only: the last wave one step up, 20, 30, 40, then endless
