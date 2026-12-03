@@ -32,9 +32,15 @@ func (w *World) Step() {
 	case PhaseOver:
 		return
 	case PhaseBuild:
+		// The opening break has no clock: it waits for everyone, then goes as a break does
+		// once all are ready.
+		opening := w.Waiting()
+		if opening && !w.peopleReady() {
+			break
+		}
 		was := w.PhaseLeft
 		w.PhaseLeft -= Dt
-		if w.allReady() && w.PhaseLeft > 3 {
+		if (opening || w.allReady()) && w.PhaseLeft > 3 {
 			w.PhaseLeft = 3
 		}
 		if w.longBreak() && was > callBack && w.PhaseLeft <= callBack {
@@ -95,6 +101,43 @@ func (w *World) Step() {
 	w.grid.build(w.Creeps)
 	w.countGuards()
 	w.discover()
+}
+
+// Waiting reports whether the game is in its opening break, before wave 1, waiting for every
+// survivor to ready. Once they have it counts down the last 3 s, and someone joining or
+// unreadying then does not stop it.
+func (w *World) Waiting() bool { return w.Phase == PhaseBuild && w.Wave == 0 && w.PhaseLeft > 3 }
+
+// WaitingOn is a bit for each survivor the opening waits for (see Waiting): connected, a
+// person and not ready. 0 once it counts down. With nobody connected it waits on nobody, and
+// still never ends.
+func (w *World) WaitingOn() uint8 {
+	var m uint8
+	if !w.Waiting() {
+		return 0
+	}
+	for _, p := range w.Players {
+		if p.Connected && !p.Bot && !p.Ready {
+			m |= 1 << p.ID
+		}
+	}
+	return m
+}
+
+// peopleReady reports whether every connected person is ready, and there is one. Bots are not
+// waited for: they ready when the people have.
+func (w *World) peopleReady() bool {
+	n := 0
+	for _, p := range w.Players {
+		if !p.Connected || p.Bot {
+			continue
+		}
+		if !p.Ready {
+			return false
+		}
+		n++
+	}
+	return n > 0
 }
 
 func (w *World) allReady() bool {

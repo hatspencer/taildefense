@@ -43,6 +43,9 @@ export interface DemoOptions {
   // #lab=places: one of each place on plain grass, cut out of the map with its ground
   // (demo/places.ts), nothing else out there.
   places?: boolean;
+  // #demo&waiting: the opening as a real host plays it, before wave 1 with no clock, waiting
+  // for you to ready (Y) and then 3 s.
+  waiting?: boolean;
 }
 
 // How much each weather counts as rain, as the host's wetness.
@@ -338,6 +341,7 @@ export class DemoHost implements Transport {
       for (let id = 0; id < this.target; id++) this.spawnCreep(id, true);
     }
     if (this.opt.phase === 'over') { this.phase = Phase.Over; this.best = this.wave - 1; }
+    if (this.opt.waiting) { this.phase = Phase.Build; this.wave = 0; this.phaseLeft = 200; this.pending = 0; this.totalKills = 0; }
     if (this.opt.evac) this.callEvac();
   }
 
@@ -1619,11 +1623,21 @@ export class DemoHost implements Transport {
 
   // --- the wave cycle ---
 
+  // Who the opening waits for, a bit a player: only with #demo&waiting; the demo's own
+  // openings run on a clock.
+  private waitingOn(): number {
+    if (!this.opt.waiting || this.phase !== Phase.Build || this.wave !== 0 || this.phaseLeft <= 30) return 0;
+    let m = 0;
+    for (const p of this.players) if (!p.bot && !p.ready) m |= 1 << p.id;
+    return m;
+  }
+
   private stepPhase(): void {
     if (this.phase === Phase.Over) return;
     if (this.phase === Phase.Evac) { this.stepEvac(); return; }
     if (this.phase === Phase.Build) {
       const humans = this.players.filter((p) => !p.bot);
+      if (this.waitingOn()) return;
       if (humans.every((p) => p.ready) && this.phaseLeft > 30) this.phaseLeft = 30;
       if (this.tick % 2 === 0) this.phaseLeft--;
       if (this.phaseLeft <= 0) {
@@ -1714,6 +1728,7 @@ export class DemoHost implements Transport {
     w.u32(this.waveLeft()); w.u32(this.totalKills); w.u16(this.best);
     w.u8(this.weather); w.u8(Math.round(this.weatherAmt * 255)); w.u8(this.paused + 1); w.u8(0); w.u8(0); w.u8(0);
     w.u8(1); w.u16(0); w.u16(0); w.u8(0); // the generator at tier I, nothing paid in
+    w.u8(this.waitingOn());
     w.u8(this.players.length);
     for (const p of this.players) {
       const alive = p.hp > 0 && !p.aboard;

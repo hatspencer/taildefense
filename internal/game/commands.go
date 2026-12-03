@@ -607,11 +607,11 @@ func (w *World) Restart(seed uint64) *World {
 		if !p.Connected {
 			continue
 		}
-		np := &Player{ID: uint8(len(nw.Players)), Name: p.Name, Login: p.Login, Connected: true, Look: p.Look}
+		np := &Player{ID: uint8(len(nw.Players)), Name: p.Name, Login: p.Login, Connected: true, Bot: p.Bot, Look: p.Look}
 		nw.resetPlayer(np)
 		nw.Players = append(nw.Players, np)
 	}
-	nw.note(1, "a new game begins  ·  wave 1 in %ds", int(nw.PhaseLeft))
+	nw.note(1, "a new game begins  ·  wave 1 once everyone is ready")
 	return nw
 }
 

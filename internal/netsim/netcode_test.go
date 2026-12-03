@@ -123,6 +123,10 @@ func measure(t *testing.T, p netsim.Profile, udp bool, d time.Duration) measured
 	}
 	defer c.Close()
 	r := netplay.NewReplica(wel.W, wel.H, wel.Terrain, wel.You, wel.Seed)
+	// Ready at once, as a player does who knows the game: wave 1 waits for it.
+	if err := c.Send(netplay.Cmd{Op: netplay.OpReady, A: 1}); err != nil {
+		t.Fatal(err)
+	}
 
 	var m measured
 	var last time.Time

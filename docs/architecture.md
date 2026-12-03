@@ -40,6 +40,10 @@ Browser                   local td (web.Session)               host td (netplay.
   fuse) say so in `internal/game` and play the same at either rate. Players send orders, not keystrokes: a
   spot to walk to (the host finds the A* path), a heading for WASD, a target, a purchase. Every
   rule runs on the host, so there's nothing to cheat with.
+- **No tick without a person.** With nobody connected the host's tick does nothing: no bot
+  thinks, the world doesn't step and no frame is numbered, so `td serve` waits in the opening
+  break and a game everyone left waits where it was (`Server.tick`, logged once each way).
+  The time it holds doesn't count as a late tick in the stats; joiners get a keyframe anyway.
 - **Frames over UDP, everything else over TCP.** A player's TCP connection carries the
   handshake, welcomes, commands, acks, toasts, stats, chat and soundbites, which must all
   arrive in order.

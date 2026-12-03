@@ -511,6 +511,9 @@ export class Frame {
   // The generator's tier, the gold paid into the next and what it takes (0 at the top), and
   // whether its Overload can go off now.
   tier = 1; tierPaid = 0; tierCost = 0; overloadReady = false;
+  // Before wave 1, a bit for each player (1 << id) the game waits for to ready; 0 once it
+  // counts down, and after.
+  waitingOn = 0;
 
   nPlayers = 0;
   players: Player[] = [];
@@ -605,6 +608,7 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
   f.weather = d.getUint8(o); f.weatherAmt = d.getUint8(o + 1) / 255; f.pausedBy = d.getUint8(o + 2) - 1; o += 3;
   f.affix = bytes[o]; f.nextAffix = bytes[o + 1]; f.nextFrom = bytes[o + 2]; o += 3;
   f.tier = bytes[o]; f.tierPaid = d.getUint16(o + 1, true); f.tierCost = d.getUint16(o + 3, true); f.overloadReady = (bytes[o + 5] & 1) !== 0; o += 6;
+  f.waitingOn = bytes[o]; o += 1;
 
   const np = d.getUint8(o); o += 1;
   f.nPlayers = np;

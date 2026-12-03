@@ -151,6 +151,7 @@ func biteServer(t *testing.T, n int) (*Server, []*peer) {
 		udps:    make([]*net.UDPConn, 1),
 		tickGap: Window{Span: 10 * time.Second},
 		started: time.Now(),
+		holding: true,
 	}
 	s.publishInfo()
 	var ps []*peer

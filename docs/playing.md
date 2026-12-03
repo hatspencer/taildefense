@@ -254,8 +254,8 @@ playtests' bots do: they shop; build frost towers beside the way the creeps come
 batteries behind them (never walls), and spend what is left upgrading and evolving those; fight;
 go exploring for loot and new ground with free time in a break or once a wave is down to its
 last few creeps; revive whoever is down near them, sticking at it until they are up; and get to
-the Huey. They ready up as soon as everyone else has, never ping, pause or
-restart, and count as players: the waves grow with them, and they take their share of the gold.
+the Huey. They ready up as soon as everyone else has, are never waited for before wave 1,
+never ping, pause or restart, and count as players: the waves grow with them, and they take their share of the gold.
 
 Pressing E again, or clicking revive twice, during a revive carries on with it rather than
 starting it over, and a second quick E there never sends you off looting.
@@ -617,6 +617,10 @@ A wave holds until it is dead: the break before the next one starts only once ev
 is gone (sleeping guards don't count), so two waves never land on the base at once. Stragglers
 don't stall the game: if nothing of the wave has died for 30 s and at most 10 are left, they
 give up.
+
+Wave 1 waits until everyone in the game has pressed Ready (Y, or the Ready button by the
+wave counter, which says who it is still waiting for), then comes 3 s later: take the time to
+read, shop and build. A game nobody is in stands still until someone joins or comes back.
 
 Between waves there is a short break, 15 s on Normal, and after every fifth wave a long one,
 a minute on Normal, to go out exploring and looting; ten seconds before it ends everyone is

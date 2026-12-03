@@ -136,7 +136,8 @@ func (b *Bot) Act(w *game.World, do func(Cmd)) {
 }
 
 // between is a bot's build phase: shop, put a few things up, maybe go looting, and ready up
-// near the end, or straight away in an impatient break. Half the breaks it builds before it
+// near the end, or straight away in an impatient break; the opening, which has no end to be
+// near, it plays as the countdown it once was (World.FirstBreak). Half the breaks it builds before it
 // shops, so some gold always goes on the base.
 func (b *Bot) between(w *game.World, p *game.Player, do func(Cmd)) {
 	if b.shopped != w.Wave {
@@ -144,6 +145,11 @@ func (b *Bot) between(w *game.World, p *game.Player, do func(Cmd)) {
 		b.buildFirst, b.eager = b.rng.IntN(2) == 0, b.rng.IntN(5) == 0
 	}
 	if b.Live && !p.Ready && othersReady(w, p) {
+		do(Cmd{Op: OpReady, A: 1})
+	}
+	// Nor does it hold the opening past the countdown it once was, busy or not: wave 1 comes
+	// when it used to.
+	if !p.Ready && w.Waiting() && w.FirstBreak() <= 3 {
 		do(Cmd{Op: OpReady, A: 1})
 	}
 	switch p.Order.Kind {
@@ -177,7 +183,7 @@ func (b *Bot) between(w *game.World, p *game.Player, do func(Cmd)) {
 	}
 	// Free time: out exploring while the break has time in it, back to the generator before
 	// the wave comes.
-	if w.PhaseLeft > exploreUntil {
+	if w.FirstBreak() > exploreUntil {
 		if b.explore(w, p, do) {
 			return
 		}
@@ -186,7 +192,7 @@ func (b *Bot) between(w *game.World, p *game.Player, do func(Cmd)) {
 		do(Cmd{Op: OpMove, X: w.CoreX + b.jitter(6), Y: w.CoreY + b.jitter(6)})
 		return
 	}
-	if !p.Ready && (b.eager || w.PhaseLeft < 8) {
+	if !p.Ready && (b.eager || w.FirstBreak() < 8) {
 		do(Cmd{Op: OpReady, A: 1})
 	}
 }
