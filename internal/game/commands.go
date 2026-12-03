@@ -43,6 +43,69 @@ func CanStand(b Blocker, x, y float32) bool {
 	return true
 }
 
+// stops reports whether tile tx, ty stops a survivor: solid ground, or a structure that is
+// neither a gate nor a floor, as CanStand has it.
+func stops(b Blocker, tx, ty int) bool {
+	if b.At(tx, ty).Solid() {
+		return true
+	}
+	k := b.StructKindAt(tx, ty)
+	return k != SNone && k != SGate && !Structs[k].Floor
+}
+
+// sweptClear reports whether a survivor can be carried in a straight line from x0, y0 to
+// x1, y1 without its box touching anything on the way. Every tile that stops a survivor is
+// grown by the box's half-width and held against the whole segment, so no corner falls
+// between two samples; wrecks, which are off the grid, are sampled every .05 tiles, and the
+// end must be standable.
+func sweptClear(b Blocker, x0, y0, x1, y1 float32) bool {
+	const r, eps = PlayerRadius, 1e-3
+	dx, dy := x1-x0, y1-y0
+	for ty := int(math.Floor(float64(min(y0, y1) - r - eps))); ty <= int(math.Floor(float64(max(y0, y1)+r+eps))); ty++ {
+		for tx := int(math.Floor(float64(min(x0, x1) - r - eps))); tx <= int(math.Floor(float64(max(x0, x1)+r+eps))); tx++ {
+			if stops(b, tx, ty) && segmentMeetsBox(x0, y0, dx, dy, float32(tx)-r-eps, float32(ty)-r-eps, float32(tx+1)+r+eps, float32(ty+1)+r+eps) {
+				return false
+			}
+		}
+	}
+	if wb, ok := b.(wreckBlocker); ok {
+		d := sqrt32(dx*dx + dy*dy)
+		n := int(d/.05) + 1
+		for s := 1; s < n; s++ {
+			t := float32(s) / float32(n)
+			if wb.wreckAt(x0+dx*t, y0+dy*t) {
+				return false
+			}
+		}
+	}
+	return CanStand(b, x1, y1)
+}
+
+// segmentMeetsBox reports whether the segment from x0, y0 along dx, dy meets the box from
+// bx0, by0 to bx1, by1 (Liang-Barsky).
+func segmentMeetsBox(x0, y0, dx, dy, bx0, by0, bx1, by1 float32) bool {
+	lo, hi := float32(0), float32(1)
+	for _, e := range [4][2]float32{{-dx, x0 - bx0}, {dx, bx1 - x0}, {-dy, y0 - by0}, {dy, by1 - y0}} {
+		p, q := e[0], e[1]
+		if p == 0 {
+			if q < 0 {
+				return false
+			}
+			continue
+		}
+		t := q / p
+		if p < 0 {
+			lo = max(lo, t)
+		} else {
+			hi = min(hi, t)
+		}
+		if lo > hi {
+			return false
+		}
+	}
+	return true
+}
+
 // Move slides a survivor from x, y by dx, dy, one axis at a time so it glides along walls.
 func Move(b Blocker, x, y, dx, dy float32) (float32, float32) {
 	if CanStand(b, x+dx, y) {

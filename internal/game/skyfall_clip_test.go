@@ -6,7 +6,6 @@ import "testing"
 // survivor who stands where CanStand says nobody can. Found by the armed soak game
 // TD_SOAK_ONE=13,1,3,6,2 (tick 18709).
 func TestSkyfallNeverFliesThroughARock(t *testing.T) {
-	t.Skip("sim bug in main: art() checks the leap's path every .25 tiles, stepArt flies between those points and can clip a solid corner")
 	w := newBare(5)
 	w.PhaseLeft = 1e6
 	p := mustJoin(t, w, "ana")

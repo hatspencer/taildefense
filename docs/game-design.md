@@ -1190,7 +1190,9 @@ melee a way to play, and give the far sites something only they hold (`internal/
   stance, then a run of 7 tiles that cuts everything within 1.3 tiles of its line for triple
   damage and heavy bleed, 6 s) is a line through a crowd; Skyfall (0.6 s in the air, untouchable,
   landing for 2.4 times the damage within 3 tiles with six times the stun, 9 s) is a way into
-  one. Tying the art to the blade in hand rather than a slot keeps the dash for everyone else,
+  one. Both go straight at the point and stop short of the first thing in the way: the
+  survivor's whole box is swept along the line, so neither clips a rock's corner, and a wall
+  built under a leap brings the survivor down where they are. Tying the art to the blade in hand rather than a slot keeps the dash for everyone else,
   costs no armory gold, and makes switching to the blade a decision. Q stays each weapon's
   ultimate: Crimson Tempest and Worldsplitter (below).
 - **Two evolutions, as a turret's.** Once the four tracks add up to 12 levels, 5000 gold (the
