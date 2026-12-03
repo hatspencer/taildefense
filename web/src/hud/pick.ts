@@ -1,5 +1,6 @@
 import type { Controller } from '../controller';
 import { OWNED_PICKING, type Player, type Welcome } from '../protocol';
+import { kbd, keyboard } from '../keys';
 import { el, esc, show } from './dom';
 import { focusFirst } from './nav';
 
@@ -14,7 +15,8 @@ export class BladePick {
     r.setAttribute('role', 'dialog');
     r.setAttribute('aria-label', 'Choose your blade');
     r.onkeydown = (e) => {
-      const i = Number(e.key) - 1, k = this.ctl.game.welcome?.startBlades?.[i];
+      // The number row by position (keys.ts): AZERTY's & é " are 1 2 3.
+      const i = Number(keyboard.name(e)) - 1, k = this.ctl.game.welcome?.startBlades?.[i];
       if (k !== undefined) { e.preventDefault(); e.stopPropagation(); this.pick(k); }
     };
     this.root = r;
@@ -32,7 +34,7 @@ export class BladePick {
       if (!w) return;
       const b = el('button', `blade${w.legend ? ' legend' : ''}`, list);
       const ab = (key: string, name: string, desc: string) =>
-        `<span class="ab"><kbd>${key}</kbd><span><b>${esc(name)}:</b> ${esc(desc)}</span></span>`;
+        `<span class="ab">${kbd(key)}<span><b>${esc(name)}:</b> ${esc(desc)}</span></span>`;
       b.innerHTML = `<span class="head"><kbd>${i + 1}</kbd><b class="wname">${esc(w.name)}</b>${w.legend ? '<span class="tag">legendary</span>' : ''}</span>
         <span class="muted small">reach ${w.range} · ${esc(w.special)}</span>
         ${w.art ? ab('F', w.art.name, w.art.desc) : ''}${ab('Q', w.ult.name, w.ult.desc)}

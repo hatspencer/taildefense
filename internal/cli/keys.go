@@ -93,6 +93,7 @@ func Keys(w io.Writer) int {
 	p.Step("td keys: the game, in the browser")
 	p.Raw(ui.Table(GameKeyRows(), "  "))
 	p.Plain("")
+	p.Note("keys as a US keyboard prints them; the game prints your layout's (F1)")
 	p.Note("the launcher's own keys: ? in td")
 	return 0
 }

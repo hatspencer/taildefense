@@ -30,6 +30,7 @@ import { playerColor } from './scene/util';
 import { Sound } from './sound/sound';
 import { World } from './scene/world';
 import { Game } from './state';
+import { keyboard } from './keys';
 
 // #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&webgl
 // A malformed escape is left as typed rather than failing the start.
@@ -132,8 +133,11 @@ async function main(): Promise<void> {
   // The HUD's face (web/fonts) loads while the renderer starts, so the canvas labels are in it
   // from their first frame; the one variable file holds every weight.
   const face = document.fonts.load('600 14px "Fira Code"').catch(() => []);
+  // The keyboard's layout too, so the HUD prints the keys that work on it from the start (keys.ts).
+  const layout = keyboard.load();
   const world = await makeWorld(app, P.has('webgl') ? '#webgl' : lostBefore ? 'GPU device lost earlier' : '');
   await face;
+  await layout;
   splash?.progress(0.15);
   const canvas = world.renderer.domElement;
   const game = new Game();

@@ -904,6 +904,19 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
   Panning at the screen edge is gone: the owner would rather look around with the arrow keys,
   which leave the pointer free for aiming and the HUD. The minimap's
   right-click still walks you there by path.
+- **Keys go by position where position is the point, by label where the letter is.** WASD
+  and the number row are read by where the key is (the key's code), on any layout: walking is
+  a shape under the left hand, AZERTY's ZQSD, and the HUD prints digits on the slots and the
+  build bar, which AZERTY types only shifted (unshifted it is &é"'(-è_çà). The other hotkeys
+  are read by the letter the key types, so a mnemonic (R reload, B build, Y ready) survives
+  QWERTZ and Dvorak. A letter the layout puts on a walking key (AZERTY's Q and Z, Dvorak's E)
+  or on no key at all ([ on AZERTY and QWERTZ, everything on a Cyrillic layout) keeps its US
+  position instead, where nothing else of the game's lives: reading those by label, AZERTY's
+  ultimate walked left and its ping walked up. Every key the HUD prints (slots, F1, first steps,
+  cards, tooltips) is what the player presses on their layout, from the browser's layout map
+  where it has one (Chromium) and else learnt from the presses, so the key shown is the key
+  that works. `web/src/keys.ts` holds the rule; chat and every typed field type what the layout
+  types.
 - **Numbers are the inventory.** 1 is the medkit, the thing reached for in a hurry; 2–7 the
   weapons in the order they are bought, 0 the crowbar. A weapon run dry reloads in
   the background, so switching to a loaded one is the fast way out of an empty magazine and

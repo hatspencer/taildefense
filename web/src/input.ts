@@ -1,6 +1,7 @@
 import type { CameraRig } from './camera';
 import { type Controller, KEYS } from './controller';
 import type { Hud } from './hud/hud';
+import { keyboard } from './keys';
 import { CROWBAR, GREAT, KATANA, K_ARMORY, PF_ALIVE, sellValue } from './protocol';
 
 // How long G is held to drop the weapon in hand, in ms.
@@ -8,7 +9,8 @@ export const DROP_HOLD = 1000;
 // Pan speed in tiles per second per tile of camera distance.
 const PAN_SPEED = 1.2;
 
-// WASD by physical key, so it sits under the left hand on any layout: screen right and up.
+// WASD by physical key, so it sits under the left hand on any layout (ZQSD on AZERTY): screen
+// right and up.
 const STEER: Record<string, [number, number]> = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
 // How often a held direction is sent again; the host drops a steer it stops hearing about.
 const STEER_EVERY = 120;
@@ -16,14 +18,8 @@ const STEER_EVERY = 120;
 const SELL_CONFIRM = 1500;
 
 // Keyboard and mouse. Left and right clicks go to the controller; the camera library owns the
-// middle button and the wheel (see camera.ts).
-// The key as an upper-case letter or its name. On a layout that types non-Latin letters the
-// physical key stands in, so the hotkeys work as printed on any layout (WASD does by code too).
-function letter(e: KeyboardEvent): string {
-  const k = e.key;
-  if (k.length === 1 && !/^[a-z]$/i.test(k) && /^[A-Z]$/.test(e.code.slice(3)) && e.code.startsWith('Key')) return e.code.slice(3);
-  return k.length === 1 ? k.toUpperCase() : k;
-}
+// middle button and the wheel (see camera.ts). Keys are read through keys.ts, which says which
+// of the game's keys a press is on the player's layout.
 
 export class Input {
   private keys = new Set<string>();
@@ -49,7 +45,7 @@ export class Input {
     // Any click, on the view or the HUD, comes between a Shift press and its release.
     window.addEventListener('pointerdown', () => { this.shiftTap = false; }, { capture: true, passive: true });
     window.addEventListener('blur', () => { this.shiftTap = false; this.keys.clear(); this.steer.clear(); this.spaceUp(false); this.holdCore(false); this.holdDrop(false); });
-    window.addEventListener('keydown', (e) => this.down(e));
+    window.addEventListener('keydown', (e) => { keyboard.learn(e); this.down(e); });
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.key);
       if (this.steer.delete(e.code)) this.steerKeys();
@@ -60,7 +56,7 @@ export class Input {
         if (ctl.mode.k === 'build' || ctl.mode.k === 'ping') ctl.cast(1);
       }
       if (e.key === 'Tab') this.hud.showScore(false);
-      const up = letter(e);
+      const up = keyboard.name(e);
       if (up === 'N') this.holdCore(false);
       if (up === 'G') this.holdDrop(false);
     });
@@ -91,7 +87,7 @@ export class Input {
     if (!c.ghosts && !c.damaged) { ctl.fixAll(); return; }
     this.fixArm = now;
     const what = [c.ghosts ? `rebuild ${c.ghosts}` : '', c.damaged ? `repair ${c.damaged}` : ''].filter(Boolean).join(' and ');
-    this.hud.flash(`H again to ${what} for ${c.gold}g`);
+    this.hud.flash(`${keyboard.label('H')} again to ${what} for ${c.gold}g`);
   }
 
   // Delete: the first press asks, a second within SELL_CONFIRM ms sells the selected structure.
@@ -166,7 +162,7 @@ export class Input {
     if (hud.chatOpen()) return; // the chat input handles its own keys
     if (hud.navKey(e)) return; // an open window's arrows, Tab and Enter
     const k = e.key;
-    const up = letter(e);
+    const up = keyboard.name(e);
     if (k === 'Tab') { e.preventDefault(); hud.showScore(true); return; }
     if (k === 'F1' || k === '?') { e.preventDefault(); hud.toggleHelp(); return; }
     if (k === 'F3') { e.preventDefault(); hud.toggleStats(); return; }
@@ -218,9 +214,10 @@ export class Input {
     }
     const slot = KEYS.indexOf(up);
     if (slot >= 0) { ctl.cast(slot); return; }
-    if (k === '1') { ctl.medkit(); return; }
+    // The number row by position (keys.ts), so AZERTY's &é"'(... are 1 to 0 as printed.
+    if (up === '1') { ctl.medkit(); return; }
     // 2 to 7 the pistol to the launcher, 0 the crowbar, 8 and 9 the legendaries.
-    if (k >= '0' && k <= '9' && k !== '1') { const w = k === '0' ? CROWBAR : k === '8' ? KATANA : k === '9' ? GREAT : Number(k) - 2; const me = ctl.me(); if (me && me.owned & (1 << w)) ctl.send({ op: 'select', w }); return; }
+    if (/^[02-9]$/.test(up)) { const w = up === '0' ? CROWBAR : up === '8' ? KATANA : up === '9' ? GREAT : Number(up) - 2; const me = ctl.me(); if (me && me.owned & (1 << w)) ctl.send({ op: 'select', w }); return; }
     switch (up) {
       // X turns a catapult pit being placed (R stays reload).
       case 'X': if (ctl.turnBuild()) return; break;

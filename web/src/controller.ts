@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { CameraRig } from './camera';
 import { artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_GATE, K_SNIPER } from './protocol';
 import type { Effects } from './scene/effects';
+import { keyboard } from './keys';
 import { structOnRay } from './pick';
 import { SNIPER_DECK, SNIPER_HEAD_Y } from './scene/structs';
 
@@ -575,7 +576,7 @@ export class Controller {
     } else if (info.left > 0) { this.onToast(`${info.name} is not ready (${info.left.toFixed(1)}s)`, 2); return; }
     if (info.target !== 'point') { this.send({ op: 'ability', slot, x: me.x, y: me.y }); return; }
     if (slot === AIMED) { this.setMode({ k: 'ability', slot }); return; }
-    if (!this.groundOk) { this.onToast(`point at the ground and press ${info.key} for ${info.name}`, 1); return; }
+    if (!this.groundOk) { this.onToast(`point at the ground and press ${keyboard.label(info.key)} for ${info.name}`, 1); return; }
     this.castAt(slot, this.ground.x, this.ground.z);
   }
 

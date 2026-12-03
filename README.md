@@ -131,6 +131,11 @@ faces, however the camera is turned, and the camera follows while you walk.
 | Tab, F1 (or ?), F3, F4 | scoreboard (everyone's gold, kills and kit; give a teammate gold), help, performance readout, the pixel view on or off |
 | Esc, F10 | cancel the current mode or window, else the menu |
 
+The keys are named as a US keyboard prints them. On another layout the walking keys stay
+under the left hand (ZQSD on AZERTY) and the number row is 1 to 0 whatever it types; the other
+letters are where your keyboard prints them, but for one the layout puts on a walking key, which
+keeps its US key (AZERTY's ultimate is A and ping W). The game prints your layout's keys.
+
 The same keys, shorter, are under Keys in the launcher and printed by `td keys`; both come from
 one table in `internal/cli/keys.go`, kept with this one.
 
