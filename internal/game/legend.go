@@ -552,8 +552,9 @@ func (w *World) art(p *Player, x, y float32) error {
 	if dist < 1e-3 {
 		ang, dist = p.Aim, 0
 	}
-	// As far along the way as the survivor can go, stopping short of anything solid. Home Run
-	// takes no step: the point only aims it.
+	// As far along the way as the survivor can go, stopping short of anything solid: each
+	// quarter tile is swept whole (sweptClear), so neither the leap nor the cut passes through
+	// a corner between two points. Home Run takes no step: the point only aims it.
 	ex, ey := p.X, p.Y
 	cx, cy := float32(math.Cos(float64(ang))), float32(math.Sin(float64(ang)))
 	if k == WCrowbar {
@@ -561,7 +562,7 @@ func (w *World) art(p *Player, x, y float32) error {
 	}
 	for t := float32(.25); t <= dist; t += .25 {
 		nx, ny := p.X+cx*t, p.Y+cy*t
-		if !CanStand(w, nx, ny) {
+		if !sweptClear(w, ex, ey, nx, ny) {
 			break
 		}
 		ex, ey = nx, ny
@@ -593,7 +594,14 @@ func (w *World) stepArt(p *Player) {
 	p.ArtLeft -= Dt
 	if p.Art == ArtSkyfall {
 		u := clampf(1-p.ArtLeft/p.ArtTotal, 0, 1)
-		p.X, p.Y = p.artX0+(p.artX-p.artX0)*u, p.artY0+(p.artY-p.artY0)*u
+		nx, ny := p.artX0+(p.artX-p.artX0)*u, p.artY0+(p.artY-p.artY0)*u
+		if CanStand(w, nx, ny) {
+			p.X, p.Y = nx, ny
+		} else {
+			// Something stands in the way that was not there at the jump (a wall built under
+			// the leap): come down where the survivor is.
+			p.artX0, p.artY0, p.artX, p.artY = p.X, p.Y, p.X, p.Y
+		}
 	}
 	if p.ArtLeft > 0 {
 		return

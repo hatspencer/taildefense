@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
-	"strings"
 
 	"taildefense/internal/game"
 	"taildefense/internal/netplay"
@@ -113,7 +112,7 @@ func (s *Session) Step() error {
 	s.heavies()
 	s.W.Step()
 	s.forget()
-	if err := s.Check(); err != nil {
+	if err := s.W.Check(); err != nil {
 		return fmt.Errorf("tick %d, wave %d: %w", s.W.Tick, s.W.Wave, err)
 	}
 	if err := s.replica.Apply(s.enc.Delta(s.W, s.W.AtArmory)); err != nil {
@@ -123,31 +122,6 @@ func (s *Session) Step() error {
 		return fmt.Errorf("tick %d, wave %d: replica: %w", s.W.Tick, s.W.Wave, err)
 	}
 	return nil
-}
-
-// Check is the world's invariants (game.World.Check), but for a known bug (skyfallClip).
-func (s *Session) Check() error {
-	if err := s.W.Check(); err != nil && !skyfallClip(s.W, err) {
-		return err
-	}
-	return nil
-}
-
-// skyfallClip reports whether err is a known bug the playtests let by, so that the armed
-// games, where it is common, still look for everything else: Skyfall's leap is checked every
-// .25 tiles but flown in between, and can pass through the corner of something solid
-// (game.TestSkyfallNeverFliesThroughARock, skipped until it is fixed). Take this out with the
-// fix.
-func skyfallClip(w *game.World, err error) bool {
-	if !strings.Contains(err.Error(), "stands inside something") {
-		return false
-	}
-	for _, p := range w.Players {
-		if p.Alive && !game.CanStand(w, p.X, p.Y) && p.Art != game.ArtSkyfall {
-			return false
-		}
-	}
-	return true
 }
 
 // agree reports where a replica differs from the world beyond the wire's rounding.

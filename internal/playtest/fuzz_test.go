@@ -73,7 +73,7 @@ func mess(t *testing.T, seed uint64, data []byte) {
 		pl, c, ticks := command(data)
 		data = data[commandSize:]
 		_ = s.Do(pl%uint8(len(w.Players)), c)
-		if err := s.Check(); err != nil {
+		if err := s.W.Check(); err != nil {
 			t.Fatalf("after %+v between ticks: %v", c, err)
 		}
 		for i := 0; i < ticks; i++ {
@@ -161,7 +161,7 @@ func randomCommands(t *testing.T, seed uint64) {
 			p.Ult = 1
 		}
 		_ = s.Do(pl, c)
-		if err := s.Check(); err != nil {
+		if err := s.W.Check(); err != nil {
 			t.Fatalf("seed %d: after %+v between ticks: %v", seed, c, err)
 		}
 		for k := r.IntN(4); k > 0; k-- {

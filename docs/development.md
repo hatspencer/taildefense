@@ -68,9 +68,7 @@ the trace.
 past the last); player 0 is the host for a change of difficulty or a longer game, and a restart
 is refused. Their survivors are armed with a kit the seed picks, the second with its
 evolutions taken off so evolving lands too, and the seed picks the difficulty, so night is
-fuzzed as well. While Skyfall's leap can clip a corner (`TestSkyfallNeverFliesThroughARock`,
-skipped), `Session.Check` lets a survivor mid-Skyfall inside something by; take that out with
-the fix.
+fuzzed as well.
 
 ## Bad networks
 
