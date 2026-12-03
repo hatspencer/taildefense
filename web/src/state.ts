@@ -1,4 +1,4 @@
-import { type AckMsg, EvacStage, Frame, opening, K_GATE, MAX_CREEPS, type NetStatsMsg, PF_ALIVE, PF_FIRING, type Player, type Prices, RIFLE, Tile, type Welcome, Weather, decodeFrame } from './protocol';
+import { type AckMsg, EvacStage, Frame, opening, K_GATE, MAX_CREEPS, type NetStatsMsg, PF_ALIVE, PF_FIRING, Phase, type Player, type Prices, RIFLE, Tile, type Welcome, Weather, decodeFrame } from './protocol';
 import { type Me, Predictor, type World, Wrecks, canStand, tileBlocked } from './predict';
 import { type Ground, Reach } from './mapwalk';
 import { Vision } from './vision';
@@ -144,6 +144,8 @@ export class Game {
   vision: Vision | null = null;
   // At night: someone has seen the helipad, and it stays on the map.
   private padSeen = false;
+  // A lab view or the demo with &night: night from the first frame, whatever the phase.
+  alwaysNight = false;
   hiddenAt = new Uint32Array(MAX_CREEPS);
   // Thermal vision: creeps out of the team's sight that an evolved rifle in a living survivor's
   // hands picks up within its range. They are left in the current frame past nCreeps, at
@@ -420,10 +422,18 @@ export class Game {
     return this.vision && !this.vision.knows(i) ? -1 : this.cur.siteGuards(i);
   }
 
+  // Whether it is night now, as the host's World.Night: on a difficulty with one (hard and
+  // brutal), while a wave is fought, the evac flown and after the game. Every break is day,
+  // the opening included: day sight, no flashlight, but ground nobody has seen stays unfound.
+  night(): boolean {
+    return !!this.welcome?.dark && (this.alwaysNight || this.cur.phase !== Phase.Build);
+  }
+
   // Brutal's night: only what a survivor's pool and flashlight, the generator or a turret
-  // lights right now shows; ground the team found before goes back to black once nobody is on it.
+  // lights right now shows; ground the team found before goes back to black once nobody is on
+  // it. By day found ground shows as on hard.
   lightOnly(): boolean {
-    return !!this.welcome?.dark && !!this.welcome.cone;
+    return !!this.welcome?.cone && this.night();
   }
 
   // Whether site i is still out in the dark: at night, where the team has never been.
@@ -452,7 +462,8 @@ export class Game {
 
   private hideUnseen(f: Frame, serial: number): void {
     const v = this.vision!, wd = this.welcome!;
-    v.update(f, wd, this.fogged());
+    // The frame's own phase, as night() has it once this frame is the current one.
+    v.update(f, wd, this.fogged(), !!wd.dark && (this.alwaysNight || f.phase !== Phase.Build));
     // Who has thermal vision: a living survivor, not aboard the Huey, with an evolved rifle
     // (either branch) in hand, out to the rifle's reach as the host has it this tick (fog
     // shortens the guns). Neither evolution changes the rifle's reach (gunevo.go). The host's

@@ -141,6 +141,7 @@ async function main(): Promise<void> {
   splash?.progress(0.15);
   const canvas = world.renderer.domElement;
   const game = new Game();
+  game.alwaysNight = demo && P.has('night');
   const terrain = new Terrain(world.scene);
   const wasteland = new Wasteland(world.scene);
   const structs = new Structs(world.scene);

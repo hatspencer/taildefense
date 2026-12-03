@@ -1,4 +1,5 @@
-import { DAY_SIGHT, K_ARMORY, K_CORE, FLASH_CONE, PF_ALIVE, RIFLE, RIFLE_SIGHT, type Frame, TTrack, TURRET_TRACKS, type Welcome, Weather, sightMul, turretRange, walled } from './protocol';
+import { K_ARMORY, K_CORE, FLASH_CONE, PF_ALIVE, RIFLE, type Frame, TTrack, TURRET_TRACKS, type Welcome, Weather, sightMul, turretRange, walled } from './protocol';
+import { survivorSight } from './sight';
 
 // Fog of war: what the team sees right now, and what it has ever seen, per tile. Vision is
 // shared: every survivor and every structure lights a disc around itself. The host sends
@@ -69,34 +70,36 @@ export class Vision {
   knows(i: number): boolean { return !(this.rooms[i]?.w > 0) || this.entered[i] === 1; }
 
   // fogged: thick fog, when only your own survivor and the structures light the minimap.
-  update(f: Frame, wd: Welcome, fogged: boolean): void {
+  // night: it is night now (Game.night, the host's World.Night): on hard and brutal, every
+  // break is day.
+  update(f: Frame, wd: Welcome, fogged: boolean, night: boolean): void {
     this.now.fill(0);
     this.ownNow.fill(0);
     // Fog shortens the guns, and it and rain shorten a survivor's sight more (weather.go).
     const mul = f.weather === Weather.Fog ? 1 - 0.25 * f.weatherAmt : 1, see = sightMul(f.weather, f.weatherAmt);
     // At night (hard and brutal) a survivor sees only a small pool round them: the dead are on
-    // you before you know it.
-    const dark = wd.dark ?? 0, sight = dark || DAY_SIGHT, cone = dark ? wd.cone ?? 0 : 0;
+    // you before you know it. By day, and in goggles, they see as on easy and normal; a rifle's
+    // scope sees twice as far, all round or along brutal's beam (sight.ts).
+    const dark = wd.dark ?? 0, cone = wd.cone ?? 0;
     for (let i = 0; i < f.nPlayers; i++) {
       const p = f.players[i];
       const r = this.roomAt(p.x, p.y), own = !fogged || p.id === wd.you;
       if (r >= 0) { this.entered[r] = 1; this.lightRoom(r, own); }
-      // A rifle's scope sees twice as far: all round, or with a flashlight (brutal) along its beam.
-      const alive = (p.flags & PF_ALIVE) !== 0, scope = p.cur === RIFLE ? RIFLE_SIGHT : 1;
-      // Night vision goggles: daytime sight, worn instead of the flashlight.
-      const beam = p.goggles ? 0 : cone, all = p.goggles ? DAY_SIGHT : sight;
-      this.disc(p.x, p.y, (alive ? all * (beam ? 1 : scope) : 4) * see, r, own);
-      if (alive && beam) this.cone(p.x, p.y, p.aim, beam * scope * see, r, own);
+      const alive = (p.flags & PF_ALIVE) !== 0, s = survivorSight(dark, cone, night, p.goggles, p.cur === RIFLE);
+      this.disc(p.x, p.y, (alive ? s.all : 4) * see, r, own);
+      if (alive && s.beam) this.cone(p.x, p.y, p.aim, s.beam * see, r, own);
     }
     for (let i = 0; i < f.nStructs; i++) {
       if (!f.sAlive[i]) continue;
       const d = wd.structs[f.sKind[i]];
       // The generator keeps the whole base in sight, whatever the difficulty; turrets see a
       // little past what they shoot, night or day; walls and gates see just over themselves.
-      // At night these follow the host's (discover.go), which decides what a shot can find.
+      // On hard and brutal these follow the host's (discover.go), which decides what a shot
+      // can find, by day as at night.
+      const hard = !!wd.dark;
       const r = f.sKind[i] === K_CORE ? wd.buildRadius
         : d?.turret ? turretRange(d, f.sLv[i * TURRET_TRACKS + TTrack.Range], f.sEvo[i]) * mul + 2
-        : f.sKind[i] === K_ARMORY ? (dark ? 7 : 9) : dark ? 2 : 3;
+        : f.sKind[i] === K_ARMORY ? (hard ? 7 : 9) : hard ? 2 : 3;
       this.disc(f.sX[i] + f.sW[i] / 2, f.sY[i] + f.sH[i] / 2, r, -1, true);
     }
     this.version++;

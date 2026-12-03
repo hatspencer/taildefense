@@ -107,7 +107,9 @@ night where only what is lit shows (`#demo&dark=3&cone=11`). `&found=x,y,r` star
 with a disc of ground the team has already found, centred on tile x, y, r tiles across the
 radius, as the host's welcome brings a late joiner's map: `#demo&dark=3&cone=11&found=190,150,14&cam=183,145,0,40`
 shows found ground as silhouettes beside ground nobody has seen; so `#demo&fog&dark=6&evo=3.1` shows the rifle's
-thermal vision once you walk out of the lit base.
+thermal vision once you walk out of the lit base. The demo starts in a wave, so this is night;
+with `&phase=build` it is a break, and the day hard and brutal have between waves (found ground
+daylit, never seen black), unless `&night` keeps it night from the first frame.
 The demo plays sound at 70 after the first click; `#demo&vol=0` silences it, `#demo&vol=40` sets it,
 and `#demo&music=30` the music (50 by default). From disk the music plays outside Web Audio
 (a browser gives Web Audio only silence from file://), so it fades but is not filtered; served

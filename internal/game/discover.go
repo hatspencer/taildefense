@@ -5,8 +5,10 @@ import (
 	"slices"
 )
 
-// The map the team has found, at night (hard and brutal): the ground no survivor or structure
-// has ever lit stays black for everyone, and what one survivor has seen everyone keeps. Each
+// The map the team has found, on a difficulty with a night (hard and brutal): the ground no
+// survivor or structure has ever lit stays black for everyone, by day as at night, and what
+// one survivor has seen everyone keeps. Night is the waves (Night); a break is day, with
+// daySight all round, but it finds the map by the same rules. Each
 // page works out what is in sight now from the frames, by the same rules as here (web/src/
 // vision.ts); the host keeps the ground found so far, so a survivor who joins late or reloads
 // starts from the team's map rather than a blank one.
@@ -113,23 +115,30 @@ const flashCone = .45
 // it back at night.
 const daySight = 12
 
-// sight is how far survivor p sees all round at night. With a flashlight (brutal) the scope
-// lengthens the beam instead.
+// Night reports whether it is night now: on a difficulty with one (hard and brutal), while a
+// wave is fought, the evac flown and after the game. The sun is up in every break, the
+// opening before wave 1 included: the dark is for the fight, the break for finding your way.
+// By day a survivor sees as far as on easy and normal, but ground nobody has seen stays
+// unfound until somebody does. The page has the same rule (Game.night in web/src/state.ts).
+func (w *World) Night() bool { return w.diff().Dark > 0 && w.Phase != PhaseBuild }
+
+// sight is how far survivor p sees all round: by day, or with goggles, daySight; at night a
+// small pool. With a flashlight (brutal's night) the scope lengthens the beam instead.
 func (w *World) sight(p *Player) float32 {
-	r := w.diff().Dark
-	if p.Goggles {
+	r, day := w.diff().Dark, p.Goggles || !w.Night()
+	if day {
 		r = daySight
 	}
-	if p.Cur == WRifle && (p.Goggles || w.diff().Cone <= 0) {
+	if p.Cur == WRifle && (day || w.diff().Cone <= 0) {
 		return r * rifleSight
 	}
 	return r
 }
 
 // cone is how far survivor p's flashlight reaches along their aim, 0 without one: goggles
-// are worn instead.
+// are worn instead, and by day it stays off.
 func (w *World) cone(p *Player) float32 {
-	if p.Goggles {
+	if p.Goggles || !w.Night() {
 		return 0
 	}
 	if p.Cur == WRifle {

@@ -150,8 +150,9 @@ func (w *World) placePad(seed uint64, ruins []ruin) {
 	}
 }
 
-// PadKnown reports whether the survivors know where the helipad is: always by day; at night
-// (hard and brutal, where it lies out past the generator's lights) once someone has seen it
+// PadKnown reports whether the survivors know where the helipad is: always on easy and normal;
+// on a difficulty with a night (hard and brutal, where it lies out past the generator's
+// lights), by day as at night, once someone has seen it
 // or the Huey has come down on it. Until then the page doesn't show it.
 func (w *World) PadKnown() bool { return !w.Endless() && (w.diff().Dark <= 0 || w.PadFound) }
 

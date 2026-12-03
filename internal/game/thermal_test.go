@@ -10,7 +10,7 @@ import "testing"
 // aboard or holding another gun.
 func TestThermalVisionTargetsForTheCarrier(t *testing.T) {
 	w := NewGame(5, DiffHard)
-	w.PhaseLeft = 1e6
+	w.Phase, w.PhaseLeft = PhaseWave, 1e6 // night: every break is day
 	for _, c := range w.Creeps {
 		w.freeIDs = append(w.freeIDs, c.ID)
 	}

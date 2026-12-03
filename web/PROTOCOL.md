@@ -60,9 +60,12 @@ everything it knows, a terrain message follows).
   "mode": "standard",          // the host's MODE: "standard", or "blades" (no guns; the armory and
                                // loot hand none over, and each survivor picks a blade to start)
   "startBlades": [6, 7, 8],    // in a blades game, the weapon kinds a survivor picks from (pickBlade)
-  "dark": 3,                   // hard and brutal: night, a survivor's sight radius; absent otherwise
-  "cone": 11,                  // brutal: the flashlight's reach along the aim (x2 with a rifle); then only what is lit now shows
-  "seen": "base64",            // at night, the ground the team has found: a bit per tile (y*w+x), low bit first
+  "dark": 3,                   // hard and brutal: night, a survivor's sight radius; absent otherwise.
+                               // Night is every frame whose phase isn't the build phase (0); in a
+                               // break it is day: DAY_SIGHT all round (x2 with a rifle), no
+                               // flashlight, but ground never seen stays unfound (World.Night)
+  "cone": 11,                  // brutal: the flashlight's reach along the aim at night (x2 with a rifle); then only what is lit now shows
+  "seen": "base64",            // with dark, the ground the team has found, by day or night: a bit per tile (y*w+x), low bit first
   "weathers": [                // index = weather kind in the frame
     {"name": "Clear", "info": ""},
     {"name": "Fog", "info": "everyone sees and shoots 25% less far; creeps notice you later"}
@@ -84,7 +87,7 @@ everything it knows, a terrain message follows).
     "overload": 3, "overloadReach": 18},
   "evac": {                    // absent in an endless game. The helipad and the Huey's timing, seconds:
     "pad": {"x": 182, "y": 138},  // the pad's middle, on a tile corner; it is 2*half tiles square.
-    "half": 3,                 // At night (dark) it shows once any of its tiles has been seen, or
+    "half": 3,                 // With dark it shows once any of its tiles has been seen, or
     "reach": 4,                // once the Huey is down on it. A survivor boards within reach of
     "board": 1,                // the middle, taking board seconds unhurt.
     "inbound": 60, "flight": 16, "settle": 3,  // call to touchdown; the last flight of it in sight, the last settle coming down
