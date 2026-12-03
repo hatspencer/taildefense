@@ -9,6 +9,7 @@ import type { Game } from '../state';
 import { Ambience } from './ambience';
 import { Coverage } from './coverage';
 import { earshot } from './earshot';
+import { type FindSound, findSounds } from './finds';
 import { Cues } from './cues';
 import { Music } from './music';
 import { type Layers, type Loop, type Placed, Prio, Synth } from './synth';
@@ -63,6 +64,8 @@ const KILL_GAP = 0.07, KILL_RISE = 0.025, KILL_STREAK = 0.6;
 const HEART = 0.25, HEART_GAP = 0.85;
 // The dry fire's lead on the reload that follows it, in seconds.
 const DRY = 0.14;
+// How long after the bag of a big place's stash is opened what came out of it is heard.
+const HAUL = 0.4;
 // How loud the ambience is at most: the rain, the wind, the night and the generator.
 const RAIN = 0.16, WIND = 0.12, NIGHT = 0.05, HUM = 0.12;
 
@@ -404,8 +407,9 @@ export class Sound {
       }
     }
 
-    // Blasts.
+    // Blasts. A find's sound is what it held, read off the notes announcing it (finds.ts).
     let loot = false;
+    let finds: FindSound[] | null = null, nFind = 0;
     for (let i = 0; i < f.nBlasts; i++) {
       const x = f.bX[i], y = f.bY[i], r = f.bR[i];
       const at = (name: string, loud: number, reach = 1.5, rate = 1) => {
@@ -423,7 +427,21 @@ export class Sound {
         case BlastKind.Airstrike: at('explosionL', 1.4, 2.5, 0.96); break;
         case BlastKind.Frost: at('frost', 0.8); break;
         case BlastKind.Concussion: at('concussion', 1, 1.8); break;
-        case BlastKind.Loot: loot = true; at(r <= 1.01 ? 'jackpot' : 'lootFound', 0.7); break;
+        case BlastKind.Loot: {
+          loot = true;
+          // Unannounced (the lab's), the bag dug through, or a shrine's blade.
+          finds ??= findSounds(f.notes, game.welcome?.weapons.map((w) => w.name) ?? []);
+          const s = finds[nFind++] ?? (r >= 1.75 ? 'jackpot' : 'lootFound');
+          if (!s) break;
+          // A place's whole stash (an outpost, the plane, the station, the crypt, the bunker):
+          // the bag dug through first, what came out of it after.
+          if (r >= 1.25 && s !== 'lootCrate' && s !== 'jackpot' && s !== 'lootFound') {
+            at('lootFound', 0.55);
+            const p = this.place(x, y, 0.7, 1.5);
+            if (p) this.synth.play(s, p, t0 + HAUL + Math.random() * 0.1);
+          } else at(s, 0.7);
+          break;
+        }
         case BlastKind.Ambush: {
           at('ambush', 1, 2);
           // The dead that burst out: the three alert growls, one after another, from a random one.

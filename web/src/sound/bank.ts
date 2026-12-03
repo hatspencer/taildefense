@@ -1166,6 +1166,169 @@ function lootFound(sr: number, r: R, jackpot: boolean): Buf {
   return b.normalize(0.65).fadeOut(0.1);
 }
 
+// What a find was, heard (sound.ts reads it off the find's note): gold, a gun, parts and kit,
+// a medical kit, a supply crate levered open. Searching is done all game, so each is short,
+// has six variants or so besides the synth's own pitch and level spread, and sits in the
+// middle of the spectrum under the guns; none rings like a chime (game-design § Sound).
+
+// A coin: a thin disc, its lowest modes (2,0), (0,1), (3,0), (1,1), (4,0), damped in a pouch.
+const COIN: Mat = { ratios: [1, 1.73, 2.33, 3.91, 4.11], tau: 0.06, damp: 0.7, spread: 0.03, beat: 0.005 };
+// Hard plastic: a medical case, a pill bottle. Dull and short, a little hollow.
+const PLASTIC: Mat = { ratios: [1, 1.8, 2.9, 4.2], tau: 0.02, damp: 1.2, spread: 0.1, beat: 0.01 };
+
+// Gold: a cloth pouch snatched up (transient: the cloth grabbed and a soft knock of the coins'
+// weight), shaken once to three times, each shake a cluster of coins striking each other inside
+// it (body: discs at 2.2 to 3.4 kHz, dulled by the cloth), and the last few settling (tail).
+// 0.4 to 0.6 s, its energy at 2 to 5 kHz: not the paying coins, poured and bright on a desk.
+function lootGold(sr: number, r: R): Buf {
+  const b = new Buf(sr, 0.7);
+  cloth(b, r, 0, 0.09, 0.4, 0.75);
+  const base = jit(r, 2800, 0.2), shakes = 1 + Math.floor(r() * 3);
+  let t = 0.03;
+  for (let s = 0; s < shakes; s++) {
+    thump(b, r, t, 450, 0.002, 0.012, 0.14 * (1 - s * 0.2));
+    const n = 5 + Math.floor(r() * 5);
+    for (let k = 0; k < n; k++) {
+      const u = t + r() * 0.045 * (1 + k * 0.08);
+      strike(b, r, u, jit(r, base, 0.22), COIN, 0.35 * (0.4 + r() * 0.6) * (1 - s * 0.15), 0.00012, 0.45);
+    }
+    t += jit(r, 0.12, 0.25);
+  }
+  for (let k = 0; k < 2 + Math.floor(r() * 2); k++) strike(b, r, t + 0.02 + k * jit(r, 0.05, 0.4), jit(r, base * 1.1, 0.2), COIN, 0.1, 0.0002, 0.35);
+  // The pouch's cloth takes the top off.
+  const lp = new LP1(sr), lp2 = new LP1(sr);
+  for (let i = 0; i < b.len; i++) b.d[i] = lp2.run(lp.run(b.d[i], 7000), 9000);
+  return squash(b, 1.8).normalize(0.8).fadeOut(0.06);
+}
+
+// A gun: pulled out of a bag or off its rack (transient: webbing and a grip slapped into the
+// palm), its action worked to check it (body: a slide racked, a bolt run back and home, or a
+// magazine seated and the charging handle pulled), and the sling's buckle ticking against it
+// (tail). 0.6 to 0.75 s, its energy in the frame's knock (250 to 400 Hz) and the parts' ring
+// (1.5 to 3 kHz).
+function lootGun(sr: number, r: R): Buf {
+  const b = new Buf(sr, 0.85);
+  cloth(b, r, 0, jit(r, 0.12, 0.2), 0.35, 0.85);
+  flesh(b, r, 0.1 + r() * 0.03, 0.35, 0, 0.6);
+  strike(b, r, 0.11, jit(r, 300, 0.15), WOOD, 0.35, 0.0015);
+  const at = 0.2 + r() * 0.04;
+  let end = at;
+  switch (Math.floor(r() * 3)) {
+    case 0: // A slide: drawn back over its rails to its stop, let go and slammed home.
+      scrape(b, r, at, 0.06, jit(r, 1900, 0.1), 0.5);
+      part(b, r, at + 0.06, jit(r, 1700, 0.1), 0.7, 380, 0.7);
+      end = at + 0.1 + r() * 0.03;
+      part(b, r, end, jit(r, 2300, 0.1), 0.95, 320, 1.2);
+      break;
+    case 1: // A bolt.
+      bolt(b, r, at, 0.55);
+      end = at + 0.34;
+      break;
+    default: // A magazine slapped up into the well, then the charging handle pulled and let go.
+      clack(b, r, at, jit(r, 1500, 0.1), 0.6, 260);
+      end = at + 0.15 + r() * 0.04;
+      scrape(b, r, end - 0.05, 0.05, jit(r, 2200, 0.1), 0.4);
+      part(b, r, end, jit(r, 2100, 0.1), 0.8, 340, 1);
+  }
+  // The sling's buckle swinging against the receiver, then still.
+  strike(b, r, end + 0.08 + r() * 0.04, jit(r, 3300, 0.1), PART, 0.12, 0.0002);
+  cloth(b, r, end + 0.05, 0.12, 0.15, 0.8);
+  return squash(b, 2.5).normalize(0.8).fadeOut(0.05);
+}
+
+// Parts and kit: a canvas bag of spares dug through (transient: the bag's flap and the heap's
+// weight knocked), the pieces in it striking each other, small parts and nuts ringing high, a
+// spanner lower and longer (body), and one taken out and set down (tail). 0.5 to 0.7 s, 0.6 to
+// 4 kHz: it covers weapon parts, armour, boots, a manual and the base's rounds alike.
+function lootParts(sr: number, r: R): Buf {
+  const b = new Buf(sr, 0.8);
+  cloth(b, r, 0, jit(r, 0.1, 0.2), 0.4, 0.95);
+  strike(b, r, 0.02, jit(r, 420, 0.15), PLATE, 0.3, 0.0015, 0.4);
+  thump(b, r, 0.02, 260, 0.002, 0.02, 0.4);
+  const n = 5 + Math.floor(r() * 5);
+  let t = 0.09;
+  for (let k = 0; k < n; k++) {
+    t += jit(r, 0.04, 0.6);
+    const g = 0.3 * (0.4 + r() * 0.6) * (1 - k / (n * 1.6)), kind = r();
+    if (kind < 0.45) strike(b, r, t, jit(r, 2600, 0.3), PART, g * 1.6, 0.00015);
+    else if (kind < 0.8) strike(b, r, t, jit(r, 3600, 0.2), CASE, g * 1.2, 0.0002, 0.4);
+    else strike(b, r, t, jit(r, 850, 0.2), BAR, g * 0.5, 0.0003, 0.12);
+  }
+  grains(b, r, 0.08, t, 8, 1500, 5000, 0.08);
+  part(b, r, t + jit(r, 0.09, 0.3), jit(r, 1300, 0.2), 0.4, 300, 0.55);
+  return squash(b, 2.5).normalize(0.8).fadeOut(0.05);
+}
+
+// A medical kit: a hard plastic case, its two latches snapped open (transient), its lid
+// flipped back on its hinge with a hollow knock, and inside a pill bottle rattled or a blister
+// pack crumpled (body, tail). 0.55 to 0.7 s; the latches at 2.5 to 3.5 kHz over the case's
+// hollow 400 to 600 Hz, the pills a dry rattle at 2 to 6 kHz. Not the medkit used, which is
+// velcro and a bandage.
+function lootMed(sr: number, r: R): Buf {
+  const b = new Buf(sr, 0.8);
+  const box = jit(r, 500, 0.15), gap = jit(r, 0.09, 0.3);
+  for (const at of [0, gap]) {
+    click(b, r, at, jit(r, 3000, 0.12), 0.5, 0.0015);
+    strike(b, r, at, jit(r, box, 0.05), PLASTIC, 0.45, 0.0006);
+  }
+  const lid = gap + jit(r, 0.1, 0.2);
+  strike(b, r, lid, box * 0.7, PLASTIC, 0.55, 0.0015, 1.5);
+  thump(b, r, lid, 380, 0.002, 0.025, 0.35);
+  const at = lid + jit(r, 0.1, 0.25);
+  if (r() < 0.65) {
+    // Pills: a bottle shaken once or twice, each shake the tablets hitting the wall in a burst,
+    // the bottle's air ringing a little behind them.
+    const bot = new SVF(sr), shakes = 1 + Math.floor(r() * 2), o = Math.floor(at * sr);
+    const rat = new Buf(sr, 0.4);
+    for (let s = 0; s < shakes; s++) crackle(rat, r, s * 0.12, 0.09, 260, 2200, 5500, 0.5 / (1 + s * 0.4));
+    for (let i = 0; i < rat.len && o + i < b.len; i++) b.d[o + i] += rat.d[i] + bot.run(rat.d[i], 1600, 5).band * 0.6;
+  } else {
+    // A blister pack picked out and crumpled in the hand: foil and plastic crackling.
+    grains(b, r, at, 0.16, 26, 2500, 8000, 0.25);
+    cloth(b, r, at, 0.14, 0.15, 0.2);
+  }
+  return squash(b, 2.5).normalize(0.8).fadeOut(0.05);
+}
+
+// A supply crate levered open: the bar's claw bitten in under the lid (transient), the nails
+// drawn screeching from the wood, twice, the planks creaking with them (body), the lid thrown
+// off onto the ground and its packing rustled (tail). 1.1 to 1.3 s, low and middle: the nails
+// at 1.6 to 2.6 kHz, the wood's creak and the lid's fall at 100 to 600 Hz.
+function lootCrate(sr: number, r: R): Buf {
+  const b = new Buf(sr, 1.4);
+  strike(b, r, 0, jit(r, 900, 0.1), BAR, 0.3, 0.0002, 0.08);
+  strike(b, r, 0, jit(r, 200, 0.1), WOOD, 0.5, 0.0015);
+  thump(b, r, 0, 220, 0.002, 0.02, 0.4);
+  let t = jit(r, 0.1, 0.2);
+  for (let k = 0; k < 2; k++) {
+    // A nail drawn: stick and slip through the nail's own ring, quicker as it comes; the
+    // plank creaking slower and lower under it.
+    const len = jit(r, 0.2, 0.25), nf = jit(r, 2100, 0.2), o = Math.floor(t * sr);
+    const sv = new SVF(sr), sv2 = new SVF(sr), cr = new SVF(sr), wob = slowNoise(r, sr, len + 0.05, 14);
+    let ph = 0, pc = 0;
+    for (let i = 0; i < len * sr && o + i < b.len; i++) {
+      const u = i / sr / len, env = Math.sin(Math.PI * Math.min(1, u * 1.3));
+      ph += (180 + 380 * u + 80 * wob[i]) / sr;
+      pc += (70 + 40 * wob[i]) / sr;
+      let x = 0, y = 0;
+      if (ph >= 1) { ph -= 1; x = 1; }
+      if (pc >= 1) { pc -= 1; y = 1; }
+      const f = nf * (1 + 0.15 * u), sq = sv2.run(sv.run(x * 3 + (r() * 2 - 1) * 0.05, f, 10).band, f, 10).band;
+      b.d[o + i] += (sq * 0.03 + cr.run(y * 4, 520, 3).band * 0.45) * env;
+    }
+    strike(b, r, t + len, jit(r, 240, 0.1), WOOD, 0.3, 0.0015);
+    t += len + jit(r, 0.12, 0.3);
+  }
+  // The lid off and down on the dirt, bouncing once.
+  const fall = t + jit(r, 0.12, 0.3);
+  thump(b, r, fall, 130, 0.002, 0.04, 0.35);
+  strike(b, r, fall, jit(r, 170, 0.08), WOOD, 0.7, 0.002, 1.3);
+  strike(b, r, fall + jit(r, 0.09, 0.2), jit(r, 190, 0.08), WOOD, 0.25, 0.002);
+  grains(b, r, fall, 0.05, 6, 1500, 4000, 0.12, 0.3);
+  cloth(b, r, fall + 0.12, jit(r, 0.22, 0.2), 0.2, 0.2);
+  return squash(b, 2).normalize(0.85).fadeOut(0.08);
+}
+
 function bell(sr: number, r: R): Buf {
   const note = new Buf(sr, 4);
   bellNote(note, r, 0, 262, 4, 0.5);
@@ -2173,6 +2336,11 @@ export const RECIPES: Record<string, [number, Maker, number?]> = {
   bell: [1, bell, LOW],
   lootFound: [3, (sr, r) => lootFound(sr, r, false)],
   jackpot: [1, (sr, r) => lootFound(sr, r, true)],
+  lootGold: [6, lootGold],
+  lootGun: [6, lootGun],
+  lootParts: [6, lootParts],
+  lootMed: [5, lootMed],
+  lootCrate: [4, lootCrate, LOW],
   ambush: [2, ambush, LOW],
   alert: [3, alert, LOW],
   bile: [3, bile, LOW],
@@ -2302,6 +2470,9 @@ Object.assign(TRIM, { groan8: -3, groan9: -6, groan10: -1, frenzy: -4, warHorn: 
 // The countdown's last blow, driven hard so it carries, brought back to 4.5 dB over the counts
 // before it.
 Object.assign(TRIM, { pylonOn: -5, overloadReady: -5, beepGo: -3 });
+// The finds: each kind's loudest 400 ms at about -18.5 LUFS over its variants, none over -16,
+// under the recorded bag of lootFound (-16.5) they stand in for; a crate, rarer, -17 (-15.8).
+Object.assign(TRIM, { lootGold: -6, lootGun: -3.5, lootParts: -3, lootMed: -1.5, lootCrate: -4 });
 
 // The evolved turrets' tails, which their recordings (samples/turrets.ts) play over.
 for (const n of ['gatling', 'penetrator', 'antiMat']) RECIPES[n + 'Tail'] = [RECIPES[n][0], (RECIPES[n][1] as GunMaker).tail];
