@@ -2,6 +2,7 @@ import { Vector3 } from 'three/webgpu';
 import type { ConnState } from '../net';
 import { CROWBAR, KATANA, dualIn, legendary, weaponKey, EvacStage, K_ARMORY, K_CORE, stickyKind, Emote, Order, PF_ALIVE, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, type Player, TTrack, TURRET_TRACKS, type Welcome, repairCost, sellValue, turretRange, WEAPON_SLOTS, K_GATE, COMPASS, CX_ARMOURED, CX_FRENZY, CX_HASTY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, GREAT, OWNED_BREAKER, tempered } from '../protocol';
 import { type Controller, KEYS } from '../controller';
+import { kbd, keyboard } from '../keys';
 import { cssHex, playerColor } from '../scene/util';
 import { Armory, medkitOf } from './armory';
 import { archetypeName } from '../scene/look';
@@ -161,20 +162,20 @@ export class Hud {
     const readies = el('div', 'readies', top);
     // Between waves, while anything is destroyed or damaged: the base put back in one go.
     const fix = el('button', 'fix', top, 'Rebuild');
-    fix.title = 'Rebuild everything the creeps destroyed and repair everything damaged (H)';
+    fix.title = `Rebuild everything the creeps destroyed and repair everything damaged (${keyboard.label('H')})`;
     fix.onclick = () => ctl.fixAll();
     const ready = el('button', 'ready', top, 'Ready');
-    ready.title = 'Ready for the next wave (Y)';
+    ready.title = `Ready for the next wave (${keyboard.label('Y')})`;
     ready.onclick = () => ctl.toggleReady();
     const pauseBtn = el('button', '', top, 'Pause');
-    pauseBtn.title = 'Pause or resume the game for everyone (P)';
+    pauseBtn.title = `Pause or resume the game for everyone (${keyboard.label('P')})`;
     pauseBtn.onclick = () => ctl.send({ op: 'pause' });
     this.pauseBtn = pauseBtn;
     const chatBtn = el('button', '', top, 'Chat');
     chatBtn.title = 'Chat with the team (Enter)';
     chatBtn.onclick = () => this.openChat();
     const armBtn = el('button', '', top, 'Armory');
-    armBtn.title = 'Armory (C)';
+    armBtn.title = `Armory (${keyboard.label('C')})`;
     armBtn.onclick = () => ctl.openArmory(!ctl.armoryOpen);
     const helpBtn = el('button', '', top, '?');
     helpBtn.title = 'Controls (F1)';
@@ -254,10 +255,10 @@ export class Hud {
     const ammoNum = el('div', 'ammo crt', gun);
     const reload = el('button', 'reload', gun);
     // The word gives way first on a narrow screen, so the weapon's name keeps its room.
-    reload.innerHTML = '<span class="rl">Reload</span><kbd>R</kbd>';
-    reload.setAttribute('aria-label', 'Reload (R)');
+    reload.innerHTML = `<span class="rl">Reload</span>${kbd('R')}`;
+    reload.setAttribute('aria-label', `Reload (${keyboard.label('R')})`);
     reload.onclick = () => ctl.reload();
-    this.tipOn(reload, () => '<b>Reload</b><kbd>R</kbd><br>Swap in a fresh magazine now instead of when it runs dry.');
+    this.tipOn(reload, () => `<b>Reload</b>${kbd('R')}<br>Swap in a fresh magazine now instead of when it runs dry.`);
     const ammoBar = el('div', 'bar ammo', hero);
     const ammo = el('div', 'fill', ammoBar);
     const ammoTxt = el('div', 'txt', ammoBar);
@@ -277,7 +278,7 @@ export class Hud {
       return { root: s, icon, key: k, lvl, cool, coolTxt, ult: -1, pipsFor: -1, wasCooling: false };
     };
     for (let i = 0; i < 4; i++) {
-      const s = mkSlot('slot', KEYS[i]);
+      const s = mkSlot('slot', keyboard.label(KEYS[i]));
       // Q's icon follows the weapon whose ultimate it is; the others are the slot's for good.
       if (i > 0) s.icon.innerHTML = abilityIcon(i, -1);
       s.root.onclick = () => ctl.cast(i);
@@ -285,7 +286,7 @@ export class Hud {
       this.slots.push(s);
     }
     el('div', 'sep', abil);
-    const ts = mkSlot('slot taunt', 'J');
+    const ts = mkSlot('slot taunt', keyboard.label('J'));
     ts.icon.innerHTML = TAUNT_ICON;
     const cap = el('div', 'cap', ts.root, 'taunt');
     ts.root.onclick = () => ctl.taunt();
@@ -360,13 +361,13 @@ export class Hud {
     if (!a) return '';
     const lv = a.level > 0 ? `level ${a.level}${a.maxLevel > 1 ? '/' + a.maxLevel : ''}` : 'locked: buy it at the armory';
     const next = a.nextCost ? ` · next level <span class="c">${a.nextCost}g</span>` : '';
-    return `<b>${esc(a.name)}</b><kbd>${a.key}</kbd><br>${esc(a.desc)}<br><span class="muted">${lv} · cooldown ${a.cool || '—'}s${a.range ? ' · range ' + a.range : ''}${next}</span>`;
+    return `<b>${esc(a.name)}</b>${kbd(a.key)}<br>${esc(a.desc)}<br><span class="muted">${lv} · cooldown ${a.cool || '—'}s${a.range ? ' · range ' + a.range : ''}${next}</span>`;
   }
 
   private tauntTip(): string {
     const t = this.ctl.game.welcome?.taunt;
     if (!t) return '';
-    return `<b>Taunt</b><kbd>J</kbd><br>Shout: every creep within ${t.radius} tiles comes for you for ${t.time}s. Pull them off a teammate or into your turrets.<br><span class="muted">cooldown ${t.cool}s</span>`;
+    return `<b>Taunt</b>${kbd('J')}<br>Shout: every creep within ${t.radius} tiles comes for you for ${t.time}s. Pull them off a teammate or into your turrets.<br><span class="muted">cooldown ${t.cool}s</span>`;
   }
 
   private medkitTip(): string {
@@ -385,10 +386,10 @@ export class Hud {
     const lv = [0, 1, 2, 3].map((t) => `${wd!.tracks[t]} ${me.levels[i * 4 + t]}`).join(' · ');
     if (w.legend) {
       const evo = me.evo[i] ? w.evolve?.[me.evo[i] - 1] : undefined;
-      return `<b class="legend">${esc(w.name)}</b><kbd>${weaponKey(i)}</kbd> <span class="muted">legendary</span><br><span class="muted">melee · reach ${w.range} · special ${esc(w.special)}</span><br>${i === KATANA && dualIn(me.owned, i) ? 'a pair: one in each hand, cutting 70% faster<br>' : ''}${i === GREAT && tempered(me.owned) ? 'tempered: a second greatsword forged into it<br>' : ''}${evo ? `<b>${esc(evo.name)}</b>: ${esc(evo.desc)}<br>` : ''}${lv}<br>F: <b>${esc(w.art?.name ?? '')}</b> · ${esc(w.art?.desc ?? '')}<br><span class="muted">ultimate: ${esc(w.ult.name)}</span>${i === GREAT && me.owned & OWNED_BREAKER && w.breaker ? `<br><b>${esc(w.breaker.name)}</b>: ${esc(w.breaker.desc)}` : ''}`;
+      return `<b class="legend">${esc(w.name)}</b><kbd>${weaponKey(i)}</kbd> <span class="muted">legendary</span><br><span class="muted">melee · reach ${w.range} · special ${esc(w.special)}</span><br>${i === KATANA && dualIn(me.owned, i) ? 'a pair: one in each hand, cutting 70% faster<br>' : ''}${i === GREAT && tempered(me.owned) ? 'tempered: a second greatsword forged into it<br>' : ''}${evo ? `<b>${esc(evo.name)}</b>: ${esc(evo.desc)}<br>` : ''}${lv}<br>${keyboard.label('F')}: <b>${esc(w.art?.name ?? '')}</b> · ${esc(w.art?.desc ?? '')}<br><span class="muted">ultimate: ${esc(w.ult.name)}</span>${i === GREAT && me.owned & OWNED_BREAKER && w.breaker ? `<br><b>${esc(w.breaker.name)}</b>: ${esc(w.breaker.desc)}` : ''}`;
     }
     const evo = me.evo[i] ? w.evolve?.[me.evo[i] - 1] : undefined;
-    const art = `${evo ? `<b>${esc(evo.name)}</b>: ${esc(evo.desc)}<br>` : ''}${w.art ? `F: <b>${esc(w.art.name)}</b> · ${esc(w.art.desc)}<br>` : ''}`;
+    const art = `${evo ? `<b>${esc(evo.name)}</b>: ${esc(evo.desc)}<br>` : ''}${w.art ? `${keyboard.label('F')}: <b>${esc(w.art.name)}</b> · ${esc(w.art.desc)}<br>` : ''}`;
     return `<b>${esc(w.name)}</b><kbd>${weaponKey(i)}</kbd><br><span class="muted">${w.fire} · range ${w.range} · special ${esc(w.special)}</span><br>${i !== KATANA && dualIn(me.owned, i) ? `dual ${i === 0 ? 'pistols' : 'SMGs'}: twice the rounds a second and the magazine<br>` : ''}${owned ? lv : `not owned · <span class="c">${w.price}g</span> at the armory`}<br>${art}<span class="muted">ultimate: ${esc(w.ult.name)}${reloading ? ' · reloading' : ''}</span>`;
   }
 
@@ -412,6 +413,7 @@ export class Hud {
   note(level: number, text: string): void {
     if (level === 3) { this.chatSaid(text); return; }
     if (level === 4) { this.chatLine(text, 4, 1000); return; }
+    text = keyboard.relabel(text);
     if (level >= 1) {
       const d = el('div', level === 1 ? 'good' : 'bad', this.announceEl, text);
       setTimeout(() => d.remove(), 4000);
@@ -840,7 +842,7 @@ export class Hud {
     if (by < 0) return;
     const p = f.player(by);
     const who = by === this.ctl.game.welcome?.you ? 'you' : p ? esc(p.name) : 'a player';
-    const sub = `paused by ${who} · press <kbd>P</kbd> to resume`;
+    const sub = `paused by ${who} · press ${kbd('P')} to resume`;
     if (this.paused.sub.innerHTML !== sub) this.paused.sub.innerHTML = sub;
   }
 
@@ -965,7 +967,7 @@ export class Hud {
     const full = me.ammo >= me.mag;
     h.reload.disabled = !alive || full || reloading;
     setClass(h.reload, 'busy', reloading);
-    h.reload.title = reloading ? 'Reloading' : full ? 'The magazine is full' : 'Reload now (R)';
+    h.reload.title = reloading ? 'Reloading' : full ? 'The magazine is full' : `Reload now (${keyboard.label('R')})`;
     setText(h.order, alive ? (me.held ? 'caught' : me.airborne ? 'thrown' : me.stunned ? 'stunned' : me.emote === Emote.Taunt && me.emoteLeft > 0 ? `taunting · ${me.emoteLeft.toFixed(1)}s` : ORDER[me.order] ?? '') : `down · ${me.respawn}s`);
     setText(h.buff, me.buff && me.buffLeft > 0 ? `${wd.weapons[me.buff - 1]?.ult.name ?? 'ultimate'} · ${me.buffLeft.toFixed(1)}s` : '');
 
@@ -984,7 +986,7 @@ export class Hud {
       if (i === 0 && s.ult !== a.ult) { s.ult = a.ult ?? -1; s.icon.innerHTML = abilityIcon(0, s.ult); }
       setClass(s.root, 'locked', a.level <= 0);
       if (i > 0) setClass(s.root, 'active', this.ctl.mode.k === 'ability' && this.ctl.mode.slot === i);
-      setText(s.key, a.key);
+      setText(s.key, keyboard.label(a.key));
       if (s.pipsFor !== a.level * 10 + a.maxLevel) {
         s.pipsFor = a.level * 10 + a.maxLevel;
         s.lvl.innerHTML = a.maxLevel > 1 ? Array.from({ length: a.maxLevel }, (_, k) => `<i class="${k < a.level ? 'on' : ''}"></i>`).join('') : '';
@@ -1093,9 +1095,9 @@ export class Hud {
         // The name has the button's whole width; the price and the keycap share the line under it.
         const short = !locked && gold < d.price;
         const word = d.name.split(' ')[0];
-        b.innerHTML = `<span class="n"${word.length > 7 ? ' style="font-size:.82em"' : ''}>${esc(word)}</span><span class="pk"><span class="p">${locked ? `tier ${ROMAN[d.tier!]}` : `${d.price}g`}</span><kbd>${esc(d.key)}</kbd></span>`;
+        b.innerHTML = `<span class="n"${word.length > 7 ? ' style="font-size:.82em"' : ''}>${esc(word)}</span><span class="pk"><span class="p">${locked ? `tier ${ROMAN[d.tier!]}` : `${d.price}g`}</span>${kbd(d.key)}</span>`;
         b.disabled = locked || short;
-        b.title = `${d.name}: ${d.desc}${locked ? `\nNeeds the generator at tier ${ROMAN[d.tier!]}` : short ? `\nNeed ${fmtGold(Math.ceil(d.price - gold))}g more` : ''}`;
+        b.title = `${d.name}: ${keyboard.relabel(d.desc)}${locked ? `\nNeeds the generator at tier ${ROMAN[d.tier!]}` : short ? `\nNeed ${fmtGold(Math.ceil(d.price - gold))}g more` : ''}`;
         if (locked) b.classList.add('locked');
         if (short) b.classList.add('short');
         b.onclick = () => ctl.startBuild(k);
@@ -1113,9 +1115,9 @@ export class Hud {
       // The armory is never hit, so its card shows no HP.
       if (f.sKind[id] !== K_ARMORY) el('div', 'sub', c, `HP ${f.sHp[id]} / ${f.sMaxHp[id]}${upg && !d?.turret ? ` · level ${f.sLevel[id]}/${wd.maxStructLevel}` : ''}${d?.turret ? ` · range ${turretRange(d, lv(TTrack.Range), f.sEvo[id]).toFixed(1).replace(/\.0$/, '')}` : ''}`);
       // A turret's card is full with its tracks; its description goes on the title instead.
-      if (d?.desc && !d.turret) el('div', 'sub', c, d.desc);
+      if (d?.desc && !d.turret) el('div', 'sub', c, keyboard.relabel(d.desc));
       if (d?.turret) {
-        c.title = d.desc;
+        c.title = keyboard.relabel(d.desc);
         // A turret goes up track by track, as a weapon does: each button shows what it gives
         // now and next, and what the next level costs.
         const grid = el('div', 'grid tracks', c);
@@ -1180,14 +1182,14 @@ export class Hud {
         const lvl = f.sLevel[id];
         const cost = d.upgrade[lvl] ?? 0;
         const up = el('button', 'primary', btns);
-        up.innerHTML = lvl >= wd.maxStructLevel ? 'Max level' : `Upgrade <span class="gold">${cost}g</span> <kbd>U</kbd>`;
+        up.innerHTML = lvl >= wd.maxStructLevel ? 'Max level' : `Upgrade <span class="gold">${cost}g</span> ${kbd('U')}`;
         up.disabled = lvl >= wd.maxStructLevel || gold < cost;
         if (lvl < wd.maxStructLevel && gold < cost) { up.classList.add('short'); up.title = `Need ${fmtGold(Math.ceil(cost - gold))}g more`; }
         up.onclick = () => ctl.upgradeSel();
       }
       if (f.sHp[id] < f.sMaxHp[id]) {
         const cost = d ? repairCost(d, f, id, wd.repairCostPerHP, wd.repairShare) : Math.ceil((f.sMaxHp[id] - f.sHp[id]) * wd.repairCostPerHP);
-        const rp = el('button', '', btns); rp.innerHTML = `Repair <span class="gold">~${cost}g</span> <kbd>E</kbd>`;
+        const rp = el('button', '', btns); rp.innerHTML = `Repair <span class="gold">~${cost}g</span> ${kbd('E')}`;
         rp.onclick = () => ctl.repairSel();
       }
       if (f.sKind[id] > K_ARMORY) {
@@ -1197,12 +1199,12 @@ export class Hud {
         sl.onclick = () => ctl.sellSel();
       }
       if (f.sKind[id] === K_GATE) {
-        const gt = el('button', 'primary', btns); gt.innerHTML = `${f.sOpen[id] ? 'Shut' : 'Open'} gate <kbd>E</kbd>`;
+        const gt = el('button', 'primary', btns); gt.innerHTML = `${f.sOpen[id] ? 'Shut' : 'Open'} gate ${kbd('E')}`;
         gt.title = f.sOpen[id] ? 'The dead walk through an open gate; shut, it is a wall to them' : 'Open, the dead walk through it rather than break the walls; survivors pass either way';
         gt.onclick = () => ctl.swingGate(id);
       }
       if (f.sKind[id] === K_ARMORY) {
-        const ar = el('button', 'primary', btns); ar.innerHTML = 'Open armory <kbd>C</kbd>';
+        const ar = el('button', 'primary', btns); ar.innerHTML = `Open armory ${kbd('C')}`;
         ar.onclick = () => ctl.openArmory(true);
       }
       return;
@@ -1231,23 +1233,23 @@ export class Hud {
       if (down && p.id !== wd.you) {
         const btns = el('div', 'btns', c);
         const rv = el('button', 'primary', btns, 'Revive');
-        rv.title = 'Or E on them';
+        rv.title = `Or ${keyboard.label('E')} on them`;
         rv.onclick = () => ctl.send({ op: 'revive', p: p.id });
       }
       return;
     }
     head('Orders');
     const btns = el('div', 'btns', c);
-    const b1 = el('button', '', btns); b1.innerHTML = 'Build <kbd>B</kbd>'; b1.onclick = () => { this.buildCard = true; };
-    const b2 = el('button', '', btns); b2.innerHTML = 'Armory <kbd>C</kbd>'; b2.onclick = () => ctl.openArmory(true);
+    const b1 = el('button', '', btns); b1.innerHTML = `Build ${kbd('B')}`; b1.onclick = () => { this.buildCard = true; };
+    const b2 = el('button', '', btns); b2.innerHTML = `Armory ${kbd('C')}`; b2.onclick = () => ctl.openArmory(true);
     const b3 = el('button', '', btns); b3.innerHTML = 'Stop'; b3.onclick = () => ctl.send({ op: 'stop' });
     // What rebuilding everything costs, as on the top bar's button; between waves, when it can be done.
     const fc = ctl.fixCost(), fixing = f.phase === Phase.Build && fc.ghosts + fc.damaged > 0;
     const b4 = el('button', fixing && gold < fc.gold ? 'short' : '', btns);
-    b4.innerHTML = `Rebuild all${fixing ? ` <span class="gold">${fmtGold(fc.gold)}g</span>` : ''} <kbd>H</kbd>`;
+    b4.innerHTML = `Rebuild all${fixing ? ` <span class="gold">${fmtGold(fc.gold)}g</span>` : ''} ${kbd('H')}`;
     b4.title = fixing ? `Rebuild ${fc.ghosts} destroyed and repair ${fc.damaged} damaged, for ${fmtGold(fc.gold)}g` : 'Nothing to rebuild or repair, or a wave is on';
     b4.onclick = () => ctl.fixAll();
-    el('div', 'hint', c).innerHTML = '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>E</kbd> use · <kbd>Q</kbd> ultimate · <kbd>Shift</kbd> <kbd>F</kbd> <kbd>V</kbd> abilities · <kbd>F1</kbd> all controls';
+    el('div', 'hint', c).innerHTML = `${['W', 'A', 'S', 'D'].map(kbd).join('')} walk · ${kbd('E')} use · ${kbd('Q')} ultimate · <kbd>Shift</kbd> ${kbd('F')} ${kbd('V')} abilities · <kbd>F1</kbd> all controls`;
   }
 
   private updateMode(): void {

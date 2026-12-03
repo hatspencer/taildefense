@@ -1,6 +1,7 @@
 import type { Controller } from '../controller';
 import { CROWBAR, GREAT, OWNED_BREAKER, PF_ARMORY, Phase, tempered, weaponKey, type Player, type WeaponDef, type Welcome } from '../protocol';
 import { ROLE_NURSE, roleOf } from '../predict';
+import { kbd, keyboard } from '../keys';
 import { el, esc, fmtGold, patch, show } from './dom';
 
 type Tab = 'weapons' | 'gear' | 'abilities';
@@ -30,7 +31,7 @@ export class Armory {
     const h = el('h2', '', this.root);
     this.title = el('span', '', h);
     const x = el('button', 'x', h);
-    x.innerHTML = 'Close <kbd>C</kbd>';
+    x.innerHTML = `Close ${kbd('C')}`;
     x.onclick = () => ctl.openArmory(false);
     const tabs = el('div', 'tabs', this.root);
     for (const t of ['weapons', 'gear', 'abilities'] as Tab[]) {
@@ -82,8 +83,8 @@ export class Armory {
         const tr = el('tr', w.legend ? 'legend' : '', t);
         const n = el('td', '', tr);
         n.innerHTML = w.legend
-          ? `<span class="wname">${esc(w.name)}</span> <kbd>${weaponKey(wi)}</kbd>${wi === GREAT && tempered(me.owned) ? ' <span class="legend small">tempered</span>' : ''}<br><span class="muted small">legendary · reach ${w.range} · F: ${esc(w.art?.name ?? '')} · Q: ${esc(w.ult.name)}</span>`
-          : `<span class="wname">${esc(w.name)}</span> <kbd>${weaponKey(wi)}</kbd><br><span class="muted small">${esc(w.fire)} · range ${w.range}${w.art ? ` · F: ${esc(w.art.name)}` : ''} · Q: ${esc(w.ult.name)}</span>`;
+          ? `<span class="wname">${esc(w.name)}</span> <kbd>${weaponKey(wi)}</kbd>${wi === GREAT && tempered(me.owned) ? ' <span class="legend small">tempered</span>' : ''}<br><span class="muted small">legendary · reach ${w.range} · ${keyboard.label('F')}: ${esc(w.art?.name ?? '')} · ${keyboard.label('Q')}: ${esc(w.ult.name)}</span>`
+          : `<span class="wname">${esc(w.name)}</span> <kbd>${weaponKey(wi)}</kbd><br><span class="muted small">${esc(w.fire)} · range ${w.range}${w.art ? ` · ${keyboard.label('F')}: ${esc(w.art.name)}` : ''} · ${keyboard.label('Q')}: ${esc(w.ult.name)}</span>`;
         const act = el('td', '', tr);
         if (!owned) btn(act, `Buy <span class="gold">${fmtGold(w.price)}g</span>`, w.price, true, () => ctl.send({ op: 'buyWeapon', w: wi }), 'primary');
         else if (me.cur === wi) el('span', 'muted', act, 'equipped');
@@ -134,7 +135,7 @@ export class Armory {
       t.innerHTML = '<tr><th>Key</th><th>Ability</th><th>Level</th><th></th></tr>';
       wd.abilities.forEach((a, si) => {
         const tr = el('tr', '', t);
-        el('td', '', tr).innerHTML = `<kbd>${esc(a.key)}</kbd>`;
+        el('td', '', tr).innerHTML = kbd(a.key);
         if (si === 0) {
           const u = wd.weapons[me.cur]?.ult;
           el('td', '', tr).innerHTML = `<span class="wname">${esc(u?.name ?? a.name)}</span><br><span class="muted">${esc(u?.desc ?? a.desc)} · the equipped weapon's ultimate; fighting fills its meter</span>`;

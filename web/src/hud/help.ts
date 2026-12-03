@@ -1,10 +1,13 @@
 // The controls window's text, grouped by what the player is doing, one short line a key.
 // The first steps say the few that matter on a first game; this says them all.
 
-type Row = [keys: string, what: string];
-const k = (...ks: string[]) => ks.map((s) => `<kbd>${s}</kbd>`).join(' ');
+import { kbd } from '../keys';
 
-const HELP: { title: string; rows: Row[] }[] = [
+type Row = [keys: string, what: string];
+// Keys as the player's layout prints them (keys.ts), so the list is built when it opens.
+const k = (...ks: string[]) => ks.map(kbd).join(' ');
+
+const help = (): { title: string; rows: Row[] }[] => [
   {
     title: 'Move and fight',
     rows: [
@@ -73,7 +76,7 @@ const HELP: { title: string; rows: Row[] }[] = [
 ];
 
 export function helpHTML(): string {
-  const groups = HELP.map((g) => `<section><h3>${g.title}</h3><dl>${g.rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section>`).join('');
+  const groups = help().map((g) => `<section><h3>${g.title}</h3><dl>${g.rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section>`).join('');
   return `<h2><span class="tape">Controls</span><button class="x">Close <kbd>Esc</kbd></button></h2><div class="groups">${groups}</div>`
     + '<div class="muted foot">A controller moves through the windows: d-pad or stick, A to press, B to go back, Start for the menu.</div>';
 }

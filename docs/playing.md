@@ -2,7 +2,8 @@
 
 The player's guide: what is out there, what comes for you and how a game runs. The keys are in
 the README, and in the terminal too: `td keys` prints them, and Keys in the launcher shows them;
-in the game F1 lists them. `docs/game-design.md` says why things work the way they do.
+in the game F1 lists them, as your keyboard's layout prints them (on AZERTY you walk with ZQSD
+and the ultimate is A). `docs/game-design.md` says why things work the way they do.
 
 ## Sound
 
