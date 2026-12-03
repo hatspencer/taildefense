@@ -369,8 +369,14 @@ export function repairCost(d: StructDef, f: Frame, i: number, perHP: number, sha
 interface Toast { t: 'toast'; level: number; text: string }
 interface Status { t: 'status'; text: string }
 export interface End { t: 'end'; reason: string }
-// The host changed the difficulty mid-game; dark is the night it brings (0 for none).
-interface DifficultyMsg { t: 'difficulty'; difficulty: { id: number; name: string }; dark: number; cone?: number }
+// The host changed the difficulty mid-game; dark is the night it brings (0 for none), prices the
+// armory's on it, in place of the welcome's.
+interface DifficultyMsg { t: 'difficulty'; difficulty: { id: number; name: string }; dark: number; cone?: number; prices?: Prices }
+// The armory's prices on one difficulty, indexed as the welcome's weapons, gear and abilities.
+export interface Prices {
+  weapons: { price: number; costs: number[][]; evoCost?: number }[];
+  gear: number[][]; abilities: number[][];
+}
 // The host extended the game: the wave whose end now calls the evac, 0 for endless.
 interface LastWaveMsg { t: 'lastWave'; lastWave: number }
 interface NetMsg { t: 'net'; rtt: number }

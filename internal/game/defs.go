@@ -185,7 +185,7 @@ const (
 type WeaponDef struct {
 	Name    string
 	Short   string
-	Price   int32
+	Price   int32 // Normal's; Difficulty.WeaponPrice is what the armory asks
 	Damage  float32
 	Rate    float32 // shots per second
 	Range   float32
@@ -277,7 +277,8 @@ func (ws *WeaponState) Stats(k WeaponKind) Stats {
 	return s
 }
 
-// UpgradeCost is the price of raising a weapon's track from level to level+1.
+// UpgradeCost is the price of raising a weapon's track from level to level+1 at Normal's
+// prices; Difficulty.UpgradeCost is what the armory charges.
 func UpgradeCost(w WeaponKind, level uint8) int32 {
 	base := 60 + float64(Weapons[w].Price)*.25
 	return int32(math.Round(base * math.Pow(1.55, float64(level))))
@@ -376,7 +377,8 @@ var GearNames = [NumGear]string{"Armor", "Boots", "Vitamins", "Scavenger"}
 // GearInfo describes one level of each gear row.
 var GearInfo = [NumGear]string{"+25 max HP", "+8% speed", "+1.5 HP/s regen", "+luck when searching"}
 
-// GearCost is the price of raising gear from level to level+1.
+// GearCost is the price of raising gear from level to level+1 at Normal's prices;
+// Difficulty.GearCost is what the armory charges.
 func GearCost(g Gear, level uint8) int32 {
 	base := [NumGear]float64{90, 110, 130, 100}[g]
 	return int32(math.Round(base * math.Pow(1.7, float64(level))))

@@ -271,7 +271,7 @@ async function main(): Promise<void> {
     onText(m) {
       if (m.t === 'toast') toast(m.text, m.level);
       else if (m.t === 'status') hud.status(m.text);
-      else if (m.t === 'difficulty') game.setDifficulty(m.difficulty, m.dark, m.cone);
+      else if (m.t === 'difficulty') game.setDifficulty(m.difficulty, m.dark, m.cone, m.prices);
       else if (m.t === 'lastWave') game.setLastWave(m.lastWave);
       else if (m.t === 'net') { game.rtt = m.rtt; game.rttAvg = Number.isNaN(game.rttAvg) ? m.rtt : game.rttAvg * 0.8 + m.rtt * 0.2; hud.link(path, game.rttAvg); }
       else if (m.t === 'ack') game.onAck(m);

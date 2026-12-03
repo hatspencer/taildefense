@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -43,14 +44,18 @@ type DifficultyDef struct {
 	// Patience is how far a creep walks inside the build ring, as a share of the straight way
 	// in, before it loses patience with a maze and frenzies (maze.go).
 	Patience float32
+	// Prices is the armory's prices for weapons and what raises them and the survivor, times
+	// Normal's: a weapon, its tracks and evolution, gear and abilities (Price). Float64, so the
+	// page is sent the very number.
+	Prices float64
 }
 
 // Difficulties is indexed by Difficulty.
 var Difficulties = [NumDifficulties]DifficultyDef{
-	DiffEasy:   {Name: "Easy", HP: .75, Count: .75, Gold: 1.25, Start: 150, First: 40, Build: 20, Rest: 75, Revive: 28, Guard: .7, Pad: 22, Patience: 3.5},
-	DiffNormal: {Name: "Normal", HP: 1, Count: 1, Gold: 1, Start: 150, First: 20, Build: 15, Rest: 60, Revive: 20, Guard: 1, Pad: 28, Patience: 3},
-	DiffHard:   {Name: "Hard", HP: 1.3, Count: 1.25, Gold: .9, Start: 150, First: 25, Build: 18, Rest: 60, Revive: 16, Guard: 1.3, Dark: 7, Unsaid: true, Wipe: true, Pad: 48, Patience: 2.6},
-	DiffBrutal: {Name: "Brutal", HP: 1.7, Count: 1.5, Gold: .8, Start: 0, First: 30, Build: 20, Rest: 60, Revive: 12, Guard: 1.7, Melee: true, Bare: true, Dark: 3, Cone: 11, Unsaid: true, Wipe: true, Pad: 58, Patience: 2.2},
+	DiffEasy:   {Name: "Easy", HP: .75, Count: .75, Gold: 1.25, Prices: .9, Start: 150, First: 40, Build: 20, Rest: 75, Revive: 28, Guard: .7, Pad: 22, Patience: 3.5},
+	DiffNormal: {Name: "Normal", HP: 1, Count: 1, Gold: 1, Prices: 1, Start: 150, First: 20, Build: 15, Rest: 60, Revive: 20, Guard: 1, Pad: 28, Patience: 3},
+	DiffHard:   {Name: "Hard", HP: 1.3, Count: 1.25, Gold: .9, Prices: 1.2, Start: 150, First: 25, Build: 18, Rest: 60, Revive: 16, Guard: 1.3, Dark: 7, Unsaid: true, Wipe: true, Pad: 48, Patience: 2.6},
+	DiffBrutal: {Name: "Brutal", HP: 1.7, Count: 1.5, Gold: .8, Prices: 1.5, Start: 0, First: 30, Build: 20, Rest: 60, Revive: 12, Guard: 1.7, Melee: true, Bare: true, Dark: 3, Cone: 11, Unsaid: true, Wipe: true, Pad: 58, Patience: 2.2},
 }
 
 // String is the difficulty's name.
@@ -76,6 +81,48 @@ func ParseDifficulty(s string) (Difficulty, error) {
 }
 
 func (w *World) diff() *DifficultyDef { return &Difficulties[w.Diff] }
+
+// Price is the armory's price on difficulty d of something Normal sells for cost: times d's
+// Prices, to the nearest 5 gold and never free, and cost itself where Prices is 1. Every price
+// the armory charges for a weapon, its tracks and evolution, gear and abilities comes through
+// here, the host's and the bots' and the one the page is sent alike; medkits, the goggles,
+// Worldbreaker and everything built in the base keep one price on every difficulty.
+func (d Difficulty) Price(cost int32) int32 {
+	if d >= NumDifficulties || cost <= 0 || Difficulties[d].Prices == 1 {
+		return cost
+	}
+	return max(5, int32(math.Round(float64(cost)*Difficulties[d].Prices/5))*5)
+}
+
+// pistolPrice is the pistol's price at Normal's prices where survivors start without it (Melee):
+// Brutal's 75, about what the first wave's bonus and a dozen kills pay there. Elsewhere it is
+// the gun everyone starts with, free.
+const pistolPrice = 50
+
+// WeaponPrice is what the armory asks for weapon k on difficulty d.
+func (d Difficulty) WeaponPrice(k WeaponKind) int32 {
+	c := Weapons[k].Price
+	if k == WPistol && d < NumDifficulties && Difficulties[d].Melee {
+		c = pistolPrice
+	}
+	return d.Price(c)
+}
+
+// UpgradeCost is raising weapon k's track from level to level+1 on difficulty d.
+func (d Difficulty) UpgradeCost(k WeaponKind, level uint8) int32 {
+	return d.Price(UpgradeCost(k, level))
+}
+
+// EvoCost is weapon k's evolution on difficulty d.
+func (d Difficulty) EvoCost(k WeaponKind) int32 { return d.Price(EvoCost(k)) }
+
+// GearCost is raising gear g from level to level+1 on difficulty d.
+func (d Difficulty) GearCost(g Gear, level uint8) int32 { return d.Price(GearCost(g, level)) }
+
+// AbilityCost is raising ability slot from level to level+1 on difficulty d.
+func (d Difficulty) AbilityCost(slot int, level uint8) int32 {
+	return d.Price(Abilities[slot].Costs[level])
+}
 
 // FirstBreak is what a break has left as a bot reckons it. The opening (Waiting) has no
 // clock, so there it is what the game's first First seconds have left, as long as the opening

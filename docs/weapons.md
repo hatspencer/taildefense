@@ -10,7 +10,7 @@ spin-up, so it says what a weapon can do, not what it does to a moving crowd.
 
 | Weapon | Price | Damage | Rate /s | Range | Mag | Reload | Pellets | Spread | Pierce | Raw DPS |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Pistol | free | 15 | 3 | 14 | 12 | 1.1 s | 1 | .03 | 0 | 45 |
+| Pistol | free (Brutal: 75) | 15 | 3 | 14 | 12 | 1.1 s | 1 | .03 | 0 | 45 |
 | Shotgun | 250 | 13 | 1.3 | 10 | 6 | 1.8 s | 7 | .30 | 1 | 118 |
 | SMG | 400 | 11 | 12 | 12 | 50 | 1.6 s | 1 | .09 | 0 | 132 |
 | Rifle | 650 | 80 | 1.5 | 28 | 5 | 2.0 s | 1 | .01 | 3 | 120 |
@@ -19,6 +19,31 @@ spin-up, so it says what a weapon can do, not what it does to a moving crowd.
 
 Spread is radians either side of the aim. The launcher's rocket explodes in a blast radius of 3
 and hits everything inside it.
+
+## Prices by difficulty
+
+Every price on this page is Normal's. The armory is dearer the harder the game: a weapon, each
+track step, an evolution, gear and abilities cost Normal's price times the difficulty's `Prices`
+(`internal/game/difficulty.go`), to the nearest 5 gold, all through `Difficulty.Price`. The page
+is sent the host's priced tables in the welcome and again when the host changes the difficulty.
+
+| | Easy | Normal | Hard | Brutal |
+|---|---|---|---|---|
+| Prices | x0.9 | x1 | x1.2 | x1.5 |
+| Pistol | free | free | free | 75 |
+| Shotgun | 225 | 250 | 300 | 375 |
+| SMG | 360 | 400 | 480 | 600 |
+| Rifle | 585 | 650 | 780 | 975 |
+| Minigun | 1,260 | 1,400 | 1,680 | 2,100 |
+| Rocket launcher | 1,800 | 2,000 | 2,400 | 3,000 |
+
+On Brutal the survivors start with the crowbar and no gold, so the pistol is sold like any gun:
+50 at Normal's prices (`pistolPrice`), 75 there. Wave 1 on Brutal pays a lone survivor 44 at its
+end and 2 a walker, so the bonus and a dozen or so kills buy it. On the others it is the gun
+everyone starts with, and free.
+
+Medkits, the night vision goggles, Worldbreaker (10,000 on every difficulty) and everything built
+in the base keep one price on every difficulty.
 
 ## Upgrades
 
@@ -47,7 +72,8 @@ Two pistols or two SMGs (a second found or picked up) double the rate and the ma
 
 ### Cost
 
-One track's step from level L to L+1 costs `(60 + price/4) x 1.55^L`, rounded:
+One track's step from level L to L+1 costs `(60 + price/4) x 1.55^L`, rounded, at Normal's
+prices (the pistol's price counts as 0 here on every difficulty):
 
 | Weapon | L0 to 1 | 1 to 2 | 2 to 3 | 3 to 4 | 4 to 5 | One track maxed | All four maxed |
 |---|---|---|---|---|---|---|---|

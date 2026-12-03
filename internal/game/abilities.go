@@ -443,7 +443,7 @@ func (w *World) BuyAbility(p *Player, slot int) error {
 	if a.Lv >= Abilities[slot].Max {
 		return errMaxed
 	}
-	if err := w.pay(p, Abilities[slot].Costs[a.Lv]); err != nil {
+	if err := w.pay(p, w.Diff.AbilityCost(slot, a.Lv)); err != nil {
 		return err
 	}
 	a.Lv++

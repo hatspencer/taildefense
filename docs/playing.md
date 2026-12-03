@@ -233,7 +233,7 @@ evolutions, as a turret has; you pick one, for 5000 gold (the crowbar's 3000):
 | Crowbar | Scrap King | every kill with the bar pays half its bounty again and heals you 4%; Home Run comes back 3 s sooner |
 
 A greatsword with every track full and an evolution can take one more thing at the armory,
-**Worldbreaker** (3000 gold, once): its ultimate's cracked ground no longer just closes, it goes
+**Worldbreaker** (10000 gold, once, on every difficulty): its ultimate's cracked ground no longer just closes, it goes
 off in a shockwave 10 tiles round the blade, and every creep the shockwave catches carries a Tesla
 charge that leaps on from creep to creep, 5 times. With Stormbreaker they leap 7 times and hit
 harder, 9 times while you stand within 5 tiles of a Tesla coil (anyone's); with Ashen Colossus

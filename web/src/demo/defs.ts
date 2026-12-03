@@ -93,7 +93,7 @@ const EVOLVE: Partial<WeaponDef>[] = [
     'Moonlit Edge', 'Every swing looses a crescent of moonlight 5.5 tiles ahead through up to six creeps, and Flash Draw reaches 3 tiles further.') },
   { legend: true, art: { name: 'Skyfall', desc: 'Leap to a point, untouchable in the air, and bring the blade down on everything round it: a heavy blow that stuns and throws them back.', range: 7, cool: 9 }, ...evo(5000, 'Ashen Colossus', 'Every hit sets its creep burning, the follow-through leaves the ground on fire, and Skyfall lands in a ring of flame.',
     'Stormbreaker', 'Every swing throws lightning from what it hits to three more creeps, and Skyfall calls a thunderbolt down with it: wider, and stunning twice as long.'),
-    breaker: { name: 'Worldbreaker', cost: 3000, desc: 'Worldsplitter\'s cracked ground closes in a shockwave 10 tiles round the blade, and every creep it catches carries a Tesla charge that leaps 5 times from creep to creep: 7 with Stormbreaker, 9 beside a Tesla coil; with Ashen Colossus each leap sets its creep burning. Needs every track full and an evolution.' } },
+    breaker: { name: 'Worldbreaker', cost: 10000, desc: 'Worldsplitter\'s cracked ground closes in a shockwave 10 tiles round the blade, and every creep it catches carries a Tesla charge that leaps 5 times from creep to creep: 7 with Stormbreaker, 9 beside a Tesla coil; with Ashen Colossus each leap sets its creep burning. Needs every track full and an evolution.' } },
 ];
 
 const ABILITIES: AbilityDef[] = [

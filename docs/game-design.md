@@ -31,6 +31,7 @@ it here along with the code.
 | long break, after every 5th wave | 75 s | 60 s | 60 s | 60 s |
 | starting weapon | pistol | pistol | pistol | crowbar |
 | starting gold | 150 | 150 | 150 | 0 |
+| armory prices | x0.9 | x1 | x1.2 | x1.5 |
 | starting walls and gates | yes | yes | yes | no |
 | sight out past the base | 12 | 12 | 7, night | 3 round, 11 ahead, night |
 
@@ -69,7 +70,19 @@ it here along with the code.
   hits up to four creeps in front, never runs dry, and is quiet. Its ultimate, Berserk, doubles
   the swings, heals by the hit and can't be slowed or stunned. Guns are bought or found as usual; the crowbar is
   never sold or found, so it is brutal's alone. Nor do they start with any gold: the first
-  turret or gun is paid for with the first wave's bounties, swung for with the crowbar.
+  turret or gun is paid for with the first wave's bounties, swung for with the crowbar. The
+  pistol is one of the guns bought: 75 there. It was free on every difficulty, its price of 0
+  being the one of the gun everyone else starts with, which on brutal handed out the gun the
+  difficulty takes away. 75 is about wave 1's bonus (44 on brutal) and a dozen or so walkers
+  at 2 each, so it is the first wave's work, not the opening's.
+- **The armory is dearer the harder the game.** A weapon, its tracks and evolution, gear and
+  abilities cost Normal's price times 0.9 on easy, 1.2 on hard and 1.5 on brutal, to the nearest
+  5 gold (`Difficulty.Price`), on top of the gold each pays (1.25 to 0.8): on brutal a gun costs
+  nearly twice the kills it does on normal. Normal keeps the prices the game was balanced at, and
+  easy comes in under them so every step up is dearer. One function prices every buy, so the
+  host, the bots and the page's tables agree; the welcome carries the game's prices and the
+  change of difficulty the new ones. Medkits, goggles and the base keep one price: the pressure
+  is meant on a survivor's own kit, and brutal's bare base already starts from 0 gold.
 - **Brutal's base starts bare.** The generator, the armory and the four gun turrets, but no walls
   and no gates: the dead walk straight in, and every wall is one the team chose to pay for.
 
@@ -1246,7 +1259,8 @@ twice the damage for 8 s. The aim: the crowd blade by a distance, and near the k
   big moment is in the middle of the crowd, and a line ahead left the creeps behind it free. It
   first was a 12 by 3 cut along the aim; the slam covers four times the ground, which is the
   point of an ultimate, and the throw buys the wielder room after it.
-- **Worldbreaker**, bought once at the armory for 3000 once every track is full and it has
+- **Worldbreaker**, bought once at the armory for 10000 (flat, on every difficulty: the owner
+  named the number) once every track is full and it has
   evolved: the closing ground goes off 10 tiles round the blade, and every creep it catches carries a
   Tesla charge that leaps on 5 times (a creep the blow killed still passes its charge on).
   Stormbreaker's leap 7 times and harder, 9 times beside a Tesla coil within 5 tiles of the

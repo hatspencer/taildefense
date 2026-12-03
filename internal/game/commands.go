@@ -179,7 +179,7 @@ func (w *World) BuyWeapon(p *Player, k WeaponKind) error {
 	if ws.Owned {
 		return fmt.Errorf("you already own the %s", Weapons[k].Name)
 	}
-	if err := w.pay(p, Weapons[k].Price); err != nil {
+	if err := w.pay(p, w.Diff.WeaponPrice(k)); err != nil {
 		return err
 	}
 	*ws = WeaponState{Owned: true, Ammo: Weapons[k].Mag}
@@ -202,7 +202,7 @@ func (w *World) Upgrade(p *Player, k WeaponKind, t Track) error {
 	if ws.Lv[t] >= MaxLevel {
 		return errMaxed
 	}
-	if err := w.pay(p, UpgradeCost(k, ws.Lv[t])); err != nil {
+	if err := w.pay(p, w.Diff.UpgradeCost(k, ws.Lv[t])); err != nil {
 		return err
 	}
 	ws.Lv[t]++
@@ -224,7 +224,7 @@ func (w *World) BuyGear(p *Player, g Gear) error {
 	if p.Gear[g] >= MaxLevel {
 		return errMaxed
 	}
-	if err := w.pay(p, GearCost(g, p.Gear[g])); err != nil {
+	if err := w.pay(p, w.Diff.GearCost(g, p.Gear[g])); err != nil {
 		return err
 	}
 	p.Gear[g]++

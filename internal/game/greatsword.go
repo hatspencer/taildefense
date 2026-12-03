@@ -75,7 +75,7 @@ const (
 	// the swing and a share of the creep's health (a boss's), its stun and throw; the charges,
 	// their jumps (Stormbreaker's, and beside a Tesla coil within breakerCoil tiles), how far
 	// each leaps, and each strike as times the swing; Ashen Colossus's burn on what they strike.
-	BreakerCost     = 3000
+	BreakerCost     = 10000
 	breakerBranch   = 3 // evolveWeapon's branch for it
 	breakerReach    = 10
 	breakerMul      = 4

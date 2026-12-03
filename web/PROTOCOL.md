@@ -238,7 +238,10 @@ the next one in over a few seconds; its effects scale with `weatherAmt`:
 Difficulty is the host's choice (a restart keeps it), and the host can change it mid-game
 with the `difficulty` op; every page is then sent a `difficulty` message. It scales creep
 health and wave size, the gold creeps drop, the build time between waves, the strength of
-loot guards and how long a downed survivor can be revived.
+loot guards, how long a downed survivor can be revived, and the armory's prices: the welcome's
+weapon prices, track and evolution costs, gear and ability costs are the game's difficulty's
+(the host's own, `game.Difficulty.Price`), and the `difficulty` message carries the new ones in
+`prices`, for the page to put in place of the welcome's.
 
 The game's length (`lastWave`) is the host's choice too, and the host can raise it, never
 lower it, with the `extendWaves` op, one step at a time (20, 30, 40, then endless), in a build
@@ -633,7 +636,9 @@ u8   nPings           spots players marked for the team this tick
 {"t": "toast", "level": 2, "text": "not enough gold: need 250, have 120"}  // to you only
 {"t": "status", "text": "hosting · 2/8 · friends: td join box"}          // about every 2 s
 {"t": "end", "reason": "the host ended the game or went away"}          // then the socket closes
-{"t": "difficulty", "difficulty": {"id": 2, "name": "Hard"}, "dark": 7, "cone": 0}  // the host changed it; dark, cone as in the welcome
+{"t": "difficulty", "difficulty": {"id": 2, "name": "Hard"}, "dark": 7, "cone": 0,  // the host changed it; dark, cone as in the welcome
+ "prices": {"weapons": [{"price": 0, "costs": [[70, ...], ...], "evoCost": 1800}, ...],  // the armory's prices on it, indexed as the
+             "gear": [[110, ...], ...], "abilities": [[0], [240, ...], ...]}}               // welcome's weapons, gear and abilities
 {"t": "lastWave", "lastWave": 30}                                       // the host extended the game; 0 is endless, and the welcome's evac no longer holds
 {"t": "net", "rtt": 23.4}                                               // about every 1 s: the round trip to the host in ms, for F3
 {"t": "ack", "seq": 41, "wire": 1207, "tick": 5120, "ms": 55.2}         // the host applied your commands up to this one
