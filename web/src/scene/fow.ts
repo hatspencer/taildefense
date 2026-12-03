@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu';
 import { Fn, clamp, float, floor, luminance, mix, output, positionWorld, rangeFogFactor, renderGroup, smoothstep, step, texture, uniform, vec3, vec4 } from 'three/tsl';
 import { bayerAt, noise } from './dither';
 import { uFogAmt, uFogDrift } from './weather';
-import { DAY_SIGHT, PF_ALIVE, RIFLE, RIFLE_SIGHT, sightMul } from '../protocol';
+import { PF_ALIVE, RIFLE, sightMul } from '../protocol';
+import { survivorSight } from '../sight';
 import type { Game } from '../state';
 
 // Fog of war on screen, and the weather's haze: the scene's fog node, which every lit material runs, darkens what
@@ -11,6 +12,14 @@ import type { Game } from '../state';
 // Fog would, since a fog node replaces it. With fog of war off the texture is never read.
 // How far the day's dust takes the ground past sight towards the haze, at most.
 const DUST_HAZE = 0.2;
+// Ground found before, by day on hard and brutal: how bright it stays and how much of its
+// colour it keeps. Near full daylight, short enough of it that the edge of sight reads.
+const DAY_MEM = 0.85, DAY_SAT = 0.8;
+// Found ground out of sight at night: hard's dim memory; brutal's (lightOnly) black.
+// On easy and normal with fog of war, the remembered map.
+const NIGHT_MEM = 0.16, FOG_MEM = 0.4;
+// How fast the fog's look follows day and night, per second: over a second or two.
+const DAWN_RATE = 1.5;
 
 // Every uniform the fog node reads is in the render group, uploaded once a render and shared by
 // every object drawn. One in three's default object group is uploaded only when that object's
@@ -22,8 +31,12 @@ export class FogOfWar {
   private node = texture(blank());
   private uSize = uniform(new THREE.Vector2(1, 1)).setGroup(renderGroup);
   private uOn = uniform(0).setGroup(renderGroup);
-  // How bright ground seen before stays: dimmer at night, black in brutal's.
+  // How bright ground seen before stays: dimmer at night, black in brutal's, near full by day
+  // on hard and brutal. Eased from one to the other as the day breaks and night falls.
   private uMem = uniform(0.4).setGroup(renderGroup);
+  // 1 by day on hard and brutal, eased: found ground keeps most of its colour and loses the
+  // olive cast of a remembered map. 0 at night and on easy and normal.
+  private uDay = uniform(0).setGroup(renderGroup);
   // How bright ground never seen is: pitch black at night.
   private uNever = uniform(0.07).setGroup(renderGroup);
   // 1 at night (hard and brutal): ground the team has never seen takes its lines with it.
@@ -82,13 +95,16 @@ export class FogOfWar {
       const lit = step(b, smoothstep(0.2, 0.8, t.r)), mem = step(b, smoothstep(0.2, 0.8, t.g));
       // Never seen: near black. Seen before: dim and drained of colour, the way a map
       // remembers ground but not what walks on it; at night, never seen is black and seen nearly so. In sight: as it is.
+      // By day on hard and brutal, found ground shows nearly as it is, the edge of sight still
+      // readable; never seen stays black.
       const shade = mix(mix(this.uNever, this.uMem, mem), float(1), lit);
-      const sat = mix(float(0.3), float(1), lit);
+      const sat = mix(mix(float(0.3), float(DAY_SAT), this.uDay), float(1), lit);
+      const tint = mix(vec3(0.96, 0.92, 0.66), vec3(1), this.uDay.mul(0.75));
       // The haze is the picture's dust and damp, warm grey, not the cold sky's grey.
       const haze = mix(color, vec3(luminance(color)).mul(vec3(1.05, 1.0, 0.84)), 0.5);
       const c = mix(mix(output.rgb, haze, dist), haze, amt);
       // Out of sight, the ground goes to a dark olive, not grey.
-      const dark = mix(vec3(luminance(c)), c, sat).mul(shade).mul(mix(vec3(0.96, 0.92, 0.66), vec3(1), lit))
+      const dark = mix(vec3(luminance(c)), c, sat).mul(shade).mul(mix(tint, vec3(1), lit))
         .add(vec3(0.02, 0.021, 0.008).mul(float(1).sub(lit)).mul(step(0.01, this.uNever)));
       return vec4(mix(c, dark, this.uOn), output.a);
     })();
@@ -104,12 +120,17 @@ export class FogOfWar {
       this.retired.splice(i, 1);
     }
     const v = game.vision;
+    // On hard and brutal the sun comes up in every break: found ground shows nearly in full
+    // daylight, and goes back to the night's memory (black in brutal's) when the wave starts.
+    const dark = !!game.welcome?.dark, day = dark && !game.night() ? 1 : 0;
+    const mem = day ? DAY_MEM : game.lightOnly() ? 0 : dark ? NIGHT_MEM : FOG_MEM;
     if (v !== this.vision) {
       this.vision = v;
       this.uOn.value = v ? 1 : 0;
-      this.uMem.value = game.lightOnly() ? 0 : game.welcome?.dark ? 0.16 : 0.4;
-      this.uNever.value = game.welcome?.dark ? 0 : 0.07;
-      this.uBlind.value = v && game.welcome?.dark ? 1 : 0;
+      // A new sight, on joining or a change of difficulty, takes its look at once.
+      this.uMem.value = mem; this.uDay.value = day;
+      this.uNever.value = dark ? 0 : 0.07;
+      this.uBlind.value = v && dark ? 1 : 0;
       if (v) {
         // A new sight (the host changed the difficulty) on the same map keeps the texture and
         // rewrites it. One of another size takes a new one, and the old is disposed only once
@@ -136,6 +157,9 @@ export class FogOfWar {
       }
     }
     if (!v) return;
+    const e = game.alwaysNight ? 1 : Math.min(1, dt * DAWN_RATE);
+    this.uMem.value = ease(this.uMem.value, mem, e);
+    this.uDay.value = ease(this.uDay.value, day, e);
     const k = Math.min(1, dt * 6), now = v.now, seen = v.seen, sh = this.shown, se = this.seen;
     const px = this.tex.image.data as Uint8Array;
     let moved = false;
@@ -170,12 +194,19 @@ export class FogOfWar {
     const up = me && me.flags & PF_ALIVE;
     if (up && !this.atView) this.uEye.value.set(game.prx[me.id], game.pry[me.id]);
     else this.uEye.value.set(tx, tz);
-    // With a flashlight the haze sits out at the end of its beam; goggles see as by day.
-    const r = (up && me.goggles ? DAY_SIGHT : game.welcome?.cone || game.welcome?.dark || DAY_SIGHT) * (up && me.cur === RIFLE ? RIFLE_SIGHT : 1) * see;
+    // With a flashlight the haze sits out at the end of its beam; goggles see as by day, and
+    // by day (every break, on hard and brutal too) a survivor sees DAY_SIGHT.
+    const s = survivorSight(game.welcome?.dark ?? 0, game.welcome?.cone ?? 0, game.night(), !!(up && me.goggles), !!(up && me.cur === RIFLE));
+    const r = (s.beam || s.all) * see;
     this.uNear.value += (r * 0.55 - this.uNear.value) * k;
     this.uFar.value += (r * 1.15 - this.uFar.value) * k;
     this.uHaze.value += (Math.min(1, (1 - see) / 0.6) * 0.9 - this.uHaze.value) * k;
   }
+}
+
+// Eases a towards b by share e, and settles on b once close.
+function ease(a: number, b: number, e: number): number {
+  return Math.abs(b - a) < 0.002 ? b : a + (b - a) * e;
 }
 
 function blank(): THREE.DataTexture {

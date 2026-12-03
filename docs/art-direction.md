@@ -100,6 +100,10 @@ is settled, with the file that holds it; "default" marks a choice the owner has 
   has found (the host's shared map, the fog texture's green) keeps its lines, so what stands
   there shows as a silhouette in ink, over the dim fill on hard and over black on brutal. The
   line fades out over the same half tile as the fill's dithered edge, so none is drawn past it.
+  The breaks on hard and brutal are day: found ground out of sight keeps 0.85 of its light and
+  0.8 of its colour, with little of the olive cast (`DAY_MEM`, `DAY_SAT` in `scene/fow.ts`), so
+  it reads as daylit with the edge of sight still showing; never seen stays black. It eases to
+  the night's look (0.16 on hard, black on brutal) and back over a second or two.
 - **Grade** (`scene/retro.ts`): nearly none, since colours are painted from the palette and lit
   to show as painted: saturation at 0.9, the darks lifted 6% towards a pale dun (`#4f4738`) for
   the dust in the air, blue taken out of the darks (to 0.88 at black), a

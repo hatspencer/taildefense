@@ -27,15 +27,28 @@ it here along with the code.
 | | Easy | Normal | Hard | Brutal |
 |---|---|---|---|---|
 | before wave 1 | everyone ready | everyone ready | everyone ready | everyone ready |
-| break between waves | 20 s | 15 s | 18 s | 20 s |
-| long break, after every 5th wave | 75 s | 60 s | 60 s | 60 s |
+| break between waves | 20 s | 15 s | 30 s, day | 30 s, day |
+| long break, after every 5th wave | 75 s | 60 s | 75 s, day | 75 s, day |
 | starting weapon | pistol | pistol | pistol | crowbar |
 | starting gold | 150 | 150 | 150 | 0 |
 | armory prices | x0.9 | x1 | x1.2 | x1.5 |
 | starting walls and gates | yes | yes | yes | no |
-| sight out past the base | 12 | 12 | 7, night | 3 round, 11 ahead, night |
+| sight out past the base, in a wave | 12 | 12 | 7, night | 3 round, 11 ahead, night |
+| sight out past the base, in a break | 12 | 12 | 12, day | 12, day |
 
-- **Night on hard and brutal.** Out past the generator's lights a survivor sees only a small
+- **Night on hard and brutal, and day in the breaks.** Night falls when a wave starts and
+  holds through it, the evac and the end of the game; the sun comes up in every break, the
+  opening before wave 1 included. The dark is for the fight, the break is for finding your
+  way: by day a survivor sees 12 all round (24 with a rifle's scope) and no flashlight is
+  needed, but the map still has to be found. Ground nobody has seen stays black and unknown
+  by day too, the sites and the helipad on it with them, and what is seen by day is found
+  for the team as at night. On screen found ground shows nearly in daylight colour by day
+  (on brutal too) and eases back to the night's look over a second or two as the wave starts.
+  The breaks are longer there than on normal (30 s, and 75 s after every fifth wave), so the
+  day is worth walking out in. The night used to hold through the breaks as well, and hard
+  and brutal were always dark: nothing to see by but the base, and the map found only by
+  walking a pool of light about.
+- **Night in a wave.** Out past the generator's lights a survivor sees only a small
   pool round them (twice as far with a rifle in hand: the scope), and the dead beyond it aren't shown at all, so they come out of the dark
   on you. The map starts pitch black, on screen and on the minimap, sites and all, not so
   much as an outline of a house in it: only ground someone has lit shows, dimly and with
@@ -54,7 +67,7 @@ it here along with the code.
   so what a turret out on the edge can see, the whole team can see and shoot. Nor
   does anyone keep count of a site's guards: its skulls say how hard it is, never how many
   are left, so whether a site is clear is found out the hard way.
-- **Brutal's night shows only what is lit.** A survivor carries a flashlight: a small pool
+- **Brutal's night shows only what is lit.** In a wave a survivor carries a flashlight: a small pool
   round them (3) and a beam down their aim (11, and the rifle's scope doubles the beam, not the
   pool). What is behind you is in the dark, so where you look matters and the team has to
   cover each other's backs. A shot finds only what the beam or a pool shows. On hard the
@@ -65,7 +78,8 @@ it here along with the code.
   round it. Only the survivors' light, the
   base and turrets' sight show, so the dark you have just walked through is as unknown as the
   dark ahead. The minimap keeps the
-  team's map, which is the one thing brutal leaves you to find your way back by.
+  team's map, which is the one thing brutal leaves you to find your way back by. By day the
+  flashlight is off and found ground shows as on hard's day.
 - **Brutal starts in melee.** Survivors begin with a crowbar and no gun: a short swing that
   hits up to four creeps in front, never runs dry, and is quiet. Its ultimate, Berserk, doubles
   the swings, heals by the hit and can't be slowed or stunned. Guns are bought or found as usual; the crowbar is
@@ -273,7 +287,7 @@ endless, which goes on as before until the generator falls.
   Huey. The pad is easier to hold than open ground, and running for the Huey is helped in.
 - **The pad is further out the harder the game.** About 22 tiles from the generator on easy,
   28 on normal (in the build ring, where it can be fortified round but not built on), 48 on
-  hard and 58 on brutal, out past the generator's lights. At night it has to be found: the pad
+  hard and 58 on brutal, out past the generator's lights. There it has to be found, by day as at night: the pad
   shows on the map and the minimap only once a survivor's light has fallen on it, and the host
   says so. The evac call names the direction anyway, and the Huey's landing lights show it, so
   a team that never went looking still gets a chance, just a worse one.
@@ -292,8 +306,9 @@ Difficulty scales creep health, wave size, gold, break lengths, revive time and 
 The host can change it mid-game by clicking the difficulty chip at the top left, which steps
 to the next one (round from Brutal to Easy). It counts from then on: creeps already out keep
 their health, and a survivor keeps the weapon they started with. Night falls or lifts with it.
-Harder modes get a little longer short breaks than Normal, since there is more to build against
-each wave, but Normal is the reference for timing.
+Harder modes get longer breaks than Normal, since there is more to build against each wave,
+and on hard and brutal the breaks are the day, the time to go out and find the map; but
+Normal is the reference for timing.
 
 ## Mazes
 

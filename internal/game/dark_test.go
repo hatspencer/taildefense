@@ -1,11 +1,15 @@
 package game
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // At night the whole base is in sight, a survivor sees a small pool round them (twice as far
 // with a rifle), and a turret out on its own sees a little past what it shoots.
 func TestWhatIsInSightAtNight(t *testing.T) {
 	w := NewGame(5, DiffHard)
+	w.Phase = PhaseWave
 	p, _ := w.Join("ana", "ana@example")
 	p.X, p.Y = w.CoreX+60, w.CoreY
 	var tur *Structure
@@ -64,6 +68,7 @@ func TestWhatIsInSightAtNight(t *testing.T) {
 // twice as long with a rifle's scope, and nothing behind them past the pool.
 func TestBrutalFlashlight(t *testing.T) {
 	w := NewGame(5, DiffBrutal)
+	w.Phase = PhaseWave
 	p, _ := w.Join("ana", "ana@example")
 	p.X, p.Y, p.Aim = w.CoreX+60.5, w.CoreY+.5, 0
 	w.Weather, w.WeatherAmt = WClear, 0
@@ -126,6 +131,7 @@ func TestNightVisionGoggles(t *testing.T) {
 	}
 	p.X, p.Y, p.Aim = w.CoreX+60.5, w.CoreY+.5, 0
 	w.Weather, w.WeatherAmt = WClear, 0
+	w.Phase = PhaseWave
 	w.discover()
 	lit := func(x, y float32) bool {
 		c := Creep{X: x, Y: y}
@@ -141,7 +147,7 @@ func TestNightVisionGoggles(t *testing.T) {
 func TestNightShotsOnlyFindWhatIsSeen(t *testing.T) {
 	for _, d := range []Difficulty{DiffNormal, DiffHard} {
 		w := NewGame(5, d)
-		w.PhaseLeft = 1e6
+		w.Phase, w.PhaseLeft = PhaseWave, 1e6
 		for _, c := range w.Creeps {
 			w.freeIDs = append(w.freeIDs, c.ID)
 		}
@@ -171,6 +177,105 @@ func TestNightShotsOnlyFindWhatIsSeen(t *testing.T) {
 		w.grid.build(w.Creeps)
 		if got := w.nearestSeen(p, 28); (got < 0) != (w.diff().Dark > 0) {
 			t.Fatalf("%s: picked target %d", d, got)
+		}
+	}
+}
+
+// On hard and brutal the sun comes up in every break, the opening included: a survivor sees
+// daySight all round with no flashlight, and what they see is found as at night; but ground
+// nobody has seen stays unfound, the helipad with it. Night falls again with the wave. Easy
+// and normal have no night at all.
+func TestDayInTheBreaks(t *testing.T) {
+	for _, d := range []Difficulty{DiffHard, DiffBrutal} {
+		w := NewGame(5, d)
+		p, _ := w.Join("ana", "ana@example")
+		w.Weather, w.WeatherAmt = WClear, 0
+		// Out past the base, on the far side of it from the helipad, on open ground in no ruin.
+		side := float32(1)
+		if w.PadX > w.CoreX {
+			side = -1
+		}
+		rooms := w.roomGrid()
+		x := int(w.CoreX + side*60)
+		for dy := 0; dy < 60; dy++ {
+			y, open := int(w.CoreY)+dy, true
+			for dx := -14; dx <= 14; dx++ {
+				open = open && rooms[y*w.W+x+dx] < 0
+			}
+			if open {
+				p.X, p.Y, p.Aim = float32(x)+.5, float32(y)+.5, 0
+				break
+			}
+		}
+		if p.X == 0 {
+			t.Fatalf("%s: no open ground to stand on", d)
+		}
+		// Ten tiles behind the survivor's aim: outside brutal's beam as well as its pool.
+		c := Creep{X: p.X - 10, Y: p.Y}
+		tile := int(c.Y)*w.W + int(c.X)
+		if w.Phase != PhaseBuild || w.Night() {
+			t.Fatalf("%s: the opening should be day", d)
+		}
+		w.discover()
+		if w.hidden(&c) {
+			t.Fatalf("%s: a creep 10 tiles off hidden by day", d)
+		}
+		if !w.Seen.Has(tile) || !slices.Contains(w.Found, int32(tile)) {
+			t.Fatalf("%s: the ground seen by day was not found", d)
+		}
+		if w.cone(p) != 0 || w.sight(p) != daySight {
+			t.Fatalf("%s: by day sight %v and beam %v", d, w.sight(p), w.cone(p))
+		}
+		if w.PadKnown() {
+			t.Fatalf("%s: the helipad known by day without anyone seeing it", d)
+		}
+		cur := p.Cur
+		p.Cur = WRifle
+		if w.sight(p) != daySight*rifleSight || w.cone(p) != 0 {
+			t.Fatalf("%s: by day the scope should double the sight all round", d)
+		}
+		p.Cur = cur
+
+		w.Phase = PhaseWave
+		w.discover()
+		if !w.Night() || !w.hidden(&c) {
+			t.Fatalf("%s: night should fall with the wave and hide the creep", d)
+		}
+		if !w.Seen.Has(tile) {
+			t.Fatalf("%s: the ground found by day lost at night", d)
+		}
+		if w.cone(p) != w.diff().Cone {
+			t.Fatalf("%s: at night the beam is %v", d, w.cone(p))
+		}
+		for _, ph := range []Phase{PhaseEvac, PhaseOver} {
+			if w.Phase = ph; !w.Night() {
+				t.Fatalf("%s: day in phase %v", d, ph)
+			}
+		}
+		w.Phase = PhaseBuild
+		w.discover()
+		if w.Night() || w.hidden(&c) {
+			t.Fatalf("%s: the next break should be day again", d)
+		}
+	}
+	for _, d := range []Difficulty{DiffEasy, DiffNormal} {
+		w := NewGame(5, d)
+		w.Join("ana", "ana@example")
+		for _, ph := range []Phase{PhaseBuild, PhaseWave} {
+			w.Phase = ph
+			w.discover()
+			if w.Night() || w.Seen != nil || !w.PadKnown() {
+				t.Fatalf("%s: a night in phase %v", d, ph)
+			}
+		}
+	}
+}
+
+// Hard and brutal have longer breaks than normal, so the day is worth walking out in.
+func TestDarkBreaks(t *testing.T) {
+	for _, d := range []Difficulty{DiffHard, DiffBrutal} {
+		if b, r := Difficulties[d].Build, Difficulties[d].Rest; b != 30 || r != 75 {
+			t.Fatalf("%s: breaks of %vs and %vs", d, b, r)
 		}
 	}
 }

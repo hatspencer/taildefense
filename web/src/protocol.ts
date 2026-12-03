@@ -10,12 +10,8 @@ export const legendary = (k: number): boolean => k === KATANA || k === GREAT;
 export const hasArt = (k: number): boolean => k === CROWBAR || legendary(k);
 // The key that takes weapon k in hand.
 export const weaponKey = (k: number): string => k === CROWBAR ? '0' : k === KATANA ? '8' : k === GREAT ? '9' : String(k + 2);
-// How much further a survivor with a rifle in hand sees: the host's rifleSight.
-export const RIFLE_SIGHT = 2;
-// How far a survivor sees by day, and at night in night vision goggles: discover.go's daySight.
-export const DAY_SIGHT = 12;
-// Half the flashlight's beam, in radians: discover.go's flashCone.
-export const FLASH_CONE = 0.45;
+// How far a survivor sees, the host's rule (sight.ts).
+export { DAY_SIGHT, FLASH_CONE, RIFLE_SIGHT } from './sight';
 
 export const MAX_CREEPS = 16384;
 

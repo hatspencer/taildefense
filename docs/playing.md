@@ -639,15 +639,23 @@ a minute on Normal, to go out exploring and looting; ten seconds before it ends 
 called home. The last seconds of every break count down in the middle of the screen. When
 everyone is ready the countdown jumps to 3 s.
 
+On hard and brutal the waves are fought at night: out past the base you see only a few tiles
+round you (on brutal a flashlight's beam down your aim), the dead beyond that don't show and
+your shots go through them, and the map starts black. The sun comes up in every break, the
+one before wave 1 too: you see as far as on normal, no flashlight needed, and ground you see
+is found for the whole team. Ground nobody has seen stays black by day too, so the map, its
+sites and the helipad still have to be found. The breaks are longer there, 30 s and 75 s
+after every fifth wave, so use the day to walk out.
+
 ## Get to the choppa
 
 A game is won by holding out to its last wave: 40 by default, or 20 or 30 if the host picked
 a shorter one (an endless game has none, and goes on until the generator falls). The host can
 lengthen it as it goes (see The screen). Clearing it
 calls the evac Huey to the helipad, a concrete square with an H on it out past the walls: in the
-build ring on easy and normal, further out on hard and brutal. At night (hard and brutal) the
-pad has to be found first: it shows on the map and the minimap only once someone's light has
-fallen on it, so go and look for it before the end.
+build ring on easy and normal, further out on hard and brutal. On hard and brutal the pad has
+to be found first: it shows on the map and the minimap only once someone has seen it, by day
+or by their light at night, so go and look for it in a break before the end.
 
 The Huey lands a minute after the call, and the last of the dead come for the pad, not the
 generator, which can't fall now. Hold the pad. Once it is down, press E (from anywhere: it walks
