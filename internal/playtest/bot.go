@@ -50,7 +50,7 @@ func Play(s *Session, bots []*Bot, maxWave, limit int) (Result, error) {
 			waveStart = i
 		}
 		if w.Phase == game.PhaseWave && i-waveStart > stuck*game.TickRate {
-			return res, stuckAt(w)
+			return res, s.stuckAt()
 		}
 		if wasWave && (w.Phase == game.PhaseBuild || w.Phase == game.PhaseEvac) {
 			res.Waves = w.Wave
@@ -76,14 +76,19 @@ func Play(s *Session, bots []*Bot, maxWave, limit int) (Result, error) {
 type StuckError struct {
 	Wave, Queued int
 	Left         []string // the wave's creeps still alive, a line per kind and what it is doing
+	// Planted is how many of them the kit set down (Kit, heavies) rather than the wave
+	// brought: when it is all of them, the stall is the playtest's own making.
+	Planted, Alive int
 }
 
-func stuckAt(w *game.World) *StuckError {
+func (s *Session) stuckAt() *StuckError {
+	w := s.W
 	e := &StuckError{Wave: w.Wave, Queued: len(w.Queue) - w.QueueHead}
 	type key struct {
 		kind              game.CreepKind
 		hunt, siege, slow bool
 		far               int
+		planted           bool
 	}
 	n := map[key]int{}
 	for i := range w.Creeps {
@@ -92,15 +97,28 @@ func stuckAt(w *game.World) *StuckError {
 			continue
 		}
 		d := math.Sqrt(float64(d2(c.X, c.Y, w.CoreX, w.CoreY)))
-		n[key{c.Kind, c.Hunt >= 0, c.Siege >= 0, c.Slow > 0, int(d/10) * 10}]++
+		_, planted := s.planted[c.ID]
+		n[key{c.Kind, c.Hunt >= 0, c.Siege >= 0, c.Slow > 0, int(d/10) * 10, planted}]++
+		e.Alive++
+		if planted {
+			e.Planted++
+		}
 	}
 	for k, v := range n {
-		e.Left = append(e.Left, fmt.Sprintf("%4d %s %d+ tiles from the generator, hunting %v, sieging %v", v, game.Creeps[k.kind].Name, k.far, k.hunt, k.siege))
+		by := ""
+		if k.planted {
+			by = ", set down by the kit"
+		}
+		e.Left = append(e.Left, fmt.Sprintf("%4d %s %d+ tiles from the generator, hunting %v, sieging %v%s", v, game.Creeps[k.kind].Name, k.far, k.hunt, k.siege, by))
 	}
 	sort.Strings(e.Left)
 	return e
 }
 
 func (e *StuckError) Error() string {
-	return fmt.Sprintf("wave %d did not end in 6 minutes, %d still to come, left:\n%s", e.Wave, e.Queued, strings.Join(e.Left, "\n"))
+	whose := ""
+	if e.Alive > 0 && e.Planted == e.Alive && e.Queued == 0 {
+		whose = " (every creep left was set down by the kit, not brought by the wave: the playtest's stall, not the game's)"
+	}
+	return fmt.Sprintf("wave %d did not end in 6 minutes%s, %d still to come, left:\n%s", e.Wave, whose, e.Queued, strings.Join(e.Left, "\n"))
 }

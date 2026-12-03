@@ -34,7 +34,8 @@ type Session struct {
 	Kit   Kit
 	Tally []Tally
 
-	rng     *rand.Rand // the kit's nudges
+	rng     *rand.Rand      // the kit's nudges
+	planted map[uint16]bool // the heavies the kit set down that are still alive, by id
 	enc     netplay.Encoder
 	replica *netplay.Replica
 }
@@ -111,6 +112,7 @@ func (s *Session) Step() error {
 	s.charge()
 	s.heavies()
 	s.W.Step()
+	s.forget()
 	if err := s.Check(); err != nil {
 		return fmt.Errorf("tick %d, wave %d: %w", s.W.Tick, s.W.Wave, err)
 	}
