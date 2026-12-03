@@ -6,8 +6,8 @@ taildefense is MIT licensed ([LICENSE](LICENSE)): play it, change it, fork it, s
 
 Open a [bug report](https://github.com/hatspencer/taildefense/issues/new?template=bug.yml): it
 asks for `td version --offline`, your OS and the output of `td doctor`. Issues are public and
-`td doctor` prints your Tailscale login, tailnet name, machine name and tailnet IP, so replace
-those with `x` before you paste. Questions and ideas go in
+`td doctor` prints your tailnet name, machine name and tailnet IP (never your Tailscale login),
+so replace those with `x` before you paste if you would rather keep them private. Questions and ideas go in
 [Discussions](https://github.com/hatspencer/taildefense/discussions).
 
 ## What gets merged

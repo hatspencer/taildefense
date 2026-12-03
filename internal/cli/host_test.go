@@ -152,7 +152,7 @@ func TestLsJSONShape(t *testing.T) {
 		t.Fatalf("games %v", games)
 	}
 	g0 := games[0].(map[string]any)
-	want := []string{"addr", "compatible", "host", "max", "owner", "path", "peer", "phase", "pingMs", "players", "proto", "version", "via", "wave"}
+	want := []string{"addr", "compatible", "host", "max", "path", "peer", "phase", "pingMs", "players", "proto", "version", "via", "wave"}
 	if got := keys(g0); !reflect.DeepEqual(got, want) {
 		t.Errorf("game keys %v, want %v", got, want)
 	}
@@ -178,6 +178,18 @@ func TestLsJSONShape(t *testing.T) {
 	tn := doc["tailnet"].(map[string]any)
 	if tn["running"] != true || tn["ip"] != "100.64.0.7" || tn["peersOnline"] != float64(1) {
 		t.Errorf("tailnet %v", tn)
+	}
+	if strings.Contains(b.String(), "@") {
+		t.Errorf("td ls --json must not print a login:\n%s", b.String())
+	}
+
+	// Nor the table.
+	b.Reset()
+	if code := Ls(&b, LsOptions{Port: 7787}); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if out := b.String(); strings.Contains(out, "@") || strings.Contains(out, "OWNER") || !strings.Contains(out, "pal") {
+		t.Errorf("td ls must list the games without logins:\n%s", out)
 	}
 }
 

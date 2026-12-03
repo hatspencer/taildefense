@@ -88,7 +88,8 @@ func checkTailscale(p *ui.Printer) bool {
 			online++
 		}
 	}
-	p.Pass("tailscale %s  %s  %s", ip, ui.StyleBold.Render(self.Host), ui.StyleDim.Render(self.Login))
+	// No login here: it is usually an email address, and doctor's output gets pasted into public issues.
+	p.Pass("tailscale %s  %s", ip, ui.StyleBold.Render(self.Host))
 	p.Detail("%s online on %s; friends join you with: %s", plural(online, "peer"), orDash(self.Tailnet),
 		JoinCommand(shortHost(self, self.Host), netplay.DefaultPort))
 	return true

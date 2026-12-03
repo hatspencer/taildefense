@@ -26,12 +26,13 @@ type LsOptions struct {
 
 // LsGame is one game in `td ls --json`. Its own type rather than netplay.Found, so the
 // document's shape is decided here and a field added to the wire protocol does not appear in
-// a script's input unannounced.
+// a script's input unannounced. The hosting login is not in it, nor this machine's: logins
+// are usually email addresses and this output gets pasted into public issues.
 type LsGame struct {
 	Addr       string   `json:"addr"`
 	Peer       string   `json:"peer"`
 	Host       string   `json:"host"`
-	Owner      string   `json:"owner"`
+	Owner      string   `json:"-"` // the hosting login, for the launcher's join list only
 	Players    []string `json:"players"`
 	Max        int      `json:"max"`
 	Wave       int      `json:"wave"`
@@ -60,7 +61,6 @@ type LsTailnet struct {
 	Running bool   `json:"running"`
 	Host    string `json:"host,omitempty"`
 	IP      string `json:"ip,omitempty"`
-	Login   string `json:"login,omitempty"`
 	Peers   int    `json:"peersOnline"`
 	Error   string `json:"error,omitempty"`
 }
@@ -80,7 +80,7 @@ func Scan(ctx context.Context, port int) (LsResult, tailnet.Self) {
 		peers = nil
 	}
 	res.Tailnet.Running = err == nil && self.Running
-	res.Tailnet.Host, res.Tailnet.IP, res.Tailnet.Login = self.Host, self.IPv4(), self.Login
+	res.Tailnet.Host, res.Tailnet.IP = self.Host, self.IPv4()
 	for _, p := range peers {
 		if p.Online {
 			res.Tailnet.Peers++
@@ -169,7 +169,7 @@ func Ls(w io.Writer, o LsOptions) int {
 		return 0
 	}
 	rows := [][]string{{
-		ui.StyleDim.Render("PEER"), ui.StyleDim.Render("OWNER"), ui.StyleDim.Render("PLAYERS"),
+		ui.StyleDim.Render("PEER"), ui.StyleDim.Render("PLAYERS"),
 		ui.StyleDim.Render("WAVE"), ui.StyleDim.Render("VERSION"), ui.StyleDim.Render("PING"),
 		ui.StyleDim.Render("JOIN"),
 	}}
@@ -182,7 +182,7 @@ func Ls(w io.Writer, o LsOptions) int {
 			incompatible = true
 		}
 		rows = append(rows, []string{
-			ui.StyleBold.Render(g.Peer), g.Owner, fmt.Sprintf("%d/%d", len(g.Players), g.Max),
+			ui.StyleBold.Render(g.Peer), fmt.Sprintf("%d/%d", len(g.Players), g.Max),
 			WaveText(g.Wave, g.Phase), ver, PingText(g),
 			ui.StyleCyan.Render("td join " + joinTarget(g)),
 		})
