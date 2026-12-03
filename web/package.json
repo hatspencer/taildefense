@@ -6,7 +6,7 @@
   "description": "Browser client of taildefense",
   "scripts": {
     "build": "node build.mjs",
-    "check": "tsc --noEmit -p . && node test/predict.mts && node test/detail.mts && node test/pick.mts && node test/net.mts && node test/extend.mts && node test/taunt.mts && node test/mvp.mts && node test/spring.mts && node test/keys.mts"
+    "check": "tsc --noEmit -p . && node test/predict.mts && node test/detail.mts && node test/pick.mts && node test/net.mts && node test/extend.mts && node test/taunt.mts && node test/finds.mts && node test/mvp.mts && node test/spring.mts && node test/keys.mts"
   },
   "dependencies": {
     "@types/three": "0.187.0",
