@@ -63,6 +63,8 @@ func (m *Model) title() string {
 		return "td · game keys"
 	case m.screen == screenUninstall:
 		return "td · uninstall"
+	case m.screen == screenLinks:
+		return "td · help & links"
 	}
 	return "td"
 }
@@ -117,6 +119,12 @@ func (m *Model) render(live bool) (string, *tea.Cursor) {
 		body = m.keysView(h - len(head) - len(foot))
 	case m.screen == screenUninstall:
 		body = m.uninstallView()
+	case m.screen == screenLinks:
+		body = m.linksView()
+		// Every link in view: a short header when a notice makes the list too long, as the menu.
+		if len(head)+len(body)+len(foot) > h {
+			head = m.header(w, 0)
+		}
 	default:
 		body = m.menuView(w)
 		// Every item in view, Quit included: a short header when the menu is longer than
@@ -350,10 +358,8 @@ func (m *Model) itemHint(it menuItem) string {
 		return "check tailscale, the browser and what updates need"
 	case itemScreenshots:
 		return "open the folder of finished games' scoreboards"
-	case itemReport:
-		return "open GitHub's bug report form in your browser"
-	case itemSupport:
-		return "buy the author a coffee, in your browser"
+	case itemLinks:
+		return "report a bug, ask a question, the guide, the community, support the author"
 	case itemRestart:
 		return "start the updated td in place of this one"
 	case itemUninstall:
@@ -641,6 +647,23 @@ func (m *Model) uninstallView() []string {
 	return out
 }
 
+// linksView is Help & links: the pages it opens, the hint under the one picked out as on the
+// menu, and what the last one opened said.
+func (m *Model) linksView() []string {
+	out := []string{gutter + ui.StyleBold.Render("Help & links") + "  " + ui.StyleDim.Render("each opens in your browser"), ""}
+	for i, l := range links {
+		if i == m.hcursor {
+			out = append(out, gutter+ui.StyleAccent.Render("▶ ")+ui.StyleBold.Render(l.label), gutter+"    "+ui.StyleDim.Render(l.hint))
+		} else {
+			out = append(out, gutter+"  "+l.label)
+		}
+	}
+	if m.notice != "" {
+		out = append(out, "", gutter+m.noticeText())
+	}
+	return out
+}
+
 func (m *Model) helpView() []string {
 	out := []string{gutter + ui.StyleBold.Render("Keys") + "  " + ui.StyleDim.Render("any key closes"), ""}
 	// The group named once, on its first row, so every binding fits on a line of its own.
@@ -680,6 +703,8 @@ func (m *Model) footer() []string {
 		keys = "↑↓ scroll · r check again · esc back · ? help"
 	case m.screen == screenKeys:
 		keys = "↑↓ pgup pgdn scroll · esc back · ? help"
+	case m.screen == screenLinks:
+		keys = "↑↓ move · enter open · esc back · ? help"
 	default:
 		keys = "↑↓ move · enter choose · q quit · ? help"
 	}
@@ -729,6 +754,7 @@ const (
 	FrameKeys      = "keys"
 	FrameSplash    = "splash"
 	FrameUninstall = "uninstall"
+	FrameLinks     = "links"
 )
 
 // Frame renders one launcher frame without a terminal, from synthetic data: a tailnet, two
@@ -796,6 +822,8 @@ func Frame(o Options, width, height int, view string) string {
 		m.screen = screenKeys
 	case FrameUninstall:
 		m.screen = screenUninstall
+	case FrameLinks:
+		m.screen = screenLinks
 	case FrameSplash:
 		at := o.SplashAt
 		if at <= 0 {

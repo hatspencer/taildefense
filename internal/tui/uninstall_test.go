@@ -11,8 +11,8 @@ import (
 	"taildefense/internal/cli"
 )
 
-// Uninstall is the last item above Quit, below Support taildefense, which follows the update
-// item (or Restart when that is there instead), and only for an installed td: one run from a checkout has nothing to remove.
+// Uninstall is the last item above Quit, below the update item (or Restart when that is there
+// instead), and only for an installed td: one run from a checkout has nothing to remove.
 func TestUninstallIsBelowUpdateWhenInstalled(t *testing.T) {
 	m := menuModel(t)
 	if slices.Contains(m.menu(), itemUninstall) {
@@ -24,13 +24,13 @@ func TestUninstallIsBelowUpdateWhenInstalled(t *testing.T) {
 
 	m.sess.Installed = true
 	items := m.menu()
-	if n := len(items); n < 4 || items[n-4] != itemUpdate || items[n-3] != itemSupport || items[n-2] != itemUninstall || items[n-1] != itemQuit {
-		t.Errorf("menu = %v, want ... Update, Support, Uninstall, Quit", items)
+	if n := len(items); n < 3 || items[n-3] != itemUpdate || items[n-2] != itemUninstall || items[n-1] != itemQuit {
+		t.Errorf("menu = %v, want ... Update, Uninstall, Quit", items)
 	}
 	m.sess.setUpdate(cli.SelfUpdate{State: cli.UpdateUpdated, Version: "abc1234", After: "def5678"})
 	items = m.menu()
-	if n := len(items); items[n-4] != itemRestart || items[n-3] != itemSupport || items[n-2] != itemUninstall || items[n-1] != itemQuit {
-		t.Errorf("menu after an update = %v, want ... Restart, Support, Uninstall, Quit", items)
+	if n := len(items); items[n-3] != itemRestart || items[n-2] != itemUninstall || items[n-1] != itemQuit {
+		t.Errorf("menu after an update = %v, want ... Restart, Uninstall, Quit", items)
 	}
 	if !NewSession(&cli.UpdateChecker{}).Installed || NewSession(nil).Installed {
 		t.Error("a session is installed exactly when it has an update checker")

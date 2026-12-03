@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"taildefense/internal/cli"
 	"taildefense/internal/config"
@@ -214,43 +215,10 @@ func TestYCopiesTheJoinCommand(t *testing.T) {
 	}
 }
 
-// Report bug or issue opens the bug report form through the opener, and says the address
-// where it can be copied when no browser opens.
-func TestReportOpensTheBugForm(t *testing.T) {
-	m := menuModel(t)
-	var opened []string
-	var fail error
-	old := openURL
-	openURL = func(u string) error { opened = append(opened, u); return fail }
-	t.Cleanup(func() { openURL = old })
-	m.cursor = -1
-	for i, it := range m.menu() {
-		if it == itemReport {
-			m.cursor = i
-		}
-	}
-	if m.cursor < 0 {
-		t.Fatal("the menu has no Report bug or issue")
-	}
-	if send(m, keyEnter) != nil {
-		t.Error("opening the form returned a command")
-	}
-	if len(opened) != 1 || opened[0] != ReportURL {
-		t.Errorf("opened %q, want %q", opened, ReportURL)
-	}
-	if m.bad || !strings.Contains(m.notice, ReportURL) {
-		t.Errorf("after opening: notice %q bad %v", m.notice, m.bad)
-	}
-	fail = errors.New("no xdg-open")
-	send(m, keyEnter)
-	if !m.bad || !strings.Contains(m.notice, ReportURL) || !strings.Contains(m.notice, "no xdg-open") {
-		t.Errorf("when no browser opens: notice %q bad %v", m.notice, m.bad)
-	}
-}
-
-// Support taildefense opens the support page through the same opener, below the update
-// item, and says the address either way.
-func TestSupportOpensTheSupportPage(t *testing.T) {
+// Help & links sits where Report bug or issue was, after Screenshots, and its rows open, in
+// order, the bug form, the discussions, the guide, the subreddit, the source and the support
+// page through the opener, saying the address either way; esc goes back to the menu.
+func TestHelpAndLinksOpensEachPage(t *testing.T) {
 	m := menuModel(t)
 	var opened []string
 	var fail error
@@ -258,23 +226,67 @@ func TestSupportOpensTheSupportPage(t *testing.T) {
 	openURL = func(u string) error { opened = append(opened, u); return fail }
 	t.Cleanup(func() { openURL = old })
 	items := m.menu()
-	if n := len(items); n < 3 || items[n-3] != itemUpdate || items[n-2] != itemSupport || items[n-1] != itemQuit {
-		t.Fatalf("menu = %v, want ... Update, Support, Quit", items)
+	i := slices.Index(items, itemLinks)
+	if i < 1 || items[i-1] != itemScreenshots {
+		t.Fatalf("menu = %v, want Help & links after Screenshots", items)
 	}
-	m.cursor = slices.Index(items, itemSupport)
-	if send(m, keyEnter) != nil {
-		t.Error("opening the support page returned a command")
+	m.cursor = i
+	if send(m, keyEnter) != nil || m.screen != screenLinks || m.hcursor != 0 {
+		t.Fatalf("Help & links did not open: screen %v, row %d", m.screen, m.hcursor)
 	}
-	if len(opened) != 1 || opened[0] != SupportURL {
-		t.Errorf("opened %q, want %q", opened, SupportURL)
+	want := []string{ReportURL, DiscussionsURL, GuideURL, RedditURL, SourceURL, SupportURL}
+	for j, u := range want {
+		if j > 0 {
+			send(m, typed('j'))
+		}
+		fail = nil
+		if send(m, keyEnter) != nil {
+			t.Errorf("opening %s returned a command", u)
+		}
+		if len(opened) != 1 || opened[0] != u {
+			t.Errorf("row %d opened %q, want %q", j, opened, u)
+		}
+		if m.bad || m.notice != "opened "+u {
+			t.Errorf("after opening %s: notice %q bad %v", u, m.notice, m.bad)
+		}
+		fail = errors.New("no xdg-open")
+		send(m, keyEnter)
+		if !m.bad || m.notice != "no browser opened (no xdg-open); "+u {
+			t.Errorf("when no browser opens %s: notice %q bad %v", u, m.notice, m.bad)
+		}
+		opened = nil
+		if m.screen != screenLinks {
+			t.Fatalf("opening %s left the screen", u)
+		}
 	}
-	if m.bad || !strings.Contains(m.notice, SupportURL) {
-		t.Errorf("after opening: notice %q bad %v", m.notice, m.bad)
+	send(m, typed('j'))
+	if m.hcursor != 0 {
+		t.Errorf("down from the last row: row %d, want the first", m.hcursor)
 	}
-	fail = errors.New("no xdg-open")
+	if cmd := send(m, keyEsc); cmd != nil || m.screen != screenMenu {
+		t.Errorf("esc: screen %v, quit %v, want the menu", m.screen, quits(cmd))
+	}
+	m.cursor = i
 	send(m, keyEnter)
-	if !m.bad || !strings.Contains(m.notice, SupportURL) || !strings.Contains(m.notice, "no xdg-open") {
-		t.Errorf("when no browser opens: notice %q bad %v", m.notice, m.bad)
+	send(m, typed('q'))
+	if m.screen != screenMenu {
+		t.Errorf("q: screen %v, want the menu", m.screen)
+	}
+}
+
+// The menu no longer has the links Help & links gathered.
+func TestMenuHasNoLinkItems(t *testing.T) {
+	m := menuModel(t)
+	m.sess.Installed = true
+	m.width, m.height = 80, 24
+	got := ansi.Strip(m.frame())
+	for _, gone := range []string{"Report bug or issue", "Support taildefense"} {
+		if strings.Contains(got, gone) {
+			t.Errorf("the menu still has %q:\n%s", gone, got)
+		}
+	}
+	if !strings.Contains(got, "Help & links") {
+		t.Errorf("the menu lacks Help & links:\n%s", got)
 	}
 }
 
