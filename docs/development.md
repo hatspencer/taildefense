@@ -38,8 +38,9 @@ replays tick for tick. The golden game's world hash is kept in
 rewritten with `./build.sh golden`, so the diff shows the change was intended. It holds on
 amd64 and arm64 alike because `./build.sh` compiles with `-gcflags=all=-d=fmahash=qn`: arm64
 would otherwise fuse `a*b+c` into one rounding and play a slightly different game; a bare
-`go test` on arm64 fails `TestProductsAreRoundedOnTheirOwn` to say so. A soak failure
-prints a `TD_SOAK_ONE=seed,diff,players,waves,kit` line that plays that game again.
+`go test` on arm64 fails `TestProductsAreRoundedOnTheirOwn` to say so. A soak failure,
+a stuck wave included, prints a `TD_SOAK_ONE=seed,diff,players,waves,kit` line that plays that
+game again.
 
 The bots alone never get far enough to hold the late game's weapons, so some games are armed
 (`playtest.Kit`, `kit.go`). Kit k walks every survivor to the armory and buys through
@@ -50,7 +51,12 @@ evolved: both evolutions of the katana and the greatsword, the greatsword with W
 either, or no blade. In an armed game the ultimate meter also fills every 10 s of a wave, the
 weapon in hand changes every 15 s (the blade more often than not), and heavies (brutes,
 maulers, abominations) are set down near the survivors early in each wave and on
-Worldsplitter's cracked ground, where a mastered blade breaks their slams. The soak's short
+Worldsplitter's cracked ground, where a mastered blade breaks their slams; only while the
+wave's queue still has creeps to come, and only on ground `World.WaveGround` allows (inside the
+fronts' box, open, with a way in, the rule the wave's own queue places by), so a heavy cracked
+out of the ground at the map's far edge late in a wave cannot hold it past the clock. A wave
+that does not end in 6 minutes lists what is left, marks the creeps the kit set down, and says
+when they are all that is left: that stall is the playtest's, not the game's. The soak's short
 set has three armed games, on Hard and Brutal at night and on Normal, and asserts that every
 blade was swung evolved, its ultimate fired and its art used, Worldbreaker fired and every gun
 fought with evolved; half of `TD_SOAK=n`'s games are armed with a random kit. Each game logs its

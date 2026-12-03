@@ -352,9 +352,8 @@ func (w *World) plan(wave, players int) []Spawn {
 	add := func(k CreepKind, at float32, sp [2]float32, j int) {
 		x := sp[0] + (w.rng.Float32()-.5)*4
 		y := sp[1] + (w.rng.Float32()-.5)*4
-		// Not on solid ground, nor in a sealed room of a ruin by the edge, which no creep
-		// could leave and no survivor get into, holding the wave for good.
-		if w.At(int(x), int(y)).Solid() || !w.reachable(x, y) {
+		// Not on solid ground, nor in a sealed room of a ruin by the edge.
+		if !w.spawnable(x, y) {
 			x, y = sp[0], sp[1]
 		}
 		q = append(q, Spawn{At: at + float32(j)*.12, Kind: k, X: x, Y: y})

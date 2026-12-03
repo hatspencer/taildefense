@@ -2,7 +2,6 @@ package playtest
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -68,10 +67,6 @@ func play(t *testing.T, g setup) (Result, *Session) {
 	}
 	res, err := Play(s, bots, g.waves, g.waves*8*60*game.TickRate)
 	if err != nil {
-		var stuck *StuckError
-		if errors.As(err, &stuck) {
-			t.Fatalf("%v: %v", g, err)
-		}
 		t.Fatalf("%v: %v\n  replay: %s", g, err, g.replay())
 	}
 	return res, s

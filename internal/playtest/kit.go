@@ -59,6 +59,13 @@ type Tally struct {
 // heavyEvery seconds of a wave's first heavyWave one is set down heavyFrom to heavyTo tiles
 // from a survivor, and every second Worldsplitter's ground is cracked one is set down on the
 // cracks, fresh from the dark as a late wave's are, where the next burst finds it winding up.
+//
+// Only where and when the wave's own creeps come in: while its queue still has creeps to
+// come, and on ground game.World.WaveGround allows (inside the fronts' box, with a way in to
+// the generator). A heavy set down later, or further out, is not a late wave's: an abomination
+// cracked out of the ground by a survivor exploring the map's far edge four minutes into a
+// wave walks for minutes and holds the wave past the playtest's clock (Play), a stall of the
+// kit's making that looked like the game's.
 const (
 	ultEvery    = 10
 	rotateEvery = 15
@@ -76,7 +83,7 @@ const (
 // heavies sets down a late game's heavies in an armed game (see heavyEvery).
 func (s *Session) heavies() {
 	w := s.W
-	if s.Kit == 0 || w.Phase != game.PhaseWave || w.Tick%game.TickRate != 0 {
+	if s.Kit == 0 || w.Phase != game.PhaseWave || w.Tick%game.TickRate != 0 || w.QueueHead >= len(w.Queue) {
 		return
 	}
 	for i := range w.Effects {
@@ -109,18 +116,41 @@ func (s *Session) heavies() {
 	}
 }
 
-// heavy sets down a creep of kind k on open ground from to to tiles from x, y.
+// heavy sets down a creep of kind k on open ground a wave's creep could come in on, from to
+// to tiles from x, y, and keeps its id in s.planted.
 func (s *Session) heavy(k game.CreepKind, x, y, from, to float32) {
 	w := s.W
 	for range heavySpotTries {
 		ang := s.rng.Float64() * 2 * math.Pi
 		r := float64(from) + s.rng.Float64()*float64(to-from)
 		hx, hy := x+float32(r*math.Cos(ang)), y+float32(r*math.Sin(ang))
-		if hx < 1 || hy < 1 || int(hx) >= w.W-1 || int(hy) >= w.H-1 || !game.CanStand(w, hx, hy) {
+		if hx < 1 || hy < 1 || int(hx) >= w.W-1 || int(hy) >= w.H-1 || !game.CanStand(w, hx, hy) || !w.WaveGround(hx, hy) {
 			continue
 		}
-		w.SpawnCreep(k, hx, hy)
+		if w.SpawnCreep(k, hx, hy) {
+			if s.planted == nil {
+				s.planted = map[uint16]bool{}
+			}
+			s.planted[w.Creeps[len(w.Creeps)-1].ID] = true
+		}
 		return
+	}
+}
+
+// forget drops from s.planted the heavies that have died, so an id the world gives again to
+// a creep of the wave is not taken for the kit's.
+func (s *Session) forget() {
+	if len(s.planted) == 0 {
+		return
+	}
+	var alive [game.MaxCreeps]bool
+	for i := range s.W.Creeps {
+		alive[s.W.Creeps[i].ID] = true
+	}
+	for id := range s.planted {
+		if !alive[id] {
+			delete(s.planted, id)
+		}
 	}
 }
 

@@ -24,12 +24,33 @@ const (
 	frontSpan = math.Pi / 2.5
 )
 
+// frontBox is the box round the generator the waves come in on, no bigger than the map.
+func (w *World) frontBox() (bx, by, bw, bh int) {
+	bx, by = max(int(w.CoreX)-frontW/2, 0), max(int(w.CoreY)-frontH/2, 0)
+	return bx, by, min(frontW, w.W-bx), min(frontH, w.H-by)
+}
+
+// WaveGround reports whether a creep of the waves could come in at x, y: inside the fronts'
+// box, on ground that is not solid and from which the generator's field leads in (the rule a
+// wave's queue places its creeps by). The playtests' kit sets its heavies down only there.
+func (w *World) WaveGround(x, y float32) bool {
+	bx, by, bw, bh := w.frontBox()
+	if x < float32(bx) || y < float32(by) || x >= float32(bx+bw) || y >= float32(by+bh) {
+		return false
+	}
+	return w.spawnable(x, y)
+}
+
+// spawnable reports whether a creep may come in at x, y: not on solid ground, nor in a sealed
+// room, which no creep could leave and no survivor get into, holding the wave for good.
+func (w *World) spawnable(x, y float32) bool {
+	return !w.At(int(x), int(y)).Solid() && w.reachable(x, y)
+}
+
 // edgePoints lines the fronts' box with places the dead can come in by: open tiles near its
 // edge from which the generator can be reached.
 func (w *World) edgePoints() [][2]float32 {
-	// The box, no bigger than the map.
-	bx, by := max(int(w.CoreX)-frontW/2, 0), max(int(w.CoreY)-frontH/2, 0)
-	bw, bh := min(frontW, w.W-bx), min(frontH, w.H-by)
+	bx, by, bw, bh := w.frontBox()
 	var pts [][2]float32
 	try := func(x, y int) {
 		for i := 0; i < 40; i++ {
