@@ -1,4 +1,4 @@
-import { type AckMsg, EvacStage, Frame, K_GATE, MAX_CREEPS, type NetStatsMsg, PF_ALIVE, PF_FIRING, type Player, RIFLE, type Welcome, Weather, decodeFrame } from './protocol';
+import { type AckMsg, EvacStage, Frame, opening, K_GATE, MAX_CREEPS, type NetStatsMsg, PF_ALIVE, PF_FIRING, type Player, RIFLE, type Welcome, Weather, decodeFrame } from './protocol';
 import { type Me, Predictor, type World, Wrecks, tileBlocked } from './predict';
 import { Vision } from './vision';
 
@@ -116,6 +116,7 @@ export class Game {
   private kindAt = (tx: number, ty: number) => { const s = this.structAtTile(tx, ty); return s >= 0 ? this.cur.sKind[s] : -1; };
   // What is in the hero's way, as the host's CanStand sees it: terrain, structures but gates and
   // traps, wrecks and standing pumps.
+  private fence = { x: 0, y: 0, r: 0 };
   private walkWorld: World = {
     blocked: (tx, ty) => tileBlocked(this.tiles, this.w, this.h, tx, ty, this.kindAt, this.passable),
     wreck: (x, y) => this.wrecks?.at(x, y, this.searched) ?? false,
@@ -305,6 +306,12 @@ export class Game {
       v.alive = (me.flags & PF_ALIVE) !== 0; v.stunned = me.stunned; v.held = me.held; v.airborne = me.airborne;
       v.aboard = me.aboard; v.art = me.art; v.look = me.look;
       this.walkWorld.weather = f.weather; this.walkWorld.amt = f.weatherAmt;
+      // Before wave 1 the walk stops at the opening's fence, as the host's does.
+      const wd = this.welcome;
+      if (wd && wd.openingReach && opening(f)) {
+        this.fence.x = wd.core.x; this.fence.y = wd.core.y; this.fence.r = wd.openingReach;
+        this.walkWorld.fence = this.fence;
+      } else this.walkWorld.fence = null;
       this.predict.frame(f.tick, v, this.walkWorld, now);
     }
     return f;

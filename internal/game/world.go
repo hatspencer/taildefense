@@ -417,6 +417,7 @@ type World struct {
 
 	Tick       uint32
 	Phase      Phase
+	free       bool    // tests only: the opening holds nobody at the base (held)
 	PhaseLeft  float32 // seconds left of a build phase
 	Wave       int
 	WaveTime   float32

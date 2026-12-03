@@ -33,7 +33,8 @@ type predictCase struct {
 	Cur      uint8   `json:"cur"`
 	Weather  uint8   `json:"weather"`
 	Amt      float32 `json:"amt"`
-	Look     uint32  `json:"look"` // the archetype only: a student or a biker walks their own way
+	Look     uint32  `json:"look"`    // the archetype only: a student or a biker walks their own way
+	Opening  bool    `json:"opening"` // before wave 1: the walk stops at the fence
 	// Per tick after the step: x, y, stamina, winded (1 or 0).
 	Out [][4]float32 `json:"out"`
 }
@@ -54,14 +55,16 @@ type predictFix struct {
 	Structs  []int         `json:"structs"` // the structure kind per tile, -1 none
 	Gate     int           `json:"gate"`
 	Sites    []predictSite `json:"sites"`
+	Fence    [3]float32    `json:"fence"` // the opening's fence: its middle and reach
 	Cases    []predictCase `json:"cases"`
 }
 
 // predictWorld is a 48 x 32 map: scattered water, trees and rocks, a wall with a gate in it,
-// two wrecks, the plane's tail end, fuel pumps, one blown up, the army's wrecks and a windmill.
+// two wrecks, the plane's tail end, fuel pumps, one blown up, the army's wrecks and a windmill;
+// its generator in the middle, for the opening's fence, which cuts the map at x 8.5 and 40.5.
 func predictWorld() *World {
 	const w, h = 48, 32
-	wd := &World{W: w, H: h, Terrain: make([]Tile, w*h), structAt: make([]int16, w*h)}
+	wd := &World{W: w, H: h, Terrain: make([]Tile, w*h), structAt: make([]int16, w*h), CoreX: 24, CoreY: 16, Phase: PhaseWave, Wave: 1}
 	rng := rand.New(rand.NewPCG(7, 11))
 	for i := range wd.Terrain {
 		switch r := rng.IntN(100); {
@@ -128,6 +131,7 @@ func predictCases(w *World) []predictCase {
 			c.Weather, c.Amt = uint8([]WeatherKind{WSnow, WHeavySnow, WRain}[rng.IntN(3)]), float32(rng.IntN(256))/255
 		}
 		c.Look = uint32([]Role{RoleParamedic, RoleStudent, RoleBiker}[rng.IntN(3)])
+		c.Opening = len(cs)%3 == 0
 		cs = append(cs, c)
 	}
 	return cs
@@ -137,6 +141,10 @@ func predictCases(w *World) []predictCase {
 // down, the order acts, stamina follows, as World.Step has them.
 func (c *predictCase) walk(w *World) {
 	w.Weather, w.WeatherAmt = WeatherKind(c.Weather), c.Amt
+	w.Phase, w.Wave = PhaseWave, 1
+	if c.Opening {
+		w.Phase, w.Wave = PhaseBuild, 0
+	}
 	p := &Player{Alive: true, X: c.X, Y: c.Y, Stamina: c.Stamina, Winded: c.Winded, Sprint: c.Sprint, slowLeft: c.Slow, Cur: WeaponKind(c.Cur), Look: c.Look}
 	p.Gear[GearBoots] = c.Boots
 	if c.Buff > 0 {
@@ -165,7 +173,8 @@ func (c *predictCase) walk(w *World) {
 
 func TestGoldenPredict(t *testing.T) {
 	w := predictWorld()
-	fx := predictFix{TickRate: TickRate, W: w.W, H: w.H, Gate: int(SGate)}
+	mx, my := w.fenceMid()
+	fx := predictFix{TickRate: TickRate, W: w.W, H: w.H, Gate: int(SGate), Fence: [3]float32{mx, my, OpeningReach}}
 	for i, tl := range w.Terrain {
 		fx.Tiles = append(fx.Tiles, int(tl))
 		k := -1

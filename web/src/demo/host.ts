@@ -12,7 +12,7 @@ import {
 import { ABILITY_RADIUS, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, bladesWelcome, demoWelcome, turretStats } from './defs';
 import { Writer } from './encode';
 import { nextLastWave } from '../hud/extend';
-import { type Blocker, Wrecks, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
+import { type Blocker, type Fence, Wrecks, fenceStep, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
 import { type DemoMap, generateMap, rng } from './map';
 import { BASE_PLAN } from '../scene/places';
 import { placesMap } from './places';
@@ -1126,7 +1126,11 @@ export class DemoHost implements Transport {
     if (d <= stopAt) { p.moving = false; return true; }
     const snow = 1 - 0.08 * this.weatherAmt * SNOWY[this.weather];
     const sp = Math.min(d, 4.2 * (1 + 0.08 * p.gear[1]) * snow * DT);
-    const nx = p.x + (dx / d) * sp, ny = p.y + (dy / d) * sp;
+    let nx = p.x + (dx / d) * sp, ny = p.y + (dy / d) * sp;
+    // Before wave 1 a walk stops at the opening's fence, as on the host.
+    const fc = this.fence();
+    if (fc) { nx = Math.min(Math.max(nx, fc.x - fc.r), fc.x + fc.r); ny = Math.min(Math.max(ny, fc.y - fc.r), fc.y + fc.r); }
+    if (nx === p.x && ny === p.y) { p.moving = false; return true; }
     const ok = (x: number, y: number) => {
       const i = Math.floor(y) * W + Math.floor(x);
       return !(this.tiles[i] >= Tile.Water || (this.occ[i] > 0 && this.solid(this.structs[this.occ[i] - 1].kind)));
@@ -1190,7 +1194,8 @@ export class DemoHost implements Transport {
         const s = stride({ boots: p.gear[1], weather: this.weather, amt: this.weatherAmt, sprinting: p.sprint && !p.winded, slowed: false,
           marking: p.buffLeft > 0 && p.buff === 1, smgUlt: p.buffLeft > 0 && p.buff === 3 && p.cur === 2 }, DTF);
         const a = steerAngle(p.steerTurns), x = Math.fround(p.x), y = Math.fround(p.y), to = { x: 0, y: 0 };
-        move(this.blocker, x, y, Math.fround(Math.fround(Math.cos(a)) * s), Math.fround(Math.fround(Math.sin(a)) * s), to);
+        fenceStep(this.fence(), x, y, Math.fround(Math.fround(Math.cos(a)) * s), Math.fround(Math.fround(Math.sin(a)) * s), to);
+        move(this.blocker, x, y, to.x, to.y, to);
         p.moving = to.x !== x || to.y !== y;
         p.x = to.x; p.y = to.y; p.aim = a;
         break;
@@ -1623,6 +1628,16 @@ export class DemoHost implements Transport {
 
   // --- the wave cycle ---
 
+  // The opening's fence, before wave 1 (internal/game World.Opening): a square about the
+  // generator that survivors do not walk past. The page predicts its walk by it.
+  private fenceAt: Fence = { x: 0, y: 0, r: 0 };
+  private fence(): Fence | null {
+    if (this.phase !== Phase.Build || this.wave !== 0 || !this.welcome.openingReach) return null;
+    const f = this.fenceAt;
+    f.x = this.welcome.core.x; f.y = this.welcome.core.y; f.r = this.welcome.openingReach;
+    return f;
+  }
+
   // Who the opening waits for, a bit a player: only with #demo&waiting; the demo's own
   // openings run on a clock.
   private waitingOn(): number {
@@ -1729,6 +1744,9 @@ export class DemoHost implements Transport {
     w.u8(this.weather); w.u8(Math.round(this.weatherAmt * 255)); w.u8(this.paused + 1); w.u8(0); w.u8(0); w.u8(0);
     w.u8(1); w.u16(0); w.u16(0); w.u8(0); // the generator at tier I, nothing paid in
     w.u8(this.waitingOn());
+    let people = 0;
+    for (const p of this.players) if (!p.bot) people |= 1 << p.id;
+    w.u8(people);
     w.u8(this.players.length);
     for (const p of this.players) {
       const alive = p.hp > 0 && !p.aboard;
@@ -1874,6 +1892,7 @@ export class DemoHost implements Transport {
       case 'fixAll': for (const st of this.structs) if (st.alive) st.hp = st.maxHp; this.toast('repaired everything'); break;
       case 'loot':
         if (!this.sites[cmd.site] || !lootable(this.sites[cmd.site].kind)) break;
+        if (this.fence()) { this.toast('nothing is searched before wave 1: exploring and looting open once everyone is ready'); break; }
         if (this.searched[cmd.site]) { this.toast('already searched'); break; }
         if (this.guardsLeft(cmd.site) > 0) { this.toast(`guarded: kill its ${this.guardsLeft(cmd.site)} guards first`); break; }
         p.order = Order.Loot; p.site = cmd.site; p.searchT = 0;

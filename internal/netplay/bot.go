@@ -182,8 +182,8 @@ func (b *Bot) between(w *game.World, p *game.Player, do func(Cmd)) {
 		return
 	}
 	// Free time: out exploring while the break has time in it, back to the generator before
-	// the wave comes.
-	if w.FirstBreak() > exploreUntil {
+	// the wave comes; not before wave 1, which keeps everyone at the base (World.Opening).
+	if w.FirstBreak() > exploreUntil && !w.Opening() {
 		if b.explore(w, p, do) {
 			return
 		}

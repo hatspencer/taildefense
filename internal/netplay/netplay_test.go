@@ -529,6 +529,7 @@ func (c *countWriter) Write(p []byte) (int, error) { *c += countWriter(len(p)); 
 func TestFoundGroundIsShared(t *testing.T) {
 	w := game.NewGame(5, game.DiffHard)
 	p, _ := w.Join("ana", "ana@example")
+	w.Wave = 1 // past the opening, which keeps everyone at the base
 	var e Encoder
 	r := NewReplica(w.W, w.H, w.Terrain, 0, w.Seed)
 	if err := r.Apply(e.Key(w, nil)); err != nil {

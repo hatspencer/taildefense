@@ -258,6 +258,9 @@ func (w *World) OrderLoot(p *Player, si int) error {
 	if w.Phase == PhaseOver {
 		return errOver
 	}
+	if w.held() {
+		return errOpening
+	}
 	s := &w.Sites[si]
 	if !s.Kind.Lootable() {
 		return errors.New("nothing to search there")

@@ -26,7 +26,7 @@ func TestEveryMapHasAChurchOutOnTheOutskirts(t *testing.T) {
 }
 
 func TestTheBellDrawsEverythingToTheChurch(t *testing.T) {
-	w := New(3)
+	w := free(New(3))
 	w.PhaseLeft = 1e6
 	ci := -1
 	for i := range w.Sites {

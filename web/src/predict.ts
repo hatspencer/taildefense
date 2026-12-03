@@ -264,8 +264,25 @@ export interface Me {
   look: number; // what the survivor looks like, for their role (roleOf)
 }
 
-// The world for one reconcile: what is in the way and the weather.
-export interface World extends Blocker { weather: number; amt: number }
+// The opening's fence, while it holds (before wave 1): a square about x, y reaching r along
+// either axis (internal/game/opening.go OpeningReach).
+export interface Fence { x: number; y: number; r: number }
+
+// The world for one reconcile: what is in the way, the weather and the opening's fence.
+export interface World extends Blocker { weather: number; amt: number; fence?: Fence | null }
+
+// fence1 is opening.go fence1: a step d along one axis, from o off the fence's middle, cut so
+// it goes no further past the fence than it is; a step back in is never cut.
+function fence1(o: number, d: number, r: number): number {
+  return Math.max(Math.min(d, Math.max(f(r - o), 0)), Math.min(f(-r - o), 0));
+}
+
+// fenceStep is opening.go fence: a step dx, dy from x, y cut at the fence fc (none: as it is).
+// Into out.
+export function fenceStep(fc: Fence | null | undefined, x: number, y: number, dx: number, dy: number, out: { x: number; y: number }): void {
+  out.x = fc ? fence1(f(x - fc.x), dx, fc.r) : dx;
+  out.y = fc ? fence1(f(y - fc.y), dy, fc.r) : dy;
+}
 
 // A survivor's walking state after a tick.
 export interface Step { x: number; y: number; st: number; winded: boolean }
@@ -286,7 +303,8 @@ export function walkTick(me: Me, n: number, steer: boolean, turns: number, sprin
     gait.sprinting = sprinting; gait.slowed = counting(me.slow, n, dt);
     gait.marking = buffOn && me.buff === W_PISTOL + 1; gait.smgUlt = smgUlt;
     const d = stride(gait, dt), ang = steerAngle(turns);
-    move(w, s.x, s.y, f(f(Math.cos(ang)) * d), f(f(Math.sin(ang)) * d), mv);
+    fenceStep(w.fence, s.x, s.y, f(f(Math.cos(ang)) * d), f(f(Math.sin(ang)) * d), mv);
+    move(w, s.x, s.y, mv.x, mv.y, mv);
     moved = mv.x !== s.x || mv.y !== s.y;
     s.x = mv.x; s.y = mv.y;
   }

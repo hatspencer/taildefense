@@ -18,7 +18,7 @@ func guardedSite(t *testing.T, w *World) int {
 }
 
 func TestGuardsSleepWakeAndGoHome(t *testing.T) {
-	w := New(5)
+	w := free(New(5))
 	n := 0
 	var lv [5]int
 	for _, s := range w.Sites {
@@ -247,7 +247,7 @@ func TestAStuckStragglerDoesNotHoldTheWave(t *testing.T) {
 }
 
 func TestShotsWakeGuardsInEarshot(t *testing.T) {
-	w := New(5)
+	w := free(New(5))
 	si := guardedSite(t, w)
 	s := &w.Sites[si]
 	p, _ := w.Join("gil", "gil@example")
@@ -287,7 +287,7 @@ func TestSprintRunsOutAndComesBack(t *testing.T) {
 }
 
 func TestOutpostsAreBigGarrisonedAndSpringAmbushes(t *testing.T) {
-	w := New(5)
+	w := free(New(5))
 	si := -1
 	for i, s := range w.Sites {
 		if s.Kind == SiteOutpost {

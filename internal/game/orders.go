@@ -125,6 +125,11 @@ func (w *World) OrderRepair(p *Player, si int) error {
 }
 
 func (w *World) order(p *Player, o Order) {
+	if o.Kind == OrderMove || o.Kind == OrderAttackMove {
+		// Before wave 1 a walk goes as far as the fence: it stops at the edge rather than
+		// push against it.
+		o.X, o.Y = w.inFence(o.X, o.Y)
+	}
 	p.Order = o
 	p.Search = 0
 	p.walk.reset()
@@ -215,7 +220,8 @@ func (w *World) step(p *Player) bool {
 			continue
 		}
 		s := min(speed, d)
-		nx, ny := Move(w, p.X, p.Y, dx/d*s, dy/d*s)
+		sx, sy := w.fence(p.X, p.Y, dx/d*s, dy/d*s)
+		nx, ny := Move(w, p.X, p.Y, sx, sy)
 		p.Aim = float32(math.Atan2(float64(dy), float64(dx)))
 		moved := nx != p.X || ny != p.Y
 		p.X, p.Y = nx, ny
@@ -458,7 +464,8 @@ func (w *World) act(p *Player, st Stats) int32 {
 			o.Kind = OrderIdle
 		} else {
 			s := w.stride(p)
-			nx, ny := Move(w, p.X, p.Y, o.X*s, o.Y*s)
+			sx, sy := w.fence(p.X, p.Y, o.X*s, o.Y*s)
+			nx, ny := Move(w, p.X, p.Y, sx, sy)
 			p.Moving = nx != p.X || ny != p.Y
 			p.X, p.Y = nx, ny
 			p.Aim = float32(math.Atan2(float64(o.Y), float64(o.X)))

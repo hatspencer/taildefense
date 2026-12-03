@@ -83,6 +83,20 @@ it here along with the code.
   difficulty, `First`): they ready near its end like any break, and with 3 s of it left at the
   latest, so a game of bots (the playtests, the golden game) still starts about when it did.
   With nobody ready the opening never ends, so a host nobody has joined sits in it.
+- **The opening is a lobby, not free farming time.** Until wave 1 begins (its last 3 s
+  included) nobody can walk past a square fence 16 tiles each way from the generator, and
+  nothing is searched: a "loot" is refused, a supply crate stays shut. Otherwise whoever is
+  quick to the map loots it while a friend is still reading the first steps, and the slower the
+  last one is to ready, the richer the rest start: the wait would pay. The base itself stays
+  open (the armory, building, roles, blades, upgrades, weapons handed over), so the time goes on
+  getting ready together. The square is the default view (`OpeningReach` in
+  `internal/game/opening.go` says how it is worked out: about 25 by 30 tiles on a 1080p
+  window), which takes in the starting walls and their gates with a little ground outside; it
+  is drawn on the ground and on the minimap while it holds, and the top of the screen says why
+  and how many are ready ("2 of 4", people only, never bots). Walking is cut at the fence as it
+  goes, so a survivor slides along it, and the page's own walk prediction cuts it the same way;
+  a dash or a throw that takes someone past it is put back at the end of the tick. Bots don't
+  go exploring before wave 1 either.
 - **A game nobody is on holds.** While no person is connected the host doesn't step the world
   at all, before wave 1 or in the middle of a wave, with or without its bots: a game is played
   by people, and one everyone has left waits where it was for the first of them back. A pause

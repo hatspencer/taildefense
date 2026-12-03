@@ -218,6 +218,10 @@ kbd { display: inline-block; min-width: 15px; text-align: center; font: 13px/12p
 .announce div { font: 700 26px/1.25 var(--font); color: var(--bone); text-shadow: 3px 3px 0 var(--black), -1px -1px 0 var(--black); animation: ann 4s steps(24) forwards; }
 .announce div.good { color: #b4cc72; }
 .announce div.bad { color: #f0886a; }
+.opening { position: absolute; top: 112px; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; width: max-content; max-width: calc(100% - 32px); }
+.opening .oh { font: 700 22px/1.25 var(--font); color: var(--bone); text-shadow: 3px 3px 0 var(--black), -1px -1px 0 var(--black); }
+.opening .oh b { color: var(--amber); }
+.opening .os { margin-top: 4px; font: 15px/1.3 var(--font); color: var(--bone); opacity: .85; text-shadow: 2px 2px 0 var(--black); }
 .countdown { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
 .countdown .cw { font: 700 22px/1.1 var(--font); color: #f0886a; text-shadow: 3px 3px 0 var(--black); letter-spacing: 1px; text-transform: uppercase; }
 .countdown .cn { font: 87px/0.9 var(--crt); color: var(--amber); text-shadow: 5px 5px 0 var(--black), -2px -2px 0 var(--black); }

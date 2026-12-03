@@ -88,6 +88,9 @@ func agree(w *game.World, r *netplay.Replica) error {
 	if r.Tick != w.Tick || r.Phase != w.Phase || r.Wave != w.Wave {
 		return fmt.Errorf("tick %d phase %s wave %d, world tick %d phase %s wave %d", r.Tick, r.Phase, r.Wave, w.Tick, w.Phase, w.Wave)
 	}
+	if r.People != w.People() {
+		return fmt.Errorf("people %b, world %b", r.People, w.People())
+	}
 	if r.WaitingOn != w.WaitingOn() {
 		return fmt.Errorf("waiting on %b, world %b", r.WaitingOn, w.WaitingOn())
 	}

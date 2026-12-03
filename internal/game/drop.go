@@ -123,6 +123,9 @@ func (w *World) stepDrop(e *Effect) {
 
 // stepCrates opens a crate for whoever stands by it, unhurt, long enough.
 func (w *World) stepCrates() {
+	if w.held() {
+		return // nothing is opened before wave 1
+	}
 	for i := 0; i < len(w.Crates); i++ {
 		c := &w.Crates[i]
 		var opener *Player

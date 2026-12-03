@@ -10,7 +10,7 @@ import { DROP_HOLD, Input } from './input';
 import { Kiosk } from './kiosk';
 import type { Lab } from './lab';
 import { type Handlers, type Transport, WsTransport } from './net';
-import { EvacStage, PF_ALIVE, PF_ARMORY, Phase, PingKind, SiteKind, siteX, siteY, TTrack, TURRET_TRACKS, turretRange, type PathMsg, type Welcome, wreck } from './protocol';
+import { EvacStage, opening, PF_ALIVE, PF_ARMORY, Phase, PingKind, SiteKind, siteX, siteY, TTrack, TURRET_TRACKS, turretRange, type PathMsg, type Welcome, wreck } from './protocol';
 import { Creeps } from './scene/creeps';
 import { Detail } from './scene/detail';
 import { Wasteland } from './scene/wasteland';
@@ -599,6 +599,8 @@ async function main(): Promise<void> {
         : `the dead walk ~${Math.round(r.walk)} tiles in${d ? ` (${d > 0 ? '+' : ''}${d})` : ''}`;
     } else { overlays.route(null); ctl.routeNote = ''; }
     overlays.ring('build', m.k === 'build', wd.core.x, wd.core.y, wd.buildRadius, 0xffd860, 0.7);
+    // Before wave 1, the square nobody walks out of (internal/game/opening.go).
+    overlays.fence(!!wd.openingReach && opening(f), wd.core.x, wd.core.y, wd.openingReach ?? 0);
     // Where the cursor meets the ground, for the dash, the weapon arts, the airstrike and an
     // ultimate aimed at a point, all cast there; the build ghost already marks it while
     // building. With nothing of the kind to cast, no reticle.

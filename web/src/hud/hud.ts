@@ -87,6 +87,8 @@ export class Hud {
   // The screen's edge: bleeds while health is low, flashes on a hit from the side it came from.
   private hurt: { root: HTMLElement; hp: number; until: number };
   private countEl!: { root: HTMLElement; wave: HTMLElement; n: HTMLElement };
+  // While the opening waits: why nobody can leave the base yet, and how many are ready.
+  private openingEl!: { root: HTMLElement; head: HTMLElement; sub: HTMLElement };
   private toastsEl: HTMLElement;
   private chat: { root: HTMLElement; log: HTMLElement; input: HTMLInputElement };
   private hero: {
@@ -207,6 +209,8 @@ export class Hud {
     this.announceEl = el('div', 'announce', root);
     const cd = el('div', 'countdown hidden', root);
     this.countEl = { root: cd, wave: el('div', 'cw', cd), n: el('div', 'cn', cd) };
+    const op = el('div', 'opening hidden', root);
+    this.openingEl = { root: op, head: el('div', 'oh', op), sub: el('div', 'os', op) };
     this.toastsEl = el('div', 'toasts', root);
     this.modeEl = el('div', 'mode panel hidden', root);
 
@@ -675,6 +679,7 @@ export class Hud {
     this.updateDown(me);
     this.updatePause();
     this.updateCountdown(now);
+    this.updateOpening();
     this.updateCard();
     this.updateMode();
     this.armory.update();
@@ -850,6 +855,23 @@ export class Hud {
       // Restart the pulse on every new number.
       this.countEl.n.classList.remove('tick'); void this.countEl.n.offsetWidth; this.countEl.n.classList.add('tick');
     }
+  }
+
+  // While the opening waits for people to ready, everyone is kept at the base: say so, with
+  // how many of the people (bots count in neither number) are ready.
+  private updateOpening(): void {
+    const f = this.ctl.game.cur, me = this.ctl.me();
+    const on = f.phase === Phase.Build && f.waitingOn !== 0;
+    show(this.openingEl.root, on);
+    if (!on) return;
+    const total = popcount(f.people), ready = popcount(f.people & ~f.waitingOn);
+    const head = `Exploring and looting open once everyone is ready: <b>${ready} of ${total}</b> ready`;
+    const mine = me && !(me.flags & PF_READY);
+    const sub = mine
+      ? `until wave 1 everyone stays at the base: shop, build, pick your role · press ${kbd('Y')} when you are ready`
+      : `you are ready · waiting for ${esc(this.waitingFor(f, me?.id))} · until then everyone stays at the base`;
+    if (this.openingEl.head.innerHTML !== head) this.openingEl.head.innerHTML = head;
+    if (this.openingEl.sub.innerHTML !== sub) this.openingEl.sub.innerHTML = sub;
   }
 
   // Anyone may pause; the banner names who did, and anyone may resume.
@@ -1283,4 +1305,11 @@ export class Hud {
     show(this.modeEl, s !== '');
     setText(this.modeEl, s);
   }
+}
+
+// popcount is how many bits of a byte are set.
+function popcount(m: number): number {
+  let n = 0;
+  for (; m; m &= m - 1) n++;
+  return n;
 }
