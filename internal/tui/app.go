@@ -180,6 +180,7 @@ const (
 	screenDoctor
 	screenKeys
 	screenUninstall
+	screenLinks
 )
 
 type menuItem int
@@ -192,20 +193,19 @@ const (
 	itemChangelog
 	itemDoctor
 	itemScreenshots
-	itemReport
+	itemLinks
 	itemUpdate
 	itemRestart
 	itemUninstall
-	itemSupport
 	itemQuit
 )
 
 var itemLabels = map[menuItem]string{
 	itemHost: "Host a game", itemJoin: "Join a game", itemSettings: "Settings", itemKeys: "Keys",
 	itemChangelog: "Changelog", itemDoctor: "Doctor", itemScreenshots: "Screenshots",
-	itemReport: "Report bug or issue",
+	itemLinks:  "Help & links",
 	itemUpdate: "Check for updates", itemRestart: "Restart into the new td", itemUninstall: "Uninstall",
-	itemSupport: "Support taildefense", itemQuit: "Quit",
+	itemQuit: "Quit",
 }
 
 // rescanEvery is how often the join screen looks again on its own.
@@ -250,6 +250,8 @@ type Model struct {
 	ucursor int
 	// uninstall: asking "are you sure?" about the way chosen, and whether Yes is picked out
 	usure, uyes bool
+	// help & links: the link picked out
+	hcursor int
 
 	// settings
 	scursor int
@@ -430,13 +432,12 @@ func (m *Model) ensureTick() tea.Cmd {
 }
 
 func (m *Model) menu() []menuItem {
-	items := []menuItem{itemHost, itemJoin, itemSettings, itemKeys, itemChangelog, itemDoctor, itemScreenshots, itemReport}
+	items := []menuItem{itemHost, itemJoin, itemSettings, itemKeys, itemChangelog, itemDoctor, itemScreenshots, itemLinks}
 	if m.sess.Update().State == cli.UpdateUpdated {
 		items = append(items, itemRestart)
 	} else {
 		items = append(items, itemUpdate) // always there: it says whether one is waiting
 	}
-	items = append(items, itemSupport)
 	if m.sess.Installed {
 		items = append(items, itemUninstall) // a td run from a checkout has nothing to remove
 	}
@@ -635,6 +636,8 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.keysKey(k)
 	case screenUninstall:
 		return m.uninstallKey(k)
+	case screenLinks:
+		return m.linksKey(k)
 	}
 	return m.menuKey(k)
 }
@@ -651,11 +654,34 @@ func copyText(text string) tea.Cmd {
 // clipboardTool is ui.RunClipboardTool, swapped by a test that must not reach the real one.
 var clipboardTool = ui.RunClipboardTool
 
-// ReportURL is the repository's bug report form, which Report bug or issue opens.
-const ReportURL = "https://github.com/hatspencer/taildefense/issues/new?template=bug.yml"
+// The pages Help & links opens.
+const (
+	// ReportURL is the repository's bug report form.
+	ReportURL = "https://github.com/hatspencer/taildefense/issues/new?template=bug.yml"
+	// DiscussionsURL is where to ask a question or share an idea.
+	DiscussionsURL = "https://github.com/hatspencer/taildefense/discussions"
+	// GuideURL is the player's guide.
+	GuideURL = "https://github.com/hatspencer/taildefense/blob/main/docs/playing.md"
+	// RedditURL is the game's subreddit.
+	RedditURL = "https://www.reddit.com/r/taildefense/"
+	// SourceURL is the repository.
+	SourceURL = "https://github.com/hatspencer/taildefense"
+	// SupportURL is the page to buy the author a coffee.
+	SupportURL = "https://buymeacoffee.com/dszalay"
+)
 
-// SupportURL is where Support taildefense leads: the page to buy its author a coffee.
-const SupportURL = "https://buymeacoffee.com/dszalay"
+// link is one row of Help & links.
+type link struct{ label, hint, url string }
+
+// links are Help & links' rows, in the order shown.
+var links = []link{
+	{"Report a bug", "GitHub's bug report form", ReportURL},
+	{"Ask a question or share an idea", "the discussions on GitHub", DiscussionsURL},
+	{"Player's guide", "how to play: the base, the waves, the armory, the keys", GuideURL},
+	{"r/taildefense", "the community on Reddit", RedditURL},
+	{"Source on GitHub", "the code, the changes and the docs", SourceURL},
+	{"Support taildefense", "buy the author a coffee", SupportURL},
+}
 
 // openURL opens a link in the system's browser; tests replace it.
 var openURL = platform.OpenURL
@@ -729,20 +755,8 @@ func (m *Model) menuKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			} else {
 				m.say(false, "opened %s", dir)
 			}
-		case itemReport:
-			// The URL is said either way: xdg-open can start and still find no browser.
-			if err := openURL(ReportURL); err != nil {
-				m.say(true, "no browser opened (%v); report at %s", err, ReportURL)
-			} else {
-				m.say(false, "opened %s", ReportURL)
-			}
-		case itemSupport:
-			// Said either way, as the report form's address is.
-			if err := openURL(SupportURL); err != nil {
-				m.say(true, "no browser opened (%v); support at %s", err, SupportURL)
-			} else {
-				m.say(false, "opened %s", SupportURL)
-			}
+		case itemLinks:
+			m.screen, m.hcursor, m.notice = screenLinks, 0, ""
 		case itemUpdate:
 			return m, m.foregroundUpdate()
 		case itemRestart:
@@ -803,6 +817,27 @@ func (m *Model) uninstallKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		m.screen = screenMenu
 		m.say(false, "nothing uninstalled")
+	}
+	return m, nil
+}
+
+// linksKey is Help & links: each row opens its page in the browser, and says the address
+// either way, since xdg-open can start and still find no browser.
+func (m *Model) linksKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch keyName(k) {
+	case "up", "k":
+		m.hcursor = (m.hcursor + len(links) - 1) % len(links)
+	case "down", "j", "tab":
+		m.hcursor = (m.hcursor + 1) % len(links)
+	case "q", "esc":
+		m.screen = screenMenu
+	case "enter", "space":
+		u := links[m.hcursor].url
+		if err := openURL(u); err != nil {
+			m.say(true, "no browser opened (%v); %s", err, u)
+		} else {
+			m.say(false, "opened %s", u)
+		}
 	}
 	return m, nil
 }

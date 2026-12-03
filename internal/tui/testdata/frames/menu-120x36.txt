@@ -17,11 +17,11 @@
     Changelog
     Doctor
     Screenshots
-    Report bug or issue
+    Help & links
     Restart into the new td
-    Support taildefense
     Uninstall
     Quit
+
 
 
 

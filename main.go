@@ -40,7 +40,7 @@ usage:
                                  volume, music, end_sound, reticle, reticle_size, browser,
                                  slack_token, slack_channel
                                  (td config KEY --reset returns one to its default)
-  td frame [--width W] [--height H] [--view menu|join|settings|keys|changelog|doctor|help|splash|uninstall] [--at S]
+  td frame [--width W] [--height H] [--view menu|join|settings|keys|changelog|doctor|help|splash|uninstall|links] [--at S]
                                  render one launcher frame from demo data (--at: seconds
                                  into the splash)
   td bench [--wave N] [--players P] [--seconds S] [--seed S]
