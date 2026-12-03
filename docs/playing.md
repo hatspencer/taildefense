@@ -621,6 +621,11 @@ give up.
 Wave 1 waits until everyone in the game has pressed Ready (Y, or the Ready button by the
 wave counter, which says who it is still waiting for), then comes 3 s later: take the time to
 read, shop and build. A game nobody is in stands still until someone joins or comes back.
+Until wave 1 begins everyone stays at the base: a dashed square on the ground (and on the
+minimap) a couple of tiles past the starting walls is as far as anyone walks, and nothing out
+there can be searched yet. The top of the screen says so, with how many of the people in the
+game are ready ("2 of 4 ready"; bots count in neither number). The armory, building, roles and
+handing weapons over all work as usual.
 
 Between waves there is a short break, 15 s on Normal, and after every fifth wave a long one,
 a minute on Normal, to go out exploring and looting; ten seconds before it ends everyone is

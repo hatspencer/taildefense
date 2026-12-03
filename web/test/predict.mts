@@ -12,11 +12,13 @@ import { type Me, type Step, type World, Wrecks, lapseTicks, tileBlocked, walkTi
 interface Case {
   x: number; y: number; turns: number; ticks: number; repeat: number; boots: number; sprint: boolean; winded: boolean;
   stamina: number; slow: number; buff: number; buffLeft: number; cur: number; weather: number; amt: number; look: number;
+  opening: boolean;
   out: [number, number, number, number][];
 }
 interface Fixture {
   tickRate: number; w: number; h: number; tiles: number[]; structs: number[]; gate: number;
   sites: { kind: number; sx: number; sy: number; yaw: number; searched: boolean }[];
+  fence: [number, number, number];
   cases: Case[];
 }
 
@@ -33,6 +35,7 @@ fx.cases.forEach((c, ci) => {
     blocked: (tx, ty) => tileBlocked(tiles, fx.w, fx.h, tx, ty, kindAt, (k) => k === fx.gate),
     wreck: (x, y) => wrecks.at(x, y, (i) => fx.sites[i].searched),
     weather: c.weather, amt: c.amt,
+    fence: c.opening ? { x: fx.fence[0], y: fx.fence[1], r: fx.fence[2] } : null,
   };
   const me: Me = {
     x: c.x, y: c.y, stamina: c.stamina, winded: c.winded, slow: c.slow, buff: c.buff, buffLeft: c.buffLeft, cur: c.cur,

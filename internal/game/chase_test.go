@@ -4,7 +4,7 @@ import "testing"
 
 // A ruin with its door on the far side: the creep outside goes round to the door and in.
 func TestCreepsFindTheDoorOfARuin(t *testing.T) {
-	w := New(5)
+	w := free(New(5))
 	w.PhaseLeft = 1e6
 	w.Creeps, w.freeIDs = w.Creeps[:0], w.freeIDs[:0]
 	for i := MaxCreeps - 1; i >= 0; i-- {
@@ -45,7 +45,7 @@ func TestCreepsFindTheDoorOfARuin(t *testing.T) {
 
 // Shooting brings one creep; that one brings the rest round it.
 func TestOneWokenCreepBringsTheOthers(t *testing.T) {
-	w := New(5)
+	w := free(New(5))
 	w.PhaseLeft = 1e6
 	w.Creeps, w.freeIDs = w.Creeps[:0], w.freeIDs[:0]
 	for i := MaxCreeps - 1; i >= 0; i-- {
@@ -70,7 +70,7 @@ func TestOneWokenCreepBringsTheOthers(t *testing.T) {
 
 // A survivor walking away is caught and hit: the walker swings on the run.
 func TestChasersHitASurvivorOnTheMove(t *testing.T) {
-	w := New(5)
+	w := free(New(5))
 	w.PhaseLeft = 1e6
 	w.Creeps, w.freeIDs = w.Creeps[:0], w.freeIDs[:0]
 	for i := MaxCreeps - 1; i >= 0; i-- {

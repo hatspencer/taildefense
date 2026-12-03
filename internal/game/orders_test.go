@@ -214,12 +214,19 @@ func TestAbilities(t *testing.T) {
 
 // newBare is a world with its loot guards cleared away, for tests that count creeps.
 func newBare(seed uint64) *World {
-	w := New(seed)
+	w := free(New(seed))
 	for _, c := range w.Creeps {
 		w.freeIDs = append(w.freeIDs, c.ID)
 	}
 	w.Creeps = w.Creeps[:0]
 	w.countGuards()
+	return w
+}
+
+// free lets a test world's survivors leave the base and search before wave 1, as a test of
+// anything but the opening wants (World.held).
+func free(w *World) *World {
+	w.free = true
 	return w
 }
 

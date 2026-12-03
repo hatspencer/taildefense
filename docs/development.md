@@ -115,7 +115,8 @@ by td it is both. F3's `music` line shows the track wanted, the wave's intensity
 `#demo&reticle=off` hides the ground reticle and `#demo&reticlesize=200` sizes it (100 by default).
 `#demo&searched` starts with every place out there searched (the props open, the radio mast's
 beacons on). `#demo&waiting` starts before wave 1 as a real host does, with no clock until you
-ready (the top bar says who it waits for). `#demo&firstrun` opens the first steps (a real game shows them once per machine), `#demo&phase=over`
+ready (the top bar says who it waits for, the banner under it how many are ready, and the
+opening's fence is drawn and walked into as on a host). `#demo&firstrun` opens the first steps (a real game shows them once per machine), `#demo&phase=over`
 the field report, and `#demo&help`, `#demo&menu` and `#demo&score` the windows.
 `#demo&blades` is a blades game whose survivor has yet to choose, so it opens the blade picker
 (1, 2, 3, a click, or the arrows and Enter pick one).

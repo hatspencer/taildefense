@@ -95,6 +95,7 @@ func (w *World) Step() {
 	w.stepEvac()
 	w.stepCreeps()
 	w.stepBrood()
+	w.keepIn()
 	w.reap()
 	// Reaping moves creeps about in the slice; commands run between ticks query the grid
 	// too, so it must match what is left.

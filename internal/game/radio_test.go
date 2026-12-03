@@ -6,7 +6,7 @@ import "testing"
 // the mast: a pack comes in out of sight and walks to it, the wanderers about it with them. The
 // switch won't throw again while the set cools, and can once it has.
 func TestTheMastCallsADropAndTheDead(t *testing.T) {
-	w := New(5)
+	w := free(New(5))
 	w.PhaseLeft = 1e6
 	mi, bi := -1, -1
 	for i := range w.Sites {

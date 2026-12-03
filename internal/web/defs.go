@@ -222,6 +222,7 @@ type welcomeMsg struct {
 	TickRate        int           `json:"tickRate"`
 	Core            point         `json:"core"`
 	BuildRadius     float32       `json:"buildRadius"`
+	OpeningReach    float32       `json:"openingReach"` // before wave 1 survivors stay this near core along either axis
 	ShopRadius      float32       `json:"shopRadius"`
 	MaxLevel        int           `json:"maxLevel"`
 	MaxStructLevel  int           `json:"maxStructLevel"`
@@ -278,7 +279,7 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 	m := welcomeMsg{
 		T: "welcome", Proto: netplay.Proto, Version: wel.Version, You: wel.You, W: wel.W, H: wel.H,
 		Seed: strconv.FormatUint(wel.Seed, 10), Host: host, Hosting: hosting, Hint: hint,
-		TickRate: game.TickRate, Core: core, BuildRadius: game.BuildRadius, ShopRadius: game.ShopRadius,
+		TickRate: game.TickRate, Core: core, BuildRadius: game.BuildRadius, OpeningReach: game.OpeningReach, ShopRadius: game.ShopRadius,
 		MaxLevel: game.MaxLevel, MaxStructLevel: game.MaxStructLevel, RepairCostPerHP: game.RepairCostPerHP,
 		SellFraction: game.SellFraction, RepairShare: game.RepairShare,
 		Tracks:       game.TrackNames[:],

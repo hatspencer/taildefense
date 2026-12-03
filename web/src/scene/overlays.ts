@@ -63,6 +63,9 @@ export class Overlays {
   private area: THREE.Mesh;
   private areaCol = uniform(new THREE.Color(BAD));
   private areaDashes = uniform(24);
+  // Before wave 1: the square about the base that survivors stay inside (fence).
+  private fenceMesh: THREE.Mesh;
+  private fenceDashes = uniform(64);
   // The outlines of structures the creeps destroyed, by structure index, and what they were.
   private ruinMat: THREE.MeshLambertNodeMaterial;
   private ruinsAt = new Map<number, { kind: number; x: number; y: number; g: THREE.Group }>();
@@ -119,6 +122,21 @@ export class Overlays {
     this.dots.renderOrder = 5;
     this.dots.frustumCulled = false;
     this.group.add(this.dots);
+    // The opening's fence: a dashed bone line round a square on the ground, with its dark
+    // underline on the inside, as the footprint's outline is drawn.
+    {
+      const e = min(min(uv().x, uv().y), min(float(1).sub(uv().x), float(1).sub(uv().y))), w = fwidth(e);
+      const dash = step(0.45, fract(uv().x.add(uv().y).mul(this.fenceDashes)));
+      const line = step(e, w.mul(1.6)).mul(dash), under = step(w.mul(1.6), e).mul(step(e, w.mul(3))).mul(dash);
+      const fm = solid(new THREE.MeshBasicNodeMaterial(), max(line, under));
+      fm.colorNode = mix(INK, uniform(new THREE.Color(pale(OK))), line);
+      const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2);
+      this.fenceMesh = new THREE.Mesh(g, fm);
+      this.fenceMesh.visible = false;
+      this.fenceMesh.renderOrder = 5;
+      this.fenceMesh.frustumCulled = false;
+      this.group.add(this.fenceMesh);
+    }
     // Drawn over everything, so a creep or a roof never hides the spot aimed at; a dark band
     // under a pale one keeps it plain on sand and snow alike.
     const reticleMat = (hex: number) => {
@@ -224,6 +242,17 @@ export class Overlays {
     // A dash about half a metre long, or none for the selection; a fainter ring is a darker one.
     g.dashes.value = name === 'sel' ? 0 : Math.max(8, Math.round(2 * Math.PI * r / (name === 'hover' ? 0.3 : 0.55)));
     g.col.value.setHex(pale(hex)).multiplyScalar(0.55 + 0.45 * Math.min(1, opacity / 0.8));
+  }
+
+  // fence shows the opening's square about x, y, reaching r along either axis, or hides it.
+  fence(on: boolean, x = 0, y = 0, r = 1): void {
+    const m = this.fenceMesh;
+    m.visible = on;
+    if (!on) return;
+    m.position.set(x, 0.09, y);
+    m.scale.set(r, 1, r);
+    // A dash about 0.6 tiles long.
+    this.fenceDashes.value = Math.max(8, Math.round(2 * r / 0.6));
   }
 
   areaPreview(on: boolean, x = 0, y = 0, r = 1, hex = 0xff5040): void {

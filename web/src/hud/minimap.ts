@@ -1,5 +1,5 @@
 import type { Controller } from '../controller';
-import { EffectKind, EvacStage, K_ARMORY, K_CORE, K_GATE, PF_ALIVE, PF_CONNECTED, PingKind } from '../protocol';
+import { EffectKind, EvacStage, K_ARMORY, K_CORE, K_GATE, opening, PF_ALIVE, PF_CONNECTED, PingKind } from '../protocol';
 import { PING_LIFE } from '../state';
 import { cssHex, playerColor } from '../scene/util';
 import { el } from './dom';
@@ -141,6 +141,12 @@ export class Minimap {
     const wd = g.welcome;
     c.strokeStyle = 'rgba(224,166,58,0.45)'; c.lineWidth = dpr; c.setLineDash([3 * dpr, 3 * dpr]);
     c.beginPath(); c.ellipse(wd.core.x * sx, wd.core.y * sy, wd.buildRadius * sx, wd.buildRadius * sy, 0, 0, 6.29); c.stroke();
+    // Before wave 1, the square nobody walks out of, a dashed bone line.
+    if (wd.openingReach && opening(f)) {
+      const r = wd.openingReach;
+      c.strokeStyle = 'rgba(216,204,160,0.85)'; c.setLineDash([2 * dpr, 2 * dpr]);
+      c.strokeRect((wd.core.x - r) * sx, (wd.core.y - r) * sy, 2 * r * sx, 2 * r * sy);
+    }
     c.setLineDash([]);
 
     for (let i = 0; i < f.nStructs; i++) {

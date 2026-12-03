@@ -44,6 +44,11 @@ Browser                   local td (web.Session)               host td (netplay.
   thinks, the world doesn't step and no frame is numbered, so `td serve` waits in the opening
   break and a game everyone left waits where it was (`Server.tick`, logged once each way).
   The time it holds doesn't count as a late tick in the stats; joiners get a keyframe anyway.
+- **The opening's fence is predicted too.** Before wave 1 a survivor's step is cut at a square
+  about the generator (`World.fence`, `internal/game/opening.go`) inside the walk itself, not
+  after it, so the page's walk prediction (`web/src/predict.ts fenceStep`) cuts its replay the
+  same way from the welcome's `core` and `openingReach` and the frame's phase and wave, and
+  nobody rubber-bands at the edge; the prediction fixture has walks into it.
 - **Frames over UDP, everything else over TCP.** A player's TCP connection carries the
   handshake, welcomes, commands, acks, toasts, stats, chat and soundbites, which must all
   arrive in order.

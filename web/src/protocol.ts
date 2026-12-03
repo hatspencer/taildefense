@@ -32,6 +32,10 @@ export const enum Phase { Build = 0, Wave = 1, Over = 2, Evac = 3 }
 // Where the evac Huey is: on its way in, down on the pad, lifting off, or gone off the map.
 export const enum EvacStage { None = 0, Inbound, Landed, Departing, Gone }
 
+// opening reports whether a frame is before wave 1 (internal/game World.Opening): survivors are
+// held at the base, inside welcome.openingReach of core, and nothing is searched.
+export function opening(f: { phase: number; wave: number }): boolean { return f.phase === Phase.Build && f.wave === 0; }
+
 export const PF_CONNECTED = 1, PF_ALIVE = 2, PF_FIRING = 4, PF_READY = 8, PF_RELOADING = 16,
   PF_HURT = 32, PF_ARMORY = 64, PF_MOVING = 128;
 export const CF_BURNING = 1, CF_SLOWED = 2, CF_GUARD = 4, CF_HUNTING = 8, CF_SIEGE = 16, CF_ASLEEP = 32, CF_WINDUP = 64, CF_STRIKE = 128;
@@ -257,6 +261,8 @@ export function siteY(s: SiteDef): number { return walled(s.kind) ? s.sy : s.y +
 export interface Welcome {
   t: 'welcome'; proto: number; version: string; you: number; w: number; h: number; seed: string;
   host: string; hosting: boolean; hint: string; tickRate: number; core: { x: number; y: number };
+  // Before wave 1 (opening) survivors stay within this of core along either axis.
+  openingReach?: number;
   buildRadius: number; shopRadius: number; maxLevel: number; maxStructLevel: number;
   repairCostPerHP: number; sellFraction?: number; repairShare?: number; tracks: string[]; turretTracks?: string[]; creeps: CreepDef[]; weapons: WeaponDef[];
   gear: GearDef[]; abilities: AbilityDef[]; structs: StructDef[]; buildable: number[];
@@ -514,6 +520,9 @@ export class Frame {
   // Before wave 1, a bit for each player (1 << id) the game waits for to ready; 0 once it
   // counts down, and after.
   waitingOn = 0;
+  // A bit for each connected player who is a person, not one of the host's bots: with
+  // waitingOn, how many of them are ready.
+  people = 0;
 
   nPlayers = 0;
   players: Player[] = [];
@@ -608,7 +617,7 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
   f.weather = d.getUint8(o); f.weatherAmt = d.getUint8(o + 1) / 255; f.pausedBy = d.getUint8(o + 2) - 1; o += 3;
   f.affix = bytes[o]; f.nextAffix = bytes[o + 1]; f.nextFrom = bytes[o + 2]; o += 3;
   f.tier = bytes[o]; f.tierPaid = d.getUint16(o + 1, true); f.tierCost = d.getUint16(o + 3, true); f.overloadReady = (bytes[o + 5] & 1) !== 0; o += 6;
-  f.waitingOn = bytes[o]; o += 1;
+  f.waitingOn = bytes[o]; f.people = bytes[o + 1]; o += 2;
 
   const np = d.getUint8(o); o += 1;
   f.nPlayers = np;

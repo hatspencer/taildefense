@@ -39,6 +39,7 @@ func frameHead(flags uint8, sites uint64) *enc {
 	e.u16(0)    // tier cost
 	e.u8(0)     // overload
 	e.u8(0)     // waiting on
+	e.u8(0)     // people
 	e.uv(sites) // loot sites
 	e.uv(0)     // crates
 	e.uv(0)     // guns

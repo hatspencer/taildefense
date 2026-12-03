@@ -45,7 +45,7 @@ everything it knows, a terrain message follows).
 ```jsonc
 {
   "t": "welcome",
-  "proto": 35,
+  "proto": 36,
   "version": "a1b2c3d",
   "you": 0,                    // your player id; a restart's welcome may say another (below)
   "w": 480, "h": 300,          // map size in tiles
@@ -97,6 +97,9 @@ everything it knows, a terrain message follows).
   "reticleSize": 100,          // this machine's RETICLE_SIZE setting, 50 to 300 percent; 0 or absent is 100
   "core": {"x": 160, "y": 100},// generator centre, tiles
   "buildRadius": 40,           // building only within this distance of core
+  "openingReach": 16,          // before wave 1 (phase build, wave 0) survivors stay within this of
+                               // core along either axis, a square fence the page draws and its walk
+                               // prediction stops at; nothing is searched ("loot" refused) until then
   "shopRadius": 4.5,           // shop only within this distance of the armory centre
   "maxLevel": 5,               // weapon track and gear max level
   "maxStructLevel": 5,         // a wall's or gate's; a turret's tracks go to maxLevel
@@ -432,6 +435,9 @@ u8   waitingOn        before wave 1, bit id set for each player the game waits f
                       connected person not ready yet (never a bot). The opening break has no clock:
                       phaseLeft stands still until everyone is ready, then drops to 3 s and runs
                       out whoever joins or unreadies. 0 once it counts down, and after wave 1
+u8   people           bit id set for each connected player who is a person, not one of the host's
+                      bots, always: the opening's "2 of 4 ready" is those of people not in
+                      waitingOn, out of people
 
 u8   nPlayers
   u8   id
@@ -713,7 +719,7 @@ fall on its clock. The demo host acks numbered commands too.
 {"op": "build",   "kind": 5, "tx": 150, "ty": 96}  // walk to the tile and build there
                                                 // a kind whose def has "facing" takes "facing": 0..7, as the frame
 {"op": "repair",  "s": 12}                   // walk to struct 12 and repair it (costs gold)
-{"op": "loot",    "site": 3}                 // walk to site 3 and search it
+{"op": "loot",    "site": 3}                 // walk to site 3 and search it (refused before wave 1)
 {"op": "upgradeStruct", "s": 12, "track": 1} // anywhere; track: a turret's (turretTracks), 0 for a wall
 {"op": "sell",    "s": 12}                   // anywhere, anyone's, not the core or armory
 {"op": "buyWeapon", "w": 2}                  // at the armory
