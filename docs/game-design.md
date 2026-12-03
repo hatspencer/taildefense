@@ -581,13 +581,14 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
   further than a shot provokes (16 tiles) still brings a guard or a wanderer after the
   thrower while they are within a hunt's reach (30); from further than that it stays put,
   hurt. Turret fire still provokes nothing.
-- **Outposts.** Six overrun forts far out, held by a garrison and its warlord. They give three
-  finds, the first one rare at least. They're hard early on, and a goal for later. Every brute
-  and abomination slams the ground every few seconds once a survivor comes within its ring
-  (6 tiles for a brute, 9 for an abomination): the ring shows on the ground for about a second
-  first, and whoever is still inside is hurt hard (75 at the middle for a brute, 130 for an
-  abomination, half that at the edge), thrown clear and stunned where they land: no walking,
-  firing or abilities for 1.5 s (brute) or 2.5 s (abomination), with stars round their head.
+- **Outposts.** At most four overrun forts far out (`outpostMax`, `world.go`), held by a
+  garrison and its warlord. They give three finds, the first one rare at least. They're hard
+  early on, and a goal for later. Every brute and abomination slams the ground every few
+  seconds once a survivor comes within its ring (6 tiles for a brute, 9 for an abomination):
+  the ring shows on the ground for about a second first, and whoever is still inside is hurt
+  hard (75 at the middle for a brute, 130 for an abomination, half that at the edge), thrown
+  clear and stunned where they land: no walking, firing or abilities for 1.5 s (brute) or
+  2.5 s (abomination), with stars round their head.
   Maulers and goliaths slam too, and stun longer still (3 s and 4.2 s; above).
   Turrets, walls and other buildings caught by the ring are hurt the same (the armory excepted).
   Step out, or eat it. A broodmother warlord lobs bile instead (above).
@@ -736,12 +737,14 @@ far ring is let go (`thinFar`, `world.go`), so the ground within the far ring is
 as at 480 by 300 and the far ring about four fifths as full, room left for the far-out places:
 the scattered houses (240 tried, from 144), 88 cars and 64 crates (from 55 and 40) and the
 wanderers (72 at the start and six more each wave, up to 450, from 48, 4 and 300). What is
-counted grew a little under the ground past the middle ring: six outposts where there were
-four, about six APCs (from four), five battle tanks on the roads and three in the fields (from
-three and two), three or four helicopters (from two or three) and one to three windmills (from
-one or two). The one-off places stay one each: one gas station, plane, church, checkpoint,
+counted grew a little under the ground past the middle ring: about six APCs (from four), five
+battle tanks on the roads and three in the fields (from three and two), three or four
+helicopters (from two or three) and one to three windmills (from one or two). The one-off places stay one each: one gas station, plane, church, checkpoint,
 cemetery, quarantine camp and shrine, since each is a known objective and a second would only
-make it less of one.
+make it less of one. The outposts grew to six with the map, then were capped at four a map:
+the first four that fit, in the order the generator tries them and with the spacing it keeps
+between them, and no more are tried, so the ground a fifth or sixth would have cleared keeps
+its houses and its wilds.
 
 The waves still come in on a box the size of the old map, 480 by 300 round the generator
 (`frontW`, `frontH` in `fronts.go`), not at the map's edge, so a wave walks as far as it did
