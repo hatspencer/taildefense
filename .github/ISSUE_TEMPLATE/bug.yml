@@ -5,8 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. This page is public: `td doctor` prints your Tailscale login,
-        tailnet name, machine name and tailnet IP. Replace those with `x` before you paste.
+        Thanks for reporting. This page is public: `td doctor` prints your tailnet name, machine
+        name and tailnet IP (an older td also prints your Tailscale login). Replace those with `x`
+        before you paste.
   - type: textarea
     id: what
     attributes:
@@ -47,7 +48,7 @@ body:
     id: doctor
     attributes:
       label: td doctor
-      description: The output of `td doctor`, with your login, tailnet name, machine names and IPs replaced by `x`.
+      description: The output of `td doctor`, with your tailnet name, machine names, IPs and any login replaced by `x`.
       render: text
   - type: textarea
     id: more
