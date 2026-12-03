@@ -242,7 +242,7 @@ func (m *Model) tailnetLine() string {
 	case !self.Running:
 		return ui.StyleYellow.Render("○ tailscale not running") + ui.StyleDim.Render(" · tailscale up lets friends join")
 	}
-	return ui.StyleGreen.Render("● ") + ui.StyleBold.Render(self.Host) + "  " + self.IPv4() + "  " + ui.StyleDim.Render(self.Login)
+	return ui.StyleGreen.Render("● ") + ui.StyleBold.Render(self.Host) + "  " + self.IPv4()
 }
 
 func (m *Model) lastLine() string {
