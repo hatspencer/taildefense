@@ -7,6 +7,19 @@ three.js browser client embedded from `internal/web/dist`.
   the PATH. `./build.sh check` before committing.
 - A change to how the game plays fails the golden game; rewrite it with `./build.sh golden` only
   when the change is meant, so the diff shows it.
+- `./build.sh check` plays a few waves and the golden game five, on Normal: that neither moved
+  says nothing about the late game, the night or a weapon the bots don't hold. A change to the
+  rules in `internal/game` or to a command in `internal/netplay` also gets `./build.sh soak`,
+  and `./build.sh fuzz` when a command changed (a `checker` runs them), before its branch is
+  called done. A failure met on the way, yours or not, is reported with its replay line.
+- A bug met in a real game is a failing test first. Then say why the playtests never met it and
+  widen them in the same branch (the bots, the kits, the fuzzers, `World.Check`): a new weapon,
+  evolution, ability or command is not done until a playtest uses it.
+- The demo (`#demo`) is the page on a fake host. What the Go sim decides (walking and paths,
+  orders, what is found or hidden, loot, waves) is checked in a Go test or on a real host
+  (`docs/development.md`, "A map td made"), and a report says which of the three it was.
+- A report from the owner's game with a screenshot: what the picture shows that you cannot
+  explain is probably the complaint. Ask before building on a guess.
 - Commits and pull requests carry no attribution lines: no `Co-Authored-By`, no
   `Claude-Session`, no "Generated with" footer or session link.
 - `main` takes changes only through pull requests: the remote refuses a direct push. Push a

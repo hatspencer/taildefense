@@ -21,6 +21,15 @@ Report in this shape, and nothing else:
   the message, quoted from the output, and no more than 30 lines in total.
 - A golden failure (the golden game, the launcher's frames, the walk prediction): say which
   golden failed, since that means how the game plays or draws changed.
+- A playtest failure (soak, fuzz, the random commands): quote its `replay:` line whole, or the
+  fuzzer's "Failing input written to" path, since that line is the game played again. "The bots
+  lost, every check held" is the balance, not a crash: say so. A panic or a stack overflow kills
+  the whole test binary: name the game that was running, from the `playtest.play(…, {seed, diff,
+  players, waves, kit})` frame of the trace (hex) and the `starting … TD_SOAK_ONE=` lines above
+  it.
+- "panic: test timed out" in a package while other agents are building is the machine's load
+  until shown otherwise: run that package again alone (`./build.sh go test ./internal/<pkg>`)
+  and report both results.
 - If the failure is the container engine, the network or a missing image and not the code, say
   that instead.
 

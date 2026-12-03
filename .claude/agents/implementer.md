@@ -18,6 +18,16 @@ How to work here:
 - `./build.sh check` must pass before you commit. Pipe long output through `tail`.
 - A change to how the game plays fails the golden game. Run `./build.sh golden` only when the
   brief asks for that change in play; a refactor that fails the golden game is a wrong refactor.
+- That the golden game did not move is evidence for five waves on Normal with what the bots
+  hold, no more. For a change to the rules in `internal/game` or a command in
+  `internal/netplay`, also run `./build.sh soak` (and `./build.sh fuzz 2m` if a command
+  changed) and report the result; a failure there that is not yours is reported with its replay
+  line, not left.
+- A bug fix starts with a test that fails without it. If the bug came from a real game, say why
+  the playtests never met it and make them meet it: a new weapon, evolution, ability or command
+  is used by a playtest (the bots, a kit, the fuzzers) before it is done.
+- A scratch test (`TestZZ…`) to measure or to find something out is fine; delete it before the
+  commit, and put the numbers it gave in your report.
 - Update the document that describes what you changed, in the same commit.
 - Commit on the branch the brief names. No attribution lines in the message. Do not push and do
   not touch `main` unless the brief says so.
