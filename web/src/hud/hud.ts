@@ -789,7 +789,7 @@ export class Hud {
     show(this.top.readies, build);
     setClass(this.top.ready, 'on', !!me && (me.flags & PF_READY) !== 0);
     setText(this.top.ready, me && me.flags & PF_READY ? 'Ready ✓' : 'Ready');
-    const tip = f.waitingOn ? 'Ready: wave 1 comes once everyone is (Y)' : 'Ready for the next wave (Y)';
+    const tip = f.waitingOn ? `Ready: wave 1 comes once everyone is (${keyboard.label('Y')})` : `Ready for the next wave (${keyboard.label('Y')})`;
     if (this.top.ready.title !== tip) this.top.ready.title = tip;
     if (build) {
       let dots = '';
