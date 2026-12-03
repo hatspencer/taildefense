@@ -410,7 +410,7 @@ in the shop, bursting out when you step onto the lot and again when you start on
 shot or a blast that reaches a fuel pump sets it off: a fireball that hurts survivors too, sets
 off the pumps beside it and leaves the ground burning.
 
-Far out are six overrun outposts: walled forts with a keep, held by a garrison and its
+Far out are up to four overrun outposts: walled forts with a keep, held by a garrison and its
 warlord. They are hard going early on, and the stash inside is worth it: three finds, the first
 rare at least. The hardest sites spring ambushes, with creeps that burst out as you walk in or
 start searching.

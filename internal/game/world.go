@@ -876,12 +876,12 @@ func sign(v int) int {
 	return 0
 }
 
-// outpostCount is how many outposts a map has, and outpostNear how far from the middle the
-// nearest may stand. The count grows with the ground past outpostNear, a little under it so
-// the rim keeps room for the far-out places; the nearest stays where the middle ring is.
+// outpostMax is the most overrun outposts a map has: the first that fit, in the order they are
+// tried, with their spacing, and no more are tried after. outpostNear is how far from the
+// middle the nearest may stand; it stays where the middle ring is.
 const (
-	outpostCount = 6
-	outpostNear  = 108
+	outpostMax  = 4
+	outpostNear = 108
 )
 
 // outposts builds the overrun outposts, big walled compounds well out from the base: an outer
@@ -894,7 +894,7 @@ func outposts(t []Tile, w, h int, rng *rand.Rand, houses []ruin) []ruin {
 			t[y*w+x] = k
 		}
 	}
-	for try := 0; try < 600 && len(forts) < outpostCount; try++ {
+	for try := 0; try < 600 && len(forts) < outpostMax; try++ {
 		fw, fh := 20+rng.IntN(7), 16+rng.IntN(5)
 		fx, fy := 3+rng.IntN(w-fw-6), 3+rng.IntN(h-fh-6)
 		cx, cy := fx+fw/2, fy+fh/2
