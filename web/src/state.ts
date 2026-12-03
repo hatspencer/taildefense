@@ -1,4 +1,4 @@
-import { type AckMsg, EvacStage, Frame, opening, K_GATE, MAX_CREEPS, type NetStatsMsg, PF_ALIVE, PF_FIRING, type Player, RIFLE, type Welcome, Weather, decodeFrame } from './protocol';
+import { type AckMsg, EvacStage, Frame, opening, K_GATE, MAX_CREEPS, type NetStatsMsg, PF_ALIVE, PF_FIRING, type Player, type Prices, RIFLE, type Welcome, Weather, decodeFrame } from './protocol';
 import { type Me, Predictor, type World, Wrecks, tileBlocked } from './predict';
 import { Vision } from './vision';
 
@@ -158,11 +158,21 @@ export class Game {
   }
 
   // setDifficulty follows the host changing the difficulty: night comes or goes with it, and
-  // with night the sight the page keeps.
-  setDifficulty(d: { id: number; name: string }, dark: number, cone = 0): void {
+  // with night the sight the page keeps, and the armory's prices on it.
+  setDifficulty(d: { id: number; name: string }, dark: number, cone = 0, prices?: Prices): void {
     const w = this.welcome;
     if (!w) return;
     w.difficulty = d;
+    if (prices) {
+      prices.weapons.forEach((p, i) => {
+        const wd = w.weapons[i];
+        if (!wd) return;
+        wd.price = p.price; wd.costs = p.costs;
+        if (p.evoCost !== undefined) wd.evoCost = p.evoCost;
+      });
+      prices.gear.forEach((c, i) => { if (w.gear[i]) w.gear[i].costs = c; });
+      prices.abilities.forEach((c, i) => { if (w.abilities[i]) w.abilities[i].costs = c; });
+    }
     if ((w.dark ?? 0) === dark && (w.cone ?? 0) === cone) return;
     // The host keeps the ground found from one night to the next and drops it with the day
     // (difficulty.go), so this does the same: the welcome's map is as old as the join.

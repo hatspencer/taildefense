@@ -371,6 +371,10 @@ func (b *Bot) shop(p *game.Player, do func(Cmd)) {
 			buys = append(buys, Cmd{Op: OpUpgrade, A: uint8(k), B: uint8(t)})
 		}
 	}
+	// A survivor who started with the crowbar (Brutal) buys the pistol like any gun.
+	if !p.Weapons[game.WPistol].Owned {
+		buys = append(buys, Cmd{Op: OpBuyWeapon, A: uint8(game.WPistol)})
+	}
 	for t := 0; t < int(game.NumTracks); t++ {
 		buys = append(buys, Cmd{Op: OpUpgrade, A: uint8(game.WPistol), B: uint8(t)})
 	}

@@ -288,19 +288,16 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 	for _, c := range game.Creeps {
 		m.Creeps = append(m.Creeps, creepDef{c.Name, c.HP, c.Speed, c.Radius, c.Size, c.Ranged, c.Bounty, c.Rate, c.Windup})
 	}
+	pr := prices(wel.Diff)
 	for k, d := range game.Weapons {
 		wk := game.WeaponKind(k)
-		wd := weaponDef{Name: d.Name, Short: d.Short, Price: d.Price, Range: d.Range, Fire: fireNames[d.Fire], Special: d.Special}
+		wp := pr.Weapons[k]
+		wd := weaponDef{Name: d.Name, Short: d.Short, Price: wp.Price, Costs: wp.Costs, Range: d.Range, Fire: fireNames[d.Fire], Special: d.Special}
 		for t := game.Track(0); t < game.NumTracks; t++ {
-			var costs []int32
 			var values []string
 			for l := uint8(0); l <= game.MaxLevel; l++ {
-				if l < game.MaxLevel {
-					costs = append(costs, game.UpgradeCost(wk, l))
-				}
 				values = append(values, game.TrackValue(wk, t, l))
 			}
-			wd.Costs = append(wd.Costs, costs)
 			wd.Values = append(wd.Values, values)
 		}
 		u := game.Ultimates[k]
@@ -315,7 +312,7 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 			wd.Art = &artDef{a.Name, a.Desc, a.Range, a.Cool}
 		}
 		if wk.Evolves() {
-			wd.EvoCost = game.EvoCost(wk)
+			wd.EvoCost = wp.EvoCost
 			for _, e := range game.WeaponEvos[k] {
 				wd.Evolve = append(wd.Evolve, evoDef{Name: e.Name, Desc: e.Desc, Range: 1})
 			}
@@ -326,15 +323,11 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 		m.Weapons = append(m.Weapons, wd)
 	}
 	for g := game.Gear(0); g < game.NumGear; g++ {
-		gd := gearDef{Name: game.GearNames[g], Info: game.GearInfo[g]}
-		for l := uint8(0); l < game.MaxLevel; l++ {
-			gd.Costs = append(gd.Costs, game.GearCost(g, l))
-		}
-		m.Gear = append(m.Gear, gd)
+		m.Gear = append(m.Gear, gearDef{Name: game.GearNames[g], Info: game.GearInfo[g], Costs: pr.Gear[g]})
 	}
-	for _, a := range game.Abilities {
+	for i, a := range game.Abilities {
 		m.Abilities = append(m.Abilities, abilityDef{Name: a.Name, Key: a.Key, Desc: a.Desc, Target: "point",
-			Range: a.Range, Radius: a.Radius[:a.Max], Cool: a.Cool[:a.Max], Costs: a.Costs[:a.Max], Always: a.Always})
+			Range: a.Range, Radius: a.Radius[:a.Max], Cool: a.Cool[:a.Max], Costs: pr.Abilities[i], Always: a.Always})
 	}
 	for k, d := range game.Structs {
 		sk := game.StructKind(k)
@@ -438,9 +431,61 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 	return m
 }
 
-// difficultyMsg tells a page the host changed the difficulty, with the night it brings.
+// pricesDef is the armory's prices on one difficulty, as the welcome's tables carry them and as
+// a page takes them in when the host changes the difficulty (difficultyMsg): indexed as the
+// welcome's weapons, gear and abilities.
+type pricesDef struct {
+	Weapons   []weaponPrices `json:"weapons"`
+	Gear      [][]int32      `json:"gear"`
+	Abilities [][]int32      `json:"abilities"`
+}
+
+// weaponPrices is a weapon's price, what each track costs from each level, and its evolution.
+type weaponPrices struct {
+	Price   int32     `json:"price"`
+	Costs   [][]int32 `json:"costs"`
+	EvoCost int32     `json:"evoCost,omitempty"`
+}
+
+// prices is the armory's prices on difficulty d, each the host's own (game.Difficulty.Price).
+func prices(d game.Difficulty) pricesDef {
+	var p pricesDef
+	for k := range game.Weapons {
+		wk := game.WeaponKind(k)
+		wp := weaponPrices{Price: d.WeaponPrice(wk)}
+		for range game.NumTracks {
+			var costs []int32
+			for l := uint8(0); l < game.MaxLevel; l++ {
+				costs = append(costs, d.UpgradeCost(wk, l))
+			}
+			wp.Costs = append(wp.Costs, costs)
+		}
+		if wk.Evolves() {
+			wp.EvoCost = d.EvoCost(wk)
+		}
+		p.Weapons = append(p.Weapons, wp)
+	}
+	for g := game.Gear(0); g < game.NumGear; g++ {
+		var costs []int32
+		for l := uint8(0); l < game.MaxLevel; l++ {
+			costs = append(costs, d.GearCost(g, l))
+		}
+		p.Gear = append(p.Gear, costs)
+	}
+	for i, a := range game.Abilities {
+		costs := []int32{}
+		for l := uint8(0); l < a.Max; l++ {
+			costs = append(costs, d.AbilityCost(i, l))
+		}
+		p.Abilities = append(p.Abilities, costs)
+	}
+	return p
+}
+
+// difficultyMsg tells a page the host changed the difficulty, with the night it brings and the
+// armory's prices on it.
 func difficultyMsg(d game.Difficulty) map[string]any {
-	m := map[string]any{"t": "difficulty", "difficulty": difficultyRef{int(d), d.String()}, "dark": float32(0), "cone": float32(0)}
+	m := map[string]any{"t": "difficulty", "difficulty": difficultyRef{int(d), d.String()}, "dark": float32(0), "cone": float32(0), "prices": prices(d)}
 	if d < game.NumDifficulties {
 		m["dark"] = game.Difficulties[d].Dark
 		m["cone"] = game.Difficulties[d].Cone

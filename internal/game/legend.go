@@ -706,7 +706,7 @@ func (w *World) EvolveWeapon(p *Player, k WeaponKind, branch uint8) error {
 	if sum < EvolveAt {
 		return fmt.Errorf("a weapon evolves once its tracks add up to %d", EvolveAt)
 	}
-	if err := w.pay(p, EvoCost(k)); err != nil {
+	if err := w.pay(p, w.Diff.EvoCost(k)); err != nil {
 		return err
 	}
 	p.Weapons[k].Evo = branch

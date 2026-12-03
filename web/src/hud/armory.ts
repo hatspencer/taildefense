@@ -48,7 +48,7 @@ export class Armory {
     show(this.root, open);
     if (!open || !me || !wd) return;
     const at = (me.flags & PF_ARMORY) !== 0;
-    const key = [this.tab, at, Math.floor(me.gold), me.owned, me.cur, me.levels.join(','), me.evo.join(','), me.gear.join(','), me.abLevel.join(','), me.medkits].join('|');
+    const key = [this.tab, at, wd.difficulty.id, Math.floor(me.gold), me.owned, me.cur, me.levels.join(','), me.evo.join(','), me.gear.join(','), me.abLevel.join(','), me.medkits].join('|');
     if (key === this.key) return;
     this.key = key;
     for (const [t, b] of this.tabs) b.classList.toggle('on', t === this.tab);

@@ -152,7 +152,8 @@ func TracerBase(kind uint8) (WeaponKind, bool) {
 }
 
 // EvoCost is the gold weapon k's evolution costs: a gun twice its price and gunEvoBase, the
-// crowbar crowbarEvoCost, a legendary LegendEvoCost.
+// crowbar crowbarEvoCost, a legendary LegendEvoCost, at Normal's prices; Difficulty.EvoCost is
+// what the armory charges.
 func EvoCost(k WeaponKind) int32 {
 	switch {
 	case k == WCrowbar:
