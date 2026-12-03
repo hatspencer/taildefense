@@ -14,6 +14,14 @@ You check how taildefense's browser client looks and behaves, and report back in
   port if `file://` is refused, and stop that server when you finish. If the Playwright tools
   are not available, stop and report that the Playwright MCP server is not configured; do not
   look at the page some other way.
+- The demo is the page on a fake host of its own: it has no pathfinding and plays its own
+  version of the rules. It shows how the page looks and takes input. What the Go sim decides
+  (where a walk ends, an order refused, what is found or hidden, loot, the opening's wait) it
+  cannot show: for that, start a real host as `docs/development.md` says ("A map td made":
+  `./build.sh build`, then `td host` on a port and a `HOME` of its own with no browser, `--bots
+  2` for company) and open its "any browser" link. Wave 1 waits until you press Ready. One tab a
+  game; stop the host when you finish. If you checked such a thing in the demo only, say so
+  first in your report, not last.
 - A new hash on the same URL does not reload: go through `about:blank`. After a rebuild, load
   with the cache disabled, or the old bundle is served. Shaders take a while to compile; wait
   for the scene before judging a black frame.
