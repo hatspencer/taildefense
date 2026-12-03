@@ -506,6 +506,11 @@ type World struct {
 	lit        Seen    // at night, the ground in sight this tick (discover.go)
 	scopes     []scope // at night, per player, their thermal vision this tick (discover.go)
 	scopeR2    float32 // the square of how far thermal vision reaches this tick
+
+	// While the effects run (stepEffects rewrites Effects in place) a slam broken by the cracked
+	// ground's blow only notes its ring here, and stepEffects takes it off (breakHold).
+	effecting   bool
+	brokenRings []Effect
 }
 
 // MapW and MapH are the map's size in tiles.

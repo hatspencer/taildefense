@@ -371,9 +371,15 @@ func (w *World) stepEffects() {
 	// kept for next tick.
 	n := len(w.Effects)
 	live := w.Effects[:0]
+	// Nothing may take an effect out of the list while this runs: a slam the cracked ground
+	// breaks has its ring noted (breakHold) and taken off here.
+	w.effecting = true
 	for _, e := range w.Effects[:n] {
 		e.Left -= Dt
 		w.shooter, w.trap = e.Owner, e.Trap
+		if e.Kind == EffSlam && len(w.brokenRings) > 0 && w.ringBroken(&e) {
+			continue // broken before its turn: it never lands
+		}
 		switch e.Kind {
 		case EffNapalm:
 			x, y, r, dps, owner := e.X, e.Y, e.R, e.Damage, e.Owner
@@ -428,6 +434,11 @@ func (w *World) stepEffects() {
 		}
 	}
 	w.Effects = append(live, w.Effects[n:]...)
+	w.effecting = false
+	for _, r := range w.brokenRings {
+		w.Effects, _ = dropRing(w.Effects, r)
+	}
+	w.brokenRings = w.brokenRings[:0]
 	w.shooter, w.trap = -1, false
 }
 

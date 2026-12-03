@@ -267,13 +267,15 @@ func (w *World) breakHold(i int32) {
 	c := &w.Creeps[i]
 	if sd := &slams[c.Kind]; sd.radius > 0 && c.slam > sd.every-sd.windup {
 		c.slam = sd.every - sd.windup
-		// Its ring, set down where it stands (a stunned creep does not move). Never called
-		// while the effects run: only a blade's swing or art sets w.mastery.
-		for k, e := range w.Effects {
-			if e.Kind == EffSlam && e.Lv == uint8(c.Kind) && e.X0 == c.X && e.Y0 == c.Y {
-				w.Effects = append(w.Effects[:k], w.Effects[k+1:]...)
-				break
-			}
+		// Its ring, set down where it stands (a stunned creep does not move). Worldsplitter's
+		// cracked ground strikes while the effects run, and they rewrite the list in place:
+		// taken out under them, the list came up short and the host panicked. Then the ring is
+		// only noted, and stepEffects takes it off.
+		ring := Effect{Kind: EffSlam, Lv: uint8(c.Kind), X0: c.X, Y0: c.Y}
+		if w.effecting {
+			w.brokenRings = append(w.brokenRings, ring)
+		} else {
+			w.Effects, _ = dropRing(w.Effects, ring)
 		}
 		// No note: only a blade breaks a slam, in the swinger's own sight, and a cleave across
 		// a pack would fill the team's log with one line a creep.
@@ -285,6 +287,32 @@ func (w *World) breakHold(i int32) {
 	if c.lunge > 0 {
 		c.lunge, c.grab = 0, grabs[c.Kind].miss
 	}
+}
+
+// sameRing reports whether e is the slam ring r stands for: its kind's, set down where r is.
+func sameRing(e, r *Effect) bool {
+	return e.Kind == EffSlam && e.Lv == r.Lv && e.X0 == r.X0 && e.Y0 == r.Y0
+}
+
+// dropRing takes the first slam ring that is r out of effs.
+func dropRing(effs []Effect, r Effect) ([]Effect, bool) {
+	for k := range effs {
+		if sameRing(&effs[k], &r) {
+			return append(effs[:k], effs[k+1:]...), true
+		}
+	}
+	return effs, false
+}
+
+// ringBroken reports whether slam ring e was broken while the effects ran, and if so forgets it.
+func (w *World) ringBroken(e *Effect) bool {
+	for k := range w.brokenRings {
+		if sameRing(e, &w.brokenRings[k]) {
+			w.brokenRings = append(w.brokenRings[:k], w.brokenRings[k+1:]...)
+			return true
+		}
+	}
+	return false
 }
 
 // swingLegend is a swing of the legendary in p's hands: the cut itself, then its rules.
