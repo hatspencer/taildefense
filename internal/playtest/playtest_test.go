@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"taildefense/internal/game"
@@ -24,16 +26,42 @@ type setup struct {
 	diff    game.Difficulty
 	players int
 	waves   int
+	kit     Kit // 0: as the bots arm themselves
 }
 
 func (g setup) String() string {
-	return fmt.Sprintf("seed %d, %s, %d players", g.seed, g.diff, g.players)
+	s := fmt.Sprintf("seed %d, %s, %d players", g.seed, g.diff, g.players)
+	if g.kit != 0 {
+		s += fmt.Sprintf(", kit %d", g.kit)
+	}
+	return s
 }
 
-func play(t *testing.T, g setup) Result {
+// replay is the line that plays g again.
+func (g setup) replay() string {
+	return fmt.Sprintf("TD_SOAK_ONE=%d,%d,%d,%d,%d go test ./internal/playtest -run Soak -v", g.seed, g.diff, g.players, g.waves, g.kit)
+}
+
+// play plays g. Its replay line is logged as it starts, so a game that kills the test binary
+// (a stack overflow cannot be recovered) is still named: under -v the log goes out at once,
+// and without it the line goes to stderr, which go test shows only for a package that failed.
+func play(t *testing.T, g setup) (Result, *Session) {
 	t.Helper()
+	if testing.Verbose() {
+		t.Logf("starting: %s", g.replay())
+	} else {
+		fmt.Fprintf(os.Stderr, "starting %s: %s\n", t.Name(), g.replay())
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%v: panic: %v\n%s\n  replay: %s", g, r, debug.Stack(), g.replay())
+		}
+	}()
 	s := New(g.seed, g.diff, g.players)
 	s.Hold = true
+	if err := s.Arm(g.kit); err != nil {
+		t.Fatalf("%v: %v\n  replay: %s", g, err, g.replay())
+	}
 	bots := make([]*Bot, g.players)
 	for i := range bots {
 		bots[i] = NewBot(uint8(i), g.seed)
@@ -44,47 +72,125 @@ func play(t *testing.T, g setup) Result {
 		if errors.As(err, &stuck) {
 			t.Fatalf("%v: %v", g, err)
 		}
-		t.Fatalf("%v: %v\n  replay: TD_SOAK_ONE=%d,%d,%d,%d go test ./internal/playtest -run Soak -v", g, err, g.seed, g.diff, g.players, g.waves)
+		t.Fatalf("%v: %v\n  replay: %s", g, err, g.replay())
 	}
-	return res
+	return res, s
+}
+
+// armed are the soak's armed games, at night on Hard and Brutal and by day on Normal: between
+// them every entry of Blades, so both evolutions of each blade, Worldbreaker on both of the
+// greatsword's, and a survivor with guns alone (kit k gives survivor i Blades[(k+i)%7]).
+var armed = []setup{
+	{seed: 11, diff: game.DiffHard, players: 2, waves: 6, kit: 7},
+	{seed: 12, diff: game.DiffBrutal, players: 3, waves: 6, kit: 12},
+	{seed: 14, diff: game.DiffNormal, players: 3, waves: 6, kit: 2},
 }
 
 // Bots play whole games on a spread of maps, difficulties and team sizes, and nothing they
-// do breaks the world, the wire or the wave clock. TD_SOAK=n plays n more games, longer;
-// TD_SOAK_ONE=seed,diff,players,waves plays one again.
+// do breaks the world, the wire or the wave clock; armed games (Kit) do the same with the
+// late game's weapons in hand. TD_SOAK=n plays n more games, longer, half of them armed;
+// TD_SOAK_ONE=seed,diff,players,waves[,kit] plays one again.
 func TestSoak(t *testing.T) {
 	games := []setup{
-		{1, game.DiffNormal, 1, 4},
-		{2, game.DiffEasy, 4, 4},
-		{3, game.DiffHard, 2, 4},
-		{5, game.DiffBrutal, 3, 3},
+		{seed: 1, diff: game.DiffNormal, players: 1, waves: 4},
+		{seed: 2, diff: game.DiffEasy, players: 4, waves: 4},
+		{seed: 3, diff: game.DiffHard, players: 2, waves: 4},
+		{seed: 5, diff: game.DiffBrutal, players: 3, waves: 3},
 	}
+	games = append(games, armed...)
 	if testing.Short() {
 		games = games[:1]
 	}
 	r := rand.New(rand.NewPCG(uint64(soak()), 99))
 	for i := 0; i < soak(); i++ {
-		games = append(games, setup{r.Uint64() >> 16, game.Difficulty(r.IntN(int(game.NumDifficulties))), 1 + r.IntN(game.MaxPlayers), 10 + r.IntN(15)})
+		g := setup{seed: r.Uint64() >> 16, diff: game.Difficulty(r.IntN(int(game.NumDifficulties))), players: 1 + r.IntN(game.MaxPlayers), waves: 10 + r.IntN(15)}
+		if i%2 == 1 {
+			g.kit = Kit(1 + r.Uint64()>>40)
+		}
+		games = append(games, g)
 	}
-	if one := os.Getenv("TD_SOAK_ONE"); one != "" {
+	one := os.Getenv("TD_SOAK_ONE")
+	if one != "" {
 		var g setup
-		if _, err := fmt.Sscanf(one, "%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves); err != nil {
-			t.Fatalf("TD_SOAK_ONE=%q: %v", one, err)
+		if _, err := fmt.Sscanf(one, "%d,%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves, &g.kit); err != nil {
+			g.kit = 0
+			if _, err := fmt.Sscanf(one, "%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves); err != nil {
+				t.Fatalf("TD_SOAK_ONE=%q: %v", one, err)
+			}
 		}
 		games = []setup{g}
 	}
-	for _, g := range games {
-		t.Run(g.String(), func(t *testing.T) {
-			t.Parallel()
-			res := play(t, g)
-			t.Logf("%d waves in %ds, %d kills", res.Waves, res.Ticks/game.TickRate, res.Kills)
-			if res.Waves < g.waves && res.Over && res.Out == 0 {
-				t.Errorf("the generator fell in wave %d of %d: the bots lost, every check held, so look at the balance\n  replay: TD_SOAK_ONE=%d,%d,%d,%d go test ./internal/playtest -run Soak -v", res.Waves+1, g.waves, g.seed, g.diff, g.players, g.waves)
-			} else if res.Waves < g.waves {
-				t.Errorf("only %d of %d waves were played through in time", res.Waves, g.waves)
-			}
-		})
+	var mu sync.Mutex
+	var used [len(Blades)]Tally // what the armed set's survivors given each blade did with their kit
+	t.Run("games", func(t *testing.T) {
+		for _, g := range games {
+			t.Run(g.String(), func(t *testing.T) {
+				t.Parallel()
+				res, s := play(t, g)
+				t.Logf("%d waves in %ds, %d kills", res.Waves, res.Ticks/game.TickRate, res.Kills)
+				if res.Waves < g.waves && res.Over && res.Out == 0 {
+					t.Errorf("the generator fell in wave %d of %d: the bots lost, every check held, so look at the balance\n  replay: %s", res.Waves+1, g.waves, g.replay())
+				} else if res.Waves < g.waves {
+					t.Errorf("only %d of %d waves were played through in time", res.Waves, g.waves)
+				}
+				for i, tl := range s.Tally {
+					t.Logf("survivor %d, blade %d: ultimates %v (%d with Worldbreaker), arts %v, ticks evolved in hand %v",
+						i, g.kit.Blade(i), tl.Ults, tl.Breaker, tl.Arts, tl.Evolved)
+				}
+				if !isArmed(g) {
+					return
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				for i, tl := range s.Tally {
+					u := &used[g.kit.Blade(i)]
+					for k := range game.NumWeapons {
+						u.Ults[k] += tl.Ults[k]
+						u.Arts[k] += tl.Arts[k]
+						u.Evolved[k] += tl.Evolved[k]
+					}
+					u.Breaker += tl.Breaker
+				}
+			})
+		}
+	})
+	if t.Failed() || testing.Short() || one != "" {
+		return
 	}
+	// The armed set used what it was armed with: every blade swung evolved, its ultimate fired
+	// and its art used, Worldbreaker's ultimate fired, and every gun fought with evolved.
+	var guns [game.NumWeapons]int
+	for bi, b := range Blades {
+		u := &used[bi]
+		for k := range game.NumWeapons {
+			guns[k] += u.Evolved[k]
+		}
+		if b.Kind == game.NumWeapons {
+			continue
+		}
+		if u.Evolved[b.Kind] == 0 || u.Ults[b.Kind] == 0 || u.Arts[b.Kind] == 0 {
+			t.Errorf("blade %d (%s, evolution %d): %d ticks evolved in hand, %d ultimates, %d arts",
+				bi, game.Weapons[b.Kind].Name, b.Evo, u.Evolved[b.Kind], u.Ults[b.Kind], u.Arts[b.Kind])
+		}
+		if b.Breaker && u.Breaker == 0 {
+			t.Errorf("blade %d: Worldbreaker's ultimate was never fired", bi)
+		}
+	}
+	for k := range game.NumWeapons {
+		if k.Sold() && guns[k] == 0 {
+			t.Errorf("the evolved %s was never in hand in a wave", game.Weapons[k].Name)
+		}
+	}
+}
+
+// isArmed reports whether g is one of the armed set.
+func isArmed(g setup) bool {
+	for _, a := range armed {
+		if a == g {
+			return true
+		}
+	}
+	return false
 }
 
 // A game is its seed and its commands: played again from the log it comes out the same,
@@ -180,7 +286,7 @@ func lines(s string) []string {
 // A short game is played to its end over the wire: the last wave cleared, the evac Huey in,
 // the bots aboard and away, with every check holding on the way.
 func TestBotsGetToTheChoppa(t *testing.T) {
-	for _, g := range []setup{{21, game.DiffEasy, 2, 3}, {3, game.DiffHard, 2, 3}} {
+	for _, g := range []setup{{seed: 21, diff: game.DiffEasy, players: 2, waves: 3}, {seed: 3, diff: game.DiffHard, players: 2, waves: 3}} {
 		t.Run(g.String(), func(t *testing.T) {
 			t.Parallel()
 			s := New(g.seed, g.diff, g.players)

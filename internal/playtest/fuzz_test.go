@@ -2,6 +2,7 @@ package playtest
 
 import (
 	"encoding/binary"
+	"fmt"
 	"math/rand/v2"
 	"testing"
 
@@ -9,8 +10,10 @@ import (
 	"taildefense/internal/netplay"
 )
 
-// numOps is one past the last op a client can send.
-const numOps = netplay.OpPickup + 1
+// numOps is how many ops a client can send, 1 to numOps: every one there is (netplay.NumOps).
+// A restart is refused, and a change of difficulty or a longer game is the host's, player
+// 0's, as Session.Do has it.
+const numOps = netplay.NumOps - 1
 
 // commandSize is how many fuzz bytes make one command: player, op, A, B, X, Y, T, and how many
 // ticks to play after it.
@@ -32,11 +35,28 @@ func command(b []byte) (pl uint8, c netplay.Cmd, ticks int) {
 // maxCommands bounds one fuzz input.
 const maxCommands = 64
 
+// armForFuzz arms the survivors with a kit the seed picks, each seed a different blade first,
+// then takes the second survivor's evolutions off again (and Worldbreaker), every track still
+// full, so a command to evolve a weapon can land too.
+func armForFuzz(t *testing.T, s *Session, seed uint64) {
+	t.Helper()
+	if err := s.Arm(Kit(len(Blades)) + Kit(seed%uint64(len(Blades)))); err != nil {
+		t.Fatal(err)
+	}
+	p := s.W.Players[1]
+	for k := range p.Weapons {
+		p.Weapons[k].Evo, p.Weapons[k].Breaker = 0, false
+	}
+}
+
 // mess plays a wave on a world while players give the commands in data between its ticks,
-// and fails on the first panic or broken invariant.
+// and fails on the first panic or broken invariant. The seed picks the map, the difficulty
+// (Hard and Brutal are played at night) and the kit the survivors are armed with.
 func mess(t *testing.T, seed uint64, data []byte) {
-	s := New(seed, game.DiffNormal, 3)
+	nd := uint64(game.NumDifficulties)
+	s := New(seed/nd%64, game.Difficulty(seed%nd), 3)
 	w := s.W
+	armForFuzz(t, s, seed)
 	// The third survivor is down, to be revived; the wave is under way, with creeps about.
 	w.Players[2].Alive, w.Players[2].HP = false, 0
 	w.PhaseLeft = game.Dt
@@ -47,12 +67,13 @@ func mess(t *testing.T, seed uint64, data []byte) {
 	}
 	for _, p := range w.Players {
 		p.Gold = 50000
+		p.Ult = 1
 	}
 	for len(data) >= commandSize {
 		pl, c, ticks := command(data)
 		data = data[commandSize:]
 		_ = s.Do(pl%uint8(len(w.Players)), c)
-		if err := w.Check(); err != nil {
+		if err := s.Check(); err != nil {
 			t.Fatalf("after %+v between ticks: %v", c, err)
 		}
 		for i := 0; i < ticks; i++ {
@@ -69,7 +90,7 @@ func mess(t *testing.T, seed uint64, data []byte) {
 }
 
 // Any commands, in any order, any number between two ticks, leave the world sound. Run the
-// fuzzer with ./build.sh go test ./internal/playtest -run '^$' -fuzz FuzzCommands -fuzztime 2m.
+// fuzzer with ./build.sh fuzz [time].
 func FuzzCommands(f *testing.F) {
 	r := rand.New(rand.NewPCG(1, 2))
 	for n := 0; n < 8; n++ {
@@ -84,52 +105,68 @@ func FuzzCommands(f *testing.F) {
 		if len(data) > maxCommands*commandSize {
 			data = data[:maxCommands*commandSize]
 		}
-		mess(t, seed%64, data)
+		mess(t, seed, data)
 	})
 }
 
 // Thousands of random commands, aimed at the things in the world rather than anywhere, so
 // they mostly land: attacks on creeps that exist, sales of structures that stand, builds and
-// casts next to the survivor.
+// casts next to the survivor, the ultimate with its meter full.
 func TestRandomCommandsBreakNothing(t *testing.T) {
 	n := 4
 	if testing.Short() {
 		n = 1
 	}
 	for seed := uint64(1); seed <= uint64(n); seed++ {
-		r := rand.New(rand.NewPCG(seed, 3))
-		s := New(seed, game.Difficulty(seed%uint64(game.NumDifficulties)), 3)
-		w := s.W
-		w.PhaseLeft = game.Dt
-		for _, p := range w.Players {
-			p.Gold = 1 << 20
-		}
-		for i := 0; i < 2000; i++ {
-			pl := uint8(r.IntN(len(w.Players)))
-			p := w.Players[pl]
-			c := netplay.Cmd{Op: 1 + uint8(r.IntN(int(numOps))), A: uint8(r.IntN(10)), B: uint8(r.IntN(5)),
-				X: p.X + (r.Float32()*2-1)*12, Y: p.Y + (r.Float32()*2-1)*12}
-			switch r.IntN(3) {
-			case 0:
-				if len(w.Creeps) > 0 {
-					c.T = w.Creeps[r.IntN(len(w.Creeps))].ID
-				}
-			case 1:
-				c.T = uint16(r.IntN(len(w.Structs)))
-			case 2:
-				c.T = uint16(r.IntN(len(w.Sites)))
+		// A subtest a seed, so a panic says which.
+		t.Run(fmt.Sprintf("seed %d", seed), func(t *testing.T) { randomCommands(t, seed) })
+	}
+}
+
+func randomCommands(t *testing.T, seed uint64) {
+	r := rand.New(rand.NewPCG(seed, 3))
+	s := New(seed, game.Difficulty(seed%uint64(game.NumDifficulties)), 3)
+	w := s.W
+	armForFuzz(t, s, seed)
+	w.PhaseLeft = game.Dt
+	for _, p := range w.Players {
+		p.Gold = 1 << 20
+	}
+	for i := 0; i < 2000; i++ {
+		pl := uint8(r.IntN(len(w.Players)))
+		p := w.Players[pl]
+		c := netplay.Cmd{Op: 1 + uint8(r.IntN(int(numOps))), A: uint8(r.IntN(10)), B: uint8(r.IntN(5)),
+			X: p.X + (r.Float32()*2-1)*12, Y: p.Y + (r.Float32()*2-1)*12}
+		switch r.IntN(3) {
+		case 0:
+			if len(w.Creeps) > 0 {
+				c.T = w.Creeps[r.IntN(len(w.Creeps))].ID
 			}
-			if c.Op == netplay.OpPause && r.IntN(4) > 0 {
+		case 1:
+			c.T = uint16(r.IntN(len(w.Structs)))
+		case 2:
+			c.T = uint16(r.IntN(len(w.Sites)))
+		}
+		switch c.Op {
+		case netplay.OpPause:
+			if r.IntN(4) > 0 {
 				continue // a game paused most of the time plays nothing
 			}
-			_ = s.Do(pl, c)
-			if err := w.Check(); err != nil {
-				t.Fatalf("seed %d: after %+v between ticks: %v", seed, c, err)
-			}
-			for k := r.IntN(4); k > 0; k-- {
-				if err := s.Step(); err != nil {
-					t.Fatalf("seed %d: after %+v: %v", seed, c, err)
-				}
+		case netplay.OpRestart:
+			continue // refused in a playtest (Session.Do): a draw wasted
+		case netplay.OpDifficulty:
+			c.A %= uint8(game.NumDifficulties)
+		case netplay.OpAbility:
+			c.A %= game.NumAbilities
+			p.Ult = 1
+		}
+		_ = s.Do(pl, c)
+		if err := s.Check(); err != nil {
+			t.Fatalf("seed %d: after %+v between ticks: %v", seed, c, err)
+		}
+		for k := r.IntN(4); k > 0; k-- {
+			if err := s.Step(); err != nil {
+				t.Fatalf("seed %d: after %+v: %v", seed, c, err)
 			}
 		}
 	}

@@ -35,6 +35,7 @@ func Play(s *Session, bots []*Bot, maxWave, limit int) (Result, error) {
 	var res Result
 	waveStart := 0
 	for i := 0; i < limit; i++ {
+		s.rotate()
 		for _, b := range bots {
 			b.Act(s.W, func(c netplay.Cmd) { _ = s.Do(b.ID, c) })
 		}
