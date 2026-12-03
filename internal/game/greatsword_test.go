@@ -330,3 +330,73 @@ func TestTheGreatswordStunsMoreThanTheKatana(t *testing.T) {
 		t.Errorf("a full greatsword holds a goliath %.0f%% of the time", g*100)
 	}
 }
+
+// The cracked ground's blows are a mastered blade's, so one that stuns a brute winding up its
+// slam breaks the slam and takes its ring off the ground, and that happens while the effects
+// run: taking the ring out must not throw stepEffects' list out of step. It did: the host
+// panicked (slice bounds out of range) when Worldbreaker, or a burst, broke a slam.
+func TestTheCrackedGroundBreaksASlamWhileTheEffectsRun(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		breaker bool
+		at      float32 // the brute's distance from the blade
+	}{
+		{"Worldbreaker", true, 8},
+		{"a burst", false, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := greatRig(t, 2, false)
+			w, p := a.w, a.p
+			p.Weapons[WGreat].Breaker = tc.breaker
+			p.Ult = 1
+			if err := w.Cast(p, AbUltimate, a.ox+12, a.oy); err != nil {
+				t.Fatal(err)
+			}
+			for range int(splitWindup*TickRate) + 1 {
+				splitTick(a)
+			}
+			fi := -1
+			for k, e := range w.Effects {
+				if e.Kind == EffFissure {
+					fi = k
+				}
+			}
+			if fi < 0 {
+				t.Fatal("no cracked ground")
+			}
+			// The ground goes off on the next tick: closing under Worldbreaker, a burst otherwise.
+			if tc.breaker {
+				w.Effects[fi].Left = Dt / 2
+			} else {
+				w.Effects[fi].Left = splitEvery + Dt/2
+			}
+			// A brute in reach winding up its slam, its ring down, and another's ring far off.
+			w.SpawnCreep(CBrute, a.ox, a.oy+tc.at)
+			c := &w.Creeps[len(w.Creeps)-1]
+			c.HP, c.MaxHP = 1e7, 1e7
+			sd := &slams[CBrute]
+			c.slam = sd.every
+			ring := Effect{Kind: EffSlam, X0: c.X, Y0: c.Y, X: c.X, Y: c.Y, R: sd.radius, Left: sd.windup,
+				Total: sd.windup, Damage: sd.hurt, Owner: -1, Lv: uint8(CBrute)}
+			other := ring
+			other.X0, other.X = a.ox+40, a.ox+40
+			w.Effects = append(w.Effects, ring, other)
+			splitTick(a)
+			if c.slam > sd.every-sd.windup {
+				t.Error("the blow did not break the slam")
+			}
+			rings := 0
+			for _, e := range w.Effects {
+				if e.Kind == EffSlam {
+					rings++
+					if e.X0 != other.X0 {
+						t.Error("the broken slam's ring is still on the ground")
+					}
+				}
+			}
+			if rings != 1 {
+				t.Errorf("%d rings on the ground, want the other brute's only", rings)
+			}
+		})
+	}
+}

@@ -1267,6 +1267,13 @@ twice the damage for 8 s. The aim: the crowd blade by a distance, and near the k
   survivor, which ties the blade to the base it defends; Ashen Colossus's set every creep they
   strike burning. Gated at the top, it is the payoff for walking to the shrine and putting the
   gold in. It goes through `evolveWeapon` as branch 3, a third thing the armory evolves.
+- **The cracked ground breaks slams as the blade does.** Its bursts and Worldbreaker's blow are
+  the mastered blade's, so a long enough stun on a creep winding up its slam stops it, ring and
+  all. They strike while the effects run, and those rewrite their list in place, so the ring is
+  not taken out there: `breakHold` notes it, and `stepEffects` drops it before it can land and
+  takes it off the list once the pass is done. Taken out under the loop, the list came up one
+  short and the host panicked (slice bounds out of range) whenever Worldbreaker's blow, or a
+  burst, broke a slam.
 
 Wave 25, the bench (survivors don't move; creeps walk in): seconds to kill a goliath, and to clear
 the army and the heavy mix starting 3 tiles off; Worldsplitter on two armies scattered round
