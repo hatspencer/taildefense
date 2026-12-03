@@ -912,7 +912,11 @@ func Exec(w *game.World, pl *game.Player, c Cmd) (string, error) {
 	var err error
 	switch c.Op {
 	case OpMove, OpAttackMove:
-		if pl.Alive {
+		switch {
+		case !pl.Alive:
+		case c.Op == OpMove && c.A == 1:
+			err = w.WalkTo(pl, c.X, c.Y)
+		default:
 			w.MoveTo(pl, c.X, c.Y, c.Op == OpAttackMove)
 		}
 	case OpAttack:
@@ -1289,7 +1293,7 @@ const (
 	OpSell
 	OpRestart // A 1 for the same map, 0 for a new one
 	OpChat
-	OpMove       // X Y
+	OpMove       // X Y; A 1: picked on the map, checked and snapped (game.World.WalkTo)
 	OpAttackMove // X Y
 	OpAttack     // T creep id
 	OpStop

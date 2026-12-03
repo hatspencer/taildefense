@@ -12,10 +12,11 @@ import {
 import { ABILITY_RADIUS, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, bladesWelcome, demoWelcome, turretStats } from './defs';
 import { Writer } from './encode';
 import { nextLastWave } from '../hud/extend';
-import { type Blocker, type Fence, Wrecks, fenceStep, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
+import { type Blocker, type Fence, Wrecks, canStand, fenceStep, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
 import { type DemoMap, generateMap, rng } from './map';
 import { BASE_PLAN } from '../scene/places';
 import { placesMap } from './places';
+import { type Ground, Reach, REFUSED, mapWalk } from '../mapwalk';
 
 // An evolved gun's tracer kind, by weapon * 2 + branch - 1; none where it fires its gun's own
 // (the Sixth Bullet's heavy round is every sixth).
@@ -126,6 +127,12 @@ export class DemoHost implements Transport {
       (k) => k === 4 || !!this.welcome.structs[k]?.floor),
     wreck: (x, y) => this.wrecks?.at(x, y, (i) => this.searched[i] === 1) ?? false,
   };
+  // A walk ordered on the map, checked as the host's WalkTo does (mapwalk.ts).
+  private ground: Ground = {
+    walkable: (tx, ty) => !this.blocked(tx, ty) && !this.blocker.wreck(tx + 0.5, ty + 0.5),
+    stand: (x, y) => canStand(this.blocker, x, y),
+  };
+  private reach = new Reach();
   private tick = 0;
   private phase = Phase.Wave;
   private wave = 7;
@@ -1184,9 +1191,13 @@ export class DemoHost implements Transport {
     p.moving = false;
     let target = -1;
     switch (p.order) {
-      case Order.Move:
-        if (this.walk(p, p.tx, p.ty, 0.15)) p.order = Order.Idle;
+      case Order.Move: {
+        // The demo walks straight, with no paths: up against what it cannot slide along is as
+        // near as it gets.
+        const x0 = p.x, y0 = p.y;
+        if (this.walk(p, p.tx, p.ty, 0.15) || (p.x === x0 && p.y === y0)) { p.order = Order.Idle; p.moving = false; }
         break;
+      }
       case Order.Steer: {
         // A steer lapses unless the client repeats it, and walks as on the host, with the
         // same code the page predicts its own walk with (predict.ts), so they agree.
@@ -1855,7 +1866,14 @@ export class DemoHost implements Transport {
     const p = this.players[0];
     const wd = this.welcome;
     switch (cmd.op) {
-      case 'move': p.order = Order.Move; p.tx = cmd.x; p.ty = cmd.y; break;
+      case 'move': {
+        if (!cmd.map) { p.order = Order.Move; p.tx = cmd.x; p.ty = cmd.y; break; }
+        if (p.hp <= 0) break;
+        const to = mapWalk(this.ground, this.reach, this.tiles, W, H, p.x, p.y, cmd.x, cmd.y, this.fence());
+        if (typeof to === 'string') { this.toast(REFUSED[to]); break; }
+        p.order = Order.Move; p.tx = to.x; p.ty = to.y;
+        break;
+      }
       case 'amove': p.order = Order.AMove; p.tx = cmd.x; p.ty = cmd.y; break;
       case 'attack': if (this.cAlive[cmd.id]) { p.order = Order.Attack; p.target = cmd.id; } break;
       case 'stop': p.order = Order.Idle; break;

@@ -38,6 +38,8 @@ type Order struct {
 	Build   StructKind // OrderBuild
 	TX, TY  int        // OrderBuild: tile
 	Facing  uint8      // OrderBuild: which way it faces, for a kind whose def has Facing
+	Map     bool       // OrderMove: ordered on the map (WalkTo), planned on past a search's reach
+	Left    float32    // OrderMove with Map: how far from X, Y the walk was when last planned
 }
 
 // buildReach is how close a survivor walks to a tile before building on it.
@@ -474,7 +476,7 @@ func (w *World) act(p *Player, st Stats) int32 {
 	case OrderMove:
 		// The walk never stops for a creep, but the hero shoots on the way as WASD does: E or N
 		// twice, the minimap and the bots all walk by this order.
-		if !walk() {
+		if !walk() && !w.walkOn(p) {
 			o.Kind = OrderIdle
 		}
 		return w.nearestSeen(p, st.Range)

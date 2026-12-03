@@ -573,6 +573,7 @@ type cmd struct {
 	G      int     `json:"g"`
 	Gold   int     `json:"gold"`
 	On     bool    `json:"on"`
+	Map    bool    `json:"map"` // move: picked on the map
 	V      int     `json:"v"`
 	Text   string  `json:"text"`
 	// The page's own count for the command, echoed in its ack; optional.
@@ -619,6 +620,9 @@ func (s *session) command(p []byte) bool {
 		return false
 	case "move":
 		nc = netplay.Cmd{Op: netplay.OpMove, X: c.X, Y: c.Y}
+		if c.Map {
+			nc.A = 1
+		}
 	case "amove":
 		nc = netplay.Cmd{Op: netplay.OpAttackMove, X: c.X, Y: c.Y}
 	case "attack":

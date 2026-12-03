@@ -186,7 +186,7 @@ export class Input {
     // a scan of the map (CameraRig.scan); a key held since before the scan does not.
     if (STEER[e.code]) {
       e.preventDefault();
-      if (!e.repeat && !this.steer.has(e.code)) this.rig.resume();
+      if (!e.repeat && !this.steer.has(e.code)) { this.rig.resume(); ctl.mapDest = null; }
       this.steer.add(e.code); this.steerKeys(); return;
     }
     // Shift is the grenade. While placing or pinging, Shift held through a click keeps the

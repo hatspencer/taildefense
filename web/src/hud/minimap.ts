@@ -3,6 +3,7 @@ import { EffectKind, EvacStage, K_ARMORY, K_CORE, K_GATE, opening, PF_ALIVE, PF_
 import { PING_LIFE } from '../state';
 import { cssHex, playerColor } from '../scene/util';
 import { el } from './dom';
+import { DoubleTap, mapToWorld } from '../mapwalk';
 
 // Grass, dirt, floor, sand, water, tree, rock: the scene's colours, a little more washed out.
 const TILE_RGB = [[78, 104, 54], [116, 96, 64], [112, 110, 100], [160, 146, 104], [48, 86, 104], [42, 62, 34], [94, 90, 80]];
@@ -17,6 +18,7 @@ export class Minimap {
   private version = -1;
   private sx = 1; private sy = 1;
   private drag = false;
+  private taps = new DoubleTap();
   private last = 0;
   private dpr = 1;
   // Expanded (M): the map fills the middle of the screen.
@@ -31,13 +33,24 @@ export class Minimap {
     window.addEventListener('resize', () => { if (this.expanded) this.size(); });
     this.ctx = this.canvas.getContext('2d')!;
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    // A double tap on a touch screen is the walk, not the browser's zoom.
+    this.canvas.style.touchAction = 'none';
+    // Left: look there, dragging to look round; twice quickly in one place (a double-click, or
+    // a double tap), walk there too, and the view follows the hero again. Alt or ping mode:
+    // ping. Right: walk there.
     this.canvas.addEventListener('pointerdown', (e) => {
       const [x, y] = this.toWorld(e);
       if (e.button === 0 && (e.altKey || ctl.mode.k === 'ping')) {
+        this.taps.reset();
         ctl.pingAt(x, y, true);
         if (ctl.mode.k === 'ping' && !e.shiftKey) ctl.setMode({ k: 'none' });
-      } else if (e.button === 0) { this.drag = true; this.canvas.setPointerCapture(e.pointerId); this.look(x, y); }
-      else if (e.button === 2) ctl.moveTo(x, y);
+      } else if (e.button === 0) {
+        if (this.taps.press(e.timeStamp, e.clientX, e.clientY, e.pointerType === 'touch' ? 24 : 8)) {
+          if (ctl.walkMap(x, y)) ctl.rig.resume();
+          return;
+        }
+        this.drag = true; this.canvas.setPointerCapture(e.pointerId); this.look(x, y);
+      } else if (e.button === 2) ctl.walkMap(x, y);
     });
     this.canvas.addEventListener('pointermove', (e) => {
       const [x, y] = this.toWorld(e);
@@ -76,9 +89,9 @@ export class Minimap {
   // Until the hero is moved again (CameraRig.scan), held keys and the lock notwithstanding.
   private look(x: number, y: number): void { this.ctl.rig.lookAt(x, y, false); }
 
+  // The map is drawn whole and north up, small or expanded alike: only its box differs.
   private toWorld(e: PointerEvent): [number, number] {
-    const r = this.canvas.getBoundingClientRect();
-    return [(e.clientX - r.left) / r.width * this.ctl.game.w, (e.clientY - r.top) / r.height * this.ctl.game.h];
+    return mapToWorld(e.clientX, e.clientY, this.canvas.getBoundingClientRect(), this.ctl.game.w, this.ctl.game.h);
   }
 
   private prerender(): void {
@@ -219,6 +232,7 @@ export class Minimap {
       c.fillStyle = cssHex(playerColor(p.id)); c.fillRect(px - r, py - r, r * 2, r * 2);
     }
     this.drawPings(now, dpr);
+    this.drawWalk(now, dpr);
     const q = this.ctl.rig.viewQuad(viewW, viewH);
     c.strokeStyle = 'rgba(217,209,179,0.9)'; c.lineWidth = 1.5 * dpr;
     c.beginPath();
@@ -233,6 +247,23 @@ export class Minimap {
       c.fillStyle = t === 'N' ? '#f4c25c' : '#d9d1b3';
       c.fillText(t, x, y);
     }
+  }
+
+  // Where a walk ordered on the map is going, while it goes: a green ring with a dot, pulsing,
+  // and a faint line to it from the hero.
+  private drawWalk(now: number, dpr: number): void {
+    const d = this.ctl.mapWalking(), me = this.ctl.me();
+    if (!d || !me) return;
+    const c = this.ctx, x = Math.round(d.x * this.sx), y = Math.round(d.y * this.sy);
+    c.strokeStyle = 'rgba(80,255,112,0.45)'; c.lineWidth = dpr; c.setLineDash([2 * dpr, 2 * dpr]);
+    c.beginPath(); c.moveTo(me.x * this.sx, me.y * this.sy); c.lineTo(x, y); c.stroke();
+    c.setLineDash([]);
+    const r = (4 + Math.sin(now / 160)) * dpr;
+    c.lineWidth = 3 * dpr; c.strokeStyle = '#000';
+    c.beginPath(); c.arc(x, y, r, 0, 6.29); c.stroke();
+    c.lineWidth = 1.5 * dpr; c.strokeStyle = '#50ff70';
+    c.beginPath(); c.arc(x, y, r, 0, 6.29); c.stroke();
+    c.fillStyle = '#50ff70'; c.fillRect(x - dpr, y - dpr, 2 * dpr, 2 * dpr);
   }
 
   // Team pings: a diamond in the pinger's colour (red for danger) with rings rippling out of

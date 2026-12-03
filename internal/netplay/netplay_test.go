@@ -684,3 +684,34 @@ func TestOnlyTheHostExtendsTheGame(t *testing.T) {
 }
 
 func (b *bitset) has(i uint16) bool { return b[i>>6]&(1<<(i&63)) != 0 }
+
+// A move picked on the map (A 1) is checked by the host: into the middle of a lake it is
+// refused and the survivor keeps the order in hand; a plain move there walks as near as it gets.
+func TestAMovePickedOnTheMapIsChecked(t *testing.T) {
+	w := game.New(21)
+	pl, _ := w.Join("ana", "ana@example")
+	lake := func() (float32, float32) {
+		for y := 3; y < w.H-3; y++ {
+			for x := 3; x < w.W-3; x++ {
+				if _, _, ok := w.MapSpot(float32(x)+.5, float32(y)+.5); !ok {
+					return float32(x) + .5, float32(y) + .5
+				}
+			}
+		}
+		t.Fatal("no lake on the map")
+		return 0, 0
+	}
+	x, y := lake()
+	if _, err := Exec(w, pl, Cmd{Op: OpMove, A: 1, X: x, Y: y}); err == nil {
+		t.Fatal("a walk into the middle of a lake was not refused")
+	}
+	if pl.Order.Kind != game.OrderIdle {
+		t.Fatalf("a refused walk left order %v", pl.Order.Kind)
+	}
+	if _, err := Exec(w, pl, Cmd{Op: OpMove, X: x, Y: y}); err != nil || pl.Order.Kind != game.OrderMove || pl.Order.Map {
+		t.Fatalf("a plain move: %v, order %+v", err, pl.Order)
+	}
+	if _, err := Exec(w, pl, Cmd{Op: OpMove, A: 1, X: pl.X + 1, Y: pl.Y}); err != nil || !pl.Order.Map {
+		t.Fatalf("a walk next door: %v, order %+v", err, pl.Order)
+	}
+}
