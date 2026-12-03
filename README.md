@@ -122,6 +122,7 @@ faces, however the camera is turned, and the camera follows while you walk.
 | N (hold) | look at the generator; tap twice to walk back to it |
 | P | pause or resume the game, for everyone; anyone can do either |
 | M | big map, and back |
+| double-click (or right-click) the map | walk there by path, on the minimap or the big map; refused on water or in a wood with no ground within 2 tiles, or where no ground leads |
 | Alt+left-click, or Z then left-click | ping: mark the spot for the whole team, in the world or on the map. On a creep it warns of danger, on a loot site it marks loot, on a building it calls to defend it |
 | hold Space | sprint, until you run out of stamina |
 | middle-drag, Alt+wheel | rotate the camera |

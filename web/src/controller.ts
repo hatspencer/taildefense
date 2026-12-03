@@ -3,6 +3,7 @@ import type { CameraRig } from './camera';
 import { artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_GATE, K_SNIPER } from './protocol';
 import type { Effects } from './scene/effects';
 import { keyboard } from './keys';
+import { mapWalk, REFUSED } from './mapwalk';
 import { structOnRay } from './pick';
 import { SNIPER_DECK, SNIPER_HEAD_Y } from './scene/structs';
 
@@ -73,6 +74,8 @@ export class Controller {
   // round trip later when the frame shows them; the host still decides. onCue plays the sound.
   onCue: (cue: LocalCue, x: number, y: number, key?: string) => void = () => {};
   pending: PendingBuild[] = [];
+  // Where the hero was last sent from the map, and when: marked on the map while the walk lasts.
+  mapDest: { x: number; y: number; at: number } | null = null;
 
   constructor(public game: Game, public send: (c: Command) => void, public rig: CameraRig, public fx: Effects) {}
 
@@ -481,8 +484,37 @@ export class Controller {
 
   moveTo(x: number, y: number): void {
     this.toArmory = false;
+    this.mapDest = null;
     this.send({ op: 'move', x, y });
     this.fx.ping(x, y, 0x50ff70);
+  }
+
+  // A walk ordered on the map, by a double-click or a right-click: to the spot, or the nearest
+  // ground within a couple of tiles of it, by a way the ground allows (mapwalk.ts). Refused
+  // here at once when the page sees there is none, with the error toast; the host checks again
+  // and has the last word. True when the walk was sent.
+  walkMap(x: number, y: number): boolean {
+    const g = this.game, me = this.me();
+    if (!g.welcome || !me) return false;
+    if (!(me.flags & PF_ALIVE)) { this.onToast('you are down', 2); return false; }
+    const to = mapWalk(g.mapGround, g.mapReach, g.tiles, g.w, g.h, me.x, me.y, x, y, g.openingFence());
+    if (typeof to === 'string') { this.onToast(REFUSED[to], 2); return false; }
+    this.toArmory = false;
+    this.send({ op: 'move', x, y, map: true });
+    this.fx.ping(to.x, to.y, 0x50ff70);
+    this.mapDest = { x: to.x, y: to.y, at: performance.now() };
+    return true;
+  }
+
+  // The spot a walk ordered on the map is going to, while it lasts: until the hero is there,
+  // down, or doing something else (WASD, another order, a refusal by the host).
+  mapWalking(): { x: number; y: number } | null {
+    const d = this.mapDest, me = this.me();
+    if (!d) return null;
+    const over = !me || !(me.flags & PF_ALIVE) || Math.hypot(me.x - d.x, me.y - d.y) < 0.6 ||
+      (me.order !== Order.Move && performance.now() - d.at > SEEK_PENDING);
+    if (over) this.mapDest = null;
+    return this.mapDest;
   }
 
   armoryCenter(): { x: number; y: number } | null {

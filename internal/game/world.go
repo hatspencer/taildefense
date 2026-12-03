@@ -501,6 +501,7 @@ type World struct {
 	shrinesFor int
 	byID       []int32 // creep id -> index in Creeps, valid for creeps alive at the tick's start
 	paths      pathfinder
+	reach      []int32 // per tile, its stretch of open terrain (mapwalk.go landLabels)
 	rooms      []int16 // per tile, the walled site it is inside (discover.go)
 	roomsFor   int     // len(Sites) when rooms was built
 	lit        Seen    // at night, the ground in sight this tick (discover.go)

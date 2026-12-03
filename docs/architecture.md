@@ -89,7 +89,9 @@ Browser                   local td (web.Session)               host td (netplay.
     (`game.World.Restart`), and the host finds each peer's and each bot's player in it by login. At a game's end only the MVP's is sent, to everyone, once: up to 1 MiB a
     player each game, ahead of the frame that ends it on TCP.
   - Each player's messages draw on a bucket of 1000 a second with 2000 saved, and a command
-    that plans a path at once (a move, a build, a loot: up to 12 ms of A* across the map) on
+    that plans a path at once (a move, a build, a loot: up to 12 ms of A* across the map; a
+    move picked on the map first asks which stretch of open terrain each end is on, labelled
+    once a map, rather than search for a way that may not be there) on
     one of 30 a second with 90 saved. The honest peaks are a steer every rendered frame while
     the camera turns (240 a second on a 240 Hz screen) and clicks (15 a second); the savings
     hold 5 s of steers and 6 s of clicks queued behind a stalled link. Past that the

@@ -1,5 +1,6 @@
-import { type AckMsg, EvacStage, Frame, opening, K_GATE, MAX_CREEPS, type NetStatsMsg, PF_ALIVE, PF_FIRING, type Player, type Prices, RIFLE, type Welcome, Weather, decodeFrame } from './protocol';
-import { type Me, Predictor, type World, Wrecks, tileBlocked } from './predict';
+import { type AckMsg, EvacStage, Frame, opening, K_GATE, MAX_CREEPS, type NetStatsMsg, PF_ALIVE, PF_FIRING, type Player, type Prices, RIFLE, Tile, type Welcome, Weather, decodeFrame } from './protocol';
+import { type Me, Predictor, type World, Wrecks, canStand, tileBlocked } from './predict';
+import { type Ground, Reach } from './mapwalk';
 import { Vision } from './vision';
 
 // Everything the client knows about the world: the current frame, and a short history of the
@@ -122,6 +123,19 @@ export class Game {
     wreck: (x, y) => this.wrecks?.at(x, y, this.searched) ?? false,
     weather: 0, amt: 0,
   };
+  // What a walk ordered on the map stands on (mapwalk.ts), as the host's paths and CanStand see
+  // it; mapReach keeps which open ground joins which.
+  mapGround: Ground = {
+    walkable: (tx, ty) => {
+      if (tx < 0 || ty < 0 || tx >= this.w || ty >= this.h || this.tiles[ty * this.w + tx] >= Tile.Water) return false;
+      const k = this.kindAt(tx, ty);
+      return (k < 0 || k === K_GATE) && !this.walkWorld.wreck(tx + 0.5, ty + 0.5);
+    },
+    stand: (x, y) => canStand(this.walkWorld, x, y),
+  };
+  mapReach = new Reach();
+  // Before wave 1, the opening's fence a walk stops at; null after.
+  openingFence(): { x: number; y: number; r: number } | null { return this.walkWorld.fence ?? null; }
 
   // Fog of war, when the host plays with it: creeps out of the team's sight are dropped from
   // each frame as it arrives, so nothing downstream shows them. hiddenAt[id] is the frame

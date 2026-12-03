@@ -402,7 +402,7 @@ export type TextMsg = Welcome | Toast | Status | End | DifficultyMsg | LastWaveM
 
 // seq, optional on any command, is the page's own count for it, echoed in its ack.
 export type Command = (
-  | { op: 'move' | 'amove'; x: number; y: number }
+  | { op: 'move' | 'amove'; x: number; y: number; map?: boolean }
   | { op: 'attack'; id: number }
   | { op: 'stop' } | { op: 'hold' } | { op: 'reload' } | { op: 'leave' } | { op: 'taunt' } | { op: 'sprint'; on: boolean } | { op: 'pause' }
   // on: the same map again rather than a new one.

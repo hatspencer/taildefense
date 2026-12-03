@@ -45,7 +45,7 @@ everything it knows, a terrain message follows).
 ```jsonc
 {
   "t": "welcome",
-  "proto": 36,
+  "proto": 37,
   "version": "a1b2c3d",
   "you": 0,                    // your player id; a restart's welcome may say another (below)
   "w": 480, "h": 300,          // map size in tiles
@@ -709,6 +709,10 @@ fall on its clock. The demo host acks numbered commands too.
 
 ```jsonc
 {"op": "move",    "x": 160.5, "y": 103.2}   // walk there by path, shooting on the way, never stopping
+{"op": "move",    "x": 160.5, "y": 103.2, "map": true}  // picked on the map (a double-click or a
+                                            // right-click): to the spot, or the middle of the nearest tile
+                                            // the paths go over within 2 tiles; refused (toast) with none,
+                                            // or with no open ground joining it to the hero (proto 37)
 {"op": "amove",   "x": 140.0, "y": 100.0}   // attack-move: walk, stop to fight anything in range
 {"op": "steer",   "x": 1.57, "on": true}    // WASD: walk along the angle x (radians, map coordinates:
                                             // 0 east, pi/2 south); repeat while held, it lapses

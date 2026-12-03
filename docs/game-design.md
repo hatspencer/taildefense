@@ -945,6 +945,28 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
   Panning at the screen edge is gone: the owner would rather look around with the arrow keys,
   which leave the pointer free for aiming and the HUD. The minimap's
   right-click still walks you there by path.
+- **A double-click on the map walks there.** On the minimap and on the big map alike (one
+  canvas, drawn whole and north up, so a pixel is a tile by the canvas's box alone), and a
+  double tap on a touch screen. The single click keeps looking: a double-click's first press
+  pans the view there as a click always did, and the second sends the walk and puts the view
+  back on the hero, since the pan was the gesture's side effect and not a wish to watch the
+  destination. Nothing waits to tell a click from a double-click, so the single click is as quick
+  as it was; a ping (Alt or ping mode) breaks a double under way, so two pings never walk. The
+  right-click walks by the same rule. The host decides (World.WalkTo, the move command with A 1):
+  the spot itself if a survivor can stand there, else the middle of the nearest tile the paths
+  go over within 2 tiles (MapSnap), since a click on a map a few pixels a tile is never exact
+  and a click on a shore means the shore; nothing within 2 tiles (the middle of a lake or a
+  wood) or no stretch of open ground joining it to the hero (an island) and it is refused with
+  a toast, the order in hand kept. Reachability is the terrain's alone, its 4-connected stretches
+  labelled once a map: exact for water, trees and rock, cheap enough to ask at the path
+  command's rate, where an A* search to a spot nothing reaches floods half the map; walls and
+  wrecks the walk goes round, or as near as it can, as any walk does. A long way round can
+  outrun one search (maxExpand), so a map walk is planned on from where its path ran out for
+  as long as each leg brings the hero a tile nearer. The page runs the same rule
+  (web/src/mapwalk.ts) to mark the spot or say no at once, and the host has the last word.
+  Never-seen ground is no different: the terrain is the page's from the welcome, and the
+  refusal says no more than the map already shows. Before wave 1 the walk stops at the fence,
+  as any walk ordered does.
 - **Keys go by position where position is the point, by label where the letter is.** WASD
   and the number row are read by where the key is (the key's code), on any layout: walking is
   a shape under the left hand, AZERTY's ZQSD, and the HUD prints digits on the slots and the

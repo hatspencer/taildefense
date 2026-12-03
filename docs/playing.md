@@ -36,7 +36,14 @@ fight. It can't be undone, so the first click asks and a second within 3 s does 
 tells everyone. Once the last wave is cleared and the Huey is called it is too late, and the button
 is gone.
 
-On the minimap, left-drag moves the view, right-click walks you there and Alt+click pings. The
+On the minimap, left-drag moves the view, a double-click (a double tap on a touch screen) or a
+right-click walks you there and Alt+click pings; the big map (M) takes the same clicks. A walk
+ordered on the map goes by path to the spot, or to the nearest ground within 2 tiles of it, so a
+click on a lake's edge or a wood's lands on the shore beside it; out in the middle of a lake or a
+wood, or where no ground leads (an island), it is refused with the error sound and your hero
+keeps doing what they were. A green ring marks the spot on both maps until you get there, press a
+walking key or do something else. Before wave 1 the walk stops at the fence, as any walk does. A
+double-click's first click still moves the view; the walk then brings it back to your hero. The
 view stays where the map put it, even with a walking key held or the camera locked, until you
 move your hero again: a fresh press of W, A, S or D, or a tap of Space. The arrow keys look
 around the same way, while you walk too, and so do clicking the generator's chip or a

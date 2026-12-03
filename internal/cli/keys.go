@@ -23,7 +23,8 @@ var GameKeys = []GameKey{
 	{"moving", "Space hold", "sprint, while stamina (the blue bar) lasts"},
 	{"moving", "E twice", "walk to the nearest loot site in sight"},
 	{"moving", "N twice", "walk back to the generator"},
-	{"moving", "right-click map", "walk there, on the big map or the minimap"},
+	{"moving", "map double-click", "walk there, on the big map or the minimap"},
+	{"moving", "right-click map", "walk there too"},
 
 	{"fighting", "Q", "the weapon's ultimate, once its meter is full"},
 	{"fighting", "Shift", "grenade: aim, then left-click; Esc puts it away"},

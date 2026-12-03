@@ -71,7 +71,7 @@ export function tileBlocked(tiles: Uint8Array, w: number, h: number, tx: number,
 const CORNERS = [-RADIUS, -RADIUS, RADIUS, -RADIUS, -RADIUS, RADIUS, RADIUS, RADIUS];
 
 // canStand is commands.go CanStand.
-function canStand(b: Blocker, x: number, y: number): boolean {
+export function canStand(b: Blocker, x: number, y: number): boolean {
   for (let i = 0; i < 8; i += 2) {
     if (b.blocked(Math.floor(f(x + CORNERS[i])), Math.floor(f(y + CORNERS[i + 1])))) return false;
   }
