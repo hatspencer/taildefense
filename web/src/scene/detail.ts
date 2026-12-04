@@ -10,8 +10,10 @@ interface Settings { far: number; farShadows: boolean; nearShadows: boolean; dpr
 
 const FULL: Settings = { far: FAR, farShadows: true, nearShadows: true, dpr: 2, shadowMap: 2048 };
 const STEPS: Step[] = [
-  // Creeps past 30 in their far model, and those throwing no shadow.
-  { name: 'far creeps', apply: (s) => { s.far = 30; s.farShadows = false; } },
+  // Creeps past 22 in their far model, and those throwing no shadow. The default zoom looks
+  // from about 18 (an 800-pixel window) to 25 (1080p) and FAR is 45, so the near model is all
+  // there is on screen there: from 30, as this step was, it changed next to nothing.
+  { name: 'far creeps', apply: (s) => { s.far = 22; s.farShadows = false; } },
   // A sharp screen's drawing buffer at 1.5 pixels a CSS pixel rather than 2.
   { name: 'dpr 1.5', apply: (s) => { s.dpr = 1.5; } },
   // The far model from 20, and no creep throws a shadow.

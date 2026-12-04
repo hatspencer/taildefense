@@ -156,7 +156,7 @@ Browser                   local td (web.Session)               host td (netplay.
     that took a frame from about 950k triangles to 360k, most of the rest trees and walls with
     their shadows.
   - **Detail.** `web/src/scene/detail.ts` watches the frame time. When frames stay slower
-    than 22 ms it steps detail down, a step at a time: the far creeps from 30 and without
+    than 22 ms it steps detail down, a step at a time: the far creeps from 22 and without
     shadows, the drawing buffer at 1.5 then 1 pixel a CSS pixel, no creep shadows, a
     1024 shadow map. A step that buys too little is taken back and not tried for a while,
     and with headroom again (18 ms) it steps back up, waiting longer each time one is soon
