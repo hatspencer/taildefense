@@ -364,7 +364,19 @@ func Update(w io.Writer, o UpdateOptions) int {
 		install.EnvInstallBranch+"="+branch,
 		install.EnvInstallPin+"="+pin,
 		ui.EnvNoBanner+"=1")
+	before, _ := install.FileSum(paths.BinaryPath())
 	if err := intr.run(inst); err != nil {
+		// An installer from before installs became all-or-nothing (td update -c to an old
+		// commit) can fail after replacing the binary: say which happened.
+		after, _ := install.FileSum(paths.BinaryPath())
+		if after != before {
+			p.Fail("the installer failed after putting %s in place: %v", remote, err)
+			p.Detail("its records may still name the previous version; td update -f installs it again")
+			if intr.caught() {
+				return 130
+			}
+			return 1
+		}
 		if interrupted() {
 			return 130
 		}
