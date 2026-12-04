@@ -846,13 +846,15 @@ func handler(token string, port int, conns chan<- *browser, in chan<- inbound, d
 			return
 		}
 		b := newBrowser(ws)
-		go b.writer()
 		select {
 		case conns <- b:
 		case <-done:
 			ws.close()
 			return
 		}
+		// Only once the session has the tab: one that comes as it ends has nobody to close
+		// its frames, and its writer would wait for them for good.
+		go b.writer()
 		go func() {
 			for {
 				op, msg, err := ws.read()
