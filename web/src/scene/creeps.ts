@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  abs, attribute, cos, float, floor, Fn, fract, instancedDynamicBufferAttribute, int, max, mix, normalGeometry, normalLocal,
+  abs, attribute, cos, float, floor, Fn, fract, If, instancedDynamicBufferAttribute, int, max, mix, normalGeometry, normalLocal,
   positionGeometry, select, sin, smoothstep, step, time, uniform, uniformArray, vec3, vertexColor,
 } from 'three/tsl';
 import {
@@ -114,8 +114,12 @@ function material(r: CreepRig, scale: number, buf: THREE.InstancedInterleavedBuf
     const own = rj.x;
     const lost = float(1).sub(step(0.5, abs(own.sub(J.UARM_L)))).add(float(1).sub(step(0.5, abs(own.sub(J.FARM_L))))).mul(va.z);
     p = mix(p, uPiv.element(J.UARM_L), lost);
-    for (const id of [rj.x, rj.y, rj.z] as F[]) {
-      const ok = step(-0.5, id);
+    // The chain's joints in turn, while there are any: a chain lists its joints from the part's
+    // own out, -1 past the last, so a dead slot ends it. The pelvis's parts (none) and the
+    // chest's (one) pay for no more joints than they have, where all three were posed and two
+    // of them thrown away.
+    const pv = p.toVar(), nv = n.toVar();
+    const joint = (id: F) => {
       const i = int(max(id, 0));
       const b = i.mul(7);
       const P0 = uPar.element(b), P1 = uPar.element(b.add(1)), P2 = uPar.element(b.add(2));
@@ -142,10 +146,17 @@ function material(r: CreepRig, scale: number, buf: THREE.InstancedInterleavedBuf
         .add(vec3(P5.x.mul(flinch), P5.y.mul(flail).mul(0.5), P5.y.mul(flail).mul(0.3)));
       const k = float(1).add(P2.w.mul(wind)).add(P3.w.mul(strike)).add(P4.w.mul(slump));
       const piv = uPiv.element(i);
-      const q = rot(p.sub(piv), a).mul(k).add(piv);
-      p = mix(p, q, ok);
-      n = mix(n, rot(n, a), ok);
-    }
+      pv.assign(rot(pv.sub(piv), a).mul(k).add(piv));
+      nv.assign(rot(nv, a));
+    };
+    If(rj.x.greaterThan(-0.5), () => {
+      joint(rj.x);
+      If(rj.y.greaterThan(-0.5), () => {
+        joint(rj.y);
+        If(rj.z.greaterThan(-0.5), () => { joint(rj.z); });
+      });
+    });
+    p = pv; n = nv;
     // The pelvis: a rise and fall with each step, sinking as the knees give.
     // Winding up it crouches, if its rig says so, and the blow carries it forward.
     const bob = abs(sin(phase)).oneMinus().mul(move).mul(r.bob);
