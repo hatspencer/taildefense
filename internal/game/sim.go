@@ -952,7 +952,7 @@ func (w *World) respawn(p *Player) {
 // scratch costs a scratch's worth and not a coin a tick.
 func (w *World) repair(p *Player, si int) bool {
 	s := &w.Structs[si]
-	hp := min(80*Dt*float32(1+p.Gear[GearVitamins]/2)*p.repairMul(), s.MaxHP-s.HP)
+	hp := min(80*Dt*p.repairMul(), s.MaxHP-s.HP)
 	owed := p.repairOwed + hp*RepairRate(s)
 	if float32(p.Gold) < owed {
 		return false
