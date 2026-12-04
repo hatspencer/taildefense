@@ -1141,7 +1141,7 @@ func (s *Server) tick() {
 	s.seq++
 	seq := s.seq
 	// Each form of this tick's frame is made once, when the first player needs it.
-	var shared, keyFrame, sharedSeq, keySeq []byte
+	var shared, keyFrame []byte
 	sharedF := func() []byte {
 		if shared == nil {
 			shared = append([]byte(nil), delta...)
@@ -1154,51 +1154,10 @@ func (s *Server) tick() {
 		}
 		return keyFrame
 	}
-	uf := udpFrames{s: s, seq: seq, delta: sharedF, key: keyF}
+	tf := tickFrames{udp: udpFrames{s: s, seq: seq, delta: sharedF, key: keyF}}
 	s.sentAt[seq%uint32(len(s.sentAt))].seq, s.sentAt[seq%uint32(len(s.sentAt))].at = seq, now
 	for _, p := range s.peers {
-		s.checkUDP(p, now)
-		key := p.needKey
-		// A big keyframe goes over TCP for this tick; the player stays on UDP.
-		if p.udpOn && !(key && (p.keyTCP || keyOverTCP(uf.keyDgs()))) {
-			dgs := uf.deltaDgs()
-			if key {
-				dgs = uf.keyDgs()
-			}
-			if s.sendUDP(p, dgs) {
-				s.sent(p, key, now, w)
-				continue
-			}
-			s.udpFallback(p, now, "a frame too large for datagrams")
-		}
-		var m outMsg
-		switch {
-		case p.seqFrames && key:
-			if keySeq == nil {
-				keySeq = encodeSeqFrame(seq, keyF())
-			}
-			m = outMsg{MsgSeqFrame, keySeq}
-		case p.seqFrames:
-			if sharedSeq == nil {
-				sharedSeq = encodeSeqFrame(seq, sharedF())
-			}
-			m = outMsg{MsgSeqFrame, sharedSeq}
-		case key:
-			m = outMsg{MsgFrame, keyF()}
-		default:
-			m = outMsg{MsgFrame, sharedF()}
-		}
-		select {
-		case p.out <- m:
-			s.sent(p, key, now, w)
-		default:
-			// The client is behind: drop frames until its queue drains, then resync. An ack
-			// waits for a frame that gets through.
-			p.needKey = true
-			p.dropKey = true
-			p.dropped++
-		}
-		p.qMax = max(p.qMax, len(p.out))
+		s.sendFrame(p, &tf, now)
 	}
 	if len(s.byTok) > 0 {
 		s.remember(seq, delta)
@@ -1209,6 +1168,63 @@ func (s *Server) tick() {
 	if w.Tick%game.TickRate == 0 {
 		s.publishInfo()
 	}
+}
+
+// tickFrames is a tick's frame in every form a player may be sent it, each made once, when the
+// first player needs it.
+type tickFrames struct {
+	udp               udpFrames
+	sharedSeq, keySeq []byte
+}
+
+// sendFrame sends a player this tick's frame: a keyframe if it needs one, over UDP if its
+// frames go that way and the frame fits, over TCP if not.
+func (s *Server) sendFrame(p *peer, tf *tickFrames, now time.Time) {
+	uf := &tf.udp
+	s.checkUDP(p, now)
+	key := p.needKey
+	// A big keyframe goes over TCP for this tick; the player stays on UDP.
+	if p.udpOn && !(key && (p.keyTCP || keyOverTCP(uf.keyDgs()))) {
+		dgs := uf.deltaDgs()
+		if key {
+			dgs = uf.keyDgs()
+		}
+		if s.sendUDP(p, dgs) {
+			s.sent(p, key, now)
+			return
+		}
+		// Back on TCP the frame is a keyframe: datagrams just before may still be lost.
+		s.udpFallback(p, now, "a frame too large for datagrams")
+		key = p.needKey
+	}
+	var m outMsg
+	switch {
+	case p.seqFrames && key:
+		if tf.keySeq == nil {
+			tf.keySeq = encodeSeqFrame(uf.seq, uf.key())
+		}
+		m = outMsg{MsgSeqFrame, tf.keySeq}
+	case p.seqFrames:
+		if tf.sharedSeq == nil {
+			tf.sharedSeq = encodeSeqFrame(uf.seq, uf.delta())
+		}
+		m = outMsg{MsgSeqFrame, tf.sharedSeq}
+	case key:
+		m = outMsg{MsgFrame, uf.key()}
+	default:
+		m = outMsg{MsgFrame, uf.delta()}
+	}
+	select {
+	case p.out <- m:
+		s.sent(p, key, now)
+	default:
+		// The client is behind: drop frames until its queue drains, then resync. An ack
+		// waits for a frame that gets through.
+		p.needKey = true
+		p.dropKey = true
+		p.dropped++
+	}
+	p.qMax = max(p.qMax, len(p.out))
 }
 
 // gameEnd reads how the game in w ended. It only reads the world, so the game plays the same.
@@ -1232,7 +1248,8 @@ func (s *Server) gameEnd(w *game.World) GameEnd {
 
 // sent notes that a player was sent this tick's frame, a keyframe if key, and queues the ack
 // of its commands.
-func (s *Server) sent(p *peer, key bool, now time.Time, w *game.World) {
+func (s *Server) sent(p *peer, key bool, now time.Time) {
+	w := s.world
 	p.needKey = false
 	if key {
 		p.keyAt, p.keyTCP = now, false
