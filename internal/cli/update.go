@@ -260,13 +260,13 @@ func Update(w io.Writer, o UpdateOptions) int {
 		return true
 	}
 
-	label := "fetching " + repo
+	label := "fetching " + showRepo(repo)
 	cloneArgs := []string{"clone", "--quiet", "--depth", "1"}
 	if t.Commit != "" {
 		// An older commit needs main's history to be found by a short hash and checked against
 		// main. Without blobs it costs commits and trees only; the checkout fetches the files
 		// of the one commit built. Only -c pays for it: an ordinary update stays one commit deep.
-		label = "fetching " + source + "'s history from " + repo
+		label = "fetching " + source + "'s history from " + showRepo(repo)
 		cloneArgs = []string{"clone", "--quiet", "--filter=blob:none", "--no-checkout",
 			"--single-branch", "--branch", install.DefaultBranch}
 	} else if branch != "" {
@@ -282,9 +282,9 @@ func Update(w io.Writer, o UpdateOptions) int {
 		return 130
 	}
 	if err != nil {
-		p.Fail("could not fetch %s from %s: %v", source, repo, err)
+		p.Fail("could not fetch %s from %s: %v", source, showRepo(repo), err)
 		if d := strings.TrimSpace(cloneErr.String()); d != "" {
-			p.Detail("%s", d)
+			p.Detail("%s", hideRepo(d, repo))
 		}
 		return 1
 	}
