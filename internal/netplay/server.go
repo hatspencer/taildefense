@@ -176,8 +176,9 @@ type peer struct {
 	// frames go that way now, since when, how often in a row they fell back to TCP, until
 	// when its hellos go unanswered for it and when one was last answered while its frames
 	// went over TCP, when it last acked a datagram, the smoothed round
-	// trip, when it was last sent a keyframe and whether the next keyframe must go over TCP
-	// to stay behind a welcome.
+	// trip, when it was last sent a keyframe, its seq and whether it went over TCP, the seq the
+	// player's last ack datagram said it applied (noSeq for none this epoch), and whether the
+	// next keyframe must go over TCP to stay behind a welcome.
 	ln         int
 	wantUDP    bool
 	seqFrames  bool
@@ -191,6 +192,9 @@ type peer struct {
 	udpAck     time.Time
 	srtt       time.Duration
 	keyAt      time.Time
+	keySeq     uint32
+	keyByTCP   bool
+	applied    uint32
 	keyTCP     bool
 	// When its chat is free again (chatEvery), and when a move of its UDP port was last logged.
 	chatFree   time.Time
@@ -511,7 +515,7 @@ func (s *Server) handshake(c net.Conn, ln int) {
 	if name == "" {
 		name = "survivor"
 	}
-	pr := &peer{conn: c, id: id, name: name, out: make(chan outMsg, outCap), result: make(chan error, 1), ln: ln, wantUDP: h.UDP}
+	pr := &peer{conn: c, id: id, name: name, out: make(chan outMsg, outCap), result: make(chan error, 1), ln: ln, wantUDP: h.UDP, applied: noSeq}
 	select {
 	case s.joinCh <- pr:
 	case <-s.done:
@@ -1073,6 +1077,7 @@ func (s *Server) restart(same bool) {
 		p.player = byLogin[p.player.Login]
 		p.needKey = true
 		p.dropKey = false // the keyframe now is for the new map, not a catch-up
+		p.applied = noSeq
 		// Over UDP it could arrive before the welcome and be dropped as of a map to come.
 		p.keyTCP = true
 		select {
@@ -1190,7 +1195,7 @@ func (s *Server) sendFrame(p *peer, tf *tickFrames, now time.Time) {
 			dgs = uf.keyDgs()
 		}
 		if s.sendUDP(p, dgs) {
-			s.sent(p, key, now)
+			s.sent(p, key, false, uf.seq, now)
 			return
 		}
 		// Back on TCP the frame is a keyframe: datagrams just before may still be lost.
@@ -1216,7 +1221,7 @@ func (s *Server) sendFrame(p *peer, tf *tickFrames, now time.Time) {
 	}
 	select {
 	case p.out <- m:
-		s.sent(p, key, now)
+		s.sent(p, key, true, uf.seq, now)
 	default:
 		// The client is behind: drop frames until its queue drains, then resync. An ack
 		// waits for a frame that gets through.
@@ -1246,13 +1251,14 @@ func (s *Server) gameEnd(w *game.World) GameEnd {
 	return e
 }
 
-// sent notes that a player was sent this tick's frame, a keyframe if key, and queues the ack
-// of its commands.
-func (s *Server) sent(p *peer, key bool, now time.Time) {
+// sent notes that a player was sent this tick's frame, numbered seq, a keyframe if key, over
+// TCP if tcp, and queues the ack of its commands.
+func (s *Server) sent(p *peer, key, tcp bool, seq uint32, now time.Time) {
 	w := s.world
 	p.needKey = false
 	if key {
 		p.keyAt, p.keyTCP = now, false
+		p.keySeq, p.keyByTCP = seq, tcp
 		if p.dropKey {
 			p.resyncs++
 			p.dropKey = false
