@@ -340,6 +340,82 @@ func TestAHostLetsASilentPlayerGo(t *testing.T) {
 	}
 }
 
+// A frame the replica cannot read may have changed it partway: a keyframe clears the creeps
+// before its records, a delta moves them before its structures. The replica no longer counts
+// as synced, so no delta after goes on that base, and the next keyframe brings it back.
+func TestAFrameThatFailsUnsyncsTheReplica(t *testing.T) {
+	w := newWorldWithCreeps(200)
+	var e Encoder
+	r := NewReplica(w.W, w.H, w.Terrain, 0, w.Seed)
+	if err := r.Apply(e.Key(w, nil)); err != nil {
+		t.Fatal(err)
+	}
+	w.Step()
+	d := e.Delta(w, nil)
+	if err := r.Apply(d[:len(d)*2/3]); err == nil {
+		t.Fatal("a delta cut short read")
+	}
+	if r.Synced || !r.Broken {
+		t.Fatalf("after a frame that failed partway: synced %v, broken %v", r.Synced, r.Broken)
+	}
+	w.Step()
+	if err := r.Apply(e.Delta(w, nil)); err != nil || r.Synced {
+		t.Fatalf("a delta on a broken base: %v, synced %v", err, r.Synced)
+	}
+	w.Step()
+	e.Delta(w, nil)
+	if err := r.Apply(e.Key(w, nil)); err != nil || !r.Synced || r.Broken {
+		t.Fatalf("the keyframe after: %v, synced %v, broken %v", err, r.Synced, r.Broken)
+	}
+	checkReplica(t, w, r)
+}
+
+// A client whose replica could not read a frame asks the host for a keyframe, and gets one,
+// on TCP alone too; asked again at once it does not send again.
+func TestResyncBringsAKeyframe(t *testing.T) {
+	s, err := Listen(ServerConfig{Addrs: []string{"127.0.0.1:0"}, Seed: 3, Version: "test", Host: "box", LocalLogin: "me", LocalName: "me", NoUDP: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c, _, err := Dial(ctx, s.Addrs()[0], Hello{Name: "me", Version: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	keys := 0
+	asked := false
+	start := time.Now()
+	for keys < 2 {
+		select {
+		case m := <-c.Msgs():
+			if m.Err != nil {
+				t.Fatal(m.Err)
+			}
+			if m.Type != MsgFrame {
+				continue
+			}
+			if m.Payload[0]&frameKey != 0 {
+				keys++
+			}
+			// A while after the first keyframe, so the host's wait after it is over.
+			if !asked && time.Since(start) > 300*time.Millisecond {
+				asked = true
+				if !c.Resync() {
+					t.Fatal("the first resync was not sent")
+				}
+				if c.Resync() {
+					t.Fatal("a second resync at once was sent")
+				}
+			}
+		case <-ctx.Done():
+			t.Fatalf("%d keyframes, asked %v", keys, asked)
+		}
+	}
+}
+
 // What only one message says, the difficulty, the last wave and who has a soundbite, reaches
 // a player whose queue was full when it changed: it goes on a later tick, with what is so then.
 func TestANoticeForAFullQueueIsSentLater(t *testing.T) {

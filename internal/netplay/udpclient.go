@@ -320,6 +320,19 @@ func (c *Client) ackUDP() {
 	_, _ = c.udp.Write(ackDatagram(c.token, c.flow.epoch, c.flow.applied(), c.newest, flags))
 }
 
+// Resync asks the host for a keyframe, at most every resyncEvery, and says whether it did: for
+// a replica that could not read a frame (Replica.Broken), whose deltas from then on have no
+// base. Call it with every frame while the replica is Broken.
+func (c *Client) Resync() bool {
+	now := time.Now().UnixNano()
+	at := c.resyncAt.Load()
+	if (at != 0 && now-at < int64(resyncEvery)) || !c.resyncAt.CompareAndSwap(at, now) {
+		return false
+	}
+	_ = c.writeTCP(MsgResync, nil)
+	return true
+}
+
 // askKey asks over TCP for a keyframe while one is wanted, at most every resyncEvery.
 func (c *Client) askKey() {
 	if !c.flow.wantKey || time.Since(c.askedKey) < resyncEvery {

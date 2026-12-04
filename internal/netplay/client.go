@@ -127,6 +127,7 @@ type Client struct {
 	parts       reassembler
 	newest      uint32 // the newest unit seq received over UDP
 	askedKey    time.Time
+	resyncAt    atomic.Int64 // when Resync last asked (unix nanos), from the caller's goroutine
 }
 
 // event is a message read from TCP or a datagram from UDP.

@@ -198,7 +198,8 @@ type Replica struct {
 	// Effects is the whole current list, replaced by every frame.
 	Effects []Effect
 
-	Synced bool // a keyframe has been applied
+	Synced bool // a keyframe has been applied, and no frame since failed
+	Broken bool // a frame failed, and no keyframe has been applied since
 	Bytes  int  // payload bytes of the last frame, for the HUD
 }
 
@@ -254,12 +255,16 @@ const (
 )
 
 // Apply decodes one frame payload into the replica. A frame it cannot read adds no events:
-// they would only pile up, because the events are drained after a frame that reads.
+// they would only pile up, because the events are drained after a frame that reads. It may
+// have changed the rest partway, so the replica is no longer Synced and is Broken: the deltas
+// after it are not applied on that base until a keyframe, which the caller asks for
+// (Client.Resync) while it is Broken.
 func (r *Replica) Apply(p []byte) error {
 	nt, nb, nd, nn, ng := len(r.Tracers), len(r.Blasts), len(r.Deaths), len(r.Notes), len(r.Pings)
 	err := r.apply(p)
 	if err != nil {
 		r.Tracers, r.Blasts, r.Deaths, r.Notes, r.Pings = r.Tracers[:nt], r.Blasts[:nb], r.Deaths[:nd], r.Notes[:nn], r.Pings[:ng]
+		r.Synced, r.Broken = false, true
 	}
 	return err
 }
@@ -493,7 +498,7 @@ func (r *Replica) apply(p []byte) error {
 		return fmt.Errorf("frame: %w", d.err)
 	}
 	if key {
-		r.Synced = true
+		r.Synced, r.Broken = true, false
 	}
 	return nil
 }

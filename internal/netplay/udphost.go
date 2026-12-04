@@ -288,14 +288,15 @@ func (s *Server) udpUp(p *peer, now time.Time) {
 // arrived yet: a want sent before it came is no reason for another. A keyframe over datagrams
 // may be lost, and one is sent again after a round trip or two. One over TCP is not lost, only
 // late, and on the slow link that sent it there it can take seconds, while the client wants a
-// keyframe in every ack datagram until it is in; so after one of those a want counts only once
-// an ack datagram says the client applied it, or after keyTCPWait.
+// keyframe in every ack datagram until it is in; so after one of those a want from a player on
+// UDP counts only once an ack datagram says the client applied it, or after keyTCPWait. A
+// player on TCP alone has no ack datagrams to say so, and asks at most every resyncEvery.
 func (s *Server) askKey(p *peer, now time.Time) {
 	since := now.Sub(p.keyAt)
 	if p.needKey || since < max(2*p.srtt, 3*time.Second/game.TickRate) {
 		return
 	}
-	if p.keyByTCP && (p.applied == noSeq || p.applied < p.keySeq) && since < keyTCPWait(p.srtt) {
+	if p.udpOn && p.keyByTCP && (p.applied == noSeq || p.applied < p.keySeq) && since < keyTCPWait(p.srtt) {
 		return
 	}
 	p.needKey, p.dropKey = true, true
