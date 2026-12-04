@@ -39,7 +39,8 @@ const PRIO_OF: Record<string, Prio> = {
   explosionS: Prio.Heavy, explosion: Prio.Heavy, explosionL: Prio.Heavy, concussion: Prio.Heavy, slam: Prio.Heavy,
   cannon: Prio.Heavy, sniper: Prio.Heavy, rocket: Prio.Heavy, strikeBig: Prio.Heavy, crumble: Prio.Heavy,
   thunder: Prio.Heavy, bell: Prio.Heavy, jets: Prio.Heavy, ambush: Prio.Heavy, alert: Prio.Heavy, bile: Prio.Heavy,
-  death3: Prio.Heavy, death5: Prio.Heavy, death7: Prio.Heavy,
+  // The big creeps' deaths, BIG in sound.ts.
+  death3: Prio.Heavy, death5: Prio.Heavy, death7: Prio.Heavy, death9: Prio.Heavy, death10: Prio.Heavy,
   sirenWave: Prio.Cue, sirenBoss: Prio.Cue, sirenClear: Prio.Cue, sirenOver: Prio.Cue, klaxon: Prio.Cue, beep: Prio.Cue, beepGo: Prio.Cue,
   tinnitus: Prio.Cue, kill: Prio.Cue, ultReady: Prio.Cue, heart: Prio.Cue,
 };
