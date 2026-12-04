@@ -46,6 +46,34 @@ func TestTheTeamPaysTheGeneratorUpATier(t *testing.T) {
 	}
 }
 
+// The next tier's cost falls when players leave or go idle, while what was paid into it
+// stays: paid past the new cost, the next pay-in raises the tier and takes nothing, and never
+// hands the presser gold out of what the team put in.
+func TestATierPaidPastItsCostRisesForFree(t *testing.T) {
+	w := newBare(7)
+	ps := []*Player{mustJoin(t, w, "ana"), mustJoin(t, w, "bo"), mustJoin(t, w, "cy"), mustJoin(t, w, "di")}
+	full := w.TierCost()
+	p := ps[0]
+	p.Gold = 1 << 20
+	for w.TierPaid+TierStep < full {
+		if err := w.PayIn(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Leave(ps[2])
+	w.Leave(ps[3])
+	if w.TierCost() >= w.TierPaid {
+		t.Fatalf("cost %d not below the %d paid", w.TierCost(), w.TierPaid)
+	}
+	tier, gold := w.Tier, p.Gold
+	if err := w.PayIn(p); err != nil {
+		t.Fatal(err)
+	}
+	if p.Gold != gold || w.Tier != tier+1 || w.TierPaid != 0 {
+		t.Fatalf("gold %d → %d, tier %d → %d, %d paid", gold, p.Gold, tier, w.Tier, w.TierPaid)
+	}
+}
+
 func TestThePylonWaitsForTierTwoAndSpeedsTurretsUp(t *testing.T) {
 	w := mazeWorld(t)
 	p := mustJoin(t, w, "ana")

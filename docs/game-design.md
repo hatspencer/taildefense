@@ -556,7 +556,9 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
   generator's card, 100 at a time (clicking the base chip opens it); the notes say who paid
   what. Tier II takes 600 and tier III 1600, each half again for every player beyond the first
   who is playing, so it lands around wave 8–10 and 18–20 if the team saves for it, and the
-  saving is the decision: a tier is gold not spent on turrets now.
+  saving is the decision: a tier is gold not spent on turrets now. The price follows who is
+  playing while what was paid stays, so when players leave or go idle a tier can be paid past
+  its price: the next press raises it and takes nothing (and gives nothing back).
 - **What a tier gives.** Each adds 30% of the generator's base health (healing it by as much),
   and shows on its model: a radio mast on scaffolding at II, floodlights at III. Tier II unlocks
   the amplifier pylon, tier III turret evolutions and the Overload.
