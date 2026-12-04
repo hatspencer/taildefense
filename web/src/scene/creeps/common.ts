@@ -211,9 +211,10 @@ function torso(p: RigPart[], b: Body, thin: number, prints: boolean): void {
   // The collar torn open on a V of skin, the collar's points standing out.
   plate(p, J.CHEST, [front(top - 0.04), top - 0.04, 0], [1, 0.25, 0], 0.05, 0.07, SKIN, Math.PI / 2);
   for (const s of [1, -1]) bx(p, J.CHEST, 0.05, 0.022, 0.05, SHIRT, 0.04, top + 0.005, 0.05 * s, 0, 0, 0.5 * s);
-  // The hem hanging in tatters below the belt, front and sides.
+  // The hem hanging in tatters below the belt, front and sides: each a three-sided strip, its
+  // flat face out front (a pixel across at the game's zoom, where a box was half again the cost).
   for (const [x, z, h] of [[0.075, 0.07, 0.07], [0.08, -0.05, 0.05], [0.03, 0.12, 0.08], [-0.05, -0.11, 0.06], [-0.07, 0.04, 0.05]] as const) {
-    bx(p, -1, 0.035, h, 0.05, SHIRT, x * thin, b.waist - 0.07 - h / 2, z * thin);
+    limb(p, -1, [x * thin, b.waist - 0.07 - h, z * thin], [x * thin, b.waist - 0.07, z * thin], 0.029, 0.029, SHIRT, 3, 0.8, 1);
   }
   if (prints) {
     // Hands that grabbed at it: palm prints and a smear, dark red.
