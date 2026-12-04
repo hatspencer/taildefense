@@ -119,6 +119,7 @@ export class Overlays {
     dm.colorNode = this.dotCol.mul(mix(float(0.7), float(1), step(0.5, fract(time.mul(1.5)))));
     this.dots = new THREE.InstancedMesh(dg, dm, ROUTE_DOTS);
     this.dots.count = 0;
+    this.dots.visible = false;
     this.dots.renderOrder = 5;
     this.dots.frustumCulled = false;
     this.group.add(this.dots);
@@ -180,8 +181,11 @@ export class Overlays {
   }
 
   // Draws the ways in, each a list of tile indices that at(i) turns into tile x, y; none hides them.
+  // Called every frame: none, when none was shown, does nothing, and otherwise only the dots
+  // drawn go up to the GPU, not the whole ROUTE_DOTS.
   route(paths: Int32Array[] | null, at?: (i: number) => [number, number], hex = 0xff6a3a): void {
     const m = this.dots, a = m.instanceMatrix.array as Float32Array;
+    if (!(paths && at) && m.count === 0) return;
     let n = 0;
     // Tiles shared by two ways in are drawn once.
     const done = new Set<number>();
@@ -192,7 +196,8 @@ export class Overlays {
       writeMatrix(a, n++ * 16, x + 0.5, 0.07, y + 0.5, 0, 1);
     }
     m.count = n;
-    m.instanceMatrix.needsUpdate = true;
+    m.visible = n > 0;
+    if (n) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true; }
     this.dotCol.value.setHex(tame(hex, 0.7));
   }
 
