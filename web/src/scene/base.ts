@@ -555,9 +555,23 @@ function chainLink(x0: number, x1: number, y0: number, y1: number): Part[] {
     const ya = y0 + (x0 - c) / (sg * a), yb = y0 + (x1 - c) / (sg * a);
     ta = Math.max(ta, Math.min(ya, yb)); tb = Math.min(tb, Math.max(ya, yb));
     if (tb - ta < 0.04) continue;
-    p.push(rod(c + sg * a * (ta - y0), ta, 0, c + sg * a * (tb - y0), tb, 0, t, MESH, 0.02));
+    p.push(wire(c + sg * a * (ta - y0), ta, c + sg * a * (tb - y0), tb, t, MESH));
   }
   return p;
+}
+// A wire of the chain link from (ax, ay) to (bx, by) in the panel's plane (z = 0), t wide: a
+// strip each side, 0.01 out, as thin a box would show (its ends and edges are under a pixel).
+function wire(ax: number, ay: number, bx2: number, by: number, t: number, c: number): Part {
+  const dx = bx2 - ax, dy = by - ay, l = Math.hypot(dx, dy), nx = -dy / l * t / 2, ny = dx / l * t / 2, z = 0.01;
+  const q = [ax - nx, ay - ny, bx2 - nx, by - ny, bx2 + nx, by + ny, ax + nx, ay + ny];
+  const v = (i: number, zz: number) => [q[i * 2], q[i * 2 + 1], zz];
+  const g = new THREE.BufferGeometry();
+  // Wound to face +z on the front and -z on the back.
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+    ...v(0, z), ...v(1, z), ...v(2, z), ...v(0, z), ...v(2, z), ...v(3, z),
+    ...v(0, -z), ...v(2, -z), ...v(1, -z), ...v(0, -z), ...v(3, -z), ...v(2, -z),
+  ]), 3));
+  return { geo: g, color: c };
 }
 const FY0 = 0.06, FY1 = 1.5, FTOP = 1.82;
 // A coil of barbed wire along x over x0..x1 at height y: rings a little askew.
