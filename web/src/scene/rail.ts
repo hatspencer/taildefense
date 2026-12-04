@@ -864,8 +864,9 @@ function wireParts(a: number[], b: number[]): Part[] {
   return p;
 }
 
-// The railway in a view: a plan's track, dressing and wires as one mesh. The lab hands its
-// plan over on the welcome (railplan.ts railLab); the game's wiring step will make its own.
+// The railway in a view: a plan's track, dressing and wires merged and cut into squares of the
+// map. The lab hands its plan over on the welcome (railplan.ts railLab); the game's wiring step
+// will make its own.
 export class RailView {
   group = new THREE.Group();
   private shown: Welcome['rail'] | null = null;
@@ -898,8 +899,45 @@ export class RailView {
       geos.push(g.clone().applyMatrix4(turn(x, ground?.(x, z) ?? 0, z, 0, -a, 0)));
     }
     if (plan.wires.length) geos.push(merge(plan.wires.flatMap((w) => wireParts(w.slice(0, 3), w.slice(3, 6)))));
-    const mesh = new THREE.Mesh(concat(geos), this.mat);
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    this.group.add(mesh);
+    const all = concat(geos);
+    // In pieces along the line, each with its own bounds, so what is off screen (and out of the
+    // shadow's box) is not drawn: a line runs the map's width.
+    for (const g of chunked(all, CHUNK)) {
+      const mesh = new THREE.Mesh(g, this.mat);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      this.group.add(mesh);
+    }
+    if (all !== geos[0]) all.dispose();
   }
+}
+
+// The railway's pieces: a square of the map this many tiles on a side.
+const CHUNK = 32;
+
+// A merged geometry (position, normal, colour, non-indexed) cut into the squares of side `size`
+// its triangles' middles fall in. A triangle goes whole to one square, so nothing is split and
+// nothing opens up where two pieces meet.
+function chunked(g: THREE.BufferGeometry, size: number): THREE.BufferGeometry[] {
+  const pos = g.getAttribute('position').array as Float32Array;
+  const names = ['position', 'normal', 'color'].filter((n) => g.getAttribute(n));
+  const src = names.map((n) => g.getAttribute(n).array as Float32Array);
+  const tris = pos.length / 9, cell = new Int32Array(tris), count = new Map<number, number>();
+  for (let t = 0; t < tris; t++) {
+    const o = t * 9, cx = (pos[o] + pos[o + 3] + pos[o + 6]) / 3, cz = (pos[o + 2] + pos[o + 5] + pos[o + 8]) / 3;
+    const k = (Math.floor(cx / size) + 1024) * 4096 + Math.floor(cz / size) + 1024;
+    cell[t] = k; count.set(k, (count.get(k) ?? 0) + 1);
+  }
+  const out = new Map<number, { arr: Float32Array[]; n: number }>();
+  for (const [k, n] of count) out.set(k, { arr: names.map(() => new Float32Array(n * 9)), n: 0 });
+  for (let t = 0; t < tris; t++) {
+    const c = out.get(cell[t])!;
+    for (let a = 0; a < names.length; a++) c.arr[a].set(src[a].subarray(t * 9, t * 9 + 9), c.n * 9);
+    c.n++;
+  }
+  return [...out.values()].map((c) => {
+    const r = new THREE.BufferGeometry();
+    names.forEach((n, a) => r.setAttribute(n, new THREE.BufferAttribute(c.arr[a], 3)));
+    r.computeBoundingSphere();
+    return r;
+  });
 }
