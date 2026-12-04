@@ -71,9 +71,9 @@ Screenshots and shot lists go in the main checkout's `screenshots/`, also from a
 2. `./build.sh web` (no environment prefix), then shoot the whole list, the same list every
    round, so the rounds can be held side by side:
    `tools/shot.py --list <the list> --out <main>/screenshots/art-<family>-before- --wait 40`,
-   then `-r1-`, `-r2-`... It runs two at once by default, which is what this machine's
-   headless WebGL holds; do not raise `--jobs` or start other shots beside it, since the ones
-   that lose come out blank (the tool names them and exits 1: shoot those again). A lab view
+   then `-r1-`, `-r2-`... The tool queues every agent's shots to the two this machine's
+   headless WebGL holds, so a slow round may be waiting its turn behind another agent's; a
+   shot that still comes out blank is named and the tool exits 1: shoot those again. A lab view
    needs `--wait 40`, the demo 30. A single shot is `tools/shot.py '<hash>' <png>`
    (`--frames N --every s` for motion, `--size WxH`).
 3. Read the PNGs (crop and enlarge with `magick ... -filter point -resize 400%` into your
