@@ -444,9 +444,12 @@ func (w *World) canBuild(p *Player, k StructKind, x, y int, near bool) error {
 		return errors.New("too far away; walk closer")
 	}
 	if !d.Floor {
-		// A trap goes down under whoever stands there: it stops nobody.
+		// A trap goes down under whoever stands there: it stops nobody. Anything else does not
+		// go up on a survivor, there or not, up or down: one who left comes back where they
+		// stood, one who is down is revived where they lie. Only those aboard the Huey are off
+		// the map.
 		for _, o := range w.Players {
-			if o.Connected && o.Alive && math.Abs(float64(o.X-mx)) < float64(fw)/2+PlayerRadius && math.Abs(float64(o.Y-my)) < float64(fh)/2+PlayerRadius {
+			if !o.Aboard && math.Abs(float64(o.X-mx)) < float64(fw)/2+PlayerRadius && math.Abs(float64(o.Y-my)) < float64(fh)/2+PlayerRadius {
 				return errors.New("someone is standing there")
 			}
 		}

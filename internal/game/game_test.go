@@ -165,6 +165,36 @@ func TestShopAndBuild(t *testing.T) {
 	}
 }
 
+// A wall does not go up on a survivor, whether they are there to see it or not: one who left
+// comes back where they stood and one who is down is revived where they lie, and either would
+// stand inside it, unable to move.
+func TestNothingIsBuiltOnASurvivorAwayOrDown(t *testing.T) {
+	for _, how := range []string{"left", "down"} {
+		w := newBare(5)
+		p := mustJoin(t, w, "ana")
+		b := mustJoin(t, w, "bo")
+		p.Gold = 1e6
+		x, y := int(p.X)+1, int(p.Y)+2
+		b.X, b.Y = float32(x)+.5, float32(y)+.5
+		if how == "left" {
+			w.Leave(b)
+		} else {
+			b.Alive, b.HP = false, 0
+		}
+		if err := w.Build(p, SWall, x, y); err == nil {
+			t.Fatalf("a wall went up on bo, %s", how)
+		}
+		if how == "left" {
+			w.Join("bo", "bo@example")
+		} else {
+			b.Alive, b.HP = true, b.MaxHP
+		}
+		if err := w.Check(); err != nil {
+			t.Fatalf("bo back after being %s: %v", how, err)
+		}
+	}
+}
+
 func TestATeammatesBuildingCanBeSold(t *testing.T) {
 	w := newBare(5)
 	bo, _ := w.Join("bo", "bo@example")

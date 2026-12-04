@@ -21,6 +21,12 @@ type Entry struct {
 	Cmd    netplay.Cmd
 }
 
+// OpAway is no client's op but the playtest's own, logged as the others are: the player
+// leaves, or, gone, comes back (game.World.Leave, game.World.Join), as a dropped connection
+// does. What a survivor left behind on the map, and the world built round them while they
+// were away, are then played as a real game has them.
+const OpAway uint8 = 0
+
 // Session is a game being played. W is the host's world.
 type Session struct {
 	W   *game.World
@@ -64,6 +70,16 @@ func New(seed uint64, diff game.Difficulty, players int) *Session {
 func (s *Session) Do(pl uint8, c netplay.Cmd) error {
 	s.Log = append(s.Log, Entry{s.W.Tick, pl, c})
 	w, p := s.W, s.W.Players[pl]
+	switch {
+	case c.Op == OpAway && p.Connected:
+		w.Leave(p)
+		return nil
+	case c.Op == OpAway:
+		_, err := w.Join(p.Name, p.Login)
+		return err
+	case !p.Connected:
+		return errors.New("not connected") // the server hears nothing from one who left
+	}
 	w.Touch(p)
 	cur := p.Cur
 	var err error
