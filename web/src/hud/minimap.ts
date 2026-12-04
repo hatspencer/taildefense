@@ -30,7 +30,10 @@ export class Minimap {
     this.canvas = document.createElement('canvas');
     parent.appendChild(this.canvas);
     el('div', 'mmcap', parent, 'Map · M or Esc to close');
-    window.addEventListener('resize', () => { if (this.expanded) this.size(); });
+    // Small or expanded, the backing store follows the screen's pixel ratio: a zoom or another
+    // monitor changes it, and only some of those changes come with a resize.
+    window.addEventListener('resize', () => this.size());
+    this.watchDpr();
     this.ctx = this.canvas.getContext('2d')!;
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     // A double tap on a touch screen is the walk, not the browser's zoom.
@@ -67,6 +70,11 @@ export class Minimap {
     this.expanded = on;
     this.box.classList.toggle('big', on);
     this.size();
+  }
+
+  // Sizes the map again when the pixel ratio changes, and watches for the next change.
+  private watchDpr(): void {
+    window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => { this.size(); this.watchDpr(); }, { once: true });
   }
 
   // The canvas's size on screen and its backing store.
