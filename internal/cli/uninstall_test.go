@@ -136,7 +136,7 @@ func TestUninstallAsksWhichItIs(t *testing.T) {
 func TestUninstallPurgeRemovesEverythingTdWrote(t *testing.T) {
 	shot, settings := installForUninstall(t)
 	p := resolveForTest(t)
-	for _, f := range []string{filepath.Join(settings, config.File), filepath.Join(settings, "browser", "chrome", "user.js")} {
+	for _, f := range []string{filepath.Join(settings, config.File), filepath.Join(settings, config.LockFile), filepath.Join(settings, "browser", "chrome", "user.js")} {
 		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
 			t.Fatal(err)
 		}
