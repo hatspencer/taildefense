@@ -9,7 +9,7 @@ import { Splash } from './hud/splash';
 import { DROP_HOLD, Input } from './input';
 import { Kiosk } from './kiosk';
 import type { Lab } from './lab';
-import { type Handlers, type Transport, WsTransport } from './net';
+import { type Handlers, sendNumbered, type Transport, WsTransport } from './net';
 import { EvacStage, opening, PF_ALIVE, PF_ARMORY, Phase, PingKind, SiteKind, siteX, siteY, TTrack, TURRET_TRACKS, turretRange, type PathMsg, type Welcome, wreck } from './protocol';
 import { Creeps } from './scene/creeps';
 import { Detail } from './scene/detail';
@@ -166,12 +166,14 @@ async function main(): Promise<void> {
   let transport: Transport | null = null;
   // Every command the host gets is numbered, so its ack says which ones a frame already
   // shows; prediction replays the rest. volume, music, the reticle's and leave stay with td.
+  // A command the closed socket dropped is neither numbered nor predicted (sendNumbered).
   let seq = 0;
   const send: Controller['send'] = (c) => {
     if (!transport) return;
     if (c.op !== 'volume' && c.op !== 'music' && c.op !== 'reticle' && c.op !== 'reticleSize' && c.op !== 'leave') {
-      c.seq = ++seq;
-      game.predict.sent(c.op, c.seq, performance.now(), c.op === 'steer' ? c.x : undefined, c.op === 'steer' || c.op === 'sprint' ? c.on : undefined);
+      const now = performance.now();
+      seq = sendNumbered(transport, c, seq, (n) => game.predict.sent(c.op, n, now, c.op === 'steer' ? c.x : undefined, c.op === 'steer' || c.op === 'sprint' ? c.on : undefined));
+      return;
     }
     transport.send(c);
   };

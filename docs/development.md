@@ -35,7 +35,13 @@ checks the world's invariants (`game.World.Check`), rebuilds a client replica fr
 see it agrees, and fails a wave that won't end. A game is its seed and its command log, so it
 replays tick for tick. The golden game's world hash is kept in
 `internal/playtest/testdata/golden.txt`: any change to how the game plays fails it until it is
-rewritten with `./build.sh golden`, so the diff shows the change was intended. It holds on
+rewritten with `./build.sh golden`, so the diff shows the change was intended. The same target
+(the tests named `Golden` in `internal/playtest`, `internal/tui`, `internal/game` and
+`internal/web`, with `TD_GOLDEN=update`) rewrites the launcher's golden frames, the walk
+prediction's fixture (`web/test/predict-fixture.json`) and the page's frame fixture
+(`web/test/frame-fixture.json`, `TestGoldenFrameFixture`: a frame td encodes for the page with
+every field at its extremes, which `web/test/frame.mts` reads back), and lists what changed.
+The golden game holds on
 amd64 and arm64 alike because `./build.sh` compiles with `-gcflags=all=-d=fmahash=qn`: arm64
 would otherwise fuse `a*b+c` into one rounding and play a slightly different game; a bare
 `go test` on arm64 fails `TestProductsAreRoundedOnTheirOwn` to say so. A soak failure,
@@ -68,7 +74,9 @@ the trace.
 past the last); player 0 is the host for a change of difficulty or a longer game, and a restart
 is refused. Their survivors are armed with a kit the seed picks, the second with its
 evolutions taken off so evolving lands too, and the seed picks the difficulty, so night is
-fuzzed as well.
+fuzzed as well. They also have a survivor leave and come back (`playtest.OpAway`, logged and
+replayed like a command; what a player who is away sends is refused, as the server would), and
+the random commands aim a wall at a teammate now and then, so building on someone is tried.
 
 ## Bad networks
 

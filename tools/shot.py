@@ -25,6 +25,7 @@ import base64
 import concurrent.futures
 import json
 import os
+import pathlib
 import shutil
 import socket
 import struct
@@ -54,7 +55,8 @@ class WS:
         buf = b''
         while b'\r\n\r\n' not in buf:
             buf += self.s.recv(4096)
-        self.buf = buf.split(b'\r\n\r\n', 1)[1]
+        self.buf = bytearray(buf.split(b'\r\n\r\n', 1)[1])
+        self.msg = bytearray()  # the fragments of a message not yet whole
 
     def send(self, text):
         data = text.encode()
@@ -72,38 +74,58 @@ class WS:
         head += mask
         self.s.sendall(bytes(head) + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
 
-    def _read(self, n):
-        while len(self.buf) < n:
-            chunk = self.s.recv(1 << 20)
-            if not chunk:
-                raise ConnectionError('chrome closed the socket')
-            self.buf += chunk
-        out, self.buf = self.buf[:n], self.buf[n:]
-        return out
+    def _frame(self):
+        """The first whole frame in the buffer, as (b0, payload), taken out of it; None while
+        it is still coming in, with nothing taken, so a recv that times out partway through a
+        frame leaves it whole for the next."""
+        buf = self.buf
+        if len(buf) < 2:
+            return None
+        n, at = buf[1] & 0x7F, 2
+        if n == 126:
+            if len(buf) < 4:
+                return None
+            n, at = struct.unpack('>H', buf[2:4])[0], 4
+        elif n == 127:
+            if len(buf) < 10:
+                return None
+            n, at = struct.unpack('>Q', buf[2:10])[0], 10
+        if len(buf) < at + n:
+            return None
+        b0, payload = buf[0], bytes(buf[at:at + n])
+        del buf[:at + n]
+        return b0, payload
 
     def recv(self, timeout=None):
-        self.s.settimeout(timeout)
-        try:
-            msg = b''
-            while True:
-                b0, b1 = self._read(2)
-                n = b1 & 0x7F
-                if n == 126:
-                    n = struct.unpack('>H', self._read(2))[0]
-                elif n == 127:
-                    n = struct.unpack('>Q', self._read(8))[0]
-                payload = self._read(n)
-                op = b0 & 0x0F
-                if op == 8:
+        """The next text message, or None if none is whole within timeout seconds. A frame or
+        the fragments of a message cut off by the timeout are kept for the next call."""
+        end = None if timeout is None else time.time() + timeout
+        while True:
+            f = self._frame()
+            if f is None:
+                left = None if end is None else end - time.time()
+                if left is not None and left <= 0:
+                    return None
+                self.s.settimeout(left)
+                try:
+                    chunk = self.s.recv(1 << 20)
+                except socket.timeout:
+                    return None
+                finally:
+                    self.s.settimeout(None)
+                if not chunk:
                     raise ConnectionError('chrome closed the socket')
-                if op in (0, 1, 2):
-                    msg += payload
-                    if b0 & 0x80:
-                        return msg.decode('utf-8', 'replace')
-        except socket.timeout:
-            return None
-        finally:
-            self.s.settimeout(None)
+                self.buf += chunk
+                continue
+            b0, payload = f
+            op = b0 & 0x0F
+            if op == 8:
+                raise ConnectionError('chrome closed the socket')
+            if op in (0, 1, 2):
+                self.msg += payload
+                if b0 & 0x80:
+                    msg, self.msg = bytes(self.msg), bytearray()
+                    return msg.decode('utf-8', 'replace')
 
 
 class Page:
@@ -276,7 +298,7 @@ def main():
         page.call('Network.enable')
         page.call('Network.setCacheDisabled', cacheDisabled=True)
         page.call('Emulation.setDeviceMetricsOverride', width=w, height=h, deviceScaleFactor=1, mobile=False)
-        page.call('Page.navigate', url=(a.url.split('#')[0] if a.url else 'file://' + os.path.abspath(index)) + a.hash)
+        page.call('Page.navigate', url=(a.url.split('#')[0] if a.url else pathlib.Path(index).resolve().as_uri()) + a.hash)
         page.wait(a.wait)
         if a.click:
             x, y = (float(v) for v in a.click.split(','))

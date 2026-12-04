@@ -1856,9 +1856,10 @@ export class DemoHost implements Transport {
 
   // The page's commands: numbered ones are acked behind the next frame, as the host does;
   // with lag they arrive half a round trip late.
-  send(cmd: Command): void {
+  send(cmd: Command): boolean {
     if (this.lag > 0 && cmd.op !== 'leave') this.inbox.push({ at: performance.now() + this.lag / 2, cmd });
     else this.apply(cmd);
+    return true;
   }
 
   private apply(cmd: Command): void {
