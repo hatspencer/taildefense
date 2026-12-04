@@ -841,11 +841,21 @@ class WallSet {
         if (m) { this.group.remove(m); m.dispose(); }
         m = ms[p] = this.mesh(this.geos[p], Math.max(16, s.n * 2));
       }
+      const was = m.count;
       m.count = s.n;
       m.visible = s.n > 0;
       if (!s.n) continue;
-      (m.instanceMatrix.array as Float32Array).set(s.a.subarray(0, s.n * 16));
-      m.instanceMatrix.needsUpdate = true;
+      // Only what changed goes up to the GPU: a gate swinging open is its leaves, not every
+      // wall in the region (needsUpdate alone sends the whole buffer).
+      const a = m.instanceMatrix.array as Float32Array, end = s.n * 16;
+      let lo = 0, hi = end;
+      while (lo < end && a[lo] === s.a[lo]) lo++;
+      while (hi > lo && a[hi - 1] === s.a[hi - 1]) hi--;
+      if (lo === hi && was === s.n) continue;
+      if (lo < hi) {
+        a.set(s.a.subarray(lo, hi), lo);
+        m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(lo, hi - lo); m.instanceMatrix.needsUpdate = true;
+      }
       // Bounds from the instances, worked out again when next culled.
       m.boundingSphere = null; m.boundingBox = null;
     }
