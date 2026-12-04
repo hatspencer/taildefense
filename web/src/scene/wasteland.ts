@@ -5,6 +5,7 @@ import { Wrecks } from '../predict';
 import type { Game } from '../state';
 import { FARM, FARM_DRESSING } from './farm';
 import { indexed } from './rig';
+import { type Cell, cellSeen } from './terrain';
 import { painted } from './paint';
 import { RAIL_KINDS } from './rail';
 import { blend, darker, lighter, mute, PAL } from './palette';
@@ -927,8 +928,9 @@ class Kind {
   private mats: number[] = []; private cols: number[] = []; private keys: number[] = []; private ranks: number[] = [];
   private mesh: THREE.InstancedMesh | null = null;
   private allM = new Float32Array(0); private allC = new Float32Array(0);
-  private blocks: { from: number; cut: number[]; box: THREE.Box3 }[] = [];
-  private shown = '';
+  private blocks: { from: number; cut: number[]; cell: Cell }[] = [];
+  // The blocks packed at the last cull, how many (-1: none yet), and at what level.
+  private on = new Int32Array(0); private nOn = -1; private lv = -1;
   count = 0;
 
   // shadow: 0 never, 1 at full detail, 2 always. tall: how high it stands and how far its
@@ -948,7 +950,8 @@ class Kind {
     return KEEP.map((k) => this.ranks.filter((r) => r < k).length);
   }
 
-  build(group: THREE.Group, mat: THREE.Material): void {
+  // cells: the blocks' boxes, shared by the kinds that stand as tall.
+  build(group: THREE.Group, mat: THREE.Material, cells: Map<string, Cell>): void {
     const n = this.keys.length;
     this.count = n;
     if (!n) return;
@@ -966,9 +969,16 @@ class Kind {
         while (c <= j && this.ranks[order[c]] < keep) c++;
         return c;
       });
-      this.blocks.push({ from: start, cut, box: new THREE.Box3(new THREE.Vector3(bx0 - reach, -1, bz0 - reach), new THREE.Vector3(bx0 + BLOCK + reach, this.tall, bz0 + BLOCK + reach)) });
+      const ck = k + ':' + this.tall;
+      let cell = cells.get(ck);
+      if (!cell) {
+        cell = { box: new THREE.Box3(new THREE.Vector3(bx0 - reach, -1, bz0 - reach), new THREE.Vector3(bx0 + BLOCK + reach, this.tall, bz0 + BLOCK + reach)), frame: -1, seen: false };
+        cells.set(ck, cell);
+      }
+      this.blocks.push({ from: start, cut, cell });
       start = j + 1;
     });
+    this.on = new Int32Array(this.blocks.length);
     this.mats = []; this.cols = []; this.keys = []; this.ranks = [];
     const m = new THREE.InstancedMesh(indexed(this.geo), mat, n);
     m.castShadow = this.shadow > 0; m.receiveShadow = true;
@@ -982,20 +992,24 @@ class Kind {
 
   dispose(): void { this.mesh?.geometry.dispose(); this.geo.dispose(); }
 
-  cull(fr: THREE.Frustum, level: number): void {
+  cull(fr: THREE.Frustum, frame: number, level: number): void {
     const m = this.mesh;
     if (!m) return;
     const lv = Math.max(0, Math.min(KEEP.length - 1, level));
-    let shown = lv + ':';
-    for (let b = 0; b < this.blocks.length; b++) if (fr.intersectsBox(this.blocks[b].box)) shown += b + ',';
-    if (shown === this.shown) return;
-    this.shown = shown;
+    const on = this.on;
+    let nb = 0, same = lv === this.lv;
+    for (let b = 0; b < this.blocks.length; b++) {
+      if (!cellSeen(this.blocks[b].cell, fr, frame)) continue;
+      if (on[nb] !== b) { on[nb] = b; same = false; }
+      nb++;
+    }
+    if (same && nb === this.nOn) return;
+    this.nOn = nb; this.lv = lv;
     if (this.shadow === 1) m.castShadow = lv < NO_SHADOW_FROM;
     const a = m.instanceMatrix.array as Float32Array, c = m.instanceColor!.array as Float32Array;
     let n = 0;
-    for (const s of shown.slice(shown.indexOf(':') + 1).split(',')) {
-      if (!s) continue;
-      const { from, cut } = this.blocks[+s], to = cut[lv];
+    for (let i = 0; i < nb; i++) {
+      const { from, cut } = this.blocks[on[i]], to = cut[lv];
       a.set(this.allM.subarray(from * 16, to * 16), n * 16);
       c.set(this.allC.subarray(from * 3, to * 3), n * 3);
       n += to - from;
@@ -1216,7 +1230,11 @@ export class Wasteland {
   private crows: Crows | null = null;
   private mat: THREE.Material | null = null;
   private pit: THREE.Mesh | null = null;
-  private frustum = new THREE.Frustum(); private pv = new THREE.Matrix4();
+  private frustum = new THREE.Frustum(); private pv = new THREE.Matrix4(); private lastPv = new THREE.Matrix4();
+  // The blocks' boxes, by block and height; the cull's frame count, the level it was at, and
+  // whether the kinds built last have had a first cull.
+  private cells = new Map<string, Cell>();
+  private frame = 0; private lastLevel = -1; private fresh = true;
   // The instances each detail level draws, for F3 and the docs.
   levels: number[] = KEEP.map(() => 0);
 
@@ -1248,14 +1266,22 @@ export class Wasteland {
     this.mat?.dispose();
     this.pit?.geometry.dispose();
     this.kinds.clear(); this.crows = null; this.mat = null; this.pit = null;
+    this.cells.clear(); this.fresh = true;
     this.group.clear();
   }
 
   // Per frame: the props in view (and those that shadow it) at the detail level, and the crows.
   update(cam: THREE.Camera, level: number, game: Game, dt: number, tx: number, tz: number): void {
     cam.updateMatrixWorld();
-    this.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    for (const k of this.kinds.values()) k.cull(this.frustum, level);
+    this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    // Each block tested once for all the kinds as tall in it, and none while the view and the
+    // level hold still.
+    if (this.fresh || level !== this.lastLevel || !this.pv.equals(this.lastPv)) {
+      this.fresh = false; this.lastLevel = level; this.lastPv.copy(this.pv);
+      this.frustum.setFromProjectionMatrix(this.pv);
+      this.frame++;
+      for (const k of this.kinds.values()) k.cull(this.frustum, this.frame, level);
+    }
     this.crows?.update(game, dt, tx, tz);
   }
 
@@ -1304,7 +1330,7 @@ export class Wasteland {
 
     const mat = this.mat = propMaterial();
     this.levels = KEEP.map(() => 0);
-    for (const k of this.kinds.values()) { k.counts().forEach((c, i) => { this.levels[i] += c; }); k.build(this.group, mat); }
+    for (const k of this.kinds.values()) { k.counts().forEach((c, i) => { this.levels[i] += c; }); k.build(this.group, mat, this.cells); }
     this.crows = new Crows(this.perches, this.group, mat, [crow(0), crow(1), crow(-1)]);
     // The quarry's pit over its tiles (wilds.ts).
     const pit = sites.filter((s) => s.kind === SiteKind.Digger).flatMap((s) => quarryPit(tiles, w, h, (x, z) => this.groundY(x, z), s.sx, s.sy));
