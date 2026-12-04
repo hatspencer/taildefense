@@ -63,7 +63,7 @@ func ReadChangelog(ctx context.Context) (Changelog, error) {
 	clone.Stderr = &stderr
 	if err := clone.Run(); err != nil {
 		if d := strings.TrimSpace(stderr.String()); d != "" {
-			return Changelog{}, errors.New(lastLine(d))
+			return Changelog{}, errors.New(hideRepo(lastLine(d), repo))
 		}
 		return Changelog{}, err
 	}

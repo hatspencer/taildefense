@@ -120,7 +120,7 @@ func Install(w io.Writer, force bool) int {
 	// runs the new binary's install from its clone, and the clone is what should be recorded.
 	if origin, err := install.SourceOrigin(tree); err == nil && origin != "" {
 		if err := os.WriteFile(paths.RepoFile(), []byte(origin+"\n"), 0o644); err == nil {
-			p.OK("update source %s", origin)
+			p.OK("update source %s", showRepo(origin))
 		}
 	} else if _, err := os.Stat(paths.RepoFile()); err != nil {
 		p.Note("no git origin recorded: td update will need %s", install.EnvRepo)
@@ -191,14 +191,15 @@ func PrintVersion(w io.Writer, o VersionOptions) int {
 		}
 		res.Pin = paths.Pin()
 	}
+	repo := ""
 	if url, err := install.RepoURL(); err == nil {
-		res.Repo = url
+		repo, res.Repo = url, showRepo(url)
 	}
 	if head, err := install.SourceHead(install.Root()); err == nil {
 		res.Head = head
 	}
 	if !o.Offline {
-		if remote, err := remoteHead(res.Repo, res.Branch); err != nil {
+		if remote, err := remoteHead(repo, res.Branch); err != nil {
 			res.Error = err.Error()
 		} else {
 			res.Remote = remote
@@ -277,13 +278,13 @@ func remoteHead(repo, branch string) (string, error) {
 	out, err := gitCmd(ctx, "ls-remote", repo, "refs/heads/"+branch).Output()
 	if err != nil {
 		if ctx.Err() != nil {
-			return "", fmt.Errorf("%s did not answer within %v", repo, remoteHeadTimeout)
+			return "", fmt.Errorf("%s did not answer within %v", showRepo(repo), remoteHeadTimeout)
 		}
-		return "", fmt.Errorf("git ls-remote %s: %v", repo, err)
+		return "", fmt.Errorf("git ls-remote %s: %v", showRepo(repo), err)
 	}
 	fields := strings.Fields(string(out))
 	if len(fields) == 0 {
-		return "", fmt.Errorf("%s has no branch %s", repo, branch)
+		return "", fmt.Errorf("%s has no branch %s", showRepo(repo), branch)
 	}
 	return fields[0], nil
 }
