@@ -41,7 +41,7 @@ main checkout, the first line of `git worktree list`.
 1. `./build.sh web`, then strips:
    `tools/shot.py '#lab=<row>&dist=9&vol=0&webgl' <main>/screenshots/art-anim-<what>.png --wait 40 --frames 8 --every 0.12`
    and `montage <frames> -tile 8x -geometry +2+2 <scratch>/strip.png` to read them in a row.
-   At most two shots at once on this machine: a third comes out blank. Name the strips by
+   The tool queues shots to two at once by itself: a slow one is waiting. Name the strips by
    round (`-before`, `-r1`, `-r2`) from the same hashes, so a move can be held beside what it
    was. A figure that carries a light is shot with `&night` as well.
    `docs/development.md` lists the lab's views (`#lab=0`…`11` creep rows, `#lab=h…` survivors,

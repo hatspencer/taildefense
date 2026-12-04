@@ -16,7 +16,7 @@ You judge how close taildefense's client looks to its art direction. You do not 
   (build first with `./build.sh web` if `internal/web/dist/app.js` is missing); if you were
   given a shot list,
   `tools/shot.py --list <list> --out <main>/screenshots/art-critic-<family>- --wait 40`.
-  At most two shots at once. Given two rounds of the same list, say per finding whether the
+  The tool queues shots itself. Given two rounds of the same list, say per finding whether the
   later round is nearer the picture, no nearer, or further.
 - Figures (survivors, the dead), compare in this order: proportions and silhouette; posture;
   colour and value against the palette; light and shadow direction and length; outline
