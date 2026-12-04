@@ -277,6 +277,9 @@ func TestTypingASecret(t *testing.T) {
 	}
 	send(m, keyEnter)
 	send(m, tea.PasteMsg{Content: "xoxb-3333-4444-newsecretvalue"})
+	if f := m.frame(); strings.Contains(f, "newsecret") || !strings.Contains(f, "•••") {
+		t.Errorf("the secret being typed is on screen, or nothing shows it was:\n%s", ansi.Strip(f))
+	}
 	send(m, keyEnter)
 	if got := saved(t, config.KeySlackToken); got != "xoxb-3333-4444-newsecretvalue" {
 		t.Errorf("new secret: %q", got)
