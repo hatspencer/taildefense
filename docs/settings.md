@@ -55,8 +55,9 @@ the volume's in the menu.
 
 `END_SOUND` is your soundbite: the path of an MP3 that every player hears when a game ends with
 you as its MVP (the field report's, most kills), won or lost, in place of the music cue the game
-ends on. It is empty by default, which is none. The file is an MP3 of at most 60 s and 1 MiB,
-and only its first 15 s play, the last second of those fading out; a shorter one plays to its
+ends on. It is empty by default, which is none. The file is an MP3 of at most 60 s and 1 MiB
+that starts with its first frame (after an ID3 tag, if it has one) and is nearly all frames, and
+only its first 15 s play, the last second of those fading out; a shorter one plays to its
 end. `td config end_sound ~/sounds/mine.mp3` or the launcher's settings read and measure the
 file before keeping its path and say what is wrong with one that will not do; `td config
 end_sound ""` clears it. It is yours whether you host or join: td reads it again as a game
