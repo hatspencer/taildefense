@@ -12,6 +12,7 @@ import { earshot } from './earshot';
 import { type FindSound, findSounds } from './finds';
 import { Cues } from './cues';
 import { Music } from './music';
+import { Slots } from './slots';
 import { type Layers, type Loop, type Placed, Prio, Synth } from './synth';
 import { TAUNT_LOUD, TAUNT_REACH, TauntEar, voice } from './taunt';
 
@@ -114,8 +115,8 @@ export class Sound {
   private phase = -1; private secs = -1; private coreHp = -1;
   private pFlags = new Uint8Array(256); private pCur = new Uint8Array(256); private pHeal = new Float32Array(256);
   private pStun = new Uint8Array(256); private pArt = new Uint8Array(256); private pBuys = new Int32Array(256); private pUps = new Int32Array(256);
-  private sAlive = new Uint8Array(256); private sKind = new Uint8Array(256); private sLevel = new Int32Array(256);
-  private sHpFrac = new Float32Array(256); private nStructs = 0;
+  // Each structure slot, as the last frame had it (slots.ts); coverage.ts reads it too.
+  readonly slots = new Slots(TURRET_TRACKS);
   private effects = new Map<string, { kind: number; x: number; y: number; x0: number; y0: number }>();
   private last = new Map<string, number>();
   private groanDue = 0;
@@ -163,7 +164,7 @@ export class Sound {
     this.spins.clear();
     for (const l of this.amb.values()) l.stop();
     this.amb.clear();
-    this.cover.reset(); this.amb2.reset();
+    this.slots.reset(); this.cover.reset(); this.amb2.reset();
   }
 
   // Where the ears are, on the map.
@@ -714,16 +715,15 @@ export class Sound {
   }
 
   private structSounds(game: Game): void {
-    const f = game.cur;
+    const f = game.cur, m = this.slots;
     for (let i = 0; i < f.nStructs; i++) {
       const cx = f.sX[i] + f.sW[i] / 2, cy = f.sY[i] + f.sH[i] / 2;
-      const was = i < this.nStructs && this.sAlive[i] && this.sKind[i] === f.sKind[i];
-      if (f.sAlive[i] && !was) { const p = this.place(cx, cy, 0.6); if (p && !this.heard(`build:${f.sX[i]}:${f.sY[i]}`)) this.synth.play('hammer', p); }
-      else if (f.sAlive[i] && level(f.sLevel[i], f.sLv, i) > this.sLevel[i]) { const p = this.place(cx, cy, 0.55); if (p) this.synth.play('upgrade', p); }
-      else if (!f.sAlive[i] && i < this.nStructs && this.sAlive[i]) {
+      if (m.built(f, i)) { const p = this.place(cx, cy, 0.6); if (p && !this.heard(`build:${f.sX[i]}:${f.sY[i]}`)) this.synth.play('hammer', p); }
+      else if (f.sAlive[i] && m.levelOf(f, i) > m.level[i]) { const p = this.place(cx, cy, 0.55); if (p) this.synth.play('upgrade', p); }
+      else if (!f.sAlive[i] && i < m.n && m.alive[i]) {
         // Sold whole, or knocked down: one that went at a quarter of its health or more was sold.
-        const p = this.place(cx, cy, this.sHpFrac[i] > 0.25 ? 0.5 : 0.85, 1.5);
-        if (p) this.synth.play(this.sHpFrac[i] > 0.25 ? 'coins' : 'crumble', p);
+        const p = this.place(cx, cy, m.hpFrac[i] > 0.25 ? 0.5 : 0.85, 1.5);
+        if (p) this.synth.play(m.hpFrac[i] > 0.25 ? 'coins' : 'crumble', p);
       }
       if (f.sAlive[i] && f.sKind[i] === K_CORE) {
         const hp = f.sHp[i];
@@ -768,11 +768,7 @@ export class Sound {
       this.pFlags[id] = p.flags; this.pCur[id] = p.cur; this.pHeal[id] = p.heal; this.pStun[id] = p.stunned ? 1 : 0; this.pArt[id] = p.art;
       this.pBuys[id] = purchases(p); this.pUps[id] = upgrades(p); this.pKills[id] = p.kills; this.pUlt[id] = p.ult;
     }
-    this.nStructs = f.nStructs;
-    for (let i = 0; i < f.nStructs; i++) {
-      this.sAlive[i] = f.sAlive[i]; this.sKind[i] = f.sKind[i]; this.sLevel[i] = level(f.sLevel[i], f.sLv, i);
-      this.sHpFrac[i] = f.sHp[i] / Math.max(1, f.sMaxHp[i]);
-    }
+    this.slots.remember(f);
     this.effects.clear();
     for (let i = 0; i < f.nEffects; i++) {
       const key = `${f.eKind[i]}:${Math.round(f.eX0[i] * 8)}:${Math.round(f.eY0[i] * 8)}:${Math.round(f.eX[i] * 8)}:${Math.round(f.eY[i] * 8)}`;
@@ -792,10 +788,5 @@ function purchases(p: Player): number {
 function upgrades(p: Player): number {
   let n = 0;
   for (let i = 0; i < p.levels.length; i++) n += p.levels[i];
-  return n;
-}
-function level(lv: number, tracks: Uint8Array, i: number): number {
-  let n = lv;
-  for (let k = 0; k < TURRET_TRACKS; k++) n += tracks[i * TURRET_TRACKS + k];
   return n;
 }
