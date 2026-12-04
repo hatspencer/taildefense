@@ -192,7 +192,8 @@ func Run(ctx context.Context, o Options) (Result, error) {
 	}
 	defer cl.Close()
 	if len(o.Soundbite) > 0 {
-		// Off to the side: a megabyte to a host far away must not hold up the page.
+		// Off to the side: a megabyte to a host far away must not hold up the page. It holds
+		// the connection while it goes, so the session's own writes go through toHost.
 		go func() { _ = cl.SendSoundbite(o.Soundbite) }()
 	}
 
@@ -232,7 +233,7 @@ func Run(ctx context.Context, o Options) (Result, error) {
 		o.Ready(page)
 	}
 
-	s := &session{o: o, cl: cl, start: time.Now(), cmds: newCmdLog(), net: newNetStats()}
+	s := &session{o: o, cl: cl, up: sendToHost(cl, done), start: time.Now(), cmds: newCmdLog(), net: newNetStats()}
 	s.reset(wel)
 	status := time.NewTicker(2 * time.Second)
 	defer status.Stop()
@@ -317,15 +318,51 @@ func Run(ctx context.Context, o Options) (Result, error) {
 		case <-echo.C:
 			// Time since start, which the host sends back: monotonic, unlike the wall clock.
 			// Then a count, so an echo that never comes back is noticed.
-			p := binary.LittleEndian.AppendUint64(nil, uint64(time.Since(s.start)))
-			_ = cl.Echo(binary.LittleEndian.AppendUint32(p, s.net.echo()))
+			// One still waiting to go (the soundbite going up) is not followed by another.
+			if len(s.up.echoes) == 0 {
+				p := binary.LittleEndian.AppendUint64(nil, uint64(time.Since(s.start)))
+				s.up.echoes <- binary.LittleEndian.AppendUint32(p, s.net.echo())
+			}
 		}
 	}
+}
+
+// toHost writes the session's commands and echoes to the host from a goroutine of its own. A
+// write waits for the connection, which the soundbite holds for as long as a megabyte takes to
+// go up a slow link; the session goes on sending the page its frames meanwhile, and the
+// commands go in order once the connection is free.
+type toHost struct {
+	cmds   chan netplay.Cmd
+	echoes chan []byte // one at a time: only the session sends, and only when it is empty
+}
+
+// hostWriter is the half of netplay.Client toHost writes with.
+type hostWriter interface {
+	Send(netplay.Cmd) error
+	Echo([]byte) error
+}
+
+func sendToHost(cl hostWriter, done <-chan struct{}) *toHost {
+	h := &toHost{cmds: make(chan netplay.Cmd, 1024), echoes: make(chan []byte, 1)}
+	go func() {
+		for {
+			select {
+			case c := <-h.cmds:
+				_ = cl.Send(c)
+			case p := <-h.echoes:
+				_ = cl.Echo(p)
+			case <-done:
+				return
+			}
+		}
+	}()
+	return h
 }
 
 type session struct {
 	o     Options
 	cl    *netplay.Client
+	up    *toHost
 	start time.Time // the zero the echoes are timed from
 	wel   netplay.Welcome
 	r     *netplay.Replica
@@ -787,7 +824,8 @@ func (s *session) command(p []byte) bool {
 		return false
 	}
 	s.cmds.sent(&nc, c.Seq, time.Now())
-	_ = s.cl.Send(nc)
+	// Past 1024 commands waiting, the session waits for the host too, rather than lose one.
+	s.up.cmds <- nc
 	return false
 }
 
