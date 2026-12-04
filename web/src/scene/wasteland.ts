@@ -915,7 +915,7 @@ const ARMY_REACH: Partial<Record<number, number>> = { [SiteKind.APC]: 1.6, [Site
   [SiteKind.Cabin]: 1.8, [SiteKind.Lookout]: 1.2, [SiteKind.Digger]: 2.6 };
 // From this level on, the props that only throw a shadow at full detail throw none.
 const NO_SHADOW_FROM = 3;
-const BLOCK = 32;
+const BLOCK = 16;
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const _p = new THREE.Vector3(), _s = new THREE.Vector3();
