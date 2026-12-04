@@ -30,8 +30,6 @@ export class Coverage {
   private last = new Map<string, number>();
   // The last frame's, read against.
   private ends: number[] = []; private seenEnds: number[] = [];
-  private nS = 0;
-  private sAlive = new Uint8Array(256); private sKind = new Uint8Array(256); private sOpen = new Uint8Array(256); private sEvo = new Uint8Array(256); private sTrap = new Uint8Array(256);
   private tier = -1; private tierPaid = -1; private ready = false; private phase = -1;
   private cSeen = new Uint32Array(MAX_CREEPS); private cHp = new Uint8Array(MAX_CREEPS); private cFx = new Uint8Array(MAX_CREEPS);
   private splitters: { id: number; x: number; y: number }[] = [];
@@ -45,7 +43,7 @@ export class Coverage {
   reset(): void {
     this.fuse?.stop(); this.fuse = null;
     this.pylon?.stop(); this.pylon = null;
-    this.ends = []; this.splitters = []; this.flying = []; this.nS = 0; this.tier = -1; this.tierPaid = -1; this.ready = false; this.phase = -1;
+    this.ends = []; this.splitters = []; this.flying = []; this.tier = -1; this.tierPaid = -1; this.ready = false; this.phase = -1;
     this.cSeen.fill(0);
   }
 
@@ -108,24 +106,25 @@ export class Coverage {
 
   // Gates swinging, turrets evolving, pylons switched on, traps going off.
   private structs(game: Game, t0: number, at: At): void {
-    const f = game.cur;
-    for (let i = 0; i < f.nStructs && i < this.nS; i++) {
-      if (f.sKind[i] !== this.sKind[i]) continue;
+    // What each slot held last frame: sound.ts remembers it after both have read the frame.
+    const f = game.cur, m = this.s.slots;
+    for (let i = 0; i < f.nStructs && i < m.n; i++) {
+      if (f.sKind[i] !== m.kind[i]) continue;
       const cx = f.sX[i] + f.sW[i] / 2, cy = f.sY[i] + f.sH[i] / 2, k = f.sKind[i];
-      const alive = f.sAlive[i], was = this.sAlive[i];
+      const alive = f.sAlive[i], was = m.alive[i];
       if (alive && was) {
-        if (k === K_GATE && f.sOpen[i] !== this.sOpen[i]) at(f.sOpen[i] ? 'gateOpen' : 'gateShut', cx, cy, 0.6);
-        if (f.sEvo[i] && !this.sEvo[i]) at('evolve', cx, cy, 0.7, 1.6);
+        if (k === K_GATE && f.sOpen[i] !== m.open[i]) at(f.sOpen[i] ? 'gateOpen' : 'gateShut', cx, cy, 0.6);
+        if (f.sEvo[i] && !m.evo[i]) at('evolve', cx, cy, 0.7, 1.6);
         // A trap going off: the bait pit's hooks churning as it drags them in, the catapult's
         // arm snapping up.
-        if (f.sTrap[i] & 1 && !(this.sTrap[i] & 1)) {
+        if (f.sTrap[i] & 1 && !(m.trap[i] & 1)) {
           if (k === K_BAIT) at('baitGrab', cx, cy, 0.8, 1.8, t0, Prio.Heavy);
           else if (k === K_CATAPULT) at('catapult', cx, cy, 0.8, 1.6);
         }
       } else if (alive && !was && k === K_PYLON) at('pylonOn', cx, cy, 0.5, 1.2, t0 + 0.4);
     }
     // A pylon built where nothing stood before (a new slot) switches on too.
-    for (let i = this.nS; i < f.nStructs; i++) {
+    for (let i = m.n; i < f.nStructs; i++) {
       if (f.sAlive[i] && f.sKind[i] === K_PYLON) at('pylonOn', f.sX[i] + 0.5, f.sY[i] + 0.5, 0.5, 1.2, t0 + 0.4);
     }
   }
@@ -204,10 +203,6 @@ export class Coverage {
   remember(game: Game): void {
     const f = game.cur, n = game.frames;
     this.phase = f.phase; this.tier = f.tier; this.tierPaid = f.tierPaid; this.ready = f.overloadReady;
-    this.nS = Math.min(f.nStructs, 256);
-    for (let i = 0; i < this.nS; i++) {
-      this.sAlive[i] = f.sAlive[i]; this.sKind[i] = f.sKind[i]; this.sOpen[i] = f.sOpen[i]; this.sEvo[i] = f.sEvo[i]; this.sTrap[i] = f.sTrap[i];
-    }
     this.splitters.length = 0; this.flying.length = 0;
     for (let i = 0; i < f.nCreeps; i++) {
       const id = f.cId[i];
