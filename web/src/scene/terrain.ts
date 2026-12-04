@@ -334,7 +334,10 @@ class Scatter {
   private allM = new Float32Array(0); private allC: Float32Array | null = null;
   // Per block: its first instance, its end, and its box grown by how far a shadow reaches.
   private blocks: { from: number; to: number; box: THREE.Box3 }[] = [];
-  private shown = '';
+  // The blocks packed at the last cull: none yet, as no key the cull makes ('' for none in
+  // view). Started at '' it matched a first cull with nothing in view, which kept all n of
+  // this prop's instances packed and drawn map-wide until one of its blocks came into view.
+  private shown = '-';
 
   add(x: number, z: number, heading: number, s: number, sy = s, col?: number[]): void {
     writeMatrix(this.m, 0, x, 0, z, heading, s, sy);
