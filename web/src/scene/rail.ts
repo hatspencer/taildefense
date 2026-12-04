@@ -74,9 +74,9 @@ function slab(a: THREE.Vector3, b: THREE.Vector3, w: number, t: number, c: numbe
   return { geo: g, color: c };
 }
 // A round rod from a to b.
-function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, c: number, seg = 5): Part {
+function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, c: number, seg = 5, open = false): Part {
   const d = b.clone().sub(a), len = d.length();
-  const g = new THREE.CylinderGeometry(r, r, len, seg, 1);
+  const g = new THREE.CylinderGeometry(r, r, len, seg, 1, open);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), d.normalize()));
   g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
   return { geo: g, color: c };
@@ -811,7 +811,8 @@ function railPole(): Part[] {
     for (let k = 0; k < 4; k++) {
       const z = (k / 3 - 0.5) * (w - 0.15);
       if (y < POLE_TOP - 0.2 && hash(k, 3) < 0.3) continue;
-      p.push(part(cyl(0.03, 0.04, 0.1, 5), 0x5a6a5a, 0.06, y + 0.09, z));
+      // A pixel or two at the game's zoom: a small block reads as the glass bell did.
+      p.push(bx(0.065, 0.1, 0.065, 0x5a6a5a, 0.06, y + 0.09, z));
     }
   }
   p.push(rod(v3(0.06, POLE_TOP - 0.9, 0), v3(0.06, POLE_TOP - 0.1, 0.45), 0.018, STEEL_DARK, 3), rod(v3(0.06, POLE_TOP - 0.9, 0), v3(0.06, POLE_TOP - 0.1, -0.45), 0.018, STEEL_DARK, 3));
@@ -858,10 +859,11 @@ export const RAIL_KINDS: RailKind[] = [
   { name: 'railCrane', geo: () => built(railCrane(), MAN), shadow: 2, r: 1.4, tall: 3.5 },
 ];
 
-// A telegraph wire from a to b (world units), sagging.
+// A telegraph wire from a to b (world units), sagging: three-sided tubes with open ends, as
+// their ends are under a pixel and inside each other.
 function wireParts(a: number[], b: number[]): Part[] {
   const p: Part[] = [], n = 6, at = (t: number) => v3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 0.4 * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t);
-  for (let i = 0; i < n; i++) p.push(rod(at(i / n), at((i + 1) / n), 0.02, 0x2a2824, 3));
+  for (let i = 0; i < n; i++) p.push(rod(at(i / n), at((i + 1) / n), 0.02, 0x2a2824, 3, true));
   return p;
 }
 
