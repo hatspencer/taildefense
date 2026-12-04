@@ -138,13 +138,20 @@ func TestEventsDoNotPileUp(t *testing.T) {
 		}
 		return e.b
 	}
+	// A failed frame unsyncs the replica, so each is put on a keyframe again.
 	for range 10 {
+		if err := r.Apply(emptyKey()); err != nil {
+			t.Fatal(err)
+		}
 		if err := r.Apply(notes(100, true)); err == nil {
 			t.Fatal("a frame cut short applied")
 		}
 	}
 	if len(r.Notes) != 0 {
 		t.Fatalf("%d notes from frames that failed", len(r.Notes))
+	}
+	if err := r.Apply(emptyKey()); err != nil {
+		t.Fatal(err)
 	}
 	for range 10 {
 		if err := r.Apply(notes(100, false)); err != nil {
