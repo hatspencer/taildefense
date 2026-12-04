@@ -853,6 +853,9 @@ func (w *World) attackStruct(c *Creep, d *CreepDef, si int) {
 }
 
 func (w *World) hurtPlayer(p *Player, dmg float32) {
+	if !p.Connected {
+		return // gone, they are out of the fight until they come back: a dropped connection costs nothing
+	}
 	if p.Shield > 0 || p.Art == ArtSkyfall || p.Art == ArtSplit {
 		return // in the air, a Skyfall leaps over every blow; nothing touches the one raising Worldsplitter
 	}

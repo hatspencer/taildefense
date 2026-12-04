@@ -169,3 +169,26 @@ func TestTheDoorGunnerCoversTheSurvivors(t *testing.T) {
 		t.Fatalf("shot creep %d, not the one holding the survivor", i)
 	}
 }
+
+// A survivor whose connection drops is out of the fight until they come back (a dropped
+// connection costs nothing): no blast hurts them, and a grabber holding them lets go.
+func TestASurvivorWhoLeftIsNotHurtNorHeld(t *testing.T) {
+	w, p, c := lit(t)
+	w.Leave(p)
+	p.X, p.Y = c.X+.5, c.Y
+	hp := p.HP
+	w.burst(c, -1)
+	if p.HP != hp {
+		t.Fatalf("a burst hurt the survivor who left: %.0f → %.0f", hp, p.HP)
+	}
+	w, p, c, _ = grabbed(t, CMauler)
+	w.Leave(p)
+	w.Step()
+	if p.Held() || p.Airborne() || c.grip != 0 {
+		t.Fatalf("held %v, in the air %v, gripped %d after leaving", p.Held(), p.Airborne(), c.grip)
+	}
+	w.Join(p.Name, p.Login)
+	if p.Stunned() {
+		t.Fatal("back, and stunned")
+	}
+}

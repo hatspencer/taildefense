@@ -194,6 +194,7 @@ func (w *World) resetPlayer(p *Player) {
 // until a newcomer to a full game takes their slot (Join).
 func (w *World) Leave(p *Player) {
 	p.Connected = false
+	p.held, p.fly = false, 0 // let go of, or come down where they are: nothing steps them while gone
 	p.leftAt = w.Tick
 	p.Firing = false
 	p.Sprint = false
