@@ -219,7 +219,9 @@ class FxPool {
     this.mesh.visible = this.used > 0;
     if (this.hi < 0) return;
     // three clears the ranges once it has uploaded them; one it has not (a frame not drawn)
-    // stays and goes up with this one.
+    // stays and goes up with this one. Many left waiting (the pool not drawn for a while) go
+    // up as one, every slot in use.
+    if (this.buf.updateRanges.length >= 32) { this.buf.clearUpdateRanges(); this.lo = 0; this.hi = Math.max(this.hi, this.used - 1); }
     this.buf.addUpdateRange(this.lo * STRIDE, (this.hi - this.lo + 1) * STRIDE);
     this.buf.needsUpdate = true;
     this.lo = Infinity; this.hi = -1;
