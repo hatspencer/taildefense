@@ -56,13 +56,16 @@ three.js browser client embedded from `internal/web/dist`.
 - Where things are written down:
   - `README.md`: what td is, setup, dependencies, commands, keys, the architecture picture. Keep
     it short; longer text goes in `docs/`.
-  - `docs/playing.md`: the player's guide. `docs/settings.md`: settings, network, updates.
+  - `docs/playing.md`: the player's guide, essentials only, in tables and short bullets; the
+    numbers go in `docs/weapons.md` and the reasons in `docs/game-design.md`.
+    `docs/settings.md`: settings, network, updates.
   - `CONTRIBUTING.md`: what gets merged, playing a branch with `td update -b`, the licence (MIT, in `LICENSE`).
   - `docs/architecture.md`: one tick end to end, and why it's built this way.
   - `docs/development.md`: playtests, the golden game, the demo and the animation lab.
   - `docs/art-direction.md`: the look, after `docs/artdirection.png`: what to take from the
     picture, the palette, the sizes agreed.
   - `docs/game-design.md`: design decisions and their reasons; update it with the code.
-  - `docs/weapons.md`: the armory's weapons, their stats, upgrade tracks and costs; update it
-    with `internal/game/defs.go`.
+  - `docs/weapons.md`: the armory's weapons, their stats, upgrade tracks and costs, the
+    ultimates and the blades (crits, mastery, arts, evolutions); update it with
+    `internal/game/defs.go`.
   - `web/PROTOCOL.md`: the contract between `td` and the page; update it with the codec.

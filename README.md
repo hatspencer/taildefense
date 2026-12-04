@@ -24,6 +24,9 @@ You need Tailscale running on every player's machine, and git plus podman or doc
 curl -fsSL https://raw.githubusercontent.com/hatspencer/taildefense/main/install.sh | sh
 ```
 
+New to the game? The [player's guide](docs/playing.md) says how a game goes and what to do in
+it, and the keys are [below](#playing).
+
 From a checkout, the same thing:
 
 ```
@@ -141,8 +144,9 @@ The same keys, shorter, are under Keys in the launcher and printed by `td keys`;
 one table in `internal/cli/keys.go`, kept with this one.
 
 
-The rest of the player's guide (loot sites, the dead and their kinds, bosses, weapons'
-ultimates, weather, waves and breaks) is in [docs/playing.md](docs/playing.md).
+The player's guide is [docs/playing.md](docs/playing.md): how a game goes, your survivor,
+weapons, building, loot sites, the dead, waves and the evac. The weapons' numbers, evolutions,
+ultimates and the blades are in [docs/weapons.md](docs/weapons.md).
 
 ## Architecture
 
