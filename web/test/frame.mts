@@ -4,17 +4,12 @@
 // decodes the bytes with src/protocol.ts's decodeFrame and compares field by field, so a
 // layout change on one side only fails here. Run by `npm run check`.
 //
-// protocol.ts has const enums, which Node's type stripping does not take, so it is bundled with
-// esbuild (as the page is) and imported from that.
+// protocol.ts has const enums, which Node's type stripping does not take: bundle.mts builds it
+// with esbuild, as the page is.
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
+import { load } from './bundle.mts';
 
-const bundle = await build({
-  entryPoints: [fileURLToPath(new URL('../src/protocol.ts', import.meta.url))],
-  bundle: true, format: 'esm', platform: 'neutral', write: false, logLevel: 'silent',
-});
-const { Frame, decodeFrame } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`) as typeof import('../src/protocol.ts');
+const { Frame, decodeFrame } = await load<typeof import('../src/protocol.ts')>('protocol.ts');
 
 type Rec = Record<string, unknown>;
 interface Fixture {
