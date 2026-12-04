@@ -1,4 +1,4 @@
-import { Buf, LP1, SVF, ad, sat, slowNoise } from './dsp';
+import { Buf, LP1, SVF, ad, rng, sat, slowNoise } from './dsp';
 
 // The hardware's building blocks: the guns, the blades, the turrets, the blasts and the base.
 // They are built the way the real things make sound, so that a shot, a blow or a gate is a
@@ -241,7 +241,7 @@ export interface Gun {
   echoes: [number, number][];
 }
 
-// gunshot2 makes the shot; with tail it makes only what goes under a recording of it: the
+// shot makes the shot; with tail it makes only what goes under a recording of it: the
 // report and the echoes at the level they have in the whole shot.
 export function shot(sr: number, r: R, g: Gun, tail = false): Buf {
   const core = new Buf(sr, Math.min(g.len, 0.35));
@@ -264,7 +264,7 @@ export function shot(sr: number, r: R, g: Gun, tail = false): Buf {
   // One random stream for the layers both copies share, so the tail is the shot's own.
   const seed = Math.floor(r() * 1e9);
   add(both, (x) => {
-    const rr = mk(seed);
+    const rr = rng(seed);
     report(x, rr, 0.002, g.len - 0.002, g.repF, g.repEnd, g.repTau, g.rep * 1.4, 0.6);
     for (const [d, gn] of g.echoes) echo(x, rr, core.d, jit(rr, d, 0.12), gn * 1.4, 1300, 0.02 + d * 0.03);
   });
@@ -274,12 +274,6 @@ export function shot(sr: number, r: R, g: Gun, tail = false): Buf {
   const k = 0.95 / Math.max(pk, 1e-9);
   for (let i = 0; i < only.len; i++) only.d[i] *= k;
   return only.fadeOut(0.05);
-}
-
-// A seeded stream, the same as dsp's rng (kept here so a shot and its tail can share one).
-function mk(seed: number): R {
-  let s = seed >>> 0 || 1;
-  return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
 }
 
 // --- the hand on the gun ----------------------------------------------------------------------
