@@ -10,6 +10,7 @@ import (
 	"math"
 	"net"
 	"net/netip"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,6 +33,9 @@ type Hello struct {
 	// UDPVia sends the client's datagrams here instead of the host's UDP port, for tests
 	// that put an impaired path in between.
 	UDPVia string `json:"-"`
+	// Idle is how long the client waits for anything from the host before it takes the host
+	// for gone; 0 is idleWait. For tests.
+	Idle time.Duration `json:"-"`
 }
 
 // Info answers a probe: what a game is, for the join list.
@@ -72,6 +76,9 @@ type ServerConfig struct {
 	Bots int
 	// NoUDP keeps every frame on TCP: no UDP socket, no offer (see udp.go). EnvNoUDP does too.
 	NoUDP bool
+	// Idle is how long the host waits for anything from a player before it lets them go; 0 is
+	// idleWait. For tests.
+	Idle time.Duration
 	// GameOver is told how a game ended, once per game: when it ends, and again for each game
 	// after a restart. It runs on the tick goroutine, so it must return at once; nil discards.
 	GameOver func(GameEnd)
@@ -321,7 +328,23 @@ const (
 	// sent and the sender is told.
 	chatEvery = time.Second
 	chatBurst = 5
+	// After the join each side takes the other for gone once nothing at all has come from it
+	// over TCP for idleWait. The host sends every player its stats every 2 s whatever else it
+	// sends, and a client an empty echo every keepaliveEvery whether or not its player does
+	// anything; a machine that slept or lost its network would otherwise hold its connection
+	// until the kernel gave up retransmitting to it, minutes later: a client frozen on a host
+	// gone, and a host refusing a player's rejoin as "already in this game".
+	idleWait       = 15 * time.Second
+	keepaliveEvery = idleWait / 5
 )
+
+// idle is the wait set, or idleWait.
+func idle(d time.Duration) time.Duration {
+	if d <= 0 {
+		return idleWait
+	}
+	return d
+}
 
 // msgLimit is the most bytes a joined player's message of type typ may claim.
 func msgLimit(typ byte) uint64 {
@@ -604,10 +627,16 @@ func (s *Server) reader(p *peer, br *bufio.Reader) {
 	paths := bucket{rate: pathRate, burst: pathBurst}
 	var cmd Cmd
 	bitten := false // the connection's one soundbite came
+	quiet := idle(s.cfg.Idle)
 	for {
-		// A message larger than any a client sends ends the connection.
+		// A message larger than any a client sends ends the connection, and so does nothing
+		// for the idle wait.
+		_ = p.conn.SetReadDeadline(time.Now().Add(quiet))
 		typ, b, err := readMsgMax(br, msgLimit)
 		if err != nil {
+			if errors.Is(err, os.ErrDeadlineExceeded) {
+				s.cfg.Log("nothing from %s for %v: taken for gone", p.name, quiet)
+			}
 			return
 		}
 		if typ == MsgCmd {

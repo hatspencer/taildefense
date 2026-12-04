@@ -221,6 +221,125 @@ func TestAProbeReplyIsSmall(t *testing.T) {
 	}
 }
 
+// A host whose machine slept or lost its network sends nothing more and closes nothing. The
+// client hears nothing for Idle and ends the game, rather than freeze until the kernel gives
+// up retransmitting what it sends, minutes later.
+func TestAClientLeavesASilentHost(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	w := game.NewGame(3, game.DiffNormal)
+	pl, _ := w.Join("me", "me")
+	hs := &Server{world: w, cfg: ServerConfig{Version: "test"}}
+	quit := make(chan struct{})
+	defer close(quit)
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		if _, _, err := readMsgMax(bufio.NewReader(c), func(byte) uint64 { return maxHello }); err != nil {
+			return
+		}
+		zw, _ := flate.NewWriter(c, flate.BestSpeed)
+		wel := hs.welcome(&peer{player: pl})
+		_ = writeMsg(zw, wel.typ, wel.payload)
+		_ = zw.Flush()
+		<-quit // and then nothing, the connection open
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c, _, err := Dial(ctx, ln.Addr().String(), Hello{Name: "me", Version: "test", Idle: 300 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	for {
+		select {
+		case m := <-c.Msgs():
+			if m.Err != nil {
+				if !strings.Contains(m.Err.Error(), "nothing from the host") {
+					t.Fatalf("ended with %v", m.Err)
+				}
+				return
+			}
+		case <-ctx.Done():
+			t.Fatal("still waiting on a host that went silent")
+		}
+	}
+}
+
+// A player whose machine vanished is let go once nothing has come from them for Idle, so they
+// can join again, rather than stay in the game until a write to them times out; a client that
+// sends nothing of its own stays, its keepalives being enough.
+func TestAHostLetsASilentPlayerGo(t *testing.T) {
+	var mu sync.Mutex
+	var lines []string
+	s, err := Listen(ServerConfig{Addrs: []string{"127.0.0.1:0"}, Seed: 3, Version: "test", Host: "box", LocalLogin: "me", LocalName: "me",
+		NoUDP: true, Idle: 300 * time.Millisecond, Log: func(f string, a ...any) {
+			mu.Lock()
+			lines = append(lines, fmt.Sprintf(f, a...))
+			mu.Unlock()
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	left := func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return strings.Contains(strings.Join(lines, "\n"), "nothing from me for 300ms")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	// A connection that joins and then says nothing, as a machine gone does.
+	c, br, _, err := dial(ctx, s.Addrs()[0], Hello{Proto: Proto, Name: "me", Version: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if typ, _, err := readMsg(br); err != nil || typ != MsgWelcome {
+		t.Fatalf("joined with %d: %v", typ, err)
+	}
+	for !left() {
+		if ctx.Err() != nil {
+			t.Fatal("a player who has said nothing for long past Idle is still in the game")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	mu.Lock()
+	lines = nil
+	mu.Unlock()
+	// A client that sends nothing itself stays.
+	cl, _, err := Dial(ctx, s.Addrs()[0], Hello{Name: "me", Version: "test", Idle: 300 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cl.Close()
+	end := time.After(1500 * time.Millisecond)
+	for {
+		select {
+		case m := <-cl.Msgs():
+			if m.Err != nil {
+				t.Fatal(m.Err)
+			}
+			if m.Type == MsgEcho {
+				t.Fatal("the client's keepalive came back to its caller")
+			}
+		case <-end:
+			if left() {
+				mu.Lock()
+				defer mu.Unlock()
+				t.Fatalf("a client with nothing to say was let go: %q", lines)
+			}
+			return
+		}
+	}
+}
+
 // What only one message says, the difficulty, the last wave and who has a soundbite, reaches
 // a player whose queue was full when it changed: it goes on a later tick, with what is so then.
 func TestANoticeForAFullQueueIsSentLater(t *testing.T) {

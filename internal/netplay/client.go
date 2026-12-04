@@ -10,6 +10,7 @@ import (
 	"io"
 	"math"
 	"net"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -231,16 +232,24 @@ func Dial(ctx context.Context, addr string, h Hello) (*Client, Welcome, error) {
 	_ = c.SetReadDeadline(time.Time{})
 	cl := &Client{conn: c, bw: bw, msgs: make(chan Msg, 256), ev: make(chan event, 256), done: make(chan struct{}),
 		udpVia: h.UDPVia}
-	go cl.read(br)
+	quiet := idle(h.Idle)
+	go cl.read(br, quiet)
 	go cl.dispatch()
+	go cl.keepalive(quiet / (idleWait / keepaliveEvery))
 	return cl, wel, nil
 }
 
-func (c *Client) read(br *bufio.Reader) {
+func (c *Client) read(br *bufio.Reader, quiet time.Duration) {
 	for {
+		// The host sends its stats every 2 s if nothing else: nothing for the idle wait is a
+		// host gone, its machine asleep or off the network.
+		_ = c.conn.SetReadDeadline(time.Now().Add(quiet))
 		typ, p, err := readMsgMax(br, hostLimit)
 		if err != nil {
-			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, net.ErrClosed) {
+			switch {
+			case errors.Is(err, os.ErrDeadlineExceeded):
+				err = fmt.Errorf("nothing from the host for %v: it went away", quiet)
+			case errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, net.ErrClosed):
 				err = errors.New("the host ended the game or went away")
 			}
 			select {
@@ -251,6 +260,21 @@ func (c *Client) read(br *bufio.Reader) {
 		}
 		select {
 		case c.ev <- event{m: Msg{Type: typ, Payload: p}}:
+		case <-c.done:
+			return
+		}
+	}
+}
+
+// keepalive sends the host an empty echo every so often, so a player who does nothing is not
+// taken for gone; the host's answer is dropped in dispatch.
+func (c *Client) keepalive(every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-t.C:
+			_ = c.writeTCP(MsgEcho, nil)
 		case <-c.done:
 			return
 		}
@@ -278,6 +302,8 @@ func (c *Client) dispatch() {
 			switch {
 			case m.Err != nil:
 				f.out = append(f.out, m)
+			case m.Type == MsgEcho && len(m.Payload) == 0:
+				// The answer to the client's own keepalive.
 			case m.Type == MsgUDP:
 				if o, err := decodeOffer(m.Payload); err == nil && !c.seqMode {
 					c.seqMode = true
@@ -364,7 +390,8 @@ func (c *Client) Msgs() <-chan Msg { return c.msgs }
 // Send sends a command.
 func (c *Client) Send(cmd Cmd) error { return c.writeTCP(MsgCmd, cmd.encode()) }
 
-// Echo sends p to the host, which sends it straight back as a MsgEcho.
+// Echo sends p to the host, which sends it straight back as a MsgEcho. An empty p is the
+// client's own keepalive, whose answer is not passed on.
 func (c *Client) Echo(p []byte) error { return c.writeTCP(MsgEcho, p) }
 
 // Close hangs up.
