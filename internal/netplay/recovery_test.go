@@ -86,3 +86,45 @@ func TestAFallbackForABigDeltaSendsAKeyframe(t *testing.T) {
 		t.Fatal("a keyframe is still wanted after one was sent")
 	}
 }
+
+// A client on UDP wants a keyframe in every ack datagram until one is in. One sent over TCP
+// is not lost, only slow, so the wants that come before the client says it applied it are not
+// a reason for another, however long past the round trip over UDP; once it has, a want is for
+// a new hole and is met.
+func TestAKeyframeOverTCPIsNotSentAgainBeforeItArrives(t *testing.T) {
+	pc, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pc.Close()
+	w := newWorldWithCreeps(50)
+	s := &Server{world: w, cfg: ServerConfig{Log: func(string, ...any) {}}, udps: []*net.UDPConn{pc}, byTok: map[uint64]*peer{}}
+	from := netip.MustParseAddrPort("127.0.0.1:9")
+	p := &peer{name: "p", seqFrames: true, udpOn: true, udpAddr: from, udpTok: 42, srtt: 40 * time.Millisecond,
+		out: make(chan outMsg, 8)}
+	s.byTok[42] = p
+	t0 := time.Now()
+	p.udpAck = t0
+	// The keyframe goes over TCP, as one too big for datagrams or behind a welcome does.
+	p.needKey, p.keyTCP = true, true
+	s.seq = 10
+	tf := tickFrames{udp: udpFrames{s: s, seq: 10, delta: func() []byte { return s.enc.Delta(w, nil) },
+		key: func() []byte { return s.enc.Key(w, nil) }}}
+	s.sendFrame(p, &tf, t0)
+	if m := <-p.out; m.typ != MsgSeqFrame || p.needKey {
+		t.Fatalf("the keyframe went as %d, still needed %v", m.typ, p.needKey)
+	}
+	want := func(applied uint32, at time.Time) {
+		s.udpDatagram(udpIn{0, from, datagram{typ: dgAck, token: 42, epoch: s.epoch, seq: applied, newest: 10, flags: ackWantKey}}, at)
+	}
+	for i := 1; i <= 20; i++ {
+		want(8, t0.Add(time.Duration(i)*50*time.Millisecond))
+		if p.needKey {
+			t.Fatalf("another keyframe %v after one went over TCP, before the client applied it", time.Duration(i)*50*time.Millisecond)
+		}
+	}
+	want(10, t0.Add(time.Second+10*time.Millisecond))
+	if !p.needKey {
+		t.Fatal("a want after the keyframe was applied is not met")
+	}
+}

@@ -244,8 +244,11 @@ func (s *Server) udpDatagram(in udpIn, now time.Time) {
 			}
 		}
 		// A want from before the restart is for a map the player is about to leave.
-		if in.m.flags&ackWantKey != 0 && in.m.epoch == s.epoch {
-			s.askKey(p, now)
+		if in.m.epoch == s.epoch {
+			p.applied = in.m.seq
+			if in.m.flags&ackWantKey != 0 {
+				s.askKey(p, now)
+			}
 		}
 	}
 }
@@ -282,13 +285,25 @@ func (s *Server) udpUp(p *peer, now time.Time) {
 }
 
 // askKey sends a player a keyframe on the next tick, unless one went out too lately to have
-// arrived yet: a want sent before it came is no reason for another.
+// arrived yet: a want sent before it came is no reason for another. A keyframe over datagrams
+// may be lost, and one is sent again after a round trip or two. One over TCP is not lost, only
+// late, and on the slow link that sent it there it can take seconds, while the client wants a
+// keyframe in every ack datagram until it is in; so after one of those a want counts only once
+// an ack datagram says the client applied it, or after keyTCPWait.
 func (s *Server) askKey(p *peer, now time.Time) {
-	if p.needKey || now.Sub(p.keyAt) < max(2*p.srtt, 3*time.Second/game.TickRate) {
+	since := now.Sub(p.keyAt)
+	if p.needKey || since < max(2*p.srtt, 3*time.Second/game.TickRate) {
+		return
+	}
+	if p.keyByTCP && (p.applied == noSeq || p.applied < p.keySeq) && since < keyTCPWait(p.srtt) {
 		return
 	}
 	p.needKey, p.dropKey = true, true
 }
+
+// keyTCPWait is the longest a keyframe sent over TCP is waited for before a want sent since is
+// met with another: twice the wait that takes a silent UDP path for broken, at least 3 s.
+func keyTCPWait(srtt time.Duration) time.Duration { return 2 * udpTimeout(srtt) }
 
 // checkUDP puts a player's frames on TCP once nothing has come back over UDP for longer than
 // the path's round trip makes plausible.
