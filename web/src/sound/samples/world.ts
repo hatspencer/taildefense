@@ -28,6 +28,34 @@ import coins4 from './world/coins_4.mp3';
 import coins5 from './world/coins_5.mp3';
 import lootFound0 from './world/lootFound_0.mp3';
 import lootFound1 from './world/lootFound_1.mp3';
+import lootFound2 from './world/lootFound_2.mp3';
+import lootFound3 from './world/lootFound_3.mp3';
+import lootGold0 from './world/lootGold_0.mp3';
+import lootGold1 from './world/lootGold_1.mp3';
+import lootGold2 from './world/lootGold_2.mp3';
+import lootGold3 from './world/lootGold_3.mp3';
+import lootGold4 from './world/lootGold_4.mp3';
+import lootGold5 from './world/lootGold_5.mp3';
+import lootGun0 from './world/lootGun_0.mp3';
+import lootGun1 from './world/lootGun_1.mp3';
+import lootGun2 from './world/lootGun_2.mp3';
+import lootGun3 from './world/lootGun_3.mp3';
+import lootGun4 from './world/lootGun_4.mp3';
+import lootParts0 from './world/lootParts_0.mp3';
+import lootParts1 from './world/lootParts_1.mp3';
+import lootParts2 from './world/lootParts_2.mp3';
+import lootParts3 from './world/lootParts_3.mp3';
+import lootParts4 from './world/lootParts_4.mp3';
+import lootParts5 from './world/lootParts_5.mp3';
+import lootMed0 from './world/lootMed_0.mp3';
+import lootMed1 from './world/lootMed_1.mp3';
+import lootMed2 from './world/lootMed_2.mp3';
+import lootMed3 from './world/lootMed_3.mp3';
+import lootMed4 from './world/lootMed_4.mp3';
+import lootCrate0 from './world/lootCrate_0.mp3';
+import lootCrate1 from './world/lootCrate_1.mp3';
+import lootCrate2 from './world/lootCrate_2.mp3';
+import lootCrate3 from './world/lootCrate_3.mp3';
 import jackpot0 from './world/jackpot_0.mp3';
 import jackpot1 from './world/jackpot_1.mp3';
 import medkit0 from './world/medkit_0.mp3';
@@ -75,8 +103,19 @@ registerSamples('crateLand', { files: [crateLand0, crateLand1, crateLand2], gain
 // Paying: coins handled, dropped, and counted out on a desk and a table, the brightest
 // dulled.
 registerSamples('coins', { files: [coins0, coins1, coins2, coins3, coins4, coins5], gain: 1, mode: 'replace', jitter: 0.05 });
-// A find: a bag unzipped and dug through.
-registerSamples('lootFound', { files: [lootFound0, lootFound1], gain: 1, mode: 'replace', jitter: 0.03 });
+// A find: a bag unzipped, dug through and zipped shut.
+registerSamples('lootFound', { files: [lootFound0, lootFound1, lootFound2, lootFound3], gain: 1, mode: 'replace', jitter: 0.03 });
+// What a find held (../finds.ts), the same close, dry hands as the bag: gold a coin pouch
+// handled and shaken, a purse of change, coins bounced in a pocket after the bag; a gun a bolt
+// worked, a pistol picked up off a table and racked, a slide racked after the bag; parts a
+// toolbox rummaged, nuts and bolts dropped in a can, a spanner set down; a medical kit a
+// pouch unzipped or velcro torn open and pills rattled; a supply crate a crowbar prying
+// squeaking boards or drawing nails, then a plank or the lid dropped.
+registerSamples('lootGold', { files: [lootGold0, lootGold1, lootGold2, lootGold3, lootGold4, lootGold5], gain: 1, mode: 'replace', jitter: 0.05 });
+registerSamples('lootGun', { files: [lootGun0, lootGun1, lootGun2, lootGun3, lootGun4], gain: 1, mode: 'replace', jitter: 0.03 });
+registerSamples('lootParts', { files: [lootParts0, lootParts1, lootParts2, lootParts3, lootParts4, lootParts5], gain: 1, mode: 'replace', jitter: 0.05 });
+registerSamples('lootMed', { files: [lootMed0, lootMed1, lootMed2, lootMed3, lootMed4], gain: 1, mode: 'replace', jitter: 0.04 });
+registerSamples('lootCrate', { files: [lootCrate0, lootCrate1, lootCrate2, lootCrate3], gain: 1, mode: 'replace', jitter: 0.03 });
 // A jackpot: a bag unzipped and a heap of coins poured out onto a table.
 registerSamples('jackpot', { files: [jackpot0, jackpot1], gain: 1, mode: 'replace', jitter: 0.02 });
 // A medkit: cloth and a belt.
