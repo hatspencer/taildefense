@@ -45,9 +45,16 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     // Any click, on the view or the HUD, comes between a Shift press and its release.
     window.addEventListener('pointerdown', () => { this.shiftTap = false; }, { capture: true, passive: true });
-    window.addEventListener('blur', () => { this.shiftTap = false; this.keys.clear(); this.steer.clear(); this.spaceUp(false); this.holdCore(false); this.holdDrop(false); });
-    window.addEventListener('keydown', (e) => { keyboard.learn(e); this.down(e); });
+    window.addEventListener('blur', () => this.letGo());
+    window.addEventListener('keydown', (e) => {
+      // On a Mac a key let go while Cmd is down sends no keyup, and one held through Cmd would
+      // walk on (resent every STEER_EVERY) until pressed again: Cmd going down or up lets go of
+      // everything, as leaving the window does. Keys pressed with Cmd are not taken (down).
+      if (e.key === 'Meta') { this.letGo(); this.steerKeys(); return; }
+      keyboard.learn(e); this.down(e);
+    });
     window.addEventListener('keyup', (e) => {
+      if (e.key === 'Meta') { this.letGo(); this.steerKeys(); return; }
       this.keys.delete(e.key);
       if (this.steer.delete(e.code)) this.steerKeys();
       if (e.key === ' ') this.spaceUp(true);
@@ -61,6 +68,11 @@ export class Input {
       if (up === 'N') this.holdCore(false);
       if (up === 'G') this.holdDrop(false);
     });
+  }
+
+  // Every key and hold let go, as if released.
+  private letGo(): void {
+    this.shiftTap = false; this.keys.clear(); this.steer.clear(); this.spaceUp(false); this.holdCore(false); this.holdDrop(false);
   }
 
   // T: the next turret, in the order they stand in the base's list, selected (so its upgrade
