@@ -327,17 +327,25 @@ const BEYOND = 22;
 // mesh per block meant a burst of shader builds whenever zooming out brought new blocks in.
 // KEY0 shifts a block's key so the forest beyond the map's edge, at negative x and z, keys too.
 const BLOCK = 16, REACH = 4, TALL = 5, KEY0 = 8;
+
+// A block of the map, shared by every prop with instances in it: its box (grown by how far a
+// shadow reaches) is tested against the frustum once a frame for all of them.
+export interface Cell { box: THREE.Box3; frame: number; seen: boolean }
+export function cellSeen(c: Cell, fr: THREE.Frustum, frame: number): boolean {
+  if (c.frame !== frame) { c.frame = frame; c.seen = fr.intersectsBox(c.box); }
+  return c.seen;
+}
+
 class Scatter {
   private mats: number[] = []; private cols: number[] = []; private keys: number[] = [];
   private m = new Float32Array(16);
   private mesh: THREE.InstancedMesh | null = null;
   private allM = new Float32Array(0); private allC: Float32Array | null = null;
-  // Per block: its first instance, its end, and its box grown by how far a shadow reaches.
-  private blocks: { from: number; to: number; box: THREE.Box3 }[] = [];
-  // The blocks packed at the last cull: none yet, as no key the cull makes ('' for none in
-  // view). Started at '' it matched a first cull with nothing in view, which kept all n of
-  // this prop's instances packed and drawn map-wide until one of its blocks came into view.
-  private shown = '-';
+  // Per block: its first instance, its end, and its cell.
+  private blocks: { from: number; to: number; cell: Cell }[] = [];
+  // The blocks packed at the last cull, how many (-1 before the first cull, so the first
+  // always packs, whatever it finds in view).
+  private on = new Int32Array(0); private nOn = -1;
 
   add(x: number, z: number, heading: number, s: number, sy = s, col?: number[]): void {
     writeMatrix(this.m, 0, x, 0, z, heading, s, sy);
@@ -346,7 +354,7 @@ class Scatter {
     this.keys.push((Math.floor(x / BLOCK) + KEY0) * 1024 + Math.floor(z / BLOCK) + KEY0);
   }
 
-  build(group: THREE.Group, geo: THREE.BufferGeometry, mat: THREE.Material, shadow: boolean): void {
+  build(group: THREE.Group, geo: THREE.BufferGeometry, mat: THREE.Material, shadow: boolean, cells: Map<number, Cell>): void {
     const n = this.keys.length;
     if (!n) return;
     const order = [...this.keys.keys()].sort((a, b) => this.keys[a] - this.keys[b]);
@@ -358,11 +366,17 @@ class Scatter {
       if (this.allC) for (let e = 0; e < 3; e++) this.allC[j * 3 + e] = this.cols[i * 3 + e];
       const k = this.keys[i];
       if (j === 0 || this.keys[order[j - 1]] !== k) {
-        const bx = (Math.floor(k / 1024) - KEY0) * BLOCK, bz = (k % 1024 - KEY0) * BLOCK;
-        this.blocks.push({ from: j, to: j, box: new THREE.Box3(new THREE.Vector3(bx - REACH, 0, bz - REACH), new THREE.Vector3(bx + BLOCK + REACH, TALL, bz + BLOCK + REACH)) });
+        let cell = cells.get(k);
+        if (!cell) {
+          const bx = (Math.floor(k / 1024) - KEY0) * BLOCK, bz = (k % 1024 - KEY0) * BLOCK;
+          cell = { box: new THREE.Box3(new THREE.Vector3(bx - REACH, 0, bz - REACH), new THREE.Vector3(bx + BLOCK + REACH, TALL, bz + BLOCK + REACH)), frame: -1, seen: false };
+          cells.set(k, cell);
+        }
+        this.blocks.push({ from: j, to: j, cell });
       }
       this.blocks[this.blocks.length - 1].to = j + 1;
     });
+    this.on = new Int32Array(this.blocks.length);
     this.mats = []; this.cols = []; this.keys = [];
     // Indexed, so a flat face's shared corners run the vertex shader once, not once a
     // triangle: a thousand trees in a zoomed-out view, and their shadows, are half the work.
@@ -380,25 +394,29 @@ class Scatter {
   dispose(): void { this.mesh?.geometry.dispose(); }
 
   // Packs the blocks the frustum touches to the front of the mesh, when that set changes.
-  cull(fr: THREE.Frustum): void {
+  cull(fr: THREE.Frustum, frame: number): void {
     const m = this.mesh;
     if (!m) return;
-    let shown = '';
-    for (let b = 0; b < this.blocks.length; b++) if (fr.intersectsBox(this.blocks[b].box)) shown += b + ',';
-    if (shown === this.shown) return;
-    this.shown = shown;
-    const a = m.instanceMatrix.array as Float32Array, c = m.instanceColor?.array as Float32Array | undefined;
-    let n = 0;
-    for (const b of shown.split(',')) {
-      if (!b) continue;
-      const { from, to } = this.blocks[+b];
-      a.set(this.allM.subarray(from * 16, to * 16), n * 16);
-      if (c && this.allC) c.set(this.allC.subarray(from * 3, to * 3), n * 3);
-      n += to - from;
+    const on = this.on;
+    let n = 0, same = true;
+    for (let b = 0; b < this.blocks.length; b++) {
+      if (!cellSeen(this.blocks[b].cell, fr, frame)) continue;
+      if (on[n] !== b) { on[n] = b; same = false; }
+      n++;
     }
-    m.count = n;
-    m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, n * 3); m.instanceColor.needsUpdate = true; }
+    if (same && n === this.nOn) return;
+    this.nOn = n;
+    const a = m.instanceMatrix.array as Float32Array, c = m.instanceColor?.array as Float32Array | undefined;
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const { from, to } = this.blocks[on[i]];
+      a.set(this.allM.subarray(from * 16, to * 16), k * 16);
+      if (c && this.allC) c.set(this.allC.subarray(from * 3, to * 3), k * 3);
+      k += to - from;
+    }
+    m.count = k;
+    m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, k * 16); m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, k * 3); m.instanceColor.needsUpdate = true; }
   }
 }
 
@@ -634,7 +652,9 @@ export class Terrain {
   group = new THREE.Group();
   private disposables: { dispose(): void }[] = [];
   private scatters: Scatter[] = [];
-  private frustum = new THREE.Frustum(); private pv = new THREE.Matrix4();
+  private cells = new Map<number, Cell>();
+  private frustum = new THREE.Frustum(); private pv = new THREE.Matrix4(); private lastPv = new THREE.Matrix4();
+  private frame = 0; private fresh = true;
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
@@ -645,6 +665,8 @@ export class Terrain {
     for (const sc of this.scatters) sc.dispose();
     this.disposables = [];
     this.scatters = [];
+    this.cells.clear();
+    this.fresh = true;
     this.group.clear();
   }
 
@@ -660,10 +682,17 @@ export class Terrain {
   }
 
   // Per frame, before drawing: the props in view, and those that shadow it, only.
+  // Each block is tested once for every prop in it, and not at all while the view holds still
+  // (once the props built last have had a first cull).
   cull(cam: THREE.Camera): void {
     cam.updateMatrixWorld();
-    this.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    for (const sc of this.scatters) sc.cull(this.frustum);
+    this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    if (!this.fresh && this.pv.equals(this.lastPv)) return;
+    this.fresh = false;
+    this.lastPv.copy(this.pv);
+    this.frustum.setFromProjectionMatrix(this.pv);
+    this.frame++;
+    for (const sc of this.scatters) sc.cull(this.frustum, this.frame);
   }
 
   private tileHeight(t: number, x: number, y: number): number {
@@ -820,7 +849,7 @@ export class Terrain {
       scs[k].add(x + 0.5 + (hash(x, y, 2) - 0.5) * 0.6, y + 0.5 + (hash(x, y, 3) - 0.5) * 0.6, hash(x, y, 4) * 6.28,
         s, s * (0.9 + hash(x, y, 6) * 0.25), shade(k, x, y, b * 0.97));
     }
-    scs.forEach((sc, k) => { sc.build(this.group, geos[k], mat, true); this.scatters.push(sc); });
+    scs.forEach((sc, k) => { sc.build(this.group, geos[k], mat, true, this.cells); this.scatters.push(sc); });
     this.disposables.push(...geos);
   }
 
@@ -853,14 +882,14 @@ export class Terrain {
     }
     const wallMat = wallMaterial();
     this.disposables.push(wallMat);
-    scs.forEach((sc, k) => { sc.build(this.group, wallGeos[k], wallMat, true); this.scatters.push(sc); });
+    scs.forEach((sc, k) => { sc.build(this.group, wallGeos[k], wallMat, true, this.cells); this.scatters.push(sc); });
     const loneGeos = [boulder(), rubble()], lsc = [new Scatter(), new Scatter()];
     for (let i = 0; i < lone.length; i += 2) {
       const x = lone[i], y = lone[i + 1], b = 0.88 + hash(x, y, 11) * 0.22;
       const s = 0.9 + hash(x, y, 15) * 0.35;
       lsc[hash(x, y, 19) < 0.65 ? 0 : 1].add(x + 0.5, y + 0.5, hash(x, y, 16) * 6.28, s, s * (0.85 + hash(x, y, 17) * 0.35), tint(b));
     }
-    lsc.forEach((sc, k) => { sc.build(this.group, loneGeos[k], mat, true); this.scatters.push(sc); });
+    lsc.forEach((sc, k) => { sc.build(this.group, loneGeos[k], mat, true, this.cells); this.scatters.push(sc); });
     this.disposables.push(...wallGeos, ...loneGeos);
   }
 
@@ -918,7 +947,7 @@ export class Terrain {
         scs[dry ? S.DryTuft : S.Tuft].add(jx(x, y, 39), jx(y, x, 40), head, 0.8 + hash(x, y, 41) * 0.6, 0.7 + hash(x, y, 42) * 0.7, tint(b));
       }
     }
-    scs.forEach((sc, k) => { sc.build(this.group, geos[k], mat, shadow[k]); this.scatters.push(sc); });
+    scs.forEach((sc, k) => { sc.build(this.group, geos[k], mat, shadow[k], this.cells); this.scatters.push(sc); });
     this.disposables.push(...geos);
   }
 }
