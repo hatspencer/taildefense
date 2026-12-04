@@ -563,7 +563,8 @@ it collides, nothing is searched, and the sim never hears of it.
   Fog of war covers it as it does everything lit.
 - **Crows** sit on carrion and on pole crossarms, turn, hop and peck, and take off when a
   survivor comes within about 4.5 tiles or a creep within 3, flying away and coming back after
-  a while. Three instanced meshes: sitting, wings up, wings down.
+  a while. Three instanced meshes: sitting, wings up, wings down, holding only the crows whose
+  reach (wider in flight) is in view.
 - **Cost.** One instanced mesh a kind, 56 in all with the crows, culled by 16-tile block like
   the terrain's scatter. Every prop has a rank: set pieces (poles, wires, boards, checkpoints,
   scarecrows, carts, parachutes) are kept at every detail level, the rest go by rank as the
