@@ -67,6 +67,12 @@ const check = (ok: boolean, what: string) => { if (!ok) { failed++; console.erro
   check(d.level === 3 && creeps.nearShadows === false, `#detail=3 pins the level (level ${d.level})`);
 }
 {
+  // The first step reaches creeps at the default zoom (the camera about 25 back on 1080p, the
+  // creeps on screen 22 to 28 from it), or it buys nothing but the far shadows.
+  const { creeps } = rig(1);
+  check(creeps.farFrom + 2 < 25 && creeps.farShadows === false, `#detail=1 puts the far model inside the default view (from ${creeps.farFrom})`);
+}
+{
   // The pixel view draws one to one already: the drawing-buffer steps are passed by.
   const { d, world } = rig();
   world.pixel = 3;
@@ -75,4 +81,4 @@ const check = (ok: boolean, what: string) => { if (!ok) { failed++; console.erro
   void world;
 }
 if (failed) process.exit(1);
-console.log('detail: governor holds on 6 runs');
+console.log('detail: governor holds on 7 runs');
