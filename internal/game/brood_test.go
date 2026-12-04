@@ -68,6 +68,37 @@ func TestTheBroodmotherLobsBileThatBurnsAndHatches(t *testing.T) {
 	}
 }
 
+// A broodmother guarding a site (an outpost's warlord) lobs sacs whose swarmers keep to her
+// site as her brood does: they are not creeps of the wave, walking to the generator.
+func TestAGuardMothersSacsHatchGuards(t *testing.T) {
+	w, p, x, y := stoodOut(t, 10)
+	if !w.SpawnCreep(CMother, x, y) {
+		t.Fatal("no broodmother")
+	}
+	m := &w.Creeps[0]
+	m.Home, m.HX, m.HY = 3, x, y
+	p.X, p.Y = x+8, y
+	for i := 0; i < TickRate*3 && len(w.Effects) == 0; i++ {
+		w.motherLob(m, p)
+	}
+	if len(w.Effects) != 1 || w.Effects[0].Kind != EffBile {
+		t.Fatalf("no sac: %+v", w.Effects)
+	}
+	w.bileLands(&w.Effects[0])
+	n := 0
+	for i := range w.Creeps {
+		if c := &w.Creeps[i]; c.Kind == CSwarmer {
+			n++
+			if c.Home != 3 || c.HX != x || c.HY != y {
+				t.Fatalf("a swarmer out of her sac keeps home %d at %.1f,%.1f, not hers", c.Home, c.HX, c.HY)
+			}
+		}
+	}
+	if n != bileHatch {
+		t.Fatalf("%d swarmers out of the sac", n)
+	}
+}
+
 func TestTheBroodmotherSplitsOpenEachQuarter(t *testing.T) {
 	w := newBare(4)
 	x, y := openRow(w, 4)

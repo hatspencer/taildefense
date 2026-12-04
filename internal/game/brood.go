@@ -76,7 +76,7 @@ func (w *World) motherLob(c *Creep, tp *Player) bool {
 	// Aimed where they stand as it rears; the sac leaves it after lobWindup and lands lobFlight
 	// later, so whoever keeps moving is clear of it.
 	w.Effects = append(w.Effects, Effect{Kind: EffBile, X0: c.X, Y0: c.Y, X: tp.X, Y: tp.Y, R: bileR,
-		Left: lobWindup + lobFlight, Total: lobWindup + lobFlight, Damage: bileHurt, Owner: -1})
+		Left: lobWindup + lobFlight, Total: lobWindup + lobFlight, Damage: bileHurt, Owner: -1, brood: c.broodOf()})
 	return true
 }
 
@@ -95,7 +95,7 @@ func (w *World) bileLands(e *Effect) {
 	}
 	w.structsIn(e.X, e.Y, e.R, bileStruct)
 	w.Effects = append(w.Effects, Effect{Kind: EffAcid, X0: e.X, Y0: e.Y, X: e.X, Y: e.Y, R: e.R, Left: acidFor, Total: acidFor, Damage: acidHurt, Owner: -1})
-	w.hatch(e.X, e.Y, bileHatch, e.R*.6, nil)
+	w.hatch(e.X, e.Y, bileHatch, e.R*.6, e.brood)
 	w.Blasts = append(w.Blasts, Blast{e.X, e.Y, e.R, BlastBile})
 }
 
@@ -132,16 +132,21 @@ func (w *World) structsIn(x, y, r, dmg float32) {
 	}
 }
 
-// hatch spills n swarmers round x, y within r, on open ground; a mother's brood (from
-// mother, if any) keeps to her site if she guards one, and answers the bell (or the radio
-// mast) with her.
-func (w *World) hatch(x, y float32, n int, r float32, mother *Creep) {
-	var home int16
-	var hx, hy float32
-	lured, called := false, false
-	if mother != nil {
-		home, hx, hy, lured, called = mother.Home, mother.HX, mother.HY, mother.lured, mother.called
-	}
+// brood is what a broodmother's young take from her: her site, if she guards one, and
+// whether she answers the bell or the radio mast. A sac carries it from when she lobbed it.
+type brood struct {
+	home          int16
+	hx, hy        float32
+	lured, called bool
+}
+
+func (c *Creep) broodOf() brood {
+	return brood{c.Home, c.HX, c.HY, c.lured, c.called}
+}
+
+// hatch spills n swarmers round x, y within r, on open ground; a mother's brood (of) keeps
+// to her site if she guards one, and answers the bell (or the radio mast) with her.
+func (w *World) hatch(x, y float32, n int, r float32, of brood) {
 	for j := 0; j < n; j++ {
 		a := w.rng.Float64() * 2 * math.Pi
 		d := r * sqrt32(w.rng.Float32())
@@ -153,7 +158,7 @@ func (w *World) hatch(x, y float32, n int, r float32, mother *Creep) {
 			return
 		}
 		b := &w.Creeps[len(w.Creeps)-1]
-		b.Home, b.HX, b.HY, b.lured, b.called = home, hx, hy, lured, called
+		b.Home, b.HX, b.HY, b.lured, b.called = of.home, of.hx, of.hy, of.lured, of.called
 	}
 }
 
@@ -169,8 +174,7 @@ func (w *World) stepBrood() {
 		}
 		c.brood++
 		x, y, r := c.X, c.Y, Creeps[CMother].Radius+1.2
-		m := *c // SpawnCreep may move the slice; hatch reads her copy
-		w.hatch(x, y, broodBurst, r, &m)
+		w.hatch(x, y, broodBurst, r, c.broodOf()) // a copy: SpawnCreep may move the slice
 		w.Blasts = append(w.Blasts, Blast{x, y, r, BlastBile})
 	}
 }
