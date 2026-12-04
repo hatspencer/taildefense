@@ -281,6 +281,16 @@ at `--wait 30` all drew with 3 and lost 8 with 4; the thirteen places at `--wait
 with 3. Each Chrome draws in software, so more at once only starves them all. A shot that
 fails or draws nothing is named (`FAIL file:line name: why`) and the run exits 1.
 
+The tool holds that limit across processes by itself: every run of it, single shots and
+`--list` alike, from any worktree and any agent, takes one of two machine-wide slots (an
+`flock` on a file in `/tmp/td-shot-slots-<uid>/`) before it starts its Chrome, and the rest
+wait their turn, saying `shot: waiting for a Chrome slot` once on stderr. So `--jobs` is only
+this run's threads; raising it no longer puts more Chromes on the machine, and a slow shot may
+be waiting behind another agent's. A shot's `--wait` and timeouts count from its slot. A run
+that dies or is killed frees its slot (the kernel drops the lock) and takes its Chrome down
+with it. `TD_SHOT_SLOTS=N` sets the limit (and `--jobs`'s default) on a machine that holds
+more; every run sharing the machine should be given the same value.
+
     tools/shot.py --list shots.txt --out screenshots/places- --wait 40
 
 `window.tdDebug` (`web/src/debug.ts`, in the demo's bundle, so on `#demo` and `#lab` only) is
