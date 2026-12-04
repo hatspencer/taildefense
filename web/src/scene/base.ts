@@ -90,9 +90,28 @@ function topDecal(w: number, d: number, c: number, x: number, y: number, z: numb
 }
 // A thin plate standing proud of a face (paint, a streak, a hit): w along, h up, on the face
 // whose outward normal is +z (s 1) or -z (s -1) at z, or +x / -x at x (xDecal).
-const zDecal = (w: number, h: number, c: number, x: number, y: number, z: number, s = 1) => bx(w, h, 0.012, c, x, y, z + s * 0.006);
-const xDecal = (w: number, h: number, c: number, x: number, y: number, z: number, s = 1) => bx(0.012, h, w, c, x + s * 0.006, y, z);
+// Its outer face is all that shows, so it is that face alone, two triangles.
+function zDecal(w: number, h: number, c: number, x: number, y: number, z: number, s = 1): Part {
+  const g = new THREE.PlaneGeometry(w, h); g.deleteAttribute('uv');
+  if (s < 0) g.rotateY(PI);
+  g.translate(x, y, z + s * 0.012);
+  return { geo: g, color: c };
+}
+function xDecal(w: number, h: number, c: number, x: number, y: number, z: number, s = 1): Part {
+  const g = new THREE.PlaneGeometry(w, h); g.deleteAttribute('uv');
+  g.rotateY(s < 0 ? -PI / 2 : PI / 2);
+  g.translate(x + s * 0.012, y, z);
+  return { geo: g, color: c };
+}
 
+// A square band w across and h tall round a wall at height y: a box without its top and bottom.
+function band(w: number, h: number, c: number, y: number): Part {
+  const g = box(w, h, w), idx = g.index!, keep: number[] = [];
+  // BoxGeometry's groups run +x, -x, +y, -y, +z, -z.
+  for (const gr of g.groups) if (gr.materialIndex !== 2 && gr.materialIndex !== 3) for (let i = gr.start; i < gr.start + gr.count; i++) keep.push(idx.getX(i));
+  g.setIndex(keep); g.clearGroups(); g.translate(0, y, 0);
+  return { geo: g, color: c };
+}
 // A pale stencilled number as seven-segment bars about h tall, facing +z at z.
 const SEG: Record<string, string> = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g' };
 function stencil(txt: string, c: number, x: number, y: number, z: number, h = 0.2): Part[] {
@@ -139,13 +158,15 @@ export function armouryWall(): Part[] {
   ];
   const p: Part[] = [
     bx(1, H, 1, AW, 0, H / 2, 0),
-    bx(1.014, 0.26, 1.014, AW_GRIME, 0, 0.13, 0),
-    bx(1.008, 0.42, 1.008, BAND, 0, 0.56, 0),
-    bx(1.01, 0.035, 1.01, darker(BAND, 0.7), 0, 0.79, 0),
-    bx(1.009, 0.03, 1.009, AW_PALE, 0, 0.86, 0),
+    // The bands round it: their four sides only, as their tops and bottoms are a hair proud of
+    // the wall and never show.
+    band(1.014, 0.26, AW_GRIME, 0.13),
+    band(1.008, 0.42, BAND, 0.56),
+    band(1.01, 0.035, darker(BAND, 0.7), 0.79),
+    band(1.009, 0.03, AW_PALE, 0.86),
     bx(1.04, 0.09, 1.04, AW_TOP, 0, H + 0.045, 0),
     // The water's line under the coping, darker where it runs off.
-    bx(1.012, 0.1, 1.012, AW_STAIN, 0, H - 0.05, 0),
+    band(1.012, 0.1, AW_STAIN, H - 0.05),
     // Grime on the coping's top: a dark patch, a moss one in a corner, a pale chip.
     topDecal(0.62, 0.5, AW_STAIN, -0.12, H + 0.09, 0.14, 0.3), topDecal(0.2, 0.16, AW_MOSS, 0.32, H + 0.091, -0.34, -0.2),
     topDecal(0.36, 0.05, AW_GRIME, -0.2, H + 0.092, -0.3, 1.1),

@@ -111,11 +111,25 @@ const axle = (x: number, half: number, r: number, w: number, flatL = false, flat
 const well = (x: number, y: number, R: number, W: number) => bx(R * 1.8, R * 0.9, W - 0.2, INK, x, y + R * 0.45, 0);
 
 // A thin patch laid on a side (z = ±half) or on a top (at y).
-const sidePatch = (w: number, h: number, c: number, x: number, y: number, half: number) => bx(w, h, 0.014, c, x, y, half + Math.sign(half) * 0.007);
-const topPatch = (w: number, d: number, c: number, x: number, y: number, z: number, rz = 0) => bx(w, 0.014, d, c, x, y + 0.007, z, 0, 0, rz);
+// Only its outer face shows, so it is that face alone: two triangles, where a box was twelve.
+function sidePatch(w: number, h: number, c: number, x: number, y: number, half: number): Part {
+  const g = new THREE.PlaneGeometry(w, h); g.deleteAttribute('uv');
+  if (half < 0) g.rotateY(PI);
+  g.translate(x, y, half + Math.sign(half) * 0.014);
+  return { geo: g, color: c };
+}
+function topPatch(w: number, d: number, c: number, x: number, y: number, z: number, rz = 0): Part {
+  const g = new THREE.PlaneGeometry(w, d); g.deleteAttribute('uv');
+  g.rotateX(-PI / 2); g.translate(0, 0.014, 0); g.rotateZ(rz); g.translate(x, y, z);
+  return { geo: g, color: c };
+}
 
-// Glass shards and small litter on the ground about a wreck.
-const shards = (pts: number[][], c = GLASS_LIT) => pts.map(([x, z, a]) => bx(0.14, 0.012, 0.09, c, x, 0.006, z, 0, a, 0));
+// Glass shards and small litter on the ground about a wreck: their tops, lying flat.
+const shards = (pts: number[][], c = GLASS_LIT) => pts.map(([x, z, a]) => {
+  const g = new THREE.PlaneGeometry(0.14, 0.09); g.deleteAttribute('uv');
+  g.rotateX(-PI / 2); g.rotateY(a); g.translate(x, 0.012, z);
+  return { geo: g, color: c } as Part;
+});
 
 // --- Vehicles (metres, nose to +x) ----------------------------------------------------------
 
