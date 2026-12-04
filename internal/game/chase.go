@@ -21,6 +21,7 @@ type chaseField struct {
 	gen   uint32
 	at    int    // the survivor's tile when it was computed
 	tick  uint32 // and when
+	walls uint32 // and World.walls then: a wall up or down, a gate swung, and it is worked out again
 }
 
 // openWalk reports whether a creep walking straight from x0, y0 to x1, y1 meets nothing solid
@@ -65,7 +66,7 @@ func (w *World) walled(x0, y0, x1, y1 float32) bool {
 func (w *World) chaseFor(p *Player) *chaseField {
 	f := &w.chase[p.ID]
 	at := int(p.Y)*w.W + int(p.X)
-	if f.stamp != nil && f.gen != 0 && (f.at == at || w.Tick-f.tick < chaseEvery) {
+	if f.stamp != nil && f.gen != 0 && f.walls == w.walls && (f.at == at || w.Tick-f.tick < chaseEvery) {
 		return f
 	}
 	if f.stamp == nil {
@@ -73,7 +74,7 @@ func (w *World) chaseFor(p *Player) *chaseField {
 		f.dist = make([]uint16, w.W*w.H)
 	}
 	f.gen++
-	f.at, f.tick = at, w.Tick
+	f.at, f.tick, f.walls = at, w.Tick, w.walls
 	f.queue = f.queue[:0]
 	if p.X < 0 || p.Y < 0 || int(p.X) >= w.W || int(p.Y) >= w.H {
 		return f

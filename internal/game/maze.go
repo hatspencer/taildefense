@@ -231,6 +231,7 @@ func (w *World) swingGate(si int) error {
 	s.Open = !s.Open
 	s.Cool = gateCool
 	w.flowDirt = true
+	w.walls++
 	return nil
 }
 
