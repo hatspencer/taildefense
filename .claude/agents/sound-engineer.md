@@ -42,8 +42,8 @@ voices, versions and the shout chain. Read its taunt paragraphs before making or
 - A meter cannot tell whether words are understood, and a spectrogram of a line nobody can make
   out looks fine. A line is done only when a speech recognizer (faster-whisper, `base` and
   `small`, both) writes its words back from the final MP3, not from the WAV before encoding.
-  Render several takes and keep one that passes; never ship one that fails and say so. Put the
-  transcripts in the report.
+  Render several takes and keep one that passes; ship no take that fails, and if none passes,
+  say so in the report. Put the transcripts in the report.
 - A line after a clip or a song: measure the whole reference before the first render. Run the
   recognizer on it for what it really says and for word times (a clip's title is often not its
   words), then take the whole pitch line to its last frame, each word's level, the pauses, and

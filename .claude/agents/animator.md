@@ -35,8 +35,11 @@ iterate until it reads at game zoom and close up.
   ground speed) comes from game state. Do not change it; move within it.
 
 ## Loop
+Strips go in the main checkout's `screenshots/`, also from a worktree: `<main>` below is the
+main checkout, the first line of `git worktree list`.
+
 1. `./build.sh web`, then strips:
-   `tools/shot.py '#lab=<row>&dist=9&vol=0&webgl' /home/dan/personal/taildefense/screenshots/art-anim-<what>.png --wait 40 --frames 8 --every 0.12`
+   `tools/shot.py '#lab=<row>&dist=9&vol=0&webgl' <main>/screenshots/art-anim-<what>.png --wait 40 --frames 8 --every 0.12`
    and `montage <frames> -tile 8x -geometry +2+2 <scratch>/strip.png` to read them in a row.
    At most two shots at once on this machine: a third comes out blank. Name the strips by
    round (`-before`, `-r1`, `-r2`) from the same hashes, so a move can be held beside what it
