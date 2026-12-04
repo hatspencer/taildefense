@@ -15,8 +15,11 @@
 // which client it goes to. A client whose datagrams get through is sent its frames over UDP
 // instead, each unit deflated on its own (udp.go); everything else stays on TCP.
 //
-// Clients send orders, WC3 style: move here, attack that, cast this there, build that. The
-// host walks the path and fights; nothing is predicted on the client.
+// Clients send orders, WC3 style: move here, attack that, cast this there, build that, and a
+// heading while WASD is held. The host walks the path and fights and decides everything. Each
+// command is numbered and acked with the tick it landed in (MsgAck), so the page can predict
+// its own WASD walk from the last frame and replay what the host has not yet acked
+// (web/src/predict.ts); nothing else is predicted.
 package netplay
 
 import (
