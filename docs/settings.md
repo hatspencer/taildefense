@@ -195,8 +195,12 @@ or `TAILDEFENSE_REPO`), then builds and runs what is there: main's tip, or the b
 commit (`-c`) asked for. The clone's own `build.sh` runs the build, in a container, and the
 binary it builds installs itself. So whoever can push to that branch decides what runs on your
 machine the next time you update; nothing checks the code beyond git fetching it. Git runs with
-no prompts and ssh in batch mode, so a host ssh does not already know fails the fetch rather than
-being trusted on first sight.
+nobody to answer it: in a session of its own with no terminal, so ssh can neither ask for a
+passphrase nor confirm a host it does not already know, and fails the fetch rather than trusting
+that host on first sight (no askpass either, and no https login prompt). Your own
+`GIT_SSH_COMMAND` or `core.sshCommand` is left as it is, so the key you chose for the host is the
+one used: give it through an ssh agent or a key without a passphrase. Every fetch is bounded: the
+check for a newer td gives up after 5 s, the news after an update after 30 s.
 
 Earlier tds had an `AUTOUPDATE` setting that updated in the background. A prefs file that still
 holds it reads as if it did not; the next change to a setting drops the line.

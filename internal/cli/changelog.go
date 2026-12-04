@@ -58,8 +58,7 @@ func ReadChangelog(ctx context.Context) (Changelog, error) {
 	if branch != "" {
 		args = append(args, "--branch", branch)
 	}
-	clone := exec.CommandContext(ctx, "git", append(args, repo, tmp)...)
-	clone.Env = gitEnv()
+	clone := gitCmd(ctx, append(args, repo, tmp)...)
 	var stderr strings.Builder
 	clone.Stderr = &stderr
 	if err := clone.Run(); err != nil {
@@ -68,8 +67,7 @@ func ReadChangelog(ctx context.Context) (Changelog, error) {
 		}
 		return Changelog{}, err
 	}
-	log := exec.CommandContext(ctx, "git", "-C", tmp, "log", "--no-merges", "--format=%h%x1f%cs%x1f%s")
-	log.Env = gitEnv()
+	log := gitCmd(ctx, "-C", tmp, "log", "--no-merges", "--format=%h%x1f%cs%x1f%s")
 	out, err := log.Output()
 	if err != nil {
 		return Changelog{}, err
@@ -97,15 +95,6 @@ func changelogOf(source, log, local string) Changelog {
 		c.Commits = append(c.Commits, Commit{Hash: hash, Date: oneLine(f[1]), Subject: oneLine(f[2])})
 	}
 	return c
-}
-
-// gitEnv is git run with nobody to answer it: no password prompt, and ssh in batch mode, so a
-// host it does not know already fails rather than being trusted on first sight.
-func gitEnv() []string {
-	return append(os.Environ(),
-		"GIT_TERMINAL_PROMPT=0",
-		"GIT_SSH_COMMAND=ssh -oBatchMode=yes",
-	)
 }
 
 // lastLine is git's last word on a failure, which is the one that says why, cleaned for the
