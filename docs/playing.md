@@ -328,7 +328,8 @@ during the break.
 
 | Sound | Means |
 |---|---|
-| A siren winding up | a wave starts; a lower one is the all-clear |
+| A voice on the town loudspeaker | a wave starts (one of four announcements) |
+| A siren winding up and falling | the all-clear |
 | Three beeps | the last seconds before a wave |
 | A klaxon | the generator is taking hits |
 | Three quick radio beeps | a danger ping |
