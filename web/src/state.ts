@@ -217,7 +217,7 @@ export class Game {
     // A new session's timeline starts from its host's tick, not the last one's.
     this.interval = this.meanInterval = this.delay = this.delayGoal = this.tickMs;
     this.indexById.fill(-1);
-    this.cur.nCreeps = 0; this.cur.nStructs = 0; this.cur.nPlayers = 0; this.cur.nSites = 0;
+    this.cur.nCreeps = 0; this.nThermal = 0; this.cur.nStructs = 0; this.cur.nPlayers = 0; this.cur.nSites = 0;
     this.structSig = '';
     this.predict.reset(w.tickRate);
     this.predicted = false;

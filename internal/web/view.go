@@ -123,6 +123,12 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		if p.DualSMG {
 			owned |= game.DualSMGBit
 		}
+		if p.Tempered {
+			owned |= game.TemperedBit
+		}
+		if p.Breaker {
+			owned |= game.BreakerBit
+		}
 		if p.Picking {
 			owned |= game.PickBit
 		}
@@ -185,7 +191,9 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		e.u8(deci8(p.Heal))
 		e.u16(p.ReloadMask)
 		e.u8(p.Swings)
-		e.u8(p.Art<<6 | uint8(min(max(p.ArtFrac, 0), 1)*63))
+		// The art in bits 5-7 (it runs to 4), how far through it in bits 0-4, as the tailnet's
+		// frame has them (netplay/frame.go) and web/PROTOCOL.md says.
+		e.u8(p.Art<<5 | uint8(min(max(p.ArtFrac, 0), 1)*31))
 		e.u16(deci16(p.ArtCool))
 		e.u8(uint8(min(math.Ceil(float64(p.SlowLeft*100)), 255)))
 		e.u8(p.Taunts)
