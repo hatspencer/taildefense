@@ -18,7 +18,9 @@ declare const __SOUND_WORKER__: string;
 // reverb) can be muffled by the weather and while paused, and dips under a cue. Cues (the
 // siren, the klaxon, the radio, what happens to you) are never muffled. The ambience (rain,
 // wind, the night, the generator) sits under both and steps back as a fight fills the mix.
-// The volume setting comes after the limiter, so the mix is the same at every volume.
+// The volume setting comes after the limiter, so the mix is the same at every volume. The
+// music joins after that (music.ts), and a last soft clipper holds the sum of the two under
+// full scale: the limiter alone holds only the game's own sound.
 
 // More voices than this at once and a new one takes the place of the least of those playing,
 // or is dropped if it is the least. More than SAME of one sound and the oldest of them gives
@@ -81,6 +83,7 @@ export class Synth {
   private duck: GainNode | null = null;
   private out: GainNode | null = null;
   private mix: GainNode | null = null;
+  private final: GainNode | null = null;
   private reverb: GainNode | null = null;
   private bufs = new Map<string, AudioBuffer>();
   private lastVariant = new Map<string, number>();
@@ -145,13 +148,21 @@ export class Synth {
       comp.threshold.value = -10; comp.knee.value = 8; comp.ratio.value = 4;
       comp.attack.value = 0.003; comp.release.value = 0.2;
       const clip = ctx.createWaveShaper();
-      clip.curve = softClip(); clip.oversample = '2x';
+      clip.curve = softClip(0.8, 1); clip.oversample = '2x';
       const out = ctx.createGain();
       out.gain.value = (this.vol / 100) ** 2;
       // Back up to the level the mix was made at, the compressor's own make-up gain included.
       const trim = ctx.createGain();
       trim.gain.value = 1.1;
-      mix.connect(comp).connect(trim).connect(clip).connect(out).connect(ctx.destination);
+      // The game's sound after the volume, and the music beside it, meet in final: a clipper
+      // clean until 0.9 that rounds off whatever of the two together goes past it, up to twice
+      // full scale.
+      const final = ctx.createGain();
+      final.gain.value = 0.5;
+      const last = ctx.createWaveShaper();
+      last.curve = softClip(0.9, 2); last.oversample = '2x';
+      final.connect(last).connect(ctx.destination);
+      mix.connect(comp).connect(trim).connect(clip).connect(out).connect(final);
       const meter = ctx.createAnalyser();
       meter.fftSize = 2048;
       out.connect(meter);
@@ -167,7 +178,7 @@ export class Synth {
       const send = ctx.createGain();
       send.gain.value = 0.55;
       send.connect(verb).connect(world);
-      this.ctx = ctx; this.bus = { world, cue, amb }; this.muffle = muffle; this.duck = duck; this.out = out; this.mix = mix; this.reverb = send;
+      this.ctx = ctx; this.bus = { world, cue, amb }; this.muffle = muffle; this.duck = duck; this.out = out; this.mix = mix; this.final = final; this.reverb = send;
       this.meter = meter; this.comp = comp; this.meterBuf = new Float32Array(meter.fftSize);
       decodeSamples(ctx);
       const names = [...FIRST, ...Object.keys(RECIPES).filter((k) => !FIRST.includes(k))];
@@ -190,6 +201,10 @@ export class Synth {
   // Where music goes in: the mix before the limiter and the volume setting, past the world's
   // muffling and ducking. Null until the context starts.
   get input(): AudioNode | null { return this.mix; }
+
+  // Where the music goes in: after the limiter and the volume setting, so it scales itself by
+  // the volume, and into the last clipper with the game's sound. Null until the context starts.
+  get output(): AudioNode | null { return this.final; }
 
   get ready(): boolean { return !!this.ctx && this.ctx.state === 'running' && this.vol > 0; }
   get now(): number { return this.ctx?.currentTime ?? 0; }
@@ -459,10 +474,11 @@ function jitter(k: number): number {
 }
 
 // The last stage's curve: straight up to 0.8, then bending smoothly into 1.
-function softClip(): F32 {
-  const n = 4097, c = new Float32Array(n) as F32, knee = 0.8;
+// The curve takes -1..1 for -range..range, so its input is scaled down by range before it.
+function softClip(knee: number, range: number): F32 {
+  const n = 4097, c = new Float32Array(n) as F32;
   for (let i = 0; i < n; i++) {
-    const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x);
+    const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x) * range;
     const y = a <= knee ? a : knee + (1 - knee) * Math.tanh((a - knee) / (1 - knee));
     c[i] = Math.sign(x) * y;
   }
