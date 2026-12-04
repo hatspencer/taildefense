@@ -49,9 +49,12 @@ export function merge(parts: Part[]): THREE.BufferGeometry {
   let o = 0;
   for (const { g, color } of flat) {
     const a = g.getAttribute('position') as THREE.BufferAttribute;
+    // A part is one colour: converted once, then copied to each of its corners.
+    linInto(col, o * 3, color);
+    const r = col[o * 3], gg = col[o * 3 + 1], b = col[o * 3 + 2];
     for (let i = 0; i < a.count; i++) {
       pos[(o + i) * 3] = a.getX(i); pos[(o + i) * 3 + 1] = a.getY(i); pos[(o + i) * 3 + 2] = a.getZ(i);
-      linInto(col, (o + i) * 3, color);
+      col[(o + i) * 3] = r; col[(o + i) * 3 + 1] = gg; col[(o + i) * 3 + 2] = b;
     }
     o += a.count;
   }
