@@ -23,7 +23,7 @@ import type { Synth } from './synth';
 //
 // Over http the tracks go through the sound engine's context: a gain and a low-pass each,
 // then the music's own gain, after the game's limiter so a fight's explosions do not pump
-// the music. Opened from disk (the demo), a browser hands Web Audio only silence from a file,
+// the music, into the last soft clipper with the game's sound (synth.ts output). Opened from disk (the demo), a browser hands Web Audio only silence from a file,
 // so the tracks play on their own and the fades are the elements' volume, without the filter.
 
 type Track = 'build' | 'low' | 'high' | 'boss';
@@ -153,8 +153,8 @@ export class Music {
       v.g.gain.setTargetAtTime(gain * lift, now, 0.1);
       v.lp.frequency.setTargetAtTime(cut, now, 0.3);
     } else {
-      // Off the engine: the volume setting has to be applied here too, squared like the engine's.
-      v.el.volume = Math.min(1, gain * master * (this.synth.volume / 100) ** 2);
+      // Off the engine: master already holds the volume setting, squared like the engine's.
+      v.el.volume = Math.min(1, gain * master);
     }
   }
 
@@ -172,7 +172,7 @@ export class Music {
     const ctx = this.synth.ctx;
     if (this.web && ctx) {
       try {
-        if (!this.out) { this.out = ctx.createGain(); this.out.gain.value = 0; this.out.connect(ctx.destination); }
+        if (!this.out) { this.out = ctx.createGain(); this.out.gain.value = 0; this.out.connect(this.synth.output ?? ctx.destination); }
         const src = ctx.createMediaElementSource(el);
         const lp = ctx.createBiquadFilter();
         lp.type = 'lowpass'; lp.Q.value = 0.5; lp.frequency.value = 18000;
