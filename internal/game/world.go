@@ -702,6 +702,21 @@ func (w *World) remove(idx int) {
 	}
 	s.Alive = false
 	if !Structs[s.Kind].Floor {
+	// Its slot goes to the next thing built (place): what was aimed at it goes now, or it
+	// would turn on whatever comes to stand in the slot.
+	for i := range w.Creeps {
+		if w.Creeps[i].Siege == int16(idx) {
+			w.Creeps[i].Siege = -1
+		}
+	}
+	for _, p := range w.Players {
+		if o := &p.Order; (o.Kind == OrderRepair || o.Kind == OrderGate) && o.Struct == idx {
+			if o.Kind == OrderGate {
+				p.Search = 0 // the gate's swing under way
+			}
+			o.Kind = OrderIdle
+		}
+	}
 		w.flowDirt = true
 		w.walls++
 	}

@@ -2,6 +2,33 @@ package game
 
 import "testing"
 
+// A structure gone takes with it whatever was aimed at it: a creep's siege, a survivor's
+// repair or gate order. Its slot goes to the next thing built, and what was aimed at the old
+// one must not turn on the new.
+func TestWhatWasAimedAtAStructureGoesWithIt(t *testing.T) {
+	w := newBare(5)
+	p := mustJoin(t, w, "ana")
+	x, y := int(p.X)+1, int(p.Y)+2
+	si := w.place(SGate, x, y, int8(p.ID))
+	w.SpawnCreep(CWalker, float32(x)+8, float32(y))
+	w.Creeps[0].Siege = int16(si)
+	for _, k := range []OrderKind{OrderRepair, OrderGate} {
+		p.Order = Order{Kind: k, Struct: si}
+		w.remove(si)
+		if again := w.place(SGate, x+3, y, int8(p.ID)); again != si {
+			t.Fatalf("the slot was not reused: %d, then %d", si, again)
+		}
+		if w.Creeps[0].Siege != -1 {
+			t.Fatal("the creep goes for what was built in the gone one's slot")
+		}
+		if p.Order.Kind == k {
+			t.Fatalf("order %d goes on to what was built in the gone one's slot", k)
+		}
+		x += 3
+		w.Creeps[0].Siege = int16(si)
+	}
+}
+
 func TestRepairChargesByTheHitPoint(t *testing.T) {
 	w := New(5)
 	w.PhaseLeft = 1e6
