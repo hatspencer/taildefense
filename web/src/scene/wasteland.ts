@@ -1034,6 +1034,10 @@ function propMaterial(): THREE.MeshLambertNodeMaterial {
 
 const enum Crow { Perched = 0, Leaving, Away, Returning }
 const CROW_SCARE = 4.5, CROW_CREEP = 3, CROW_CLEAR = 8, CROW_ACTIVE = 60;
+// How far round a crow it may be seen from, or throw a shadow into the view from: up to 7
+// over its perch in flight, and the sun low.
+const CROW_REACH = 10;
+const _ball = new THREE.Sphere();
 
 class Crows {
   readonly n: number;
@@ -1079,7 +1083,7 @@ class Crows {
 
   // Each frame: the crows near the view fidget, take off from survivors and creeps that come
   // close, wheel away, and come back once the ground is clear.
-  update(game: Game, dt: number, tx: number, tz: number): void {
+  update(game: Game, dt: number, tx: number, tz: number, fr: THREE.Frustum): void {
     if (!this.n) return;
     this.clock += dt;
     const f = game.cur;
@@ -1132,7 +1136,7 @@ class Crows {
           break;
       }
     }
-    this.write(this.clock);
+    this.write(this.clock, fr);
   }
 
   // The bearing away from the nearest survivor or creep within r of x, z, or null.
@@ -1155,11 +1159,14 @@ class Crows {
     return null;
   }
 
-  private write(clock: number): void {
+  // The crows in view, or near enough to shadow it (all of them without a frustum), to the
+  // meshes: drawn and uploaded, not the map's every crow each frame.
+  private write(clock: number, fr?: THREE.Frustum): void {
     const counts = [0, 0, 0];
     for (let i = 0; i < this.n; i++) {
       const s = this.state[i];
       if (s === Crow.Away) continue;
+      if (fr && !fr.intersectsSphere(_ball.set(_p.set(this.x[i], this.y[i], this.z[i]), CROW_REACH + (s === Crow.Perched ? 0 : 14)))) continue;
       if (s === Crow.Perched) {
         const hop = Math.sin(this.hop[i] * PI) * 0.09, peck = Math.sin(this.peck[i] * PI) * 0.7;
         const h = this.head[i] + this.turn[i];
@@ -1174,7 +1181,11 @@ class Crows {
       const k = 1 + beat;
       this.place(this.meshes[k], counts[k]++, x, y, z, s === Crow.Returning ? h + PI : h, s === Crow.Returning ? 0.25 : -0.3);
     }
-    this.meshes.forEach((m, k) => { m.count = counts[k]; m.instanceMatrix.needsUpdate = true; });
+    this.meshes.forEach((m, k) => {
+      m.count = counts[k];
+      if (!counts[k]) return;
+      m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, counts[k] * 16); m.instanceMatrix.needsUpdate = true;
+    });
   }
 }
 
@@ -1282,7 +1293,7 @@ export class Wasteland {
       this.frame++;
       for (const k of this.kinds.values()) k.cull(this.frustum, this.frame, level);
     }
-    this.crows?.update(game, dt, tx, tz);
+    this.crows?.update(game, dt, tx, tz, this.frustum);
   }
 
   build(tiles: Uint8Array, w: number, h: number, wd: Welcome | null): void {
