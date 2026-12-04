@@ -2,6 +2,7 @@ package game
 
 import (
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -151,9 +152,7 @@ func (w *World) pickFronts(wave int) [][][2]float32 {
 			sx, sy = sx+p[0], sy+p[1]
 		}
 		name := compass(w.bearing(sx/float32(len(at)), sy/float32(len(at))))
-		if !strings.Contains(strings.Join(names, ","), name) {
-			names = append(names, name)
-		}
+		names = nameFront(names, name)
 		fronts = append(fronts, at)
 	}
 	if len(fronts) == 0 {
@@ -161,6 +160,15 @@ func (w *World) pickFronts(wave int) [][][2]float32 {
 	}
 	w.frontNames = names
 	return fronts
+}
+
+// nameFront adds a side's name to names unless it is there already: the whole name, so east
+// is still added after southeast.
+func nameFront(names []string, name string) []string {
+	if slices.Contains(names, name) {
+		return names
+	}
+	return append(names, name)
 }
 
 // frontsSaid is "the north", "the north and east", "the north, east and southwest".
