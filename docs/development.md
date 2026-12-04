@@ -21,6 +21,30 @@ Put `sha256:<hash>` after the tag in `IMAGE` or `NODE_IMAGE`, run `./build.sh ch
 change of Go version that plays differently shows in the golden game. `TAILDEFENSE_GO_IMAGE`
 and `TAILDEFENSE_NODE_IMAGE` still take any reference to try one first.
 
+The image a bump replaced does not stay for good. Each run that succeeds with a pin records it
+in `~/.cache/taildefense-images` (one file per engine and image, shared by every checkout and
+every `td update` of the user; `TAILDEFENSE_IMAGE_RECORD` moves it), and a later successful run
+with a different pin removes a recorded one no build has used for three days. So a player's old
+pair goes at the first `td update` three days after the last that used it, and a bump's branch
+and main can build side by side without removing each other's image. Only what td pulled can
+go, and only while nothing else needs it:
+
+- Only a pin is recorded, never an override, and a record is read only if it holds a pin's
+  shape (`docker.io/library/golang` or `node`, a tag, a sha256 digest); any other is deleted, so
+  a hand-edited record cannot name an image to remove.
+- The image must carry no tag (pulled by digest it has none, so a tag such as
+  `golang:1.27-alpine` is another project's, or an older td's that pulled by tag), be known by
+  no digest of another repository, and have no container made from it, running or stopped,
+  td's or not.
+- It is removed with a plain `rmi` of `repository@digest`, never `-f` and never a prune, so
+  the engine still refuses an image a container starts using meanwhile. One kept stays
+  recorded and is tried again three days later; none fails the build or prints more than the
+  one line saying it went.
+
+The one case it cannot tell apart is another project pinning the very same digest with no tag
+and holding no container: that project pulls it again on its next run. `td uninstall` removes
+the recorded images the same way, the current pins included (`docs/settings.md`).
+
 The containers see the checkout read-write but its `.git` read-only (the commit is stamped on
 the host), and `npm ci` runs no install scripts. Only the Go container mounts the compiler cache
 and the host's Go module cache, the latter writable because a cold cache is filled there; the

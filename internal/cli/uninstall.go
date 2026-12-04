@@ -21,8 +21,10 @@ type UninstallOptions struct {
 
 // Uninstall is `td uninstall`: undo td install. It removes the link on PATH when it is td's,
 // the installed binary, the records an install and an update keep beside it and the launcher's
-// caches there, and any update clone a killed update left under ~/.cache. td installs no timer
-// or service of any kind (it never updates itself), so there is nothing else to undo.
+// caches there, any update clone a killed update left under ~/.cache, and what builds left in
+// the container engines: td's stopped build containers and the golang and node images build.sh
+// recorded pulling, each only while nothing else names or uses it (cleanBuild). td installs no
+// timer or service of any kind (it never updates itself), so there is nothing else to undo.
 //
 // By default the settings and the finished games' screenshots stay, and it says where. With
 // Purge it removes everything td wrote for the player as well: the screenshots it saved, the
@@ -53,11 +55,11 @@ func Uninstall(w io.Writer, in io.Reader, o UninstallOptions) int {
 			return 2
 		}
 		if o.Purge {
-			p.Warn("this removes td and everything it wrote: %s, %s, and your settings in %s",
+			p.Warn("this removes td and everything it wrote: %s, %s, its build images, and your settings in %s",
 				tilde(paths.SymlinkPath()), tilde(paths.Prefix), tilde(cfg))
 			p.Raw("  remove td and everything it wrote? [y/N] ")
 		} else {
-			p.Info("this removes td from %s and %s, and keeps your settings and screenshots",
+			p.Info("this removes td from %s and %s with its build images, and keeps your settings and screenshots",
 				tilde(paths.Prefix), tilde(paths.SymlinkPath()))
 			p.Raw("  uninstall td, keeping your settings? [y/N] ")
 		}
@@ -75,8 +77,12 @@ func Uninstall(w io.Writer, in io.Reader, o UninstallOptions) int {
 		// keep for the game (web/browsers.go).
 		opts.ConfigFiles = []string{config.File, config.LockFile, ".prefs-*", "browser"}
 	}
+	home, herr := os.UserHomeDir()
+	if herr == nil {
+		cleanBuild(p, home)
+	}
 	r, err := paths.Uninstall(opts)
-	if home, herr := os.UserHomeDir(); herr == nil {
+	if herr == nil {
 		sweepScratch(filepath.Join(home, ".cache"))
 	}
 	ReportUninstall(p, paths, r, o.Purge)

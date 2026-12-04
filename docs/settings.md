@@ -240,8 +240,13 @@ Keeping the settings, the default, it removes what `td install` put in place: th
 `~/.local/bin/td` if it points at the installed binary (any other file or link there is left
 alone, and said so), the binary `~/.taildefense/td` (and a `td.new` an interrupted install left),
 the records beside it (`.version`, `.repo`, `.branch`, `.pin`, `.sha256`), the launcher's caches
-there (`selfcheck`, `.news`, a half-written `.selfcheck-*`), and any update clone a killed `td
-update` left in `~/.cache`. td sets up no timer, service or cron job, since it never updates
+there (`selfcheck`, `.news`, a half-written `.selfcheck-*`), any update clone a killed `td
+update` left in `~/.cache`, and what its builds left in Docker or Podman: stopped containers
+labelled `dev.taildefense.build=td`, and the golang and node images `build.sh` recorded pulling
+(in `~/.cache/taildefense-images`), the ones of the current pins included. An image goes only
+while nothing else names or uses it: no tag, no other repository's digest, no container of
+any kind made from it; it is never forced and nothing is pruned. One kept, or an engine that
+does not answer, is one line and the uninstall goes on. td sets up no timer, service or cron job, since it never updates
 itself, so there is nothing else to undo. The settings in `~/.config/taildefense` and the
 screenshots in `~/.taildefense/screenshots` stay, and the output says where.
 
