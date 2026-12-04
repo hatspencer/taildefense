@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 )
@@ -77,6 +78,53 @@ func TestGuardsSleepWakeAndGoHome(t *testing.T) {
 	p.X, p.Y = s.SX, s.SY
 	if err := w.OrderLoot(p, si); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A guard led off twice walks home twice: the distance its walk home keeps to see it is
+// still getting closer starts over with each walk, so the second, longer one is not taken
+// for a stall against what was left of the first and the guard does not settle where it
+// stands, its post moved there.
+func TestAGuardLedOffAgainStillGoesHome(t *testing.T) {
+	w := free(New(5))
+	// A guard with a straight, open way out from its post, 15 tiles long.
+	var c *Creep
+	var ux, uy float32
+	for i := range w.Creeps {
+		if w.Creeps[i].Home <= 0 {
+			continue
+		}
+		hx, hy := w.Creeps[i].HX, w.Creeps[i].HY
+		for a := 0; a < 64 && c == nil; a++ {
+			sin, cos := math.Sincos(float64(a) * math.Pi / 32)
+			ok := true
+			for d := float32(0); d <= 15 && ok; d += .25 {
+				ok = CanStand(w, hx+float32(cos)*d, hy+float32(sin)*d)
+			}
+			if ok {
+				c, ux, uy = &w.Creeps[i], float32(cos), float32(sin)
+			}
+		}
+		if c != nil {
+			break
+		}
+	}
+	if c == nil {
+		t.Fatal("no guard with an open way out from its post")
+	}
+	hx, hy := c.HX, c.HY
+	for _, far := range []float32{3, 14, 14} {
+		c.X, c.Y = hx+ux*far, hy+uy*far
+		c.Asleep, c.Returning, c.Hunt = false, true, -1
+		if !run(w, TickRate*20, func() bool { return c.Asleep }) {
+			t.Fatalf("led %.0f tiles off, the guard never settled", far)
+		}
+		if c.HX != hx || c.HY != hy {
+			t.Fatalf("led %.0f tiles off, the guard settled at %.1f,%.1f and made it its post (was %.1f,%.1f)", far, c.X, c.Y, hx, hy)
+		}
+		if dx, dy := c.X-hx, c.Y-hy; dx*dx+dy*dy > 1 {
+			t.Fatalf("led %.0f tiles off, the guard sleeps %.1f,%.1f from its post", far, dx, dy)
+		}
 	}
 }
 

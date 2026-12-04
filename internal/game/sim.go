@@ -538,6 +538,10 @@ func (w *World) stepCreeps() {
 		// The survivor it is after, if any; else a guard goes home, a creep that took against
 		// a structure goes for it, and the rest follow the field to the generator.
 		tp := w.creepTarget(c, d)
+		if tp != nil && c.Home > 0 {
+			// A guard after someone is off its walk home: the distance goHome kept is stale.
+			c.SiegeLeft = 0
+		}
 		w.rally(c, tp)
 		if w.creepGrab(c, d, tp) || w.bossSlam(c, tp) || w.motherLob(c, tp) || w.fuse(c, d, tp) {
 			continue
