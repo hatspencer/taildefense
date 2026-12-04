@@ -59,7 +59,10 @@ Browser                   local td (web.Session)               host td (netplay.
   either path is numbered, and the replica applies a delta only on the one before it; each
   datagram unit, deflated on its own and cut into fragments under the tailnet's MTU, repeats
   the one or two deltas before it while that no more than doubles it, so a single loss heals
-  without a round trip, and a longer hole asks for a keyframe. An ack waits in the local `td`
+  without a round trip, and a longer hole asks for a keyframe. One too big for 8 datagrams
+  comes over TCP, seconds late on a slow link: the deltas after it wait for it (up to 5 s of
+  them), and the host, though the client asks in every ack datagram until it is in, sends
+  no other until an ack says it was applied (or 3 s on). An ack waits in the local `td`
   until its frame is in. With nothing back over UDP for four round trips (at least 1.5 s),
   frames go over TCP, starting with a keyframe, but not for good: the client says hello
   whenever nothing has come over UDP for 300 ms (five a second for 5 s, then one a second for
