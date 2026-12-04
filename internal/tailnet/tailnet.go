@@ -237,9 +237,15 @@ func Whois(ctx context.Context, addr string) (Identity, error) {
 	if err != nil {
 		return Identity{}, err
 	}
+	return parseWhois(out, addr)
+}
+
+// parseWhois reads tailscale whois --json.
+func parseWhois(out []byte, addr string) (Identity, error) {
 	var w struct {
 		Node *struct {
 			Name     string
+			StableID string
 			Hostinfo *struct{ Hostname string }
 		}
 		UserProfile *struct {
@@ -254,18 +260,29 @@ func Whois(ctx context.Context, addr string) (Identity, error) {
 	if w.UserProfile != nil {
 		id.Login, id.Name = w.UserProfile.LoginName, w.UserProfile.DisplayName
 	}
+	node := ""
 	if w.Node != nil {
-		id.Host = strings.SplitN(w.Node.Name, ".", 2)[0]
+		node = strings.TrimSuffix(w.Node.Name, ".")
+		id.Host = strings.SplitN(node, ".", 2)[0]
 		if w.Node.Hostinfo != nil && w.Node.Hostinfo.Hostname != "" {
 			id.Host = w.Node.Hostinfo.Hostname
+		}
+		if node == "" {
+			node = w.Node.StableID
 		}
 	}
 	if id.Login == "" {
 		return id, errors.New("tailscale whois: no user for " + addr)
 	}
-	// Tagged devices share one login; tell their players apart by machine.
-	if strings.HasPrefix(id.Login, "tagged-devices") && id.Host != "" {
-		id.Login = id.Host + "@" + id.Login
+	// Tagged devices share one login; tell their players apart by machine. By the MagicDNS
+	// name the control server gives each node, never by the hostname a machine reports for
+	// itself, which two machines can share (two "ubuntu"s) and one can choose so as to take
+	// another's survivor. The hostname stays what is shown.
+	if strings.HasPrefix(id.Login, "tagged-devices") {
+		if node == "" {
+			return id, errors.New("tailscale whois: no node name for the tagged device at " + addr)
+		}
+		id.Login = node + "@" + id.Login
 	}
 	return id, nil
 }
