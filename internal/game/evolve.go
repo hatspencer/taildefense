@@ -58,7 +58,7 @@ func (w *World) TierCost() int32 {
 }
 
 // PayIn puts TierStep of p's gold into the generator's next tier, or what is left of it, and
-// raises the tier once it is paid.
+// raises the tier once it is paid; paid in full already (the cost fell), it raises it free.
 func (w *World) PayIn(p *Player) error {
 	if w.Phase == PhaseOver {
 		return errOver
@@ -67,7 +67,9 @@ func (w *World) PayIn(p *Player) error {
 	if cost == 0 {
 		return errors.New("the generator is at its last tier")
 	}
-	amt := min(int32(TierStep), cost-w.TierPaid)
+	// The cost falls when players leave or go idle, and what was paid stays: paid past it
+	// already, the tier rises for nothing.
+	amt := max(min(int32(TierStep), cost-w.TierPaid), 0)
 	if err := w.pay(p, amt); err != nil {
 		return err
 	}
