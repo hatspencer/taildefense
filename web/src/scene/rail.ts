@@ -580,6 +580,7 @@ export function trackParts(line: RailLine, opt: TrackOpts = {}): Part[] {
   // stretch where they bend out and up, the left one snapped in its middle with its ends
   // kinked up.
   for (const m of [-1, 1]) {
+    const rib = new Ribbon(RAIL_W * T, RAIL_H * T);
     const ss: number[] = [...path.s];
     for (const [a, b] of torn) for (let s = a; s <= b; s += 0.3) ss.push(s);
     for (const [a, b] of torn) ss.push(a, b);
@@ -607,8 +608,9 @@ export function trackParts(line: RailLine, opt: TrackOpts = {}): Part[] {
         if (Math.abs(s1 - (mid - 0.35)) < 0.31 && s1 <= mid) b.y += 0.12;
         if (Math.abs(s0 - (mid + 0.35)) < 0.31 && s0 >= mid) a.y += 0.15;
       }
-      p.push(slab(a, b, RAIL_W * T, RAIL_H * T, RAIL_SIDE), slab(a.clone().setY(a.y + RAIL_H * T * 0.52), b.clone().setY(b.y + RAIL_H * T * 0.52), RAIL_W * T * 0.8, 0.006, RAIL_TOP));
+      rib.seg(a, b);
     }
+    p.push(...rib.parts());
   }
   // Weeds through the stones, and in a torn stretch the gouge: dirt and ballast thrown about.
   for (let i = 0; i < n * 2; i++) {
@@ -640,6 +642,53 @@ export function trackParts(line: RailLine, opt: TrackOpts = {}): Part[] {
   if (line.buffers?.end) { const q = path.at(total); p.push(...place(bufferStop(), turn(q.x, gy(q.x, q.z), q.z, 0, -Math.atan2(q.dz, q.dx), 0))); }
   return p;
 }
+// A rail as a ribbon: its two sides and its top, segment after segment, capped only where a
+// run of them starts or stops (a line's end, a snapped rail). The bottom sits on the sleepers.
+// Six triangles a segment where two boxes, the rail and its lighter top, were twenty-four.
+class Ribbon {
+  private side: number[] = []; private top: number[] = [];
+  private last: THREE.Vector3 | null = null;
+  private lastEnd: THREE.Vector3[] | null = null;
+  constructor(private w: number, private h: number) {}
+  // The rail's section at p, square to the run a..b: bottom left, top left, top right, bottom right.
+  private section(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): THREE.Vector3[] {
+    const x = b.clone().sub(a).normalize(), up = Math.abs(x.y) > 0.98 ? v3(1, 0, 0) : v3(0, 1, 0);
+    const z = x.clone().cross(up).normalize().multiplyScalar(this.w / 2), y = z.clone().cross(x).normalize().multiplyScalar(this.h / 2);
+    return [p.clone().sub(z).sub(y), p.clone().sub(z).add(y), p.clone().add(z).add(y), p.clone().add(z).sub(y)];
+  }
+  // A quad p0..p3, turned to face out along n.
+  private quad(to: number[], q: THREE.Vector3[], n: THREE.Vector3): void {
+    const f = q[1].clone().sub(q[0]).cross(q[2].clone().sub(q[0])).dot(n) >= 0;
+    const [a, b, c, d] = f ? q : [q[0], q[3], q[2], q[1]];
+    for (const v of [a, b, c, a, c, d]) to.push(v.x, v.y, v.z);
+  }
+  private cap(s: THREE.Vector3[], out: THREE.Vector3): void { this.quad(this.side, s, out); }
+  seg(a: THREE.Vector3, b: THREE.Vector3): void {
+    const sa = this.section(a, a, b), sb = this.section(b, a, b), x = b.clone().sub(a);
+    const joined = this.last && this.last.distanceToSquared(a) < 1e-10;
+    if (!joined) {
+      if (this.lastEnd) this.cap(this.lastEnd, this.lastDir!);
+      this.cap(sa, x.clone().negate());
+    }
+    const mid = sa[0].clone().add(sa[2]).multiplyScalar(0.5);
+    const out = (v: THREE.Vector3) => v.clone().sub(mid);
+    this.quad(this.side, [sa[0], sa[1], sb[1], sb[0]], out(sa[0].clone().add(sa[1]).multiplyScalar(0.5)));
+    this.quad(this.side, [sa[3], sa[2], sb[2], sb[3]], out(sa[3].clone().add(sa[2]).multiplyScalar(0.5)));
+    this.quad(this.top, [sa[1], sa[2], sb[2], sb[1]], out(sa[1].clone().add(sa[2]).multiplyScalar(0.5)));
+    this.last = b.clone(); this.lastEnd = sb; this.lastDir = x;
+  }
+  private lastDir: THREE.Vector3 | null = null;
+  parts(): Part[] {
+    if (this.lastEnd) { this.cap(this.lastEnd, this.lastDir!); this.lastEnd = null; }
+    const mk = (a: number[], c: number): Part => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(a), 3));
+      return { geo: g, color: c };
+    };
+    return [mk(this.side, RAIL_SIDE), mk(this.top, RAIL_TOP)].filter((q) => q.geo.getAttribute('position').count);
+  }
+}
+
 export function trackAlong(line: RailLine, opt: TrackOpts = {}): THREE.BufferGeometry { return merge(trackParts(line, opt)); }
 
 // The single pieces, a tile long along +x, for a sim that makes track a kind of tile: plain,
