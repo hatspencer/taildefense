@@ -95,6 +95,31 @@ everything else is on the clip's clock. Piper spoke "I, declare, bankrupt-see!" 
 which it says the same), its pitch line widened a quarter and eased within 7 st of the voice's
 level.
 
+A wave's announcements `ui/sirenWave_1` to `_3` are not recordings either. Take 0 is the spoken
+part of Prague's siren test (nooly's recording, after the siren has stopped): "Zkouška sirén",
+three times, at 0.3, 2.1 and 3.9 s, then "právě probíhá..." from 5.8 s, a man (pitch median 160
+Hz) through a town's loudspeakers, its strongest echo 350 ms late. The CC0 recordings searched
+for more of that kind had none fit to start a wave with: Plovdiv's test announcement
+(freesound 441883) says "you will hear the national signal for the END of the air-raid alert",
+Kawaguchiko's and Kashiwa's town loudspeakers (262429, 364845) are about rationing power and an
+unclear notice, a newer Prague test (790366) and Oahu's (570831) have no voice, and Belgorod's
+(751239) is a real missile warning from a war, left alone. So each was made: Piper spoke each
+phrase whole (the woman `en_US-ljspeech-high`, the man `en_US-joe-medium` as for the taunts, and
+for German `de_DE-thorsten-medium`, trained on the CC0 Thorsten-Voice dataset from a CC0 base;
+MIT like the others), and the phrases were laid at set times, short ones repeated as take 0
+repeats its phrase. The PA chain: high-passed at 400 Hz and low-passed at 3.5 kHz (24 dB/octave
+each), +5 dB at 1.6 kHz and +2 dB at 700 Hz for the horn, compressed 4:1 and tanh-driven 1.8, low-passed at 3
+kHz for the distance, slap echoes off buildings at 0.35, 0.62 and 0.95 s, each darker than the
+last, and a short diffuse tail (47-179 ms); the man's echoes are 4 dB lower than the others',
+since at the others' level a recognizer heard each "drill" twice. Under it a held siren made the way `../bank.ts`'s `siren()` makes one (two
+rotors, a turning head, hills sending it back at 0.42, 0.95 and 1.5 s), wound up from the start,
+its loudest 400 ms 13 dB under the voice's; each take's siren is a different one. The mix is
+faded over its last 0.4 s, levelled to -8 LUFS on the loudest 400 ms as take 0 (a soft knee
+under -1.5 dBFS), and encoded as the others. The words were measured, not guessed: each take was
+kept only when faster-whisper base and small both wrote the line back from the final MP3 (the
+dry line passed first); what was guessed is the chain itself (horn band, echo times and
+levels), set without an ear, against take 0's spectrum and its 350 ms echo.
+
 | file | title | author | source | licence | modifications |
 |---|---|---|---|---|---|
 | creeps/alert_0.mp3 | Zombie growling.wav | deathmasterwa | [freesound.org/s/130627](https://freesound.org/people/deathmasterwa/sounds/130627/) | CC0 1.0 | 130627: cut 21.84s +0.78s, pitch/speed x0.82, high-passed 50 Hz, soft-clipped, faded out, levelled to -10.5 LUFS loudest 400 ms (limited), mono 32 kHz 64 kbps MP3 |
@@ -397,6 +422,9 @@ level.
 | ui/sirenClear_0.mp3 | Air raid siren (Prague) | nooly | [freesound.org/s/382611](https://freesound.org/people/nooly/sounds/382611/) | CC0 1.0 | 382611: cut 39.00s +7.50s, faded out, levelled to -8 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | ui/sirenOver_0.mp3 | Alarm, Air Raid Siren, Test, Devonport, Sony PCM M-10.wav | audiojacked | [freesound.org/s/336640](https://freesound.org/people/audiojacked/sounds/336640/) | CC0 1.0 | 336640: cut 68.00s +9.00s, pitch/speed x0.85, faded out, levelled to -8 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | ui/sirenWave_0.mp3 | Air raid siren (Prague) | nooly | [freesound.org/s/382611](https://freesound.org/people/nooly/sounds/382611/) | CC0 1.0 | 382611: cut 57.30s +7.00s, faded out, levelled to -8 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
+| ui/sirenWave_1.mp3 | "Attention. Attention. They are at the wire. All hands to the wall." (spoken by Piper TTS, over a synthesized siren) | Piper voice en_US-ljspeech-high | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high) | CC0 1.0 (generated; voice MIT, trained on public-domain speech) | each phrase spoken whole, length scale 1.05, noise 0.667/0.8, seed 1, laid at 0.3, 1.45, 2.7 and 4.5 s (ends 6.0 s); PA chain (see above), echoes at 0.35/0.62/0.95 s -14/-19/-24 dB, diffuse tail -16 dB; under it a two-tone siren (rotors a fifth apart, 470 and 705 Hz, wound up over 0.6 s) 13 dB down; faded over the last 0.4 s, levelled to -8 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
+| ui/sirenWave_2.mp3 | "This is not a drill. This is not a drill. Everyone to the walls." (spoken by Piper TTS, over a synthesized siren) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | each phrase spoken whole, length scale 1.12, noise 0.667/0.8, seed 3, laid at 0.3, 2.2 and 4.4 s (ends 5.7 s); PA chain (see above), echoes at 0.35/0.62/0.95 s -18/-22/-26 dB, diffuse tail -22 dB; under it a steady siren (rotors an octave apart, one harmonic tone at 360 Hz, up to speed in 0.15 s) 13 dB down; faded over the last 0.4 s, levelled to -8 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
+| ui/sirenWave_3.mp3 | "Achtung! Achtung! Die Toten sind am Zaun. Alle Mann auf die Mauer." (spoken by Piper TTS, over a synthesized siren) | Piper voice de_DE-thorsten-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE/thorsten/medium) | CC0 1.0 (generated; voice MIT, trained on the CC0 Thorsten-Voice dataset) | ("Attention! Attention! The dead are at the fence. All hands on the wall.") each phrase spoken whole, length scale 1.1, noise 0.667/0.8, seed 3, laid at 0.3, 2.5 and 4.6 s (ends 5.8 s); PA chain (see above), echoes at 0.35/0.62/0.95 s -14/-19/-24 dB, diffuse tail -16 dB; under it a motor siren (rotors a minor third apart, 540 Hz, wound up over 0.8 s) 13 dB down; faded over the last 0.4 s, levelled to -8 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | world/warHornBoss_0.mp3 | shofar blast medium length two tone.m4a | Sonicsheep | [freesound.org/s/479310](https://freesound.org/people/Sonicsheep/sounds/479310/) | CC0 1.0 | 479310: cut 1.73s +4.20s, pitch/speed x0.55, faded out, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | world/warHorn_0.mp3 | shofar blast medium length two tone.m4a | Sonicsheep | [freesound.org/s/479310](https://freesound.org/people/Sonicsheep/sounds/479310/) | CC0 1.0 | 479310: cut 1.73s +3.30s, pitch/speed x0.70, faded out, levelled to -10 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | world/warHorn_1.mp3 | shofar blast medium length two tone.m4a | Sonicsheep | [freesound.org/s/479310](https://freesound.org/people/Sonicsheep/sounds/479310/) | CC0 1.0 | 479310: cut 1.73s +3.10s, pitch/speed x0.75, faded out, levelled to -10 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
