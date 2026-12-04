@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"taildefense/internal/game"
+	"taildefense/internal/tailnet"
 )
 
 func testFrame(key bool, tick uint32) []byte {
@@ -126,5 +127,52 @@ func TestAKeyframeOverTCPIsNotSentAgainBeforeItArrives(t *testing.T) {
 	want(10, t0.Add(time.Second+10*time.Millisecond))
 	if !p.needKey {
 		t.Fatal("a want after the keyframe was applied is not met")
+	}
+}
+
+// What only one message says, the difficulty, the last wave and who has a soundbite, reaches
+// a player whose queue was full when it changed: it goes on a later tick, with what is so then.
+func TestANoticeForAFullQueueIsSentLater(t *testing.T) {
+	w := game.NewGame(5, game.DiffNormal)
+	w.LastWave = 20
+	pl, err := w.Join("me", "me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{world: w, cfg: ServerConfig{Owner: "me", Log: func(string, ...any) {}}, byTok: map[uint64]*peer{}}
+	p := &peer{name: "me", player: pl, id: tailnet.Identity{Login: "me"}, out: make(chan outMsg, 16), applied: noSeq}
+	s.peers = []*peer{p}
+	for len(p.out) < cap(p.out) {
+		p.out <- outMsg{MsgStats, nil}
+	}
+	s.command(p, Cmd{Op: OpDifficulty, A: uint8(game.DiffHard)})
+	s.command(p, Cmd{Op: OpExtendWaves})
+	s.bites[pl.ID] = []byte{1}
+	s.tellBites()
+	for len(p.out) > 0 {
+		<-p.out
+	}
+	s.tick()
+	diff, waves, bites := -1, -1, -1
+	for len(p.out) > 0 {
+		m := <-p.out
+		switch m.typ {
+		case MsgDiff:
+			diff = int(m.payload[0])
+		case MsgWaves:
+			waves = int(m.payload[0])
+		case MsgSoundbites:
+			bites = int(m.payload[0])
+		}
+	}
+	if diff != int(game.DiffHard) || waves != w.LastWave || bites != 1<<pl.ID {
+		t.Fatalf("after the queue drained: difficulty %d, last wave %d, soundbites %b", diff, waves, bites)
+	}
+	// Said once, not again every tick.
+	s.tick()
+	for len(p.out) > 0 {
+		if m := <-p.out; m.typ == MsgDiff || m.typ == MsgWaves || m.typ == MsgSoundbites {
+			t.Fatalf("message %d sent again", m.typ)
+		}
 	}
 }

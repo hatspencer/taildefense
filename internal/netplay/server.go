@@ -199,6 +199,9 @@ type peer struct {
 	// When its chat is free again (chatEvery), and when a move of its UDP port was last logged.
 	chatFree   time.Time
 	udpMovedAt time.Time
+	// What it is yet to be told, each said in one message and never again unless it changes:
+	// the difficulty, the last wave, who has a soundbite (notices).
+	tellDiff, tellWaves, tellBites bool
 }
 
 type cmdMsg struct {
@@ -870,13 +873,8 @@ func (s *Server) command(p *peer, c Cmd) {
 		}
 		if err = w.SetDifficulty(pl, game.Difficulty(c.A)); err == nil {
 			for _, q := range s.peers {
-				if q.gone {
-					continue
-				}
-				select {
-				case q.out <- outMsg{MsgDiff, []byte{uint8(w.Diff)}}:
-				default:
-				}
+				q.tellDiff = true
+				s.notices(q)
 			}
 		}
 	case OpExtendWaves:
@@ -887,13 +885,8 @@ func (s *Server) command(p *peer, c Cmd) {
 		}
 		if err = w.ExtendWaves(pl); err == nil {
 			for _, q := range s.peers {
-				if q.gone {
-					continue
-				}
-				select {
-				case q.out <- outMsg{MsgWaves, []byte{uint8(w.LastWave)}}:
-				default:
-				}
+				q.tellWaves = true
+				s.notices(q)
 			}
 		}
 	default:
@@ -905,6 +898,28 @@ func (s *Server) command(p *peer, c Cmd) {
 	if err != nil {
 		s.toast(p, 2, "%v", err)
 	}
+}
+
+// notices sends a player what it is yet to be told of the game's settings, each as it is now;
+// what its full queue cannot take now goes on a later tick. Nothing else ever says these, as
+// a frame says the world, so a notice dropped would leave the page wrong for the game.
+func (s *Server) notices(p *peer) {
+	if p.gone {
+		return
+	}
+	try := func(tell *bool, typ, v byte) {
+		if !*tell {
+			return
+		}
+		select {
+		case p.out <- outMsg{typ, []byte{v}}:
+			*tell = false
+		default:
+		}
+	}
+	try(&p.tellDiff, MsgDiff, uint8(s.world.Diff))
+	try(&p.tellWaves, MsgWaves, uint8(s.world.LastWave))
+	try(&p.tellBites, MsgSoundbites, s.biteMask())
 }
 
 // Exec carries out a player's command on the world, all but a restart, a change of
@@ -1072,7 +1087,6 @@ func (s *Server) restart(same bool) {
 	s.overTold = false
 	s.epoch++
 	s.hist = nil
-	mask := outMsg{MsgSoundbites, []byte{s.biteMask()}}
 	for _, p := range s.peers {
 		p.player = byLogin[p.player.Login]
 		p.needKey = true
@@ -1082,11 +1096,10 @@ func (s *Server) restart(same bool) {
 		p.keyTCP = true
 		select {
 		case p.out <- s.welcome(p):
-			// After each welcome, who has a soundbite, by the new IDs.
-			select {
-			case p.out <- mask:
-			default:
-			}
+			// The welcome says the difficulty and the last wave; after it, who has a
+			// soundbite, by the new IDs.
+			p.tellDiff, p.tellWaves, p.tellBites = false, false, true
+			s.notices(p)
 		default:
 			p.conn.Close()
 		}
@@ -1163,6 +1176,7 @@ func (s *Server) tick() {
 	s.sentAt[seq%uint32(len(s.sentAt))].seq, s.sentAt[seq%uint32(len(s.sentAt))].at = seq, now
 	for _, p := range s.peers {
 		s.sendFrame(p, &tf, now)
+		s.notices(p)
 	}
 	if len(s.byTok) > 0 {
 		s.remember(seq, delta)

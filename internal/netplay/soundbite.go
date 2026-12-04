@@ -102,17 +102,11 @@ func (s *Server) biteMask() uint8 {
 	return m
 }
 
-// tellBites tells everyone who has a soundbite now.
+// tellBites tells everyone who has a soundbite now, on a later tick if their queue is full.
 func (s *Server) tellBites() {
-	m := outMsg{MsgSoundbites, []byte{s.biteMask()}}
 	for _, q := range s.peers {
-		if q.gone {
-			continue
-		}
-		select {
-		case q.out <- m:
-		default:
-		}
+		q.tellBites = true
+		s.notices(q)
 	}
 }
 
