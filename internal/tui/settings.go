@@ -150,7 +150,11 @@ func (m *Model) openEdit(key config.Key) tea.Cmd {
 	// is one more way for the same text to come in, and one more program run.
 	in.KeyMap.Paste.SetEnabled(false)
 	in.SetWidth(m.inputWidth())
-	if !key.Secret {
+	if key.Secret {
+		// Masked as it is typed or pasted too: a token on screen is a token in a screenshot.
+		in.EchoMode = textinput.EchoPassword
+		in.EchoCharacter = '•'
+	} else {
 		in.SetValue(m.prefs.Get(key.Name).Value)
 	}
 	m.input, m.editing = in, true
