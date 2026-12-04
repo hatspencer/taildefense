@@ -1870,7 +1870,8 @@ about -29, ambience -32 to -42, footsteps under -45.
   low-pass and lifts it first, so the music thickens with the wave before it changes; between
   the light and the pressing fight there is a gap between thresholds and twelve seconds' hold,
   so it never flaps. Crossfades take three seconds. The music sits after the limiter, so the
-  explosions do not pump it, and under the game at its own setting, so a player who wants the
+  explosions do not pump it (a last soft clipper after both holds the sum of the game and the
+  music under full scale), and under the game at its own setting, so a player who wants the
   warnings alone turns it off. It streams from files beside the page once wanted (the next
   fight's loaded during the build), so nothing ever waits on it.
 - **The same mix at every volume.** Three buses (the world, the cues, the ambience) meet in a
