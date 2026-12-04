@@ -24,7 +24,7 @@ sends is read, and it never replaces the tab that is playing. A refused handshak
 the page as 1006, the same as td being away for a moment, which the page retries; on 1008 it
 stops and says the link no longer opens a game. The page counts itself connected only once td
 has sent its first message. One browser tab at a time: a new connection replaces the old
-one, which receives `{"t":"end","reason":"opened in another tab"}`.
+one, which receives `{"t":"end","reason":"the game was opened in another tab"}`.
 
 When a game ends the page draws the field report as a PNG and POSTs it to
 `/shot?token=TOKEN&wave=N` (same token and `Origin` checks, at most 12 MB). The server keeps it
@@ -737,6 +737,8 @@ fall on its clock. The demo host acks numbered commands too.
 {"op": "steer",   "x": 1.57, "on": true}    // WASD: walk along the angle x (radians, map coordinates:
                                             // 0 east, pi/2 south); repeat while held, it lapses
                                             // after 0.4 s; on false stops
+{"op": "sprint",  "on": true}               // Space held: sprint while stamina lasts (frame sprinting, winded);
+                                            // on false lets go
 {"op": "medkit"}                            // use a medkit
 {"op": "buyMedkit"}                         // buy one, at the armory
 {"op": "buyGoggles"}                        // night vision goggles, at the armory, on hard and brutal
@@ -777,6 +779,7 @@ fall on its clock. The demo host acks numbered commands too.
 {"op": "extendWaves"}                        // the host only: the last wave one step up, 20, 30, 40, then endless
 {"op": "chat",    "text": "gg"}
 {"op": "ping",    "x": 150, "y": 98, "kind": 1}  // mark a spot for everyone; 3 back to back, then one a second
+{"op": "pause"}                              // anyone: pause the game, or resume it if paused (frame pausedBy)
 {"op": "leave"}                              // back to the terminal; ends the game if hosting
 {"op": "volume",  "v": 40}                   // this td only, never relayed: save VOLUME (0..100)
 {"op": "music",   "v": 30}                   // this td only, never relayed: save MUSIC (0..100)
