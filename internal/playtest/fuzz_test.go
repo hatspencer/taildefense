@@ -21,7 +21,8 @@ const commandSize = 11
 
 // command reads one command from fuzz bytes. Positions run over the whole wire range, far
 // off the map included; A, B and T take any value, as a broken or hostile client could send.
-func command(b []byte) (pl uint8, c netplay.Cmd, ticks int) {
+// One in sixteen, by the ticks byte, the player leaves or comes back before it (OpAway).
+func command(b []byte) (pl uint8, c netplay.Cmd, ticks int, away bool) {
 	pl = b[0]
 	c = netplay.Cmd{Op: 1 + b[1]%numOps, A: b[2], B: b[3],
 		X: float32(binary.LittleEndian.Uint16(b[4:])) / 8, Y: float32(binary.LittleEndian.Uint16(b[6:])) / 8,
@@ -29,7 +30,7 @@ func command(b []byte) (pl uint8, c netplay.Cmd, ticks int) {
 	if c.Op == netplay.OpChat {
 		c.Text = "hi"
 	}
-	return pl, c, int(b[10] % 8)
+	return pl, c, int(b[10] % 8), b[10] >= 0xf0
 }
 
 // maxCommands bounds one fuzz input.
@@ -70,8 +71,11 @@ func mess(t *testing.T, seed uint64, data []byte) {
 		p.Ult = 1
 	}
 	for len(data) >= commandSize {
-		pl, c, ticks := command(data)
+		pl, c, ticks, away := command(data)
 		data = data[commandSize:]
+		if away {
+			_ = s.Do(pl%uint8(len(w.Players)), netplay.Cmd{Op: OpAway})
+		}
 		_ = s.Do(pl%uint8(len(w.Players)), c)
 		if err := s.W.Check(); err != nil {
 			t.Fatalf("after %+v between ticks: %v", c, err)
@@ -135,8 +139,16 @@ func randomCommands(t *testing.T, seed uint64) {
 	for i := 0; i < 2000; i++ {
 		pl := uint8(r.IntN(len(w.Players)))
 		p := w.Players[pl]
+		if r.IntN(40) == 0 {
+			// Gone a while, or back: what was built and fought round them meanwhile is met.
+			_ = s.Do(pl, netplay.Cmd{Op: OpAway})
+		}
 		c := netplay.Cmd{Op: 1 + uint8(r.IntN(int(numOps))), A: uint8(r.IntN(10)), B: uint8(r.IntN(5)),
 			X: p.X + (r.Float32()*2-1)*12, Y: p.Y + (r.Float32()*2-1)*12}
+		if o := w.Players[r.IntN(len(w.Players))]; o != p && r.IntN(8) == 0 {
+			// A wall right on a teammate, there or gone, up or down: to be refused.
+			c.Op, c.A, c.X, c.Y = netplay.OpBuild, uint8(game.SWall), o.X, o.Y
+		}
 		switch r.IntN(3) {
 		case 0:
 			if len(w.Creeps) > 0 {
