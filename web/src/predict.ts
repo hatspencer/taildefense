@@ -49,6 +49,15 @@ export function steerTurns(rad: number): number {
   return Math.round((a / (2 * Math.PI)) * 256) & 255;
 }
 
+// steerDue says whether a held steer at rad is sent now (input.ts): when it says something the
+// last one sent, at lastRad (NaN for none) and lastAt ms, did not, or every ms have passed
+// since it, before the host's steer lapses. Only a change the host keeps counts: a camera
+// turning under a held key changes the float on every drawn frame, but the host has it in
+// 256ths of a turn (steerTurns).
+export function steerDue(lastRad: number, lastAt: number, rad: number, now: number, every: number): boolean {
+  return Number.isNaN(lastRad) || steerTurns(rad) !== steerTurns(lastRad) || now - lastAt > every;
+}
+
 // steerDir is the unit vector Steer walks along for a turns angle, and the angle itself.
 export function steerAngle(turns: number): number { return f(turns * TURN256); }
 

@@ -2,6 +2,7 @@ import type { CameraRig } from './camera';
 import { type Controller, KEYS } from './controller';
 import type { Hud } from './hud/hud';
 import { keyboard } from './keys';
+import { steerDue } from './predict';
 import { CROWBAR, GREAT, KATANA, K_ARMORY, PF_ALIVE, sellValue } from './protocol';
 
 // How long G is held to drop the weapon in hand, in ms.
@@ -286,7 +287,7 @@ export class Input {
     const s = Math.sin(this.rig.yaw), c = Math.cos(this.rig.yaw);
     const ang = Math.atan2(-dx * s - dy * c, dx * c - dy * s);
     const now = performance.now();
-    if (ang !== this.steerAng || now - this.steerAt > STEER_EVERY) {
+    if (steerDue(this.steerAng, this.steerAt, ang, now, STEER_EVERY)) {
       this.steerAng = ang; this.steerAt = now;
       this.ctl.send({ op: 'steer', x: ang, on: true });
     }
