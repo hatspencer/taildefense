@@ -471,6 +471,7 @@ func (w *World) SpawnCreep(k CreepKind, x, y float32) bool {
 	hp := Creeps[k].HP * HPScale(max(w.Wave, 1)) * w.diff().HP
 	w.Creeps = append(w.Creeps, Creep{X: x, Y: y, HP: hp, MaxHP: hp, ID: id, Kind: k, LastHit: -1, Cool: w.rng.Float32(),
 		Hunt: -1, Siege: -1, Chase: -1, think: w.rng.Float32() * 2, ox: x, oy: y})
+	w.byID[id] = int32(len(w.Creeps) - 1) // found by id at once, even set down between ticks of a paused game
 	if w.rng.Float32() < Creeps[k].Sprint {
 		c := &w.Creeps[len(w.Creeps)-1]
 		c.Sprinter, c.sprint = true, sprintFor
