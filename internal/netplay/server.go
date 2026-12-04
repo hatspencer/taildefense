@@ -414,13 +414,34 @@ func remoteIP(addr net.Addr) netip.Addr {
 	return netip.Addr{}
 }
 
+// acceptWaitMax is the longest acceptLoop waits after an Accept that failed before it tries
+// again; it starts at 5 ms and doubles with each failure in a row, as net/http does.
+const acceptWaitMax = time.Second
+
 func (s *Server) acceptLoop(ln net.Listener, i int) {
 	defer s.wg.Done()
+	var wait time.Duration
 	for {
 		c, err := ln.Accept()
 		if err != nil {
-			return
+			// Closed is the host stopping. Anything else, a process out of file descriptors
+			// (EMFILE, which Go does not retry), may pass: a listener that stopped on it would
+			// refuse every join and probe on its address from then on.
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
+			wait = min(max(2*wait, 5*time.Millisecond), acceptWaitMax)
+			s.cfg.Log("accepting a connection on %s failed, trying again in %v: %v", ln.Addr(), wait, err)
+			t := time.NewTimer(wait)
+			select {
+			case <-t.C:
+			case <-s.done:
+				t.Stop()
+				return
+			}
+			continue
 		}
+		wait = 0
 		// Over the cap the connection is closed at once, before a goroutine or a byte of
 		// buffer is spent on it.
 		ip := remoteIP(c.RemoteAddr())

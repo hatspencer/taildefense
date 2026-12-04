@@ -1,9 +1,15 @@
 package netplay
 
 import (
+	"context"
+	"fmt"
 	"math/rand/v2"
 	"net"
 	"net/netip"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -127,6 +133,54 @@ func TestAKeyframeOverTCPIsNotSentAgainBeforeItArrives(t *testing.T) {
 	want(10, t0.Add(time.Second+10*time.Millisecond))
 	if !p.needKey {
 		t.Fatal("a want after the keyframe was applied is not met")
+	}
+}
+
+// flakyListener fails its first Accept as a process out of file descriptors does, then
+// hands out the connections of the listener inside it.
+type flakyListener struct {
+	net.Listener
+	failed atomic.Bool
+}
+
+func (l *flakyListener) Accept() (net.Conn, error) {
+	if !l.failed.Swap(true) {
+		return nil, &net.OpError{Op: "accept", Net: "tcp", Err: syscall.EMFILE}
+	}
+	return l.Listener.Accept()
+}
+
+// A listener that fails to accept once, for want of file descriptors, still takes players.
+func TestAFailedAcceptIsNotTheEnd(t *testing.T) {
+	inner, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var lines []string
+	s := &Server{done: make(chan struct{}), joinCh: make(chan *peer), cfg: ServerConfig{Log: func(f string, a ...any) {
+		mu.Lock()
+		lines = append(lines, fmt.Sprintf(f, a...))
+		mu.Unlock()
+	}}}
+	s.info.Store(&Info{Proto: Proto, Host: "box"})
+	s.wg.Add(1)
+	go s.acceptLoop(&flakyListener{Listener: inner}, 0)
+	defer func() {
+		close(s.done)
+		inner.Close()
+		s.wg.Wait()
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	in, err := Probe(ctx, inner.Addr().String())
+	if err != nil || in.Host != "box" {
+		t.Fatalf("probe after a failed accept: %v, %+v", err, in)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(lines) != 1 || !strings.Contains(lines[0], "too many open files") {
+		t.Fatalf("logged %q", lines)
 	}
 }
 
