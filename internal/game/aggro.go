@@ -306,8 +306,10 @@ const guardQuiet = 8
 func (w *World) goHome(c *Creep, d *CreepDef, speed float32) {
 	dx, dy := c.HX-c.X, c.HY-c.Y
 	dd := dx*dx + dy*dy
+	// Asleep, the walk is over: the distance it kept goes with it, or the next walk home,
+	// from further off, would be taken for a stall against it.
 	if dd < 1 {
-		c.Asleep, c.Returning = true, false
+		c.Asleep, c.Returning, c.SiegeLeft = true, false, 0
 		if c.sore <= 0 {
 			c.HP = c.MaxHP
 		}
@@ -318,7 +320,7 @@ func (w *World) goHome(c *Creep, d *CreepDef, speed float32) {
 		dist := sqrt32(dd)
 		if c.SiegeLeft > 0 && dist > c.SiegeLeft-.5 {
 			c.HX, c.HY = c.X, c.Y
-			c.Asleep, c.Returning = true, false
+			c.Asleep, c.Returning, c.SiegeLeft = true, false, 0
 			return
 		}
 		c.think, c.SiegeLeft = 2, dist // a guard never sieges, so the field keeps the last distance
