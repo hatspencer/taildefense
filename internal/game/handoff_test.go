@@ -158,3 +158,40 @@ func TestASecondSMGMakesAPair(t *testing.T) {
 		t.Fatalf("bo's pair %+v: their own upgrades, not the dropped one's", ws)
 	}
 }
+
+// One gun of an upgraded, evolved pair dropped is a plain gun: the levels and the evolution
+// stay with the one still in hand, so a teammate who carries none of that kind does not pick
+// up a copy of them (the second gun carries nothing of its own).
+func TestADroppedHalfOfAPairIsPlain(t *testing.T) {
+	for _, k := range []WeaponKind{WPistol, WSMG, WKatana} {
+		w := newBare(9)
+		a, _ := w.Join("ana", "ana@example")
+		c, _ := w.Join("cy", "cy@example")
+		lv := [NumTracks]uint8{3, 3, 2, 3}
+		a.Weapons[k] = WeaponState{Owned: true, Dual: true, Lv: lv, Evo: 1, Ammo: 8}
+		a.Cur = k
+		c.Weapons = [NumWeapons]WeaponState{}
+		c.Weapons[WShotgun] = WeaponState{Owned: true, Ammo: 2}
+		c.Cur = WShotgun
+		if err := w.DropWeapon(a, k); err != nil {
+			t.Fatal(err)
+		}
+		if ws := a.Weapons[k]; ws.Lv != lv || ws.Evo != 1 || ws.Dual {
+			t.Fatalf("%s: the one in hand after the drop %+v", Weapons[k].Name, ws)
+		}
+		g := w.Guns[0]
+		if g.Lv != ([NumTracks]uint8{}) || g.Evo != 0 {
+			t.Fatalf("%s: the dropped one carries levels %v, evolution %d", Weapons[k].Name, g.Lv, g.Evo)
+		}
+		c.X, c.Y = g.X, g.Y
+		if err := w.OrderPickup(c, g.ID); err != nil {
+			t.Fatal(err)
+		}
+		if !run(w, TickRate, func() bool { return len(w.Guns) == 0 }) {
+			t.Fatalf("%s: cy never picked it up", Weapons[k].Name)
+		}
+		if ws := c.Weapons[k]; !ws.Owned || ws.Lv != ([NumTracks]uint8{}) || ws.Evo != 0 {
+			t.Fatalf("%s: cy's %+v", Weapons[k].Name, ws)
+		}
+	}
+}

@@ -80,16 +80,18 @@ func (w *World) DropWeapon(p *Player, k WeaponKind) error {
 	w.gunSerial++
 	if dual {
 		// One of the pair: the half of the rounds in it go with it, the other stays in hand.
+		// The second carries nothing of its own: the levels and the evolution are the pair's
+		// and stay with the one in hand, so the one on the ground is plain.
 		half := max(ws.Ammo, 0) / 2
 		if k == WKatana {
 			half = ws.Ammo
 		}
-		w.Guns = append(w.Guns, Gun{ID: w.gunSerial, Kind: k, Lv: ws.Lv, Evo: ws.Evo, Ammo: half, X: x, Y: y, By: p.ID})
+		w.Guns = append(w.Guns, Gun{ID: w.gunSerial, Kind: k, Ammo: half, X: x, Y: y, By: p.ID})
 		p.Weapons[k].Dual = false
 		if k.Paired() {
 			p.Weapons[k].Ammo = max(ws.Ammo, 0) - half
 		}
-		w.note(0, "%s dropped one of their %ss%s", p.Name, strings.ToLower(Weapons[k].Name), levelsNote(ws.Lv))
+		w.note(0, "%s dropped one of their %ss", p.Name, strings.ToLower(Weapons[k].Name))
 		return nil
 	}
 	w.Guns = append(w.Guns, Gun{ID: w.gunSerial, Kind: k, Lv: ws.Lv, Evo: ws.Evo, Ammo: max(ws.Ammo, 0), X: x, Y: y, By: p.ID,
