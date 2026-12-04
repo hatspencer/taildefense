@@ -308,9 +308,10 @@ func TestBotsGetToTheChoppa(t *testing.T) {
 // Bots defend with frost and rockets on the creeps' way in, never walls, raise what they
 // built rather than sell it, and go exploring with their free time. Free time is short (the
 // tails of the waves), so how many sites five waves give them to search swings from 0 to 10
-// with the map; seed 3 is one where they get to some.
+// with the map; seed 4 is one where they get to some (3 sites; seed 3, which this was, gave 1
+// and gives 0 since the bots' attack orders stopped failing on creeps the reap had moved).
 func TestBotsBuildFrostAndRocketsAndExplore(t *testing.T) {
-	const seed, players, waves = 3, 2, 5
+	const seed, players, waves = 4, 2, 5
 	s := New(seed, game.DiffNormal, players)
 	s.Hold = true
 	bots := []*Bot{NewBot(0, seed), NewBot(1, seed)}
