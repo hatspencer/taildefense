@@ -52,13 +52,18 @@ const CORPSES = 1024, LIE = 3.4, SINK = 1.3, FALL = 0.7;
 // the arms.
 const SETTLE = 0.7, SETTLE_ARM = 0.3;
 
-// One kind's figures at one level of detail.
-interface Lod { mesh: THREE.InstancedMesh; fx: Float32Array; buf: THREE.InstancedInterleavedBuffer; n: number }
+// One kind's figures at one level of detail: a mesh on its own instanced copy of the model's
+// geometry, drawn geometry.instanceCount times, each placed and posed by its state in fx. No
+// InstancedMesh: its instance matrices would stay the identity, a buffer and four vertex
+// attributes for nothing. fx holds cap figures and doubles when more are drawn, up to max.
+interface Lod { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; fx: Float32Array; buf: THREE.InstancedInterleavedBuffer; n: number; max: number; heat: boolean; rig: CreepRig; scale: number }
 // A kind: its figures up close, and far off without their smallest parts; and those seen only
 // through thermal vision (state.ts nThermal), the far model as a flat red silhouette.
 interface KindMesh { near: Lod; far: Lod; heat: Lod; scale: number; top: number; rig: CreepRig; def: CreepDef }
 // The most of one kind drawn through thermal vision at once.
 const HEAT_CAP = 2048;
+// Room for this many figures of a kind in each model at first; a horde doubles it as needed.
+const LOD0 = 256;
 
 // Either side of where the far model starts (FAR, or closer as the detail governor has it),
 // so a creep on the line does not flicker between the two.
@@ -247,8 +252,8 @@ function restTop(geo: THREE.BufferGeometry, r: CreepRig): number {
   return top;
 }
 
-// One InstancedMesh per creep kind, posed in its material from a per-instance state buffer the
-// CPU keeps up: the gait locked to the ground covered, blows wound up and struck in time with
+// A mesh per creep kind and model, drawn instanced and posed in its material from a
+// per-instance state buffer the CPU keeps up: the gait locked to the ground covered, blows wound up and struck in time with
 // the host, flinches when hit, turning to what it attacks; and the dead falling and sinking.
 export class Creeps {
   group = new THREE.Group();
@@ -327,7 +332,8 @@ export class Creeps {
 
   setup(defs: CreepDef[]): void {
     for (const k of this.kinds) {
-      for (const l of [k.near, k.far, k.heat]) { if (l !== k.heat) l.mesh.geometry.dispose(); (l.mesh.material as THREE.Material).dispose(); }
+      // Each model's own instanced copy; the near and far models' geometry under them too.
+      for (const l of [k.near, k.far, k.heat]) { l.geo.dispose(); (l.mesh.material as THREE.Material).dispose(); }
     }
     this.kinds = [];
     this.group.clear();
@@ -347,14 +353,11 @@ export class Creeps {
       // at its true size, whatever its radius in the sim.
       const scale = r.scale ?? (d.radius * 2.3) / foot;
       const lod = (g: THREE.BufferGeometry, heat = false): Lod => {
-        const cap = heat ? HEAT_CAP : MAX_CREEPS + CORPSES;
-        const fx = new Float32Array(cap * STRIDE);
-        const buf = new THREE.InstancedInterleavedBuffer(fx, STRIDE, 1);
-        buf.setUsage(THREE.DynamicDrawUsage);
-        const mesh = new THREE.InstancedMesh(g, material(r, scale, buf, this.uHover, heat), cap);
-        // Placement is in the state buffer; the instance matrices stay the identity.
-        mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-        mesh.count = 0;
+        const ig = new THREE.InstancedBufferGeometry();
+        ig.setIndex(g.index);
+        for (const [k, a] of Object.entries(g.attributes)) ig.setAttribute(k, a);
+        ig.instanceCount = 0;
+        const mesh = new THREE.Mesh(ig);
         mesh.visible = false;
         mesh.frustumCulled = false;
         mesh.castShadow = !heat;
@@ -363,7 +366,9 @@ export class Creeps {
         mesh.name = 'creep'; mesh.userData.kind = i; mesh.userData.lod = heat ? 'heat' : g === geo ? 'near' : 'far';
         mesh.userData.rig = r; mesh.userData.scale = scale;
         this.group.add(mesh);
-        return { mesh, fx, buf, n: 0 };
+        const l: Lod = { mesh, geo: ig, fx: new Float32Array(0), buf: new THREE.InstancedInterleavedBuffer(new Float32Array(0), STRIDE, 1), n: 0, max: heat ? HEAT_CAP : MAX_CREEPS + CORPSES, heat, rig: r, scale };
+        this.room(l, Math.min(LOD0, l.max));
+        return l;
       };
       // Hung on the same joints and posed by the same shader, so the two only differ in what
       // is too small to see where the far one is drawn.
@@ -375,6 +380,29 @@ export class Creeps {
   // How tall a kind stands as drawn, in the world: where its health bar goes. 0 for one the
   // host has not described.
   top(kind: number): number { return this.kinds[kind]?.top ?? 0; }
+
+  // Room in l for cap figures: a bigger state buffer, the n drawn so far kept, and a material
+  // on it (the material binds the buffer it was made with).
+  private room(l: Lod, cap: number): void {
+    const fx = new Float32Array(cap * STRIDE);
+    fx.set(l.fx.subarray(0, Math.min(l.fx.length, fx.length)));
+    const buf = new THREE.InstancedInterleavedBuffer(fx, STRIDE, 1);
+    buf.setUsage(THREE.DynamicDrawUsage);
+    const old = l.mesh.material as THREE.Material;
+    l.mesh.material = material(l.rig, l.scale, buf, this.uHover, l.heat);
+    if (l.fx.length) old.dispose();
+    l.fx = fx; l.buf = buf;
+  }
+
+  // The next free slot in l, made room for if l is full; -1 when l holds all it may.
+  private slot(l: Lod): number {
+    const cap = l.fx.length / STRIDE;
+    if (l.n >= cap) {
+      if (cap >= l.max) return -1;
+      this.room(l, Math.min(l.max, cap * 2));
+    }
+    return l.n++;
+  }
 
   // Which model a figure at squared distance d2 from the camera takes, from the one it had.
   // farFrom is a distance through the 42° lens it was set for; the long lens stands LENS
@@ -496,8 +524,8 @@ export class Creeps {
 
       const far = this.farId[id] = this.farAt((x - ex) ** 2 + ey * ey + (y - ez) ** 2, this.farId[id]);
       const lod = heat ? km.heat : far ? km.far : km.near;
-      if (lod.n >= HEAT_CAP && heat) continue;
-      const j = lod.n++;
+      const j = this.slot(lod);
+      if (j < 0) continue;
       const fx = lod.fx, o = j * STRIDE;
       const asleep = (fl & CF_ASLEEP) !== 0, me = (fl & CF_HUNTING) !== 0 && tg === you;
       fx[o] = fl & CF_BURNING ? 1 : 0;
@@ -590,7 +618,8 @@ export class Creeps {
       const id = this.cId[s];
       const far = this.farCorpse[s] = this.farAt((this.cX[s] - ex) ** 2 + ey * ey + (this.cY[s] - ez) ** 2, this.farCorpse[s]);
       const lod = far ? km.far : km.near;
-      const j = lod.n++;
+      const j = this.slot(lod);
+      if (j < 0) continue;
       const fx = lod.fx, o = j * STRIDE;
       fx.fill(0, o, o + STRIDE);
       fx[o] = this.cBurn[s] && age < 1.2 ? 1 : 0;
@@ -622,7 +651,7 @@ export class Creeps {
     for (const k of kinds) {
       nn += k.near.n; nf += k.far.n;
       for (const l of [k.near, k.far, k.heat]) {
-        l.mesh.count = l.n;
+        l.geo.instanceCount = l.n;
         // A kind with none in view is left out of the drawing altogether, not drawn empty.
         l.mesh.visible = l.n > 0;
         l.mesh.castShadow = l === k.heat ? false : l === k.near ? this.nearShadows : this.farShadows;
