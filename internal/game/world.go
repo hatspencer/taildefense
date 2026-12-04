@@ -288,6 +288,7 @@ type Effect struct {
 	Owner        int8
 	Lv           uint8 // a grenade's level; a slam's creep kind
 	Trap         bool  // burning fuel from a pump or an engine: what it kills pays the team
+	brood        brood // a sac of bile: the broodmother's site and calls, for what hatches of it
 }
 
 // Toast is a message for one player only, such as why a build was refused.
@@ -701,7 +702,6 @@ func (w *World) remove(idx int) {
 		}
 	}
 	s.Alive = false
-	if !Structs[s.Kind].Floor {
 	// Its slot goes to the next thing built (place): what was aimed at it goes now, or it
 	// would turn on whatever comes to stand in the slot.
 	for i := range w.Creeps {
@@ -717,6 +717,7 @@ func (w *World) remove(idx int) {
 			o.Kind = OrderIdle
 		}
 	}
+	if !Structs[s.Kind].Floor {
 		w.flowDirt = true
 		w.walls++
 	}
