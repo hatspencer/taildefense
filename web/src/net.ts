@@ -15,8 +15,20 @@ export interface Handlers {
 export type ConnState = 'connecting' | 'open' | 'reconnecting' | 'ended';
 
 export interface Transport {
-  send(cmd: Command): void;
+  // Says whether the command went out: false when the socket was not open, and it was dropped.
+  send(cmd: Command): boolean;
   close(): void;
+}
+
+// sendNumbered sends a command for the host under the number after seq and returns the number
+// now last used. Only a command that went out is numbered and handed to sent (the prediction's
+// record): one dropped on a closed socket would leave the prediction waiting for an ack that
+// never comes, and its number would be a hole in the host's count.
+export function sendNumbered(t: Transport, c: Command, seq: number, sent: (seq: number) => void): number {
+  c.seq = seq + 1;
+  if (!t.send(c)) { delete c.seq; return seq; }
+  sent(c.seq);
+  return c.seq;
 }
 
 // Dispatches one message from the host, text or binary.
@@ -76,8 +88,10 @@ export class WsTransport implements Transport {
     };
   }
 
-  send(cmd: Command): void {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(cmd));
+  send(cmd: Command): boolean {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(JSON.stringify(cmd));
+    return true;
   }
 
   close(): void {

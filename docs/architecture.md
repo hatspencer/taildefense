@@ -95,7 +95,12 @@ Browser                   local td (web.Session)               host td (netplay.
     connection or a newcomer takes their place. A restart keeps only the connected players'
     and moves them to their new IDs: the new game holds only who is connected, numbered again
     (`game.World.Restart`), and the host finds each peer's and each bot's player in it by login. At a game's end only the MVP's is sent, to everyone, once: up to 1 MiB a
-    player each game, ahead of the frame that ends it on TCP.
+    player each game, ahead of the frame that ends it on TCP. Going up, a soundbite holds the
+    player's TCP writer for as long as a megabyte takes on their link, so nothing that must
+    not wait writes there itself: the session's commands and echoes go from a goroutine of
+    their own (`toHost` in `internal/web/session.go`), and the client's own `MsgUDPOK` and
+    `MsgResync` from a small queue that `Client.writeControl` drains, so neither the page nor
+    the frames stall behind it.
   - Each player's messages draw on a bucket of 1000 a second with 2000 saved, and a command
     that plans a path at once (a move, a build, a loot: up to 12 ms of A* across the map; a
     move picked on the map first asks which stretch of open terrain each end is on, labelled
@@ -193,7 +198,9 @@ Browser                   local td (web.Session)               host td (netplay.
   int (a varint past 2^63 would be a negative one), caps every event list it keeps between
   drains, drops a failed frame's events, and lays structures on the map only where they are
   on it. A frame that fails may have changed the replica partway, so it is no longer synced:
-  no delta goes on that base until a keyframe, which `Client.Resync` asks for. A frame that still panics ends that game with "the host sent a frame td could not
+  no delta goes on that base until a keyframe, which the session (`internal/web/session.go`)
+  asks for with `Client.Resync` on every frame while the replica is `Broken`, at most every
+  500 ms. A frame that still panics ends that game with "the host sent a frame td could not
   read" rather than ending `td`. `FuzzClientDecoders` is seeded with such frames.
 - **The launcher is Bubble Tea.** It hosts, finds games and holds settings, then opens the browser
   and shows the game's status until it ends.

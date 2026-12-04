@@ -281,7 +281,7 @@ func (c *Client) datagram(m datagram) {
 		c.udpHeard.Store(time.Now().UnixNano())
 		c.udpAnswered.Store(true)
 		c.ackUDP()
-		_ = c.writeTCP(MsgUDPOK, nil)
+		c.control(MsgUDPOK)
 	case dgFrag:
 		c.udpHeard.Store(time.Now().UnixNano())
 		if m.epoch != f.epoch || (f.valid && m.seq <= f.last) {
@@ -322,15 +322,15 @@ func (c *Client) ackUDP() {
 
 // Resync asks the host for a keyframe, at most every resyncEvery, and says whether it did: for
 // a replica that could not read a frame (Replica.Broken), whose deltas from then on have no
-// base. Call it with every frame while the replica is Broken.
+// base. Call it with every frame while the replica is Broken. It does not wait for the writer:
+// the ask goes out once a soundbite going up is through.
 func (c *Client) Resync() bool {
 	now := time.Now().UnixNano()
 	at := c.resyncAt.Load()
 	if (at != 0 && now-at < int64(resyncEvery)) || !c.resyncAt.CompareAndSwap(at, now) {
 		return false
 	}
-	_ = c.writeTCP(MsgResync, nil)
-	return true
+	return c.control(MsgResync)
 }
 
 // askKey asks over TCP for a keyframe while one is wanted, at most every resyncEvery.
@@ -339,5 +339,5 @@ func (c *Client) askKey() {
 		return
 	}
 	c.askedKey = time.Now()
-	_ = c.writeTCP(MsgResync, nil)
+	c.control(MsgResync)
 }

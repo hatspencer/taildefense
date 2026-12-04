@@ -233,7 +233,7 @@ func Run(ctx context.Context, o Options) (Result, error) {
 		o.Ready(page)
 	}
 
-	s := &session{o: o, cl: cl, up: sendToHost(cl, done), start: time.Now(), cmds: newCmdLog(), net: newNetStats()}
+	s := &session{o: o, cl: cl, up: sendToHost(cl, done), askKey: cl.Resync, start: time.Now(), cmds: newCmdLog(), net: newNetStats()}
 	s.reset(wel)
 	status := time.NewTicker(2 * time.Second)
 	defer status.Stop()
@@ -360,19 +360,20 @@ func sendToHost(cl hostWriter, done <-chan struct{}) *toHost {
 }
 
 type session struct {
-	o     Options
-	cl    *netplay.Client
-	up    *toHost
-	start time.Time // the zero the echoes are timed from
-	wel   netplay.Welcome
-	r     *netplay.Replica
-	b     *browser
-	enc   viewEncoder
-	core  point
-	cmds  *cmdLog   // commands relayed, awaiting their acks
-	net   *netStats // for the page's F3 readout
-	path  *pathMsg  // how packets reach the host, last asked; nil until known
-	bites uint8     // a bit per player ID with a soundbite, as the host last said
+	o      Options
+	cl     *netplay.Client
+	up     *toHost
+	askKey func() bool // asks the host for a keyframe: netplay.Client.Resync, which never waits
+	start  time.Time   // the zero the echoes are timed from
+	wel    netplay.Welcome
+	r      *netplay.Replica
+	b      *browser
+	enc    viewEncoder
+	core   point
+	cmds   *cmdLog   // commands relayed, awaiting their acks
+	net    *netStats // for the page's F3 readout
+	path   *pathMsg  // how packets reach the host, last asked; nil until known
+	bites  uint8     // a bit per player ID with a soundbite, as the host last said
 }
 
 // bitesMsg is the page's soundbites message; see web/PROTOCOL.md.
@@ -456,7 +457,14 @@ func (s *session) host(m netplay.Msg) {
 		}
 	case netplay.MsgFrame:
 		s.net.frame(time.Now())
-		if err := s.r.Apply(m.Payload); err != nil || !s.r.Synced {
+		err := s.r.Apply(m.Payload)
+		// A frame that failed may have changed the replica partway, and the deltas after it
+		// have no base: ask for a keyframe with each frame until one is in (Resync asks at
+		// most every 500 ms).
+		if s.r.Broken && s.askKey != nil {
+			s.askKey()
+		}
+		if err != nil || !s.r.Synced {
 			return
 		}
 		if s.b == nil {

@@ -19,6 +19,7 @@ import (
 
 	"taildefense/internal/endsound"
 	"taildefense/internal/game"
+	"taildefense/internal/plain"
 	"taildefense/internal/tailnet"
 )
 
@@ -574,10 +575,20 @@ func (s *Server) handshake(c net.Conn, ln int) {
 		return
 	}
 	_ = c.SetDeadline(time.Time{})
-	s.cfg.Log("%s (%s) joined from %s", name, id.Login, c.RemoteAddr())
+	s.cfg.Log("%s", joinLine(name, id, c.RemoteAddr().String()))
 	writers()
 	go s.writer(pr, zw, bw)
 	go s.reader(pr, br)
+}
+
+// joinLine is the host's log of a join: the name the player gave and, when it differs, their
+// tailnet display name. Never the login, which is usually an email: td serve writes this to a
+// terminal or journal that gets pasted into issues (its header leaves the login out too).
+func joinLine(name string, id tailnet.Identity, from string) string {
+	if dn := plain.Line(id.Name); dn != "" && dn != name {
+		return fmt.Sprintf("%s (%s) joined from %s", name, dn, from)
+	}
+	return fmt.Sprintf("%s joined from %s", name, from)
 }
 
 // cleanName keeps a display name printable and short.

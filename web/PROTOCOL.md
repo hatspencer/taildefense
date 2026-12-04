@@ -725,7 +725,9 @@ increasing); the `ack` that covers it echoes it back. `volume`, `music`, `reticl
 `reticleSize` stay here and are never acked. The page numbers every other command and predicts its own WASD walk from them
 (`web/src/predict.ts`): from each frame it replays the steers and sprints the ack does not yet
 cover, and the ack's tick for a command sent at a known time tells it where the host's ticks
-fall on its clock. The demo host acks numbered commands too.
+fall on its clock. The demo host acks numbered commands too. A command the page could not send,
+its socket to `td` not open, takes no number and is not predicted (`sendNumbered` in
+`web/src/net.ts`), so the count has no holes and no ack is waited for that cannot come.
 
 ```jsonc
 {"op": "move",    "x": 160.5, "y": 103.2}   // walk there by path, shooting on the way, never stopping

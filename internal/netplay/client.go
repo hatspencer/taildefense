@@ -106,6 +106,7 @@ type Client struct {
 	bw   *bufio.Writer
 	msgs chan Msg
 	ev   chan event // from the TCP and UDP readers to dispatch, which owns what follows
+	ctl  chan byte  // MsgUDPOK and MsgResync, for writeControl to send; see control
 	done chan struct{}
 	once sync.Once
 
@@ -231,11 +232,12 @@ func Dial(ctx context.Context, addr string, h Hello) (*Client, Welcome, error) {
 		return nil, Welcome{}, &RejectError{versionRefusal(wel.Version, h.Version)}
 	}
 	_ = c.SetReadDeadline(time.Time{})
-	cl := &Client{conn: c, bw: bw, msgs: make(chan Msg, 256), ev: make(chan event, 256), done: make(chan struct{}),
-		udpVia: h.UDPVia}
+	cl := &Client{conn: c, bw: bw, msgs: make(chan Msg, 256), ev: make(chan event, 256), ctl: make(chan byte, ctlQueue),
+		done: make(chan struct{}), udpVia: h.UDPVia}
 	quiet := idle(h.Idle)
 	go cl.read(br, quiet)
 	go cl.dispatch()
+	go cl.writeControl()
 	go cl.keepalive(quiet / (idleWait / keepaliveEvery))
 	return cl, wel, nil
 }
@@ -383,6 +385,35 @@ func (c *Client) writeTCP(typ byte, p []byte) error {
 		return err
 	}
 	return c.bw.Flush()
+}
+
+// ctlQueue is how many control messages may wait for the writer: a few, as each kind is said
+// again while it is still so (an answered hello, a keyframe still wanted).
+const ctlQueue = 4
+
+// control has writeControl send the host an empty message of type typ, MsgUDPOK or MsgResync,
+// and says whether it was queued; one the queue has no room for is dropped, to be said again.
+// These are said from dispatch, and the writer may be held for seconds by a soundbite going up
+// a slow link: dispatch waiting for it would hold every frame back for as long.
+func (c *Client) control(typ byte) bool {
+	select {
+	case c.ctl <- typ:
+		return true
+	default:
+		return false
+	}
+}
+
+// writeControl sends what control queued, in order, until the client closes.
+func (c *Client) writeControl() {
+	for {
+		select {
+		case typ := <-c.ctl:
+			_ = c.writeTCP(typ, nil)
+		case <-c.done:
+			return
+		}
+	}
 }
 
 // Msgs delivers everything the host sends, in order; closed after the final error.
