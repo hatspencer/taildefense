@@ -1,10 +1,12 @@
-// Package endsound is the host's end-of-game sound: one MP3 the person hosting picks (the
-// END_SOUND setting), sent to every player when they join and played by each page when the
-// game ends, won or lost, in place of the built-in victory and defeat cues.
+// Package endsound is a player's soundbite: one MP3 each player may pick (the END_SOUND
+// setting), sent to the host once when they join. When a game ends, won or lost, the host
+// sends the MVP's, and only theirs, to everyone, and each page plays it in place of the
+// built-in victory and defeat cues (internal/netplay/soundbite.go).
 //
 // The caps are here, in one place, for the setting that checks a file before keeping it, the
-// host that reads it again when a game is hosted, and every player's td, which takes nothing
-// from a host it would not take from its own settings. The page holds the same numbers
+// player's td that reads it again when a game starts, the host that takes it from a player,
+// and every player's td that takes the MVP's from the host, none of which takes what it would
+// not take from its own settings. The page holds the same numbers
 // (web/src/sound/cues.ts, END_MAX_SECONDS, END_PLAY_SECONDS and END_FADE_SECONDS).
 package endsound
 
@@ -90,7 +92,8 @@ func kib(n int64) string {
 // Duration is how long an MP3 plays, found by walking its frames: an ID3v2 tag at the start is
 // skipped, every MPEG audio layer III frame is counted at its own sample rate, and bytes that
 // are not a frame (an ID3v1 or APE tag at the end, padding, a broken frame) are stepped over to
-// the next. Something that is mostly not frames is not an MP3.
+// the next. Something that does not start with a frame, or more than a tenth of which is not
+// frames, is not an MP3.
 //
 // Every frame is counted, the VBR header frame too, so this is never shorter than what a
 // browser decodes from the same bytes; reading only the Xing header's count would trust a
@@ -114,6 +117,12 @@ func Duration(b []byte) (time.Duration, error) {
 		}
 	}
 	body := len(b) - i
+	// The first frame is where the file starts, past its tag: a browser picks the decoder by
+	// the first bytes, and anything else there (a FLAC or Ogg stream of hours of silence, then
+	// enough MP3 frames to pass the count) would be decoded as that, on every page.
+	if !valid(b[i:]) {
+		return 0, errors.New("it does not start with an MPEG audio layer III frame")
+	}
 	var secs float64
 	audio, frames, end := 0, 0, -1
 	for i+4 <= len(b) {
@@ -135,8 +144,8 @@ func Duration(b []byte) (time.Duration, error) {
 	if frames == 0 {
 		return 0, errors.New("no MPEG audio layer III frames")
 	}
-	if audio*2 < body {
-		return 0, errors.New("mostly not MPEG audio frames")
+	if audio*10 < body*9 {
+		return 0, errors.New("more than a tenth of it is not MPEG audio frames")
 	}
 	return time.Duration(secs * float64(time.Second)), nil
 }

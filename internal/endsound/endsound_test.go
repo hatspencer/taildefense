@@ -104,6 +104,30 @@ func TestNotAnMP3(t *testing.T) {
 	}
 }
 
+// A browser picks the decoder by the first bytes, so a file whose frames come after something
+// else is refused, however many frames it has: a FLAC or Ogg stream of hours of silence in a
+// few hundred KiB, then enough real MP3 frames to pass the count, decoded as the stream on
+// every page if its sender was the MVP. And frames are nearly all of the file, not half.
+func TestAPolyglotIsNotAnMP3(t *testing.T) {
+	flac := append([]byte("fLaC"), bytes.Repeat([]byte{0x55, 0xAA, 0x01}, 100000)...)
+	mp3 := frames(1500, h128, 384) // 36 s, 576000 bytes: more than the 300 KB before it
+	for name, b := range map[string][]byte{
+		"flac then frames":        append(append([]byte{}, flac...), mp3...),
+		"tag, flac, then frames":  append(append(id3(64), flac...), mp3...),
+		"junk before the frames":  append(bytes.Repeat([]byte{7}, 40000), mp3...),
+		"a fifth junk after them": append(append([]byte{}, mp3...), bytes.Repeat([]byte{7}, 150000)...),
+	} {
+		if _, err := Check(b); err == nil || !strings.Contains(err.Error(), "not an MP3") {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+	// What a real file carries is still taken: an ID3v1 tag and an APE tag after the frames.
+	ok := append(append(append(id3(1000), mp3...), make([]byte, 4096)...), append([]byte("TAG"), make([]byte, 125)...)...)
+	if _, err := Check(ok); err != nil {
+		t.Errorf("frames with tags: %v", err)
+	}
+}
+
 func TestLoad(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := Load(filepath.Join(dir, "gone.mp3")); err == nil || !strings.Contains(err.Error(), "does not exist") {
