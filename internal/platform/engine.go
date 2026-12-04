@@ -1,9 +1,11 @@
 package platform
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 // EnvContainerEngine overrides which container engines are tried, as a space-separated list.
@@ -26,11 +28,25 @@ func ContainerEngine() (string, bool) {
 		if _, ok := LookPath(name); !ok {
 			continue
 		}
-		if exec.Command(name, "info").Run() == nil {
+		if answers(name) {
 			return name, true
 		}
 	}
 	return "", false
+}
+
+// engineTimeout is how long an engine's daemon has to answer `info`; a variable so a test
+// need not wait it out.
+var engineTimeout = 10 * time.Second
+
+// answers reports whether name's daemon answers `info` within engineTimeout. One starting up
+// (Docker Desktop, colima) or wedged would otherwise hold td update and td doctor for ever.
+func answers(name string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), engineTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, "info")
+	cmd.WaitDelay = time.Second
+	return cmd.Run() == nil
 }
 
 // containerEngineCandidates is the one place the order and the override live.
