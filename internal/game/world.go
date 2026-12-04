@@ -477,6 +477,7 @@ type World struct {
 	wideGoals []int32
 	wideDirt  bool
 	flowDirt  bool
+	walls     uint32 // counts the changes to where creeps are stopped (creepWall): a chase field is good only for its count
 	frenzied  bool // a creep of this wave has frenzied, and the team has been told
 	goals     []int32
 	bell      bell // the church bell (church.go)
@@ -680,7 +681,10 @@ func (w *World) place(k StructKind, x, y int, owner int8) int {
 			grid[ty*w.W+tx] = int16(idx)
 		}
 	}
-	w.flowDirt = w.flowDirt || !d.Floor
+	if !d.Floor {
+		w.flowDirt = true
+		w.walls++
+	}
 	return idx
 }
 
@@ -697,7 +701,10 @@ func (w *World) remove(idx int) {
 		}
 	}
 	s.Alive = false
-	w.flowDirt = w.flowDirt || !Structs[s.Kind].Floor
+	if !Structs[s.Kind].Floor {
+		w.flowDirt = true
+		w.walls++
+	}
 }
 
 // ruin is a walled place the generator built: a ruined house, an overrun outpost or the gas

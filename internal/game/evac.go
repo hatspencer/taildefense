@@ -148,6 +148,7 @@ func (w *World) placePad(seed uint64, ruins []ruin) {
 			}
 		}
 	}
+	w.walls++ // rock cleared: the chase fields see it
 }
 
 // PadKnown reports whether the survivors know where the helipad is: always on easy and normal;

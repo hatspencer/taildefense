@@ -2,6 +2,49 @@ package game
 
 import "testing"
 
+// The field to a survivor who stands still is worked out again when a wall goes up or comes
+// down, or a gate opens or shuts, round them: else creeps after one holding still inside the
+// base keep to the old field and never come through a gap new since they last moved.
+func TestTheChaseFieldSeesAWallGoAndCome(t *testing.T) {
+	w := newBare(5)
+	p := mustJoin(t, w, "ana")
+	x, y := int(p.X), int(p.Y)
+	var tx, ty int
+	for _, d := range [][2]int{{2, 0}, {-2, 0}, {0, 2}, {0, -2}} {
+		if w.CanBuildFrom(p, SWall, x+d[0], y+d[1]) == nil {
+			tx, ty = x+d[0], y+d[1]
+			break
+		}
+	}
+	if tx == 0 && ty == 0 {
+		t.Fatal("nowhere to build round the survivor")
+	}
+	i := ty*w.W + tx
+	reached := func() bool { f := w.chaseFor(p); return f.stamp[i] == f.gen }
+	if !reached() {
+		t.Fatal("the open tile is out of the field")
+	}
+	si := w.place(SWall, tx, ty, int8(p.ID))
+	if reached() {
+		t.Fatal("the field goes through a wall just built")
+	}
+	w.remove(si)
+	if !reached() {
+		t.Fatal("the field never sees the wall gone")
+	}
+	si = w.place(SGate, tx, ty, int8(p.ID))
+	if reached() {
+		t.Fatal("the field goes through a shut gate")
+	}
+	w.Structs[si].Cool = 0
+	if err := w.swingGate(si); err != nil {
+		t.Fatal(err)
+	}
+	if !reached() {
+		t.Fatal("the field never sees the gate open")
+	}
+}
+
 // A ruin with its door on the far side: the creep outside goes round to the door and in.
 func TestCreepsFindTheDoorOfARuin(t *testing.T) {
 	w := free(New(5))
