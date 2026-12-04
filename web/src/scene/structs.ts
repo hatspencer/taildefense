@@ -791,33 +791,72 @@ function gateLeaf(): THREE.BufferGeometry {
   return merge(p);
 }
 
+// Walls are drawn by region, REGION tiles a side: a mesh per piece per region, each with its
+// own bounds, so three's frustum culling (the view's and the sun's) draws only the regions in
+// sight. One mesh per piece over the whole map was drawn whole twice a frame, the shadow pass
+// too, wherever the camera was: a few thousand walls were a few million triangles a frame.
+// The meshes of a piece share its geometry and material, so a new region builds no shader.
+const REGION = 32;
+// The pieces: the post, the ARMS looks of arm, the gate's post and its leaf.
+const POST = 0, GPOST = 1 + ARMS, GLEAF = 2 + ARMS, PIECES = 3 + ARMS;
+
 class WallSet {
-  posts: THREE.InstancedMesh; arms: THREE.InstancedMesh[]; gposts: THREE.InstancedMesh; garms: THREE.InstancedMesh;
-  constructor(private group: THREE.Group, private mat: THREE.Material, cap: number) {
-    const mk = (g: THREE.BufferGeometry) => this.mesh(g, cap);
-    this.posts = mk(wallPost());
-    this.arms = Array.from({ length: ARMS }, (_, v) => mk(wallArm(v)));
-    this.gposts = mk(gatePost());
-    this.garms = mk(gateLeaf());
+  private geos: THREE.BufferGeometry[];
+  // Per region key, a mesh per piece (null until the region has one of it).
+  private regions = new Map<number, (THREE.InstancedMesh | null)[]>();
+  // Per region key and piece, the matrices of a sync, before they go to the meshes.
+  private staged = new Map<number, { a: Float32Array; n: number }>();
+
+  constructor(private group: THREE.Group, private mat: THREE.Material) {
+    this.geos = [wallPost(), ...Array.from({ length: ARMS }, (_, v) => wallArm(v)), gatePost(), gateLeaf()];
   }
+
+  geo(p: number): THREE.BufferGeometry { return this.geos[p]; }
+
+  private static key(x: number, z: number): number { return (Math.floor(x / REGION) + 8) * 1024 + Math.floor(z / REGION) + 8; }
+
+  // A sync starts: every region empty.
+  begin(): void { for (const s of this.staged.values()) s.n = 0; }
+
+  // Piece p at x, z: where its matrix goes, in the array put returns at the offset it returns.
+  put(p: number, x: number, z: number): [Float32Array, number] {
+    const k = WallSet.key(x, z) * PIECES + p;
+    let s = this.staged.get(k);
+    if (!s) { s = { a: new Float32Array(16 * 16), n: 0 }; this.staged.set(k, s); }
+    if ((s.n + 1) * 16 > s.a.length) { const a = new Float32Array(s.a.length * 2); a.set(s.a); s.a = a; }
+    return [s.a, s.n++ * 16];
+  }
+
+  // The sync is done: each region's pieces to its meshes.
+  end(): void {
+    for (const [k, s] of this.staged) {
+      const r = Math.floor(k / PIECES), p = k % PIECES;
+      let ms = this.regions.get(r);
+      if (!ms) { ms = new Array<THREE.InstancedMesh | null>(PIECES).fill(null); this.regions.set(r, ms); }
+      let m = ms[p];
+      if (!m && !s.n) continue;
+      // Growing makes a new mesh: the renderer binds a mesh's instance matrices once, so a
+      // bigger buffer swapped into the old mesh is never drawn.
+      if (!m || m.instanceMatrix.count < s.n) {
+        if (m) { this.group.remove(m); m.dispose(); }
+        m = ms[p] = this.mesh(this.geos[p], Math.max(16, s.n * 2));
+      }
+      m.count = s.n;
+      m.visible = s.n > 0;
+      if (!s.n) continue;
+      (m.instanceMatrix.array as Float32Array).set(s.a.subarray(0, s.n * 16));
+      m.instanceMatrix.needsUpdate = true;
+      // Bounds from the instances, worked out again when next culled.
+      m.boundingSphere = null; m.boundingBox = null;
+    }
+  }
+
   private mesh(g: THREE.BufferGeometry, cap: number): THREE.InstancedMesh {
     const m = new THREE.InstancedMesh(g, this.mat, cap);
-    m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
+    m.castShadow = true; m.receiveShadow = true; m.count = 0;
+    m.name = 'wall';
     this.group.add(m);
     return m;
-  }
-  // Room for n walls, each with up to four arms. Growing makes new meshes: the renderer binds
-  // a mesh's instance matrices once, so a bigger buffer swapped into the old mesh is never
-  // drawn, and walls past the first 128 stood there unseen.
-  ensure(n: number): void {
-    const grow = (m: THREE.InstancedMesh) => {
-      if (m.instanceMatrix.count >= n * 4) return m;
-      this.group.remove(m);
-      m.dispose();
-      return this.mesh(m.geometry, n * 8);
-    };
-    this.posts = grow(this.posts); this.arms = this.arms.map(grow);
-    this.gposts = grow(this.gposts); this.garms = grow(this.garms);
   }
 }
 
@@ -841,7 +880,7 @@ export class Structs {
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
-    this.walls = new WallSet(this.group, this.mat, 512);
+    this.walls = new WallSet(this.group, this.mat);
   }
 
   setup(defs: StructDef[]): void {
@@ -985,11 +1024,10 @@ export class Structs {
   private sync(game: Game): void {
     const f = game.cur;
     const seen = new Set<number>();
-    let nw = 0;
     for (let i = 0; i < f.nStructs; i++) {
       if (!f.sAlive[i]) continue;
       const k = f.sKind[i];
-      if (k === K_WALL || k === K_GATE) { nw++; continue; }
+      if (k === K_WALL || k === K_GATE) continue;
       seen.add(i);
       const o = this.objs.get(i);
       if (o && o.kind === k && o.x === f.sX[i] && o.y === f.sY[i] && o.level === f.sLevel[i] && o.owner === f.sOwner[i] && o.evo === f.sEvo[i] && (k !== K_CORE || o.tier === Math.max(1, f.tier))) continue;
@@ -1003,22 +1041,18 @@ export class Structs {
       this.group.add(n.group);
     }
     for (const [i, o] of this.objs) if (!seen.has(i)) { this.group.remove(o.group); this.objs.delete(i); }
-    this.syncWalls(game, nw);
+    this.syncWalls(game);
   }
 
-  private syncWalls(game: Game, n: number): void {
+  private syncWalls(game: Game): void {
     const f = game.cur, ws = this.walls;
-    ws.ensure(n);
     const isWall = (x: number, y: number) => {
       const s = game.structAtTile(x, y);
       return s >= 0 && (f.sKind[s] === K_WALL || f.sKind[s] === K_GATE);
     };
     const isGate = (x: number, y: number) => { const s = game.structAtTile(x, y); return s >= 0 && f.sKind[s] === K_GATE; };
-    let np = 0, gp = 0, ga = 0;
-    const na = ws.arms.map(() => 0);
-    const pa = ws.posts.instanceMatrix.array as Float32Array, aa = ws.arms.map((m) => m.instanceMatrix.array as Float32Array);
-    const gpa = ws.gposts.instanceMatrix.array as Float32Array, gaa = ws.garms.instanceMatrix.array as Float32Array;
     const dirs = [[1, 0, 0], [0, 1, Math.PI / 2], [-1, 0, Math.PI], [0, -1, -Math.PI / 2]];
+    ws.begin();
     for (let i = 0; i < f.nStructs; i++) {
       if (!f.sAlive[i]) continue;
       const k = f.sKind[i];
@@ -1026,22 +1060,21 @@ export class Structs {
       const x = f.sX[i], y = f.sY[i], cx = x + 0.5, cz = y + 0.5;
       const gate = k === K_GATE;
       // Each level makes the post a little stouter.
-      writeMatrix(gate ? gpa : pa, (gate ? gp++ : np++) * 16, cx, 0, cz, 0, 1 + 0.07 * (f.sLevel[i] - 1));
+      writeMatrix(...ws.put(gate ? GPOST : POST, cx, cz), cx, 0, cz, 0, 1 + 0.07 * (f.sLevel[i] - 1));
       // An open gate's leaves stand swung back off the gateway, out towards the wastes.
       const out = gate && f.sOpen[i] ? outward(game, x, y) : null;
       dirs.forEach(([dx, dy, a], d) => {
         if (!isWall(x + dx, y + dy)) return;
         const r = out ? Math.atan2(dy * 0.2 + out[1], dx * 0.2 + out[0]) : a;
-        if (gate) { writeMatrix(gaa, ga++ * 16, cx, 0, cz, r, 1); return; }
+        if (gate) { writeMatrix(...ws.put(GLEAF, cx, cz), cx, 0, cz, r, 1); return; }
         // A patch now and then: a sheet on one in five half-runs, a car door (which spans the
         // whole run, so only from the tile on its west or north end) on one in nine.
         const h = ((x * 73856093) ^ (y * 19349663) ^ (d * 83492791)) >>> 0;
         const v = d < 2 && h % 9 === 0 && !isGate(x + dx, y + dy) ? 2 : h % 5 === 1 ? 1 : 0;
-        writeMatrix(aa[v], na[v]++ * 16, cx, 0, cz, r, 1);
+        writeMatrix(...ws.put(1 + v, cx, cz), cx, 0, cz, r, 1);
       });
     }
-    const set = (m: THREE.InstancedMesh, c: number) => { m.count = c; m.instanceMatrix.needsUpdate = true; };
-    set(ws.posts, np); ws.arms.forEach((m, v) => set(m, na[v])); set(ws.gposts, gp); set(ws.garms, ga);
+    ws.end();
   }
 
   // A turret fired from (x0, y0) at (x1, y1): turn its head that way.
@@ -1171,7 +1204,7 @@ export class Structs {
   ghost(kind: number, mat: THREE.Material, facing = 0, band = false): THREE.Group {
     const g = new THREE.Group();
     if (kind === K_WALL || kind === K_GATE) {
-      g.add(new THREE.Mesh(kind === K_WALL ? this.walls.posts.geometry : this.walls.gposts.geometry, mat));
+      g.add(new THREE.Mesh(kind === K_WALL ? this.walls.geo(POST) : this.walls.geo(GPOST), mat));
       return g;
     }
     const b = this.buildKind(kind);

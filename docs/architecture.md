@@ -149,8 +149,9 @@ Browser                   local td (web.Session)               host td (netplay.
     camera, the same figure without the parts too small to see there (eyes, teeth, claws),
     picked per creep each frame with a little hysteresis. Their geometry is indexed, so a
     face's shared corners run the posing shader once. The effect pools draw only the slots
-    still showing something, the ground is in 64-tile pieces that are culled, and a turret's
-    shadowless trim is one mesh. On an empty field that took a frame from about 950k
+    still showing something, the ground is in 64-tile pieces that are culled, walls and gates
+    are instanced per 32-tile region so the camera and the shadow pass cull the regions out of
+    view, and a turret's shadowless trim is one mesh. On an empty field that took a frame from about 950k
     triangles to 360k, most of the rest trees and walls with their shadows.
   - **Detail.** `web/src/scene/detail.ts` watches the frame time. When frames stay slower
     than 22 ms it steps detail down, a step at a time: the far creeps from 30 and without
