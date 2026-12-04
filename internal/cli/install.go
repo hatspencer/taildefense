@@ -49,40 +49,70 @@ func Install(w io.Writer, force bool) int {
 		p.Fail("%v", err)
 		return 1
 	}
+	// Everything that can fail is done before the binary is replaced, and the binary and the
+	// record of which commit it is are swapped in back to back: a failed install leaves the
+	// old td recorded as itself, which is what td update then says.
+	var staged []string
+	unstage := func() {
+		for _, f := range staged {
+			os.Remove(f)
+		}
+	}
+	binTmp := ""
 	if self != paths.BinaryPath() {
-		if err := install.CopyBinary(self, paths.BinaryPath()); err != nil {
+		if binTmp, err = install.StageBinary(self, paths.BinaryPath()); err != nil {
 			p.Fail("copy %s: %v", tilde(paths.BinaryPath()), err)
 			return 1
 		}
+		staged = append(staged, binTmp)
+	}
+	verTmp, err := install.StageFile(paths.VersionFile(), []byte(source+"\n"))
+	if err != nil {
+		unstage()
+		p.Fail("%v", err)
+		return 1
+	}
+	staged = append(staged, verTmp)
+	if err := paths.Link(); err != nil {
+		unstage()
+		p.Fail("link %s: %v", tilde(paths.SymlinkPath()), err)
+		return 1
+	}
+	branch := strings.TrimSpace(os.Getenv(install.EnvInstallBranch))
+	if err := paths.RecordBranch(branch); err != nil {
+		unstage()
+		p.Fail("%v", err)
+		return 1
+	}
+	// Only the updater pins: any other install, a forced one included, leaves the pin behind.
+	pin := strings.TrimSpace(os.Getenv(install.EnvInstallPin))
+	if err := paths.RecordPin(pin); err != nil {
+		unstage()
+		p.Fail("%v", err)
+		return 1
+	}
+	if binTmp != "" {
+		if err := os.Rename(binTmp, paths.BinaryPath()); err != nil {
+			unstage()
+			p.Fail("replace %s: %v", tilde(paths.BinaryPath()), err)
+			return 1
+		}
+	}
+	if err := os.Rename(verTmp, paths.VersionFile()); err != nil {
+		os.Remove(verTmp)
+		p.Fail("installed %s but could not record that it is %s: %v", tilde(paths.BinaryPath()), source, err)
+		p.Detail("run td install -f from the new td to record it")
+		return 1
 	}
 	p.OK("installed %s", tilde(paths.BinaryPath()))
 	if err := paths.RecordSum(); err != nil {
 		p.Warn("could not record the installed binary's hash: %v", err)
 	}
-	if err := os.WriteFile(paths.VersionFile(), []byte(source+"\n"), 0o644); err != nil {
-		p.Fail("%v", err)
-		return 1
-	}
-	branch := strings.TrimSpace(os.Getenv(install.EnvInstallBranch))
-	if err := paths.RecordBranch(branch); err != nil {
-		p.Fail("%v", err)
-		return 1
-	}
 	if branch != "" && branch != install.DefaultBranch {
 		p.OK("following branch %s", branch)
 	}
-	// Only the updater pins: any other install, a forced one included, leaves the pin behind.
-	pin := strings.TrimSpace(os.Getenv(install.EnvInstallPin))
-	if err := paths.RecordPin(pin); err != nil {
-		p.Fail("%v", err)
-		return 1
-	}
 	if pin != "" {
 		p.OK("pinned to %s", short(pin))
-	}
-	if err := paths.Link(); err != nil {
-		p.Fail("link %s: %v", tilde(paths.SymlinkPath()), err)
-		return 1
 	}
 	p.OK("linked %s", tilde(paths.SymlinkPath()))
 

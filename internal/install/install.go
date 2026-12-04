@@ -237,30 +237,54 @@ func git(dir string, args ...string) (string, error) {
 // CopyBinary copies src to dst through a temporary name and a rename, so an interrupted copy
 // never leaves a truncated binary and a running one is replaced rather than overwritten.
 func CopyBinary(src, dst string) error {
-	in, err := os.Open(src)
+	tmp, err := StageBinary(src, dst)
 	if err != nil {
 		return err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+// StageBinary copies src beside dst, executable, under a temporary name it returns: renaming
+// that onto dst is then all that is left of replacing it.
+func StageBinary(src, dst string) (string, error) {
+	in, err := os.Open(src)
+	if err != nil {
+		return "", err
 	}
 	defer in.Close()
 	tmp := dst + ".new"
 	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if _, err := io.Copy(out, in); err != nil {
 		out.Close()
 		os.Remove(tmp)
-		return err
+		return "", err
 	}
 	if err := out.Close(); err != nil {
 		os.Remove(tmp)
-		return err
+		return "", err
 	}
 	if err := os.Chmod(tmp, 0o755); err != nil {
 		os.Remove(tmp)
-		return err
+		return "", err
 	}
-	return os.Rename(tmp, dst)
+	return tmp, nil
+}
+
+// StageFile writes data beside dst under a temporary name it returns, for a rename onto dst.
+func StageFile(dst string, data []byte) (string, error) {
+	tmp := dst + ".new"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
+	return tmp, nil
 }
 
 // Link points the PATH symlink at the installed binary, replacing whatever was there,

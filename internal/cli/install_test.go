@@ -289,6 +289,44 @@ func TestInstallCopiesLinksAndRecords(t *testing.T) {
 	}
 }
 
+// An install that fails leaves the binary and its records as they were: it used to put the new
+// binary in place first, so a failure after it (the link, a record) left the new td recorded
+// as the old commit, and td update said the previous version was still there.
+func TestAFailedInstallLeavesTheOldBinaryAndItsRecord(t *testing.T) {
+	p := isolate(t)
+	if err := os.MkdirAll(p.Prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p.BinaryPath(), []byte("old td"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p.VersionFile(), []byte("1111111\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The link cannot be made: a plain file where the bin directory should be.
+	if err := os.WriteFile(p.BinDir, []byte("not a directory"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(install.EnvInstallVersion, "2222222")
+	var b bytes.Buffer
+	if code := Install(&b, true); code == 0 {
+		t.Fatalf("an install that cannot link succeeded: %s", b.String())
+	}
+	if got, _ := os.ReadFile(p.BinaryPath()); string(got) != "old td" {
+		t.Errorf("the binary was replaced by a failed install")
+	}
+	if v, _ := os.ReadFile(p.VersionFile()); strings.TrimSpace(string(v)) != "1111111" {
+		t.Errorf(".version = %q after a failed install", v)
+	}
+	if left, _ := filepath.Glob(filepath.Join(p.Prefix, "*.new")); len(left) > 0 {
+		t.Errorf("staged files left behind: %v", left)
+	}
+	left, _ := filepath.Glob(filepath.Join(p.Prefix, ".*.new"))
+	if len(left) > 0 {
+		t.Errorf("staged records left behind: %v", left)
+	}
+}
+
 func TestInstallReplacesAPlainFileAtTheLink(t *testing.T) {
 	p := isolate(t)
 	if err := os.MkdirAll(p.BinDir, 0o755); err != nil {
