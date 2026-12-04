@@ -16,15 +16,21 @@ import radio1 from './ui/radio_1.mp3';
 import radio2 from './ui/radio_2.mp3';
 import radio3 from './ui/radio_3.mp3';
 import sirenWave0 from './ui/sirenWave_0.mp3';
+import sirenWave1 from './ui/sirenWave_1.mp3';
+import sirenWave2 from './ui/sirenWave_2.mp3';
+import sirenWave3 from './ui/sirenWave_3.mp3';
 import sirenBoss0 from './ui/sirenBoss_0.mp3';
 import sirenClear0 from './ui/sirenClear_0.mp3';
 import sirenOver0 from './ui/sirenOver_0.mp3';
 
 // The ultimate charged: a Zippo flicked open and struck.
 registerSamples('ultReady', { files: [ultReady0, ultReady1], gain: 1, mode: 'replace' });
-// The air-raid sirens: a wave's wail, a boss wave's slowed rising tone, the all clear's fall,
-// and the end's long wind-down.
-registerSamples('sirenWave', { files: [sirenWave0], gain: 1, mode: 'replace' });
+// The air-raid sirens: a wave's call, a boss wave's slowed rising tone, the all clear's fall,
+// and the end's long wind-down. A wave starts with a town loudspeaker over a held siren, one of
+// four picked at random: Prague's recorded siren test (Czech), and three made (Piper, a PA
+// chain, the bank's siren under it): a woman in English, a slower man in English, a man in
+// German.
+registerSamples('sirenWave', { files: [sirenWave0, sirenWave1, sirenWave2, sirenWave3], gain: 1, mode: 'replace' });
 registerSamples('sirenBoss', { files: [sirenBoss0], gain: 1, mode: 'replace' });
 registerSamples('sirenClear', { files: [sirenClear0], gain: 1, mode: 'replace' });
 registerSamples('sirenOver', { files: [sirenOver0], gain: 1, mode: 'replace' });

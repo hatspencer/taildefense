@@ -119,7 +119,9 @@ function vox(b: Buf, r: R, at: number, v: Vox): void {
 // A siren on a pole across town, motor-driven: two rotors a minor third apart, each chopping
 // air through its ports, so the tone is a buzz with wind in it, louder the faster it turns.
 // The head turns, sweeping it towards you and away, and the hills send it back late.
-function siren(sr: number, r: R, len: number, top: number, pitch: (t: number) => number, env: (t: number) => number): Buf {
+// ratio is the second rotor's pitch over the first's: a minor third by default, a fifth for a
+// two-tone siren, an octave (2) for one whose rotors make a single harmonic tone.
+function siren(sr: number, r: R, len: number, top: number, pitch: (t: number) => number, env: (t: number) => number, ratio = 1.19): Buf {
   const b = new Buf(sr, len + 1.6), lp = new LP1(sr), lp2 = new LP1(sr), horn = new SVF(sr);
   const turn = 1 / jit(r, 3, 0.15), tp = r() * TAU;
   // A port opening: half a sine cubed, rich in harmonics; its mean taken out.
@@ -129,7 +131,7 @@ function siren(sr: number, r: R, len: number, top: number, pitch: (t: number) =>
     const t = i / sr, f = pitch(t), head = Math.sin(TAU * turn * t + tp);
     const dop = 1 + 0.004 * Math.cos(TAU * turn * t + tp);
     p1 += f * dop / sr; p1 -= Math.floor(p1);
-    p2 += f * 1.19 * dop / sr; p2 -= Math.floor(p2);
+    p2 += f * ratio * dop / sr; p2 -= Math.floor(p2);
     const x = port(p1) + 0.85 * port(p2), air = (r() * 2 - 1) * (0.25 + Math.abs(x) * 0.4);
     const y = lp2.run(lp.run(x + air * 0.5, 3000), 3000) + horn.run(x, 850, 0.8).band * 0.6;
     b.d[i] = sat(y * 1.6, 1.4) * env(t) * Math.min(1, 0.3 + 0.7 * f / top) * (0.7 + 0.3 * head);
@@ -1446,10 +1448,37 @@ function jets(sr: number, r: R): Buf {
 
 // --- the game's own -----------------------------------------------------------------------
 
-// The air-raid siren: the motor winding up, holding, and winding down when it is cut.
-function sirenWave(sr: number, r: R): Buf {
-  return siren(sr, r, 6, 560, (t) => t < 3.4 ? 60 + 500 * (1 - Math.exp(-t / 0.9)) : 60 + 495 * Math.exp(-(t - 3.4) / 1.5),
-    (t) => Math.min(1, t / 0.3) * (t > 4.2 ? Math.max(0, (6 - t) / 1.8) : 1));
+// The air-raid siren, one of four on poles round the camp, picked by variant so that the
+// fallback differs wave to wave as the recordings do (samples/ui.ts): every one winds up and
+// holds a single steady tone, unlike the boss's wail, the all clear's lower fall or the
+// generator's whoops.
+//   0  the motor siren: rotors a minor third apart, wound up over a second, held at 555 Hz,
+//      wound down when it is cut.
+//   1  a two-tone civil-defence siren: rotors a fifth apart (470 and 705 Hz, a chord rather
+//      than a buzz), a slower wind-up of two seconds, held.
+//   2  a steady signal siren: rotors an octave apart so the tone is one harmonic note at
+//      360 Hz, up to speed in 0.15 s, held flat and cut off dead at 6.6 s.
+//   3  a hand-cranked one: wound up unevenly over three seconds, each turn of the crank a
+//      lurch in pitch, to 800 Hz, then let go and fading as it slows.
+function sirenWave(sr: number, r: R, v = 0): Buf {
+  switch (v % 4) {
+    case 1:
+      return siren(sr, r, 6.5, 480, (t) => t < 4.8 ? 60 + 410 * (1 - Math.exp(-t / 1.1)) : 60 + 405 * Math.exp(-(t - 4.8) / 1.6),
+        (t) => Math.min(1, t / 0.5) * (t > 5 ? Math.max(0, (6.5 - t) / 1.5) : 1), 1.5);
+    case 2:
+      return siren(sr, r, 7, 360, (t) => t < 6.6 ? 60 + 300 * (1 - Math.exp(-t / 0.15)) : 60 + 300 * Math.exp(-(t - 6.6) / 0.25),
+        (t) => Math.min(1, t / 0.08) * (t > 6.6 ? Math.max(0, (7 - t) / 0.4) : 1), 2);
+    case 3: {
+      const crank = 1 / jit(r, 1.4, 0.1), cp = r() * TAU;
+      return siren(sr, r, 5.8, 800, (t) => {
+        const up = t < 3.4 ? 60 + 740 * (1 - Math.exp(-t / 1.4)) / (1 - Math.exp(-3.4 / 1.4)) : 60 + 740 * Math.exp(-(t - 3.4) / 6);
+        return up * (1 + 0.05 * Math.sin(TAU * crank * t + cp) * Math.min(1, t / 0.5) * (t < 3.4 ? 1 : 0.3));
+      }, (t) => Math.min(1, 0.25 + t / 2.2) * (t > 4.2 ? Math.max(0, (5.8 - t) / 1.6) : 1));
+    }
+    default:
+      return siren(sr, r, 6, 560, (t) => t < 3.4 ? 60 + 500 * (1 - Math.exp(-t / 0.9)) : 60 + 495 * Math.exp(-(t - 3.4) / 1.5),
+        (t) => Math.min(1, t / 0.3) * (t > 4.2 ? Math.max(0, (6 - t) / 1.8) : 1));
+  }
 }
 // A boss: the attack signal rather than the alert, the siren wound up hard and wailing up and
 // down instead of holding, and a deeper one farther off wailing out of step with it, so the
@@ -2274,7 +2303,8 @@ function touchdown(sr: number, r: R): Buf {
 
 // --- the table ----------------------------------------------------------------------------
 
-type Maker = (sr: number, r: R) => Buf;
+// v is the variant being made: most makers vary by their seed alone and ignore it.
+type Maker = (sr: number, r: R, v?: number) => Buf;
 // A gun's maker carries its tail's: the same gun and mechanism without the shot.
 type GunMaker = Maker & { tail: Maker };
 const gun = (g: Gun, extra?: (b: Buf, r: R) => void): GunMaker => {
@@ -2366,7 +2396,7 @@ export const RECIPES: Record<string, [number, Maker, number?]> = {
   switch: [2, weaponSwitch],
   medkit: [1, medkit],
   tinnitus: [1, tinnitus],
-  sirenWave: [2, sirenWave, LOW],
+  sirenWave: [4, sirenWave, LOW],
   sirenBoss: [2, sirenBoss, LOW],
   sirenClear: [2, sirenClear, LOW],
   sirenOver: [2, sirenOver, LOW],
@@ -2484,7 +2514,7 @@ export function render(name: string, v: number, sr: number): { d: Float32Array; 
   const rate = Math.min(sr, rec[2] ?? sr);
   let h = 2166136261;
   for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619);
-  const made = rec[1](rate, rng(h + v * 7919));
+  const made = rec[1](rate, rng(h + v * 7919), v);
   // A loop's offset is taken out whole: the filter that does it for the rest would start from
   // rest and leave its first samples off from its last, a click every time round.
   if (LOOPS.has(name)) {

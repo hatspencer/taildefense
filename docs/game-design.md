@@ -1684,7 +1684,15 @@ about -29, ambience -32 to -42, footsteps under -45.
   arming switch thrown. Dry fire is the trigger's travel and the hammer on nothing.
 - **The siren is a real air-raid siren across town,** recorded (CC0, credited in
   `web/src/sound/samples/CREDITS-sfx.md`), with the recipe's two-rotor siren kept beneath for
-  the lab and as the fallback. A wave's is a wail rising and falling; a boss wave's, every
+  the lab and as the fallback. A wave starts with a town's loudspeaker, one of four takes
+  picked at random (never the same twice running), so the turn into a wave is not one clip worn
+  thin by wave thirty: take 0 is Prague's recorded siren-test announcement (Czech, "Zkouška
+  sirén" three times); no other CC0 recording found says anything fit for it, so three are made,
+  a flat civil-defence line spoken by Piper (a woman and a slower man in English, a man in
+  German) through a PA chain, banded, driven and echoed off the town, over a held siren from the
+  bank's `siren()`, a different one each. All sit at take 0's level and length, and every line
+  is written back word for word by a speech recognizer from its final MP3. The recipe's
+  fallback has four variants likewise, four sirens that each wind up and hold. A boss wave's, every
   tenth, a deeper siren's slow rise, slowed to 0.8, a little louder and the world held down
   under it longer, so it is known before the boss is seen; the all clear a long falling tone;
   the end a siren winding all the way down. The countdown before a wave is the camp's alarm
