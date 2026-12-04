@@ -246,7 +246,7 @@ screenshots in `~/.taildefense/screenshots` stay, and the output says where.
 
 Removing everything (`td uninstall --purge`) also takes what td wrote for the player: the
 screenshots it saved (`taildefense-*.png` in `~/.taildefense/screenshots`), the settings file
-`prefs` (and a half-written `.prefs-*`), and the `browser` folder of profiles td's browsers keep
+`prefs` (with its `.prefs.lock` and a half-written `.prefs-*`), and the `browser` folder of profiles td's browsers keep
 for the game, all in the config folder (`TAILDEFENSE_CONFIG_DIR`, else
 `$XDG_CONFIG_HOME/taildefense`, else `~/.config/taildefense`). The game page's own saved state
 goes with those profiles; what a page opened in your everyday browser saved stays in that

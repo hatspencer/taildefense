@@ -73,7 +73,7 @@ func Uninstall(w io.Writer, in io.Reader, o UninstallOptions) int {
 		opts.ConfigDir = cfg
 		// The settings, one being written when td was stopped, and the profiles td's browsers
 		// keep for the game (web/browsers.go).
-		opts.ConfigFiles = []string{config.File, ".prefs-*", "browser"}
+		opts.ConfigFiles = []string{config.File, config.LockFile, ".prefs-*", "browser"}
 	}
 	r, err := paths.Uninstall(opts)
 	if home, herr := os.UserHomeDir(); herr == nil {

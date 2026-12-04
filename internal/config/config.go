@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode"
 
@@ -463,16 +464,13 @@ func Set(name, raw string) (string, error) {
 			return "", err
 		}
 	}
-	file, err := readFile()
-	if err != nil {
-		return "", err
-	}
-	if n == "" {
-		delete(file, k.Name)
-	} else {
-		file[k.Name] = n
-	}
-	return n, writeFile(file)
+	return n, change(func(file map[string]string) {
+		if n == "" {
+			delete(file, k.Name)
+		} else {
+			file[k.Name] = n
+		}
+	})
 }
 
 // Unset removes a key from the file, so the default applies again.
@@ -481,13 +479,41 @@ func Unset(name string) error {
 	if !ok {
 		return unknownKey(name)
 	}
+	return change(func(file map[string]string) { delete(file, k.Name) })
+}
+
+// change reads the file, applies f and writes it back, holding a lock on the directory's
+// lock file throughout: two tds writing at once (a game page saving VOLUME while the launcher
+// in another terminal saves a setting) would otherwise each rename a whole file over the
+// other's, and the later one would drop the other's change.
+func change(f func(file map[string]string)) error {
+	path, err := Path()
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	lock, err := os.OpenFile(filepath.Join(dir, LockFile), os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	defer lock.Close() // closing lets go of the lock
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		return fmt.Errorf("cannot lock %s: %w", lock.Name(), err)
+	}
 	file, err := readFile()
 	if err != nil {
 		return err
 	}
-	delete(file, k.Name)
+	f(file)
 	return writeFile(file)
 }
+
+// LockFile is what change locks, beside the prefs: never the prefs file itself, which a
+// write replaces by a rename.
+const LockFile = ".prefs.lock"
 
 func unknownKey(name string) error {
 	return fmt.Errorf("unknown setting %q; settings: %s", name, strings.Join(KeyNames(), ", "))
