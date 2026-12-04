@@ -79,6 +79,11 @@ Browser                   local td (web.Session)               host td (netplay.
   - After the join a message is refused, and the connection ended, past its type's cap: 512
     bytes for a command (at most 268), 1 MiB for a soundbite, 64 for anything else (an echo
     is 12).
+  - Nothing over TCP for 15 s, either way, and the other side is taken for gone: the host
+    sends each player its stats every 2 s, and a player's `td` an empty echo every 3 s, which
+    it drops when it comes back. Without that, a machine that slept or left the network held
+    its connection until the kernel gave up retransmitting, minutes: a player frozen on a
+    host gone, and a host refusing that player's rejoin as already in the game.
   - A soundbite (a player's own MP3, `internal/netplay/soundbite.go`) comes at most once a
     connection: a second ends it. It is checked in the player's reader, off the tick (an MP3
     of at most 60 s, by walking its frames), and one that is not is dropped with a toast to its
