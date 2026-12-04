@@ -644,7 +644,7 @@ export function trackParts(line: RailLine, opt: TrackOpts = {}): Part[] {
 }
 // A rail as a ribbon: its two sides and its top, segment after segment, capped only where a
 // run of them starts or stops (a line's end, a snapped rail). The bottom sits on the sleepers.
-// Six triangles a segment where two boxes, the rail and its lighter top, were twenty-four.
+// Ten triangles a segment where two boxes, the rail and its lighter top, were twenty-four.
 class Ribbon {
   private side: number[] = []; private top: number[] = [];
   private last: THREE.Vector3 | null = null;
@@ -674,7 +674,14 @@ class Ribbon {
     const out = (v: THREE.Vector3) => v.clone().sub(mid);
     this.quad(this.side, [sa[0], sa[1], sb[1], sb[0]], out(sa[0].clone().add(sa[1]).multiplyScalar(0.5)));
     this.quad(this.side, [sa[3], sa[2], sb[2], sb[3]], out(sa[3].clone().add(sa[2]).multiplyScalar(0.5)));
-    this.quad(this.top, [sa[1], sa[2], sb[2], sb[1]], out(sa[1].clone().add(sa[2]).multiplyScalar(0.5)));
+    // The top: the lighter running face down the middle 0.8 of it, as the old top strip was,
+    // the rail's own colour in the edges either side.
+    const at = (s: THREE.Vector3[], f: number) => s[1].clone().lerp(s[2], f);
+    const up = out(at(sa, 0.5));
+    const [a1, a9, b1, b9] = [at(sa, 0.1), at(sa, 0.9), at(sb, 0.1), at(sb, 0.9)];
+    this.quad(this.side, [sa[1], a1, b1, sb[1]], up);
+    this.quad(this.top, [a1, a9, b9, b1], up);
+    this.quad(this.side, [a9, sa[2], sb[2], b9], up);
     this.last = b.clone(); this.lastEnd = sb; this.lastDir = x;
   }
   private lastDir: THREE.Vector3 | null = null;
