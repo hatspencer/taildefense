@@ -387,6 +387,11 @@ func DecodeToast(p []byte) (uint8, string) {
 	return d.u8(), d.str()
 }
 
+// maxInfo is the most a probe's answer may claim: an Info is a few hundred bytes. Anything on
+// the tailnet may answer on the game port, and Discover probes every peer at once, so a
+// claim of maxMessage would cost 8 MiB a device.
+const maxInfo = 64 << 10
+
 // Probe asks a host what game it is running without joining.
 func Probe(ctx context.Context, addr string) (Info, error) {
 	c, br, _, err := dial(ctx, addr, Hello{Proto: Proto, Probe: true})
@@ -397,7 +402,7 @@ func Probe(ctx context.Context, addr string) (Info, error) {
 	if dl, ok := ctx.Deadline(); ok {
 		_ = c.SetDeadline(dl)
 	}
-	typ, p, err := readMsg(br)
+	typ, p, err := readMsgMax(br, func(byte) uint64 { return maxInfo })
 	if err != nil {
 		return Info{}, err
 	}

@@ -1,7 +1,10 @@
 package netplay
 
 import (
+	"bufio"
+	"compress/flate"
 	"context"
+	"encoding/binary"
 	"fmt"
 	"math/rand/v2"
 	"net"
@@ -181,6 +184,40 @@ func TestAFailedAcceptIsNotTheEnd(t *testing.T) {
 	defer mu.Unlock()
 	if len(lines) != 1 || !strings.Contains(lines[0], "too many open files") {
 		t.Fatalf("logged %q", lines)
+	}
+}
+
+// Any device on the tailnet can answer a probe on the game port. A reply that claims more than
+// an Info could ever be is refused before anything is allocated for it: the launcher probes
+// every peer, 32 at once.
+func TestAProbeReplyIsSmall(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		if _, _, err := readMsgMax(bufio.NewReader(c), func(byte) uint64 { return maxHello }); err != nil {
+			return
+		}
+		zw, _ := flate.NewWriter(c, flate.BestSpeed)
+		var hdr [1 + binary.MaxVarintLen64]byte
+		hdr[0] = MsgInfo
+		n := binary.PutUvarint(hdr[1:], maxMessage)
+		_, _ = zw.Write(hdr[:1+n])
+		_ = zw.Flush()
+		time.Sleep(2 * time.Second) // and then nothing
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_, err = Probe(ctx, ln.Addr().String())
+	if err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("a probe reply of %d bytes: %v", maxMessage, err)
 	}
 }
 
