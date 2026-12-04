@@ -55,7 +55,7 @@ WebGL 2 where WebGPU isn't available. Any current Chrome, Edge, Firefox or Safar
 | `td config [KEY [VALUE]]` | show or change settings: NAME, PORT, DIFFICULTY, FOG, WAVES, MODE, VOLUME, MUSIC, RETICLE, RETICLE_SIZE, BROWSER, SLACK_TOKEN, SLACK_CHANNEL; `td config KEY --reset` returns one to its default |
 | `td update [-f] [-b BRANCH] [-c COMMIT]` | rebuild from the repo's main (or a branch, or one commit of main to stay pinned to) and reinstall; td never updates itself, the launcher only says when a newer one is out |
 | `td install [-f]` | install this build |
-| `td uninstall [-y] [--purge]` | remove the installed td and its link on PATH, keeping your settings and screenshots, or with `--purge` everything td wrote; asks first (`-y` does not) |
+| `td uninstall [-y] [--purge]` | remove the installed td and its link on PATH, and the build images and stopped build containers td left when nothing else uses them, keeping your settings and screenshots, or with `--purge` everything td wrote; asks first (`-y` does not) |
 | `td version [--offline] [--json]` | this build and whether a newer one exists |
 
 Every setting can also come from the environment (`TAILDEFENSE_NAME`, `TAILDEFENSE_PORT`,

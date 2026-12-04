@@ -35,6 +35,19 @@ func ContainerEngine() (string, bool) {
 	return "", false
 }
 
+// ContainerEngines names every engine whose daemon answers, in the order ContainerEngine tries
+// them: td uninstall cleans up after builds in each, since an earlier build may have used the
+// one that is not first now.
+func ContainerEngines() []string {
+	var out []string
+	for _, name := range containerEngineCandidates() {
+		if _, ok := LookPath(name); ok && answers(name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 // engineTimeout is how long an engine's daemon has to answer `info`; a variable so a test
 // need not wait it out.
 var engineTimeout = 10 * time.Second

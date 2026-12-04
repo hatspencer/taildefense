@@ -40,8 +40,10 @@ cd "$(dirname "$0")"
 # until the digest here is bumped. Qualified with its registry because Podman enforcing short
 # names would otherwise ask which registry "golang" means, and `taildefense update` runs this
 # with no terminal to answer on.
-IMAGE=${TAILDEFENSE_GO_IMAGE:-docker.io/library/golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280}
-NODE_IMAGE=${TAILDEFENSE_NODE_IMAGE:-docker.io/library/node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5}
+GO_PIN=docker.io/library/golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280
+NODE_PIN=docker.io/library/node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+IMAGE=${TAILDEFENSE_GO_IMAGE:-$GO_PIN}
+NODE_IMAGE=${TAILDEFENSE_NODE_IMAGE:-$NODE_PIN}
 BINARY=td
 PLATFORMS="darwin/arm64 darwin/amd64 linux/amd64 linux/arm64"
 
@@ -169,14 +171,22 @@ GOCACHE_DIR="${TAILDEFENSE_GOCACHE:-$(gocache)}"
 # Every build container is named and labelled after this tool, so none is left behind. --rm
 # removes one when it exits; the trap removes the running one when this script is interrupted
 # (ctrl+c, a killed background update), before its client can; and each run first removes any
-# stopped one a hard kill left. The images are kept: they are the shared build cache.
+# stopped one a hard kill left. The images are kept, they are the shared build cache, until a
+# bumped pin has replaced one (below).
 BUILD_LABEL="dev.taildefense.build=$BINARY"
 CONTAINER=
 BUILD_SEQ=0
 
+# remove_container removes this run's container by its name and td's label both, so another
+# project's container that happened to hold the name is never one.
 remove_container() {
   if [ -n "$CONTAINER" ]; then
-    "$ENGINE" rm -f "$CONTAINER" >/dev/null 2>&1 || true
+    # shellcheck disable=SC2046
+    set -- $("$ENGINE" ps -aq --filter "name=^$CONTAINER\$" --filter "label=$BUILD_LABEL" \
+      2>/dev/null || true)
+    if [ $# -gt 0 ]; then
+      "$ENGINE" rm -f "$@" >/dev/null 2>&1 || true
+    fi
     CONTAINER=
   fi
 }
@@ -188,6 +198,110 @@ sweep_containers() {
   if [ $# -gt 0 ]; then
     "$ENGINE" rm -f "$@" >/dev/null 2>&1 || true
   fi
+}
+
+# Which pinned images this machine has built with, so the one a bumped digest replaced does not
+# stay for good: one file per engine and image under ~/.cache, where every checkout and every
+# `td update` clone of this user finds it, holding the reference, its mtime the last build that
+# used it. Only a pin is recorded, never an override, and only one of the shape the pins have
+# (docker.io/library/golang or node, a tag, a sha256 digest); a record of any other shape is
+# deleted unread, so a hand-edited file cannot name an image to remove. After a run that
+# succeeded with the pin, an earlier pin of the same kind and engine that no build has used for
+# IMAGE_GRACE is removed with a plain rmi by repository@digest, never -f, and only while it is
+# td's alone (image_alone). The grace keeps two checkouts that pin different digests at once, a
+# bump's branch and main, from removing each other's image on every switch. One kept or one
+# that would not go stays recorded and is tried again a grace later; none fails the build or
+# says a word. `td uninstall` reads the same records (internal/cli/buildimages.go).
+IMAGE_RECORD="${TAILDEFENSE_IMAGE_RECORD:-$HOME/.cache/taildefense-images}"
+IMAGE_GRACE=4320 # minutes: three days
+USED_GO=
+USED_NODE=
+
+# pinned_repo names the repository of a reference of the shape a pin of this kind has, and
+# fails for anything else.
+pinned_repo() {
+  case "$1" in
+    go) repo=golang ;;
+    node) repo=node ;;
+    *) return 1 ;;
+  esac
+  printf '%s\n' "$2" | grep -Eqx "docker\\.io/library/$repo:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}" ||
+    return 1
+  echo "$repo"
+}
+
+image_file() {
+  echo "$IMAGE_RECORD/$1-$ENGINE-$(printf '%s' "$2" | cksum | cut -d' ' -f1)"
+}
+
+# record_image notes a successful run with this kind's image, when the image is the pin. The
+# file is written beside and renamed over, so a concurrent run reads the old one or the new.
+record_image() {
+  if [ "$2" != "$3" ] || ! pinned_repo "$1" "$2" >/dev/null; then
+    return 0
+  fi
+  f=$(image_file "$1" "$2")
+  tmp="$IMAGE_RECORD/.new-$$"
+  {
+    mkdir -p "$IMAGE_RECORD" && printf '%s\n' "$2" >"$tmp" && mv -f "$tmp" "$f"
+  } 2>/dev/null || rm -f "$tmp" 2>/dev/null || true
+}
+
+# image_alone says the image $1 (repository@digest) is td's alone: it carries no tag (one
+# pulled by digest has none, so a tag is someone else's, golang:1.27-alpine pulled by another
+# project onto the same image), every digest it is known by is of repository $2 (Podman keeps
+# the index's and the platform manifest's), and no container uses it, running or stopped, td's
+# or not. Then rmi deletes it rather than only untagging a name, and nothing else is named by
+# it. Any command that fails says no.
+image_alone() {
+  want=$2
+  info=$("$ENGINE" image inspect \
+    --format '{{.Id}} {{len .RepoTags}}{{range .RepoDigests}} {{.}}{{end}}' "$1" 2>/dev/null) ||
+    return 1
+  # shellcheck disable=SC2086
+  set -- $info
+  if [ $# -lt 3 ] || [ "$2" != 0 ]; then
+    return 1
+  fi
+  id=$1
+  shift 2
+  for d in "$@"; do
+    case "${d#docker.io/}" in
+      "library/$want@sha256:"* | "$want@sha256:"*) ;;
+      *) return 1 ;;
+    esac
+  done
+  users=$("$ENGINE" ps -aq --filter "ancestor=$id" 2>/dev/null) || return 1
+  [ -z "$users" ]
+}
+
+# prune_images removes this kind's earlier pins once a run with the current pin has succeeded.
+prune_images() {
+  if [ "$2" != "$3" ] || [ ! -d "$IMAGE_RECORD" ]; then
+    return 0
+  fi
+  kind=$1
+  pin=$2
+  current=$(image_file "$kind" "$pin")
+  find "$IMAGE_RECORD" -type f -name "$kind-$ENGINE-*" -mmin +"$IMAGE_GRACE" 2>/dev/null |
+    while IFS= read -r f; do
+      [ "$f" != "$current" ] || continue
+      ref=$(head -n 1 "$f" 2>/dev/null) || continue
+      [ "$ref" != "$pin" ] || continue
+      if ! repo=$(pinned_repo "$kind" "$ref"); then
+        rm -f "$f" 2>/dev/null || true
+        continue
+      fi
+      old="docker.io/library/$repo@${ref#*@}"
+      if image_alone "$old" "$repo" && "$ENGINE" rmi "$old" 2>/dev/null | grep -q '^Deleted'; then
+        echo "removed the old build image $ref"
+      fi
+      if "$ENGINE" image inspect "$old" >/dev/null 2>&1; then
+        touch "$f" 2>/dev/null || true
+      else
+        rm -f "$f" 2>/dev/null || true
+      fi
+    done || true
 }
 
 # contain runs one container as the calling user with the checkout at /src and HOME at the
@@ -238,13 +352,17 @@ run() {
     -e TD_SOAK -e TD_SOAK_ONE -e TD_GOLDEN -e TD_NETSIM -e TD_NETSIM_SECS \
     -v "$GOCACHE_DIR/build:/gobuild$z" \
     -v "$(modcache):/gomodcache$z" \
-    "$@"
+    "$@" || return
+  record_image go "$IMAGE" "$GO_PIN"
+  USED_GO=1
 }
 
 # run_node executes a command in web/ in the node image. Its home, where npm keeps its cache,
 # is its own, and none of Go's caches is mounted.
 run_node() {
-  contain "$GOCACHE_DIR/node" -w /src/web "$NODE_IMAGE" "$@"
+  contain "$GOCACHE_DIR/node" -w /src/web "$NODE_IMAGE" "$@" || return
+  record_image node "$NODE_IMAGE" "$NODE_PIN"
+  USED_NODE=1
 }
 
 build_one() {
@@ -365,3 +483,11 @@ case "$cmd" in
     usage 1
     ;;
 esac
+
+# Reached only when every step succeeded: set -e leaves at the first that fails.
+if [ -n "$USED_GO" ]; then
+  prune_images go "$IMAGE" "$GO_PIN"
+fi
+if [ -n "$USED_NODE" ]; then
+  prune_images node "$NODE_IMAGE" "$NODE_PIN"
+fi
