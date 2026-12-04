@@ -22,7 +22,7 @@ type frameFlow struct {
 	last    uint32 // the seq of the last frame handed on
 	tick    uint32 // and its game tick
 	pending map[uint32][]byte
-	pendN   int // the bytes in pending
+	pendN   int   // the bytes in pending
 	held    []Msg // acks waiting for their frame
 	wantKey bool
 	viaUDP  bool   // the last frame handed on came as a datagram
