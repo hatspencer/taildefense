@@ -643,10 +643,15 @@ export class Creeps {
     }
     void live;
 
-    this.zs.count = nz;
-    if (nz) this.zs.instanceMatrix.needsUpdate = true;
-    this.tags.count = nt;
-    if (nt) { this.tags.instanceMatrix.needsUpdate = true; this.tags.instanceColor!.needsUpdate = true; }
+    // The markers: hidden when there are none (a dynamic buffer still goes up whole each frame
+    // it is drawn, empty or not), and only the range in use uploaded.
+    const marks = (m: THREE.InstancedMesh, n: number) => {
+      m.count = n; m.visible = n > 0;
+      if (!n) return;
+      m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, n * 3); m.instanceColor.needsUpdate = true; }
+    };
+    marks(this.zs, nz); marks(this.tags, nt);
     let nn = 0, nf = 0;
     for (const k of kinds) {
       nn += k.near.n; nf += k.far.n;
