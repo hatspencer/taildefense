@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -234,20 +233,21 @@ func PrintVersion(w io.Writer, o VersionOptions) int {
 	return 0
 }
 
+// remoteHeadTimeout bounds remoteHead; a variable so a test need not wait it out.
+var remoteHeadTimeout = 5 * time.Second
+
 // remoteHead asks for one branch tip with ls-remote: one hash, no clone, no local side effect,
 // bounded so an off-VPN laptop is not left waiting.
 func remoteHead(repo, branch string) (string, error) {
 	if repo == "" {
 		return "", fmt.Errorf("no source repository recorded")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), remoteHeadTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "ls-remote", repo, "refs/heads/"+branch)
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
-	out, err := cmd.Output()
+	out, err := gitCmd(ctx, "ls-remote", repo, "refs/heads/"+branch).Output()
 	if err != nil {
 		if ctx.Err() != nil {
-			return "", fmt.Errorf("%s did not answer within 5s", repo)
+			return "", fmt.Errorf("%s did not answer within %v", repo, remoteHeadTimeout)
 		}
 		return "", fmt.Errorf("git ls-remote %s: %v", repo, err)
 	}

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -128,8 +129,7 @@ func (e *gitError) Error() string {
 // gitIn runs git in dir for its output, a failure as a *gitError when git ran at all.
 func gitIn(dir string) func(args ...string) (string, error) {
 	return func(args ...string) (string, error) {
-		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-		cmd.Env = gitEnv()
+		cmd := gitCmd(context.Background(), append([]string{"-C", dir}, args...)...)
 		var stderr strings.Builder
 		cmd.Stderr = &stderr
 		out, err := cmd.Output()
@@ -273,8 +273,7 @@ func Update(w io.Writer, o UpdateOptions) int {
 		cloneArgs = append(cloneArgs, "--branch", branch)
 	}
 	prog := ui.StartProgress(label)
-	clone := exec.Command("git", append(cloneArgs, repo, tmp)...)
-	clone.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	clone := gitCmd(context.Background(), append(cloneArgs, repo, tmp)...)
 	var cloneErr strings.Builder
 	clone.Stderr = &cloneErr
 	err = intr.run(group(clone))
@@ -297,8 +296,7 @@ func Update(w io.Writer, o UpdateOptions) int {
 			return 1
 		}
 		prog = ui.StartProgress("checking out " + short(pin))
-		checkout := exec.Command("git", "-C", tmp, "checkout", "--quiet", "--detach", pin)
-		checkout.Env = gitEnv()
+		checkout := gitCmd(context.Background(), "-C", tmp, "checkout", "--quiet", "--detach", pin)
 		var checkoutErr strings.Builder
 		checkout.Stderr = &checkoutErr
 		err = intr.run(group(checkout))
@@ -314,7 +312,7 @@ func Update(w io.Writer, o UpdateOptions) int {
 			return 1
 		}
 	}
-	head, err := exec.Command("git", "-C", tmp, "rev-parse", "--short", "HEAD").Output()
+	head, err := gitCmd(context.Background(), "-C", tmp, "rev-parse", "--short", "HEAD").Output()
 	if err != nil {
 		p.Fail("%v", err)
 		return 1
@@ -413,7 +411,7 @@ func catchInterrupts() *interrupts {
 			i.mu.Lock()
 			i.got = s
 			if i.cur != nil && i.cur.Process != nil {
-				if a := i.cur.SysProcAttr; a != nil && a.Setpgid {
+				if killsGroup(i.cur) {
 					_ = syscall.Kill(-i.cur.Process.Pid, s.(syscall.Signal))
 				} else {
 					_ = i.cur.Process.Signal(s)
@@ -428,9 +426,15 @@ func catchInterrupts() *interrupts {
 // group runs cmd in a process group of its own, so a signal passed on reaches all of it: sh
 // waits for the engine client before it runs its trap, and only the client tells the
 // container to stop. A step with no stdin to read loses nothing by leaving the terminal's
-// group, and a ctrl+c then arrives once, through td, rather than twice.
+// group, and a ctrl+c then arrives once, through td, rather than twice. A git step already
+// has a session of its own (gitCmd), which is a group too, and keeps it.
 func group(cmd *exec.Cmd) *exec.Cmd {
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	if !cmd.SysProcAttr.Setsid {
+		cmd.SysProcAttr.Setpgid = true
+	}
 	return cmd
 }
 

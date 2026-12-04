@@ -1,12 +1,13 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"taildefense/internal/install"
@@ -26,6 +27,7 @@ const (
 	newsDepth        = 200
 	newsShown        = 15
 	newsSubjectWidth = 96
+	newsTimeout      = 30 * time.Second
 )
 
 type change struct {
@@ -60,10 +62,11 @@ func printNews(p *ui.Printer, n updateNews, source string) {
 
 func readNews(dir, installed, to string) updateNews {
 	n := updateNews{From: baseCommit(installed), To: to}
+	// Bounded: the deepening fetch goes to the network, and news never holds up an update.
+	ctx, cancel := context.WithTimeout(context.Background(), newsTimeout)
+	defer cancel()
 	git := func(args ...string) (string, error) {
-		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-		cmd.Env = gitEnv()
-		out, err := cmd.Output()
+		out, err := gitCmd(ctx, append([]string{"-C", dir}, args...)...).Output()
 		return string(out), err
 	}
 	_, _ = git("fetch", "--quiet", "--deepen", strconv.Itoa(newsDepth), "--filter=blob:none")
