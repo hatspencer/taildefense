@@ -15,6 +15,24 @@ import (
 	"taildefense/internal/ui"
 )
 
+// serveRows is td serve's header. The owner is named by the tailnet's display name, never the
+// login, which is usually an email and this output goes to a journal that gets pasted into
+// issues (td doctor, td ls and the launcher keep it out for the same reason).
+func serveRows(addrs []string, plan HostPlan, version string) [][2]string {
+	return [][2]string{
+		{"listening", strings.Join(addrs, ", ")},
+		{"host", plan.Config.Host},
+		{"owner", plan.Config.LocalName},
+		{"seed", fmt.Sprint(plan.Config.Seed)},
+		{"difficulty", plan.Config.Difficulty.String()},
+		{"fog of war", map[bool]string{false: "off", true: "on"}[plan.Config.FogOfWar]},
+		{"waves", config.FormatWaves(plan.Config.LastWave)},
+		{"mode", plan.Config.Mode.String()},
+		{"bots", fmt.Sprint(plan.Config.Bots)},
+		{"version", version},
+	}
+}
+
 // Serve runs a dedicated host with no player of its own until SIGINT or SIGTERM: a game that
 // keeps going on an always-on machine while people come and go. Every event is one line, so
 // the output reads the same in a terminal, a log file or journalctl. With Slack on in prefs the
@@ -43,19 +61,7 @@ func Serve(w io.Writer, o HostOptions, prefs *config.Prefs) int {
 	}
 	defer srv.Close()
 
-	rows := [][2]string{
-		{"listening", strings.Join(srv.Addrs(), ", ")},
-		{"host", plan.Config.Host},
-		{"owner", plan.Config.Owner},
-		{"seed", fmt.Sprint(plan.Config.Seed)},
-		{"difficulty", plan.Config.Difficulty.String()},
-		{"fog of war", map[bool]string{false: "off", true: "on"}[plan.Config.FogOfWar]},
-		{"waves", config.FormatWaves(plan.Config.LastWave)},
-		{"mode", plan.Config.Mode.String()},
-		{"bots", fmt.Sprint(plan.Config.Bots)},
-		{"version", o.Version},
-	}
-	p.Fields(rows)
+	p.Fields(serveRows(srv.Addrs(), plan, o.Version))
 	if plan.Hint != "" {
 		p.OK("friends join with: %s", ui.StyleBold.Render(plan.Hint))
 	} else {
