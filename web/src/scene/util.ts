@@ -82,7 +82,20 @@ export function concat(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 export const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-export const cyl = (rt: number, rb: number, h: number, seg = 8) => new THREE.CylinderGeometry(rt, rb, h, seg);
+// A cylinder; `ends` keeps only the caps that show: 'top', 'bottom' or 'none' when the other
+// is in the ground or inside another part.
+export function cyl(rt: number, rb: number, h: number, seg = 8, ends: 'both' | 'top' | 'bottom' | 'none' = 'both'): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, ends === 'none');
+  if (ends === 'both' || ends === 'none') return g;
+  // Three's groups: the side, then the top cap, then the bottom.
+  const idx = g.index!, keep: number[] = [];
+  for (const gr of g.groups) {
+    if (gr.materialIndex === (ends === 'top' ? 2 : 1)) continue;
+    for (let i = gr.start; i < gr.start + gr.count; i++) keep.push(idx.getX(i));
+  }
+  g.setIndex(keep); g.clearGroups();
+  return g;
+}
 export const cone = (r: number, h: number, seg = 6) => new THREE.ConeGeometry(r, h, seg);
 export const ico = (r: number, detail = 0) => new THREE.IcosahedronGeometry(r, detail);
 export const dodeca = (r: number) => new THREE.DodecahedronGeometry(r, 0);

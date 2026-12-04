@@ -100,8 +100,9 @@ function wheel(x: number, z: number, r: number, w: number, flat = false, rim: nu
   const s = Math.sign(z), y = flat ? r * 0.8 : r;
   return [
     part(cyl(r, r, w, 12), TYRE, x, y, z, PI / 2, 0, 0, 1, 1, flat ? 0.8 : 1),
-    part(cyl(r * 0.6, r * 0.6, 0.03, 8), rim, x, y, z + s * (w / 2 + 0.005), PI / 2),
-    part(cyl(r * 0.2, r * 0.2, 0.04, 6), CHROME, x, y, z + s * (w / 2 + 0.02), PI / 2),
+    // The rim and the hub keep only their outer faces: the inner ones are against the tyre.
+    part(cyl(r * 0.6, r * 0.6, 0.03, 8, s > 0 ? 'top' : 'bottom'), rim, x, y, z + s * (w / 2 + 0.005), PI / 2),
+    part(cyl(r * 0.2, r * 0.2, 0.04, 6, s > 0 ? 'top' : 'bottom'), CHROME, x, y, z + s * (w / 2 + 0.02), PI / 2),
   ];
 }
 // A wheel on each side.

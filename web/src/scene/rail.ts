@@ -829,8 +829,9 @@ function railCrane(): Part[] {
   // A water crane: the cast iron column on its plinth, the arm swung out with its leather hose
   // hanging, the valve wheel at the foot; in world units, near a survivor's height and a half.
   const p: Part[] = [], H = 2.4, iron = 0x2e2c28, ironLit = 0x46433c;
-  p.push(bx(0.7, 0.25, 0.7, PAL.concrete, 0, 0.12, 0), part(cyl(0.22, 0.28, 0.35, 8), iron, 0, 0.42, 0));
-  p.push(part(cyl(0.12, 0.15, H, 8), iron, 0, 0.6 + H / 2, 0), part(cyl(0.18, 0.18, 0.1, 8), ironLit, 0, 0.6 + H - 0.3, 0));
+  // The plinth's foot in the concrete, the column's in the plinth: no caps there.
+  p.push(bx(0.7, 0.25, 0.7, PAL.concrete, 0, 0.12, 0), part(cyl(0.22, 0.28, 0.35, 8, 'top'), iron, 0, 0.42, 0));
+  p.push(part(cyl(0.12, 0.15, H, 8, 'top'), iron, 0, 0.6 + H / 2, 0), part(cyl(0.18, 0.18, 0.1, 8), ironLit, 0, 0.6 + H - 0.3, 0));
   p.push(rod(v3(0, H + 0.45, 0), v3(1.5, H + 0.55, 0.2), 0.08, iron, 6), part(cyl(0.11, 0.09, 0.2, 6), ironLit, 1.5, H + 0.5, 0.2));
   p.push(rod(v3(0, H + 0.45, 0), v3(-0.45, H + 0.42, -0.06), 0.06, iron, 5), part(cyl(0.13, 0.13, 0.2, 6), ironLit, -0.5, H + 0.4, -0.07));
   p.push(rod(v3(1.5, H + 0.4, 0.2), v3(1.55, 1.2, 0.25), 0.07, PAL.leatherDark, 5), rod(v3(1.55, 1.2, 0.25), v3(1.9, 0.6, 0.45), 0.07, PAL.leatherDark, 5));
