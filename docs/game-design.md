@@ -1855,6 +1855,11 @@ about -29, ambience -32 to -42, footsteps under -45.
   under it, since the siren is the warning and the music only the mood; one plays at a time,
   the more telling cutting off the less. Dark orchestral cuts, most by one composer, brought to
   one loudness, so they sound of a piece.
+  A wave's start is one of four stings, picked at random and never the same twice running:
+  it comes forty times a game, and one phrase each time wore into a jingle. All four are low,
+  start on a hit and sit at the same loudness, so any of them fits the same place under the
+  siren: the boss encounter's drums, a dark string entry, a drummed march coming in, a low
+  piano strike.
 - **Footsteps, barely there.** Survivors and creeps step once per step's length of ground
   covered (a survivor's lengthening with speed, a creep's with its size), some 30 dB under a
   pistol shot: enough to hear something coming in a quiet build phase, nothing in a fight.

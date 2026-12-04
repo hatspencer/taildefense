@@ -2,6 +2,7 @@ import { K_CORE, PF_ALIVE, PF_CONNECTED, Phase, type Frame, type Welcome } from 
 import type { Game } from '../state';
 import type { Synth } from './synth';
 import { mvp } from '../hud/mvp';
+import { pickSting } from './sting';
 
 // The recorded cues, put in by the build (web/build.mjs): JSON of name -> MP3 in base64, from
 // src/sound/cues (see CREDITS.md there).
@@ -50,6 +51,10 @@ const CUE: Record<Name, { vol: number; prio: number; delay: number }> = {
   tierUp: { vol: 0.32, prio: 1, delay: 0 },
   soundbite: { vol: 0.5, prio: 4, delay: 0.8 },
 };
+// A wave's start has several stings, cues/waveStart.mp3 and waveStart2.mp3 on: each wave plays
+// one of those decoded at random, never the last one again, so the turn does not wear into the
+// same three seconds forty times a game. The other cues have one recording each.
+const STING = /^waveStart\d*$/;
 // The generator below this share of its health in a wave is a last stand.
 const CORE_LOW = 0.25;
 // How long a cue playing out takes to get out of the way of the next.
@@ -60,6 +65,8 @@ interface Playing { src: AudioBufferSourceNode; g: GainNode; prio: number; end: 
 export class Cues {
   private bus: GainNode | null = null;
   private bufs = new Map<string, AudioBuffer>();
+  // The wave's sting played last, by file name.
+  private sting: string | null = null;
   private decoding = false;
   private now: Playing | null = null;
   // The last frame's state the turns are read against, for the welcome it belongs to.
@@ -161,8 +168,9 @@ export class Cues {
     this.tier = f.tier;
   }
 
-  // play starts a cue, true if it did; buf is the recording, the cue's own unless given.
-  private play(name: Name, buf = this.bufs.get(name)): boolean {
+  // play starts a cue, true if it did; buf is the recording, the cue's own unless given (for a
+  // wave's start, one of its stings).
+  private play(name: Name, buf = name === 'waveStart' ? this.pickSting() : this.bufs.get(name)): boolean {
     const ctx = this.synth.ctx, bus = this.bus;
     if (!ctx || !buf || !bus) return false;
     const c = CUE[name], t = ctx.currentTime, at = t + c.delay;
@@ -192,6 +200,14 @@ export class Cues {
     this.synth.duckWorld(2, c.delay + Math.min(2, len / 2));
     this.synth.plays.set('cue:' + name, (this.synth.plays.get('cue:' + name) ?? 0) + 1);
     return true;
+  }
+
+  // pickSting is a wave's sting to play, undefined if none has decoded.
+  private pickSting(): AudioBuffer | undefined {
+    const s = pickSting([...this.bufs.keys()].filter((n) => STING.test(n)), this.sting);
+    if (s === null) return undefined;
+    this.sting = s;
+    return this.bufs.get(s);
   }
 
   // decode starts every recording decoding, once.
