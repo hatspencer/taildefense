@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"taildefense/internal/game"
 )
 
 // frameFlow is a client's order on numbered frames from both paths. It hands on a keyframe
@@ -20,6 +22,7 @@ type frameFlow struct {
 	last    uint32 // the seq of the last frame handed on
 	tick    uint32 // and its game tick
 	pending map[uint32][]byte
+	pendN   int // the bytes in pending
 	held    []Msg // acks waiting for their frame
 	wantKey bool
 	viaUDP  bool   // the last frame handed on came as a datagram
@@ -30,8 +33,16 @@ type frameFlow struct {
 // reorderSlack is how many frames past a hole may arrive before the hole is taken as lost.
 const reorderSlack = 2
 
-// maxPending bounds the deltas kept waiting for a hole to fill.
-const maxPending = 32
+// maxPending and maxPendingBytes bound the deltas kept waiting for a hole to fill or for the
+// keyframe a hole asked for. That keyframe may be too big for datagrams and come over TCP,
+// seconds behind the deltas after it on a slow link, and those deltas must still be here when
+// it is: dropped, the first after it would be a hole, and the next keyframe would come as late.
+// So they hold five seconds of frames, longer than the frames stay on UDP with nothing coming
+// back on a path of a second's round trip (udpTimeout), and the oldest go first.
+const (
+	maxPending      = 5 * game.TickRate
+	maxPendingBytes = 16 << 20
+)
 
 func (f *frameFlow) frame(seq uint32, p []byte, udp bool) {
 	if len(p) == 0 || (f.valid && seq <= f.last) {
@@ -42,7 +53,7 @@ func (f *frameFlow) frame(seq uint32, p []byte, udp bool) {
 		f.hand(seq, p, udp)
 		for s := range f.pending {
 			if s <= seq {
-				delete(f.pending, s)
+				f.drop(s)
 			}
 		}
 		f.drain()
@@ -56,13 +67,21 @@ func (f *frameFlow) frame(seq uint32, p []byte, udp bool) {
 	if f.pending == nil {
 		f.pending = map[uint32][]byte{}
 	}
+	f.drop(seq) // a duplicate
 	f.pending[seq] = p
-	if len(f.pending) > maxPending {
-		delete(f.pending, slices.Min(keys(f.pending)))
+	f.pendN += len(p)
+	for len(f.pending) > maxPending || f.pendN > maxPendingBytes {
+		f.drop(slices.Min(keys(f.pending)))
 	}
 	if !f.valid || slices.Max(keys(f.pending)) >= f.last+1+reorderSlack {
 		f.wantKey = true
 	}
+}
+
+// drop forgets a waiting delta.
+func (f *frameFlow) drop(seq uint32) {
+	f.pendN -= len(f.pending[seq])
+	delete(f.pending, seq)
 }
 
 func keys(m map[uint32][]byte) []uint32 {
@@ -80,7 +99,7 @@ func (f *frameFlow) drain() {
 		if !ok {
 			break
 		}
-		delete(f.pending, f.last+1)
+		f.drop(f.last + 1)
 		f.hand(f.last+1, p, f.viaUDP)
 	}
 	if len(f.pending) == 0 {
@@ -130,6 +149,7 @@ func (f *frameFlow) welcome(m Msg) {
 	f.epoch++
 	f.valid, f.wantKey, f.tick = false, false, 0
 	clear(f.pending)
+	f.pendN = 0
 }
 
 // applied is the seq to tell the host as applied.
