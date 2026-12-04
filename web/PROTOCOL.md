@@ -410,7 +410,12 @@ settings apply to it as to them. A welcome forgets it.
 
 ### Frame (binary, type 1)
 
-All little-endian. Counts precede their lists.
+All little-endian. Counts precede their lists. td encodes it in `internal/web/view.go` and the
+page decodes it in `web/src/protocol.ts`, each by hand: `internal/web/frame_fixture_test.go`
+writes a frame with every field set to `web/test/frame-fixture.json`, with what the page should
+read from it, and `web/test/frame.mts` (`npm run check`) decodes it and compares field by field.
+A change to the layout rewrites the fixture (`TD_GOLDEN=update`, or delete it and run the Go
+test) and changes both sides and this section.
 
 ```
 u8   1
