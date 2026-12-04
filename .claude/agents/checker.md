@@ -18,7 +18,8 @@ Report in this shape, and nothing else:
 
 - The command and its exit status.
 - Pass: one line. Fail: each failing test or compiler error by name, with its file and line and
-  the message, quoted from the output, and no more than 30 lines in total.
+  the message, quoted from the output: the lines that say what failed, not the log around
+  them.
 - A golden failure (the golden game, the launcher's frames, the walk prediction): say which
   golden failed, since that means how the game plays or draws changed.
 - A playtest failure (soak, fuzz, the random commands): quote its `replay:` line whole, or the

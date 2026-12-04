@@ -22,9 +22,9 @@ world at game zoom. Stop when it is good, not at the first build.
 ## Conventions
 - Models face +x and stand on y = 0, in metres against a 1.8 m person. Real proportions (about
   7 heads tall); what reads is silhouette and kit.
-- Colours come from the palette in `docs/art-direction.md` (`web/src/scene/palette.ts` when it
-  exists). Per-instance key colours (a creep's SHIRT, PANTS, SKIN, HAIR; a hero's player colour)
-  keep working as they do.
+- Colours come from `PAL` in `web/src/scene/palette.ts`, the palette of
+  `docs/art-direction.md`. Per-instance key colours (a creep's SHIRT, PANTS, SKIN, HAIR; a
+  hero's player colour) keep working as they do.
 - Detail is one- and two-pixel things at game zoom: straps, pouches, cuffs, soles, a buckle,
   stains. Add many small parts, but check they survive at the default zoom; what does not
   show there is wasted vertices.
@@ -59,16 +59,18 @@ world at game zoom. Stop when it is good, not at the first build.
   only on open ground.
 
 ## Loop
-1. Before changing anything, write your shot list,
-   `/home/dan/personal/taildefense/screenshots/art-<family>.shots`: a line a shot, a name and
-   then the hash (`&vol=0&webgl` in each). It holds the close view and the default game zoom
-   of each model, and for anything with a lamp, a window or a fire the same line again with
-   `&night`. For a place: `#lab=places&site=<name>&nohud&still` close up, and
-   `#demo&site=<name>&nohud&nosplash&phase=build&weather=0` for it in a map. `#lab=art` is
-   the picture's line-up at the picture's camera.
+Screenshots and shot lists go in the main checkout's `screenshots/`, also from a worktree:
+`<main>` below is the main checkout, the first line of `git worktree list`.
+
+1. Before changing anything, write your shot list, `<main>/screenshots/art-<family>.shots`:
+   a line a shot, a name and then the hash (`&vol=0&webgl` in each). It holds the close view
+   and the default game zoom of each model, and for anything with a lamp, a window or a fire
+   the same line again with `&night`. For a place: `#lab=places&site=<name>&nohud&still`
+   close up, and `#demo&site=<name>&nohud&nosplash&phase=build&weather=0` for it in a map.
+   `#lab=art` is the picture's line-up at the picture's camera.
 2. `./build.sh web` (no environment prefix), then shoot the whole list, the same list every
    round, so the rounds can be held side by side:
-   `tools/shot.py --list <the list> --out /home/dan/personal/taildefense/screenshots/art-<family>-before- --wait 40`,
+   `tools/shot.py --list <the list> --out <main>/screenshots/art-<family>-before- --wait 40`,
    then `-r1-`, `-r2-`... It runs two at once by default, which is what this machine's
    headless WebGL holds; do not raise `--jobs` or start other shots beside it, since the ones
    that lose come out blank (the tool names them and exits 1: shoot those again). A lab view
@@ -82,8 +84,8 @@ world at game zoom. Stop when it is good, not at the first build.
 
 ## Limits
 - Edit only the files the brief gives you. If you need a change in a shared file (`util.ts`,
-  `rig.ts`, `palette.ts`, `lab.ts`, `retro.ts`, `world.ts`), put a helper in your own file
-  instead and say so in the report.
+  `rig.ts`, `palette.ts`, `retro.ts`, `world.ts` in `web/src/scene/`, and `web/src/lab.ts`),
+  put a helper in your own file instead and say so in the report.
 - Original designs only: no characters, logos or likenesses from other games or media.
 
 ## Report (short)
