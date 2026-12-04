@@ -46,6 +46,7 @@ const CREEPY = new Set(['spit', 'boneThrow', 'boneLand']);
 const CROWD0 = 6, CROWD1 = 30;
 // Creep kinds that throw rather than strike: their blows are tracers.
 const THROWS = new Set([4, 6]);
+// The big creeps: their deaths are Heavy in synth.ts PRIO_OF too.
 const BIG = new Set([3, 5, 7, 9, 10]);
 // The burster, whose fuse is heard lighting.
 const BURSTER = 11;
@@ -158,13 +159,18 @@ export class Sound {
     this.primed = false;
     this.effects.clear();
     this.taunts.forget();
+    this.hushLoops();
+    this.slots.reset(); this.cover.reset(); this.amb2.reset();
+  }
+
+  // The loops listen keeps going, stopped.
+  private hushLoops(): void {
     this.rotor?.stop(); this.rotor = null;
     this.fire?.stop(); this.fire = null;
     for (const s of this.spins.values()) s.loop.stop();
     this.spins.clear();
     for (const l of this.amb.values()) l.stop();
     this.amb.clear();
-    this.slots.reset(); this.cover.reset(); this.amb2.reset();
   }
 
   // Where the ears are, on the map.
@@ -501,6 +507,10 @@ export class Sound {
     this.gameSounds(game);
     this.cover.onFrame(game, t0, crowd, hear);
     this.amb2.onFrame(game, t0, crowd);
+    // The loops (the rotor, a fire, a minigun spinning, the weather) are moved along by listen,
+    // from the drawn frames, which a hidden tab no longer draws: they would hold at their last
+    // level until it showed again, so they stop here and listen starts them again.
+    if (document.hidden) this.hushLoops();
     this.remember(game);
   }
 
