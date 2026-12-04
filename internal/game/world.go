@@ -477,9 +477,10 @@ type World struct {
 	wide      []bool
 	wideGoals []int32
 	wideDirt  bool
+	blocks    []uint8 // the fill's scratch: what stops a creep on each tile (flow.go)
 	flowDirt  bool
 	walls     uint32 // counts the changes to where creeps are stopped (creepWall): a chase field is good only for its count
-	frenzied  bool // a creep of this wave has frenzied, and the team has been told
+	frenzied  bool   // a creep of this wave has frenzied, and the team has been told
 	goals     []int32
 	bell      bell // the church bell (church.go)
 	mast      mast // the radio mast's switch (radio.go)

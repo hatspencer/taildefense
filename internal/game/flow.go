@@ -1,6 +1,10 @@
 package game
 
-import "math"
+import (
+	"math"
+	"math/bits"
+	"slices"
+)
 
 // flowField is the shortest way to the generator from every tile, computed once whenever a
 // structure appears or disappears and then read by every creep. There are three (maze.go):
@@ -9,10 +13,12 @@ import "math"
 // structure tile is passable at a price that grows with its hit points, for a creep with no
 // way round, which breaks through where it is cheapest, as a besieged base should feel.
 type flowField struct {
-	w, h int
-	dist []int32
-	next []int32 // tile index to step to, -1 at the goal or when unreachable
-	heap []uint64
+	w, h   int
+	dist   []int32
+	next   []int32      // tile index to step to, -1 at the goal or when unreachable
+	radix  [65][]uint64 // the queue of the fill under way (push, pop)
+	last   uint64
+	queued int
 }
 
 const unreachable = math.MaxInt32
@@ -21,7 +27,6 @@ func (f *flowField) init(w, h int) {
 	f.w, f.h = w, h
 	f.dist = make([]int32, w*h)
 	f.next = make([]int32, w*h)
-	f.heap = make([]uint64, 0, w*h/4)
 }
 
 var dirs8 = [8][3]int{{1, 0, 10}, {-1, 0, 10}, {0, 1, 10}, {0, -1, 10}, {1, 1, 14}, {1, -1, 14}, {-1, 1, 14}, {-1, -1, 14}}
@@ -86,6 +91,13 @@ const (
 	fieldWide                    // as fieldMaze, on ground two tiles wide for the big creeps
 )
 
+// What stops a creep on a tile, for the fill (World.blocks).
+const (
+	blockSolid  = 1 << iota // solid ground
+	blockWall               // a structure that stops creeps (creepWall)
+	blockArmory             // the armory, which no field crosses
+)
+
 // fillFlow makes f the breach field to the nearest of goals.
 func (w *World) fillFlow(f *flowField, goals []int32) { w.fillField(f, goals, fieldBreach) }
 
@@ -98,49 +110,68 @@ func (w *World) fillField(f *flowField, goals []int32, kind fieldKind) {
 		f.dist[i] = unreachable
 		f.next[i] = -1
 	}
-	f.heap = f.heap[:0]
+	f.reset()
 	for _, i := range goals {
 		f.dist[i] = 0
 		f.push(0, i)
 	}
-	for len(f.heap) > 0 {
+	// What stops a creep, a byte a tile, read once rather than eight times a tile: the fill
+	// runs over the whole map whenever a structure changes, so it is kept tight.
+	if len(w.blocks) != len(w.Terrain) {
+		w.blocks = make([]uint8, len(w.Terrain))
+	}
+	blk := w.blocks
+	for i, t := range w.Terrain {
+		b := uint8(0)
+		if t.Solid() {
+			b = blockSolid
+		}
+		if si := w.creepWall(i); si >= 0 {
+			b |= blockWall
+			if w.Structs[si].Kind == SArmory {
+				b |= blockArmory // the armory is not a target; creeps go round it
+			}
+		}
+		blk[i] = b
+	}
+	stop := uint8(blockSolid | blockArmory)
+	if kind != fieldBreach {
+		stop |= blockWall
+	}
+	for f.queued > 0 {
 		d, i := f.pop()
 		if d > f.dist[i] {
 			continue
 		}
 		x, y := int(i)%w.W, int(i)/w.W
+		// The cost is paid for entering tile ni, but flows backwards: a creep standing on ni
+		// steps to i. Breaking into a structure therefore costs the creep that stands outside
+		// it.
+		si := w.creepWall(int(i))
+		var enter int32
+		if si >= 0 {
+			enter = structCost(&w.Structs[si])
+		}
 		for _, dv := range dirs8 {
 			nx, ny := x+dv[0], y+dv[1]
 			if nx < 0 || ny < 0 || nx >= w.W || ny >= w.H {
 				continue
 			}
 			ni := ny*w.W + nx
-			if w.Terrain[ni].Solid() {
-				continue
-			}
-			wall := w.creepWall(ni)
-			if wall >= 0 && w.Structs[wall].Kind == SArmory {
-				continue // the armory is not a target; creeps go round it
-			}
-			if kind != fieldBreach && wall >= 0 {
+			b := blk[ni]
+			if b&stop != 0 {
 				continue
 			}
 			if kind == fieldWide && !w.wide[ni] {
 				continue
 			}
-			if dv[0] != 0 && dv[1] != 0 {
-				// No cutting corners past solid ground or between two buildings.
-				if w.Terrain[y*w.W+nx].Solid() || w.Terrain[ny*w.W+x].Solid() ||
-					w.creepWall(y*w.W+nx) >= 0 || w.creepWall(ny*w.W+x) >= 0 {
-					continue
-				}
+			// No cutting corners past solid ground or between two buildings.
+			if dv[0] != 0 && dv[1] != 0 && (blk[y*w.W+nx]|blk[ny*w.W+x])&(blockSolid|blockWall) != 0 {
+				continue
 			}
-			// The cost is paid for entering tile ni, but flows backwards: a creep standing on
-			// ni steps to i. Breaking into a structure therefore costs the creep that stands
-			// outside it.
 			c := int32(dv[2])
-			if si := w.creepWall(int(i)); si >= 0 && wall != si {
-				c += structCost(&w.Structs[si])
+			if si >= 0 && (b&blockWall == 0 || w.creepWall(ni) != si) {
+				c += enter
 			}
 			nd := d + c
 			if nd < f.dist[ni] {
@@ -152,44 +183,48 @@ func (w *World) fillField(f *flowField, goals []int32, kind fieldKind) {
 	}
 }
 
-func (f *flowField) push(d int32, i int32) {
-	h := append(f.heap, uint64(d)<<32|uint64(uint32(i)))
-	j := len(h) - 1
-	for j > 0 {
-		p := (j - 1) / 2
-		if h[p] <= h[j] {
-			break
-		}
-		h[p], h[j] = h[j], h[p]
-		j = p
+// The queue is a radix heap of distance<<32 | tile. A fill only ever pushes keys past the
+// last it took (every step costs something), which is all a radix heap asks; it hands out
+// the smallest key every time, so the tiles come out nearest first and the lower tile first
+// among equals, as from any heap, at a fraction of a binary heap's cost on a whole map.
+
+// radixOf is the bucket of key k: the highest bit where it differs from the last key taken.
+func (f *flowField) radixOf(k uint64) int { return bits.Len64(k ^ f.last) }
+
+func (f *flowField) reset() {
+	for b := range f.radix {
+		f.radix[b] = f.radix[b][:0]
 	}
-	f.heap = h
+	f.last, f.queued = 0, 0
+}
+
+func (f *flowField) push(d int32, i int32) {
+	k := uint64(d)<<32 | uint64(uint32(i))
+	b := f.radixOf(k)
+	f.radix[b] = append(f.radix[b], k)
+	f.queued++
 }
 
 func (f *flowField) pop() (int32, int32) {
-	h := f.heap
-	top := h[0]
-	n := len(h) - 1
-	h[0] = h[n]
-	h = h[:n]
-	j := 0
-	for {
-		l := 2*j + 1
-		if l >= n {
-			break
+	if len(f.radix[0]) == 0 {
+		// The lowest bucket with anything in it holds the next key; take it as the last and
+		// spread the bucket out below it.
+		b := 1
+		for len(f.radix[b]) == 0 {
+			b++
 		}
-		m := l
-		if r := l + 1; r < n && h[r] < h[l] {
-			m = r
+		f.last = slices.Min(f.radix[b])
+		for _, k := range f.radix[b] {
+			r := f.radixOf(k)
+			f.radix[r] = append(f.radix[r], k)
 		}
-		if h[j] <= h[m] {
-			break
-		}
-		h[j], h[m] = h[m], h[j]
-		j = m
+		f.radix[b] = f.radix[b][:0]
 	}
-	f.heap = h
-	return int32(top >> 32), int32(uint32(top))
+	z := f.radix[0]
+	k := z[len(z)-1]
+	f.radix[0] = z[:len(z)-1]
+	f.queued--
+	return int32(k >> 32), int32(uint32(k))
 }
 
 // spatial is a uniform grid over the map rebuilt every tick by counting sort: cell starts,
