@@ -32,6 +32,9 @@ func (w *World) Check() error {
 			return fmt.Errorf("creep id %d out of range, free, or taken twice", c.ID)
 		}
 		seen[c.ID] = true
+		if w.byID[c.ID] != int32(i) {
+			return fmt.Errorf("creep %d is at %d but found by its id at %d", c.ID, i, w.byID[c.ID])
+		}
 		if c.Kind >= NumCreepKinds {
 			return fmt.Errorf("creep %d kind %d", c.ID, c.Kind)
 		}

@@ -500,7 +500,7 @@ type World struct {
 	arcDone    []int32 // the creeps a chain of lightning has struck (legend.go)
 	shrineList []int   // the shrines' site indices, for as many sites as shrinesFor
 	shrinesFor int
-	byID       []int32 // creep id -> index in Creeps, valid for creeps alive at the tick's start
+	byID       []int32 // creep id -> index in Creeps, made at the tick's start and again at its end, after the reap
 	paths      pathfinder
 	reach      []int32 // per tile, its stretch of open terrain (mapwalk.go landLabels)
 	rooms      []int16 // per tile, the walled site it is inside (discover.go)

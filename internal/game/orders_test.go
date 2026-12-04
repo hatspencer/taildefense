@@ -87,6 +87,29 @@ func TestAttackOrderChasesOneCreep(t *testing.T) {
 	}
 }
 
+// Between ticks every creep left alive can be named in an order, those the dead's slots
+// were filled with included: the index by id is as the tick left the creeps, not as it
+// found them.
+func TestACreepMovedUpByTheReapCanBeAttacked(t *testing.T) {
+	w := newBare(7)
+	p, _ := w.Join("ana", "ana@example")
+	w.Phase = PhaseWave
+	w.Queue = []Spawn{{At: 1e9}}
+	for i := 0; i < 4; i++ {
+		w.SpawnCreep(CWalker, p.X+30+float32(i), p.Y+30)
+	}
+	w.Step()
+	last := w.Creeps[len(w.Creeps)-1].ID
+	w.Creeps[0].HP = 0
+	w.Step()
+	if w.Creeps[0].ID != last {
+		t.Fatalf("the reap did not move the last creep up: %d first", w.Creeps[0].ID)
+	}
+	if err := w.AttackCreep(p, last); err != nil {
+		t.Fatalf("the creep moved into the dead one's slot: %v", err)
+	}
+}
+
 func TestABuildOrderWalksThereAndBuilds(t *testing.T) {
 	w := newBare(5)
 	p, _ := w.Join("bo", "bo@example")

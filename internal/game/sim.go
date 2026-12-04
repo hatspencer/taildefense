@@ -98,8 +98,9 @@ func (w *World) Step() {
 	w.keepIn()
 	w.reap()
 	// Reaping moves creeps about in the slice; commands run between ticks query the grid
-	// too, so it must match what is left.
+	// and find creeps by id too, so both must match what is left.
 	w.grid.build(w.Creeps)
+	w.indexCreeps()
 	w.countGuards()
 	w.discover()
 }
