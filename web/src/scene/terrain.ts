@@ -326,7 +326,7 @@ const BEYOND = 22;
 // prop rather than one per block: three builds every instanced mesh its own shaders, so a
 // mesh per block meant a burst of shader builds whenever zooming out brought new blocks in.
 // KEY0 shifts a block's key so the forest beyond the map's edge, at negative x and z, keys too.
-const BLOCK = 32, REACH = 4, TALL = 5, KEY0 = 8;
+const BLOCK = 16, REACH = 4, TALL = 5, KEY0 = 8;
 class Scatter {
   private mats: number[] = []; private cols: number[] = []; private keys: number[] = [];
   private m = new Float32Array(16);
