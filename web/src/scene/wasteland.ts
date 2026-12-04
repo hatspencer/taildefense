@@ -990,7 +990,7 @@ class Kind {
     this.mesh = m;
   }
 
-  dispose(): void { this.mesh?.geometry.dispose(); this.geo.dispose(); }
+  dispose(): void { this.mesh?.geometry.dispose(); this.mesh?.dispose(); this.geo.dispose(); }
 
   cull(fr: THREE.Frustum, frame: number, level: number): void {
     const m = this.mesh;
@@ -1072,7 +1072,7 @@ class Crows {
     for (let k = 1; k < 3; k++) { this.place(this.meshes[k], 0, this.x[0], this.y[0] - 3, this.z[0], 0, 0); this.meshes[k].count = 1; }
   }
 
-  dispose(): void { for (const m of this.meshes) m.geometry.dispose(); for (const g of this.geos) g.dispose(); }
+  dispose(): void { for (const m of this.meshes) { m.geometry.dispose(); m.dispose(); } for (const g of this.geos) g.dispose(); }
 
   private place(m: THREE.InstancedMesh, j: number, x: number, y: number, z: number, heading: number, pitch: number): void {
     _e.set(0, -heading, pitch);

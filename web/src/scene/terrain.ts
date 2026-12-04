@@ -390,8 +390,8 @@ class Scatter {
     this.mesh = m;
   }
 
-  // The indexed copy of the geometry is this prop's own.
-  dispose(): void { this.mesh?.geometry.dispose(); }
+  // The indexed copy of the geometry is this prop's own; the mesh's instance buffers too.
+  dispose(): void { this.mesh?.geometry.dispose(); this.mesh?.dispose(); }
 
   // Packs the blocks the frustum touches to the front of the mesh, when that set changes.
   cull(fr: THREE.Frustum, frame: number): void {

@@ -530,6 +530,9 @@ export class Helis {
   private upperG = upperArmGeo();
   private foreG = foreArmGeo();
   private flashG = flashGeo();
+  // The yoke the door gun's cradle swings in: one for every Huey, not one a flight, as no
+  // flight's own is freed when it goes.
+  private yokeG = merge([part(box(0.32, 0.05, 0.1), STEEL, 0, -0.1, 0), part(box(0.04, 0.16, 0.08), STEEL, -0.15, -0.03, 0), part(box(0.04, 0.16, 0.08), STEEL, 0.15, -0.03, 0)]);
   private flashMat = new THREE.MeshBasicNodeMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
   private discMat = blurMaterial(0x1a1a16, 0.07);
   private smearMat = blurMaterial(0x1a1a16, 0.15);
@@ -602,7 +605,7 @@ export class Helis {
     const yaw = new THREE.Group(), pitch = new THREE.Group();
     yaw.position.copy(PIVOT);
     // The yoke the cradle swings in, on top of the post.
-    const yoke = mesh(merge([part(box(0.32, 0.05, 0.1), STEEL, 0, -0.1, 0), part(box(0.04, 0.16, 0.08), STEEL, -0.15, -0.03, 0), part(box(0.04, 0.16, 0.08), STEEL, 0.15, -0.03, 0)]));
+    const yoke = mesh(this.yokeG);
     yaw.add(yoke, pitch);
     const barrels = mesh(this.barrelsG);
     barrels.position.set(0, 0, 0.16);

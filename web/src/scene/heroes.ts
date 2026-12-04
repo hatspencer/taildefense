@@ -459,7 +459,15 @@ export class Heroes {
     this.crossGeo = merge([part(box(0.36, 0.11, 0.11), 0), part(box(0.11, 0.36, 0.11), 0)]);
   }
 
-  clear(): void { this.group.clear(); this.heroes.clear(); }
+  clear(): void { for (const h of this.heroes.values()) this.drop(h); this.group.clear(); this.heroes.clear(); }
+
+  // A survivor gone, or remade in a new look: out of the scene, and the geometries merged for
+  // it alone freed (its body, its guns, the finger, the flash), not the ones every survivor shares.
+  private drop(h: Hero): void {
+    this.group.remove(h.group);
+    const shared = new Set([this.lensGeo, this.bubbleGeo, this.shoutGeo, this.starGeo, this.ringGeo, this.discGeo, this.crossGeo]);
+    h.group.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g && !shared.has(g)) g.dispose(); });
+  }
 
   private mesh(parts: Part[], parent: THREE.Object3D, x = 0, y = 0, z = 0): THREE.Mesh | null {
     if (!parts.length) return null;
@@ -594,7 +602,7 @@ export class Heroes {
     if (h.weapon !== w && MOVES[w]) { h.bp = [...MOVES[w].idle]; h.bp2 = mirror(P(0, 0, 0, 0, 0, 0), MOVES[w].idle); }
     h.weapon = w; h.evo = evo;
     if (h.gunMesh) { h.gun.remove(h.gunMesh); h.gunMesh.geometry.dispose(); }
-    if (h.spin) { h.gun.remove(h.spin); }
+    if (h.spin) { h.gun.remove(h.spin); h.spin.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
     if (h.glow) { h.gun.remove(h.glow); h.glow.geometry.dispose(); h.glow = null; }
     const g = gunParts(w, h.color, evo & 3, (evo & 4) !== 0);
     h.gunMesh = this.mesh(g.body, h.gun);
@@ -692,7 +700,7 @@ export class Heroes {
     for (let i = 0; i < f.nPlayers; i++) {
       const p = f.players[i];
       let h = this.heroes.get(p.id);
-      if (h && h.look !== p.look) { this.group.remove(h.group); h = undefined; }
+      if (h && h.look !== p.look) { this.drop(h); h = undefined; }
       if (!h) { h = this.make(p.id, p.look, p.cur); this.heroes.set(p.id, h); }
       this.setWeapon(h, p.cur, p.evo[p.cur] + (p.cur === GREAT && (p.owned & OWNED_TEMPERED) !== 0 ? 4 : 0));
       this.setDual(h, dualIn(p.owned, p.cur));
@@ -1059,7 +1067,7 @@ export class Heroes {
         h.marker.scale.set(s, 1, s);
       }
     }
-    for (const [id, h] of this.heroes) if (h.seen !== serial) { this.group.remove(h.group); this.heroes.delete(id); }
+    for (const [id, h] of this.heroes) if (h.seen !== serial) { this.drop(h); this.heroes.delete(id); }
   }
 }
 
