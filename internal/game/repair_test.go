@@ -68,6 +68,26 @@ func TestRepairChargesByTheHitPoint(t *testing.T) {
 	}
 }
 
+// Vitamins are the survivor's own regeneration and nothing else: they do not mend walls any
+// faster (the mechanic's outfit does, and says so).
+func TestVitaminsDoNotSpeedRepairs(t *testing.T) {
+	w := newBare(5)
+	p := mustJoin(t, w, "ana")
+	mended := func(vit uint8) float32 {
+		p.Gold, p.Gear[GearVitamins] = 1e6, vit
+		s := &w.Structs[w.Core]
+		s.HP = s.MaxHP / 2
+		hp := s.HP
+		w.repair(p, w.Core)
+		return s.HP - hp
+	}
+	for vit := uint8(1); vit <= MaxLevel; vit++ {
+		if got, want := mended(vit), mended(0); got != want {
+			t.Fatalf("vitamins %d mend %.2f a tick, none %.2f", vit, got, want)
+		}
+	}
+}
+
 // Mending a structure always costs less than selling it and building it again, at any health:
 // the repair rate is capped where the flat rate would make a cheap wall better rebuilt.
 func TestRepairBeatsSellingAndRebuilding(t *testing.T) {
