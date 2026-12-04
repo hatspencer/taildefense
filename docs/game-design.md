@@ -1751,22 +1751,27 @@ about -29, ambience -32 to -42, footsteps under -45.
   parachute's cloth settles over it. A find sounds like what it held, since searching goes on
   all game and one sound for every find tired the ear: the page reads it off the note the host
   announces the find with in the same frame (`web/src/sound/finds.ts`), so no wire change, and
-  every page hears the same. Gold is a cloth pouch snatched up and shaken, coins knocking inside
-  it, dulled (2 to 5 kHz, 0.3 to 0.6 s, six variants; not the paying coins, poured bright on a
-  desk); a gun is pulled out of a bag and its action worked, a slide, a bolt or a magazine and
-  its charging handle (0.6 to 0.85 s, six); parts and kit (weapon parts, armour, boots, a
-  manual) a canvas bag of spares dug through, small parts ringing high and a spanner lower, one
-  taken out (0.6 to 0.8 s, six); a medical kit a plastic case's two latches snapped, its lid
-  knocked back and pills rattled or a blister pack crumpled (0.35 to 0.55 s, five); a supply
-  crate opened a crowbar biting under the lid, two nails drawn screeching with the planks
-  creaking, the lid thrown down on the dirt (1.1 to 1.4 s, four). A find with several things in
+  every page hears the same. Each kind is recorded, CC0 foley in the character of the bag the
+  owner liked (close, dry, real hands on real things, 0.7 to 1.45 s, its loudest 400 ms at -17 to
+  -18 LUFS beside the bag's -16): the first set was synthesized, and the owner preferred the
+  recorded bag to all five, so the recipes now play only until the recordings are decoded.
+  Where a take is two sources, the first is a short cut of the same bag or a hand lifting the
+  thing, so every find is the same hands. Gold is a leather coin pouch handled and shaken, a
+  purse of change, or the bag and a few coins bounced in cloth (six takes, low-passed at 7 kHz
+  like the paying coins, its energy at 1 to 5 kHz); a gun a rifle's bolt worked, a pistol picked
+  up off a table and racked, or the bag and a slide racked (five); parts and kit (weapon parts,
+  armour, boots, a manual) a toolbox rummaged, nuts and bolts dropped into a can, a tool bag
+  shaken, or a spanner set down ringing (six); a medical kit a pouch unzipped or velcro torn open
+  and a pill bottle rattled (five); a supply crate a crowbar prying squeaking boards or drawing
+  nails screeching, then a plank or the lid dropped on the ground (four, 1.15 to 1.45 s, the
+  loudest at -16 since it is rarest). The bag itself has four takes now: unzipped, dug through
+  twice, and zipped shut. A find with several things in
   it is heard by the most telling: a crate, a jackpot, a gun, parts, a medkit, then gold. A big
   place's whole stash (an outpost, the plane, the station, the crypt, the bunker) is the bag
   unzipped and dug through, recorded, with what came out of it 0.4 s on; a jackpot or a
   legendary blade is a bag unzipped and a heap of coins poured onto a table, recorded, and now
   only for those (a slip had played it for every common and rare find). The crate landing has
-  its own thump and no find sound over it. None of them chimes; each kind's loudest 400 ms sits
-  about -18.5 LUFS over its variants, under the recorded bag (-16.5). A medkit is velcro ripped, a
+  its own thump and no find sound over it. None of them chimes. A medkit is velcro ripped, a
   packet torn, antiseptic hissed and a bandage pulled tight; changing guns is webbing, a grip
   slapped into the palm and a safety thumbed off. Footsteps: a survivor's boots on gritty
   gravel, a dead foot dragged on dry dirt, a big one's weight crushing gravel, all recorded.

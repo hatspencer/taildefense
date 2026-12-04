@@ -1172,6 +1172,8 @@ function lootFound(sr: number, r: R, jackpot: boolean): Buf {
 // a medical kit, a supply crate levered open. Searching is done all game, so each is short,
 // has six variants or so besides the synth's own pitch and level spread, and sits in the
 // middle of the spectrum under the guns; none rings like a chime (game-design § Sound).
+// Each kind is recorded now (samples/world.ts: the owner preferred the recorded bag to these),
+// so these recipes play only until the recordings are decoded, or if they never are.
 
 // A coin: a thin disc, its lowest modes (2,0), (0,1), (3,0), (1,1), (4,0), damped in a pouch.
 const COIN: Mat = { ratios: [1, 1.73, 2.33, 3.91, 4.11], tau: 0.06, damp: 0.7, spread: 0.03, beat: 0.005 };
