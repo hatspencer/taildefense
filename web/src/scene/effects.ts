@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  cameraPosition, clamp, cross, float, instancedDynamicBufferAttribute, length, max, min, mix, normalize, positionGeometry,
+  cameraPosition, clamp, cross, float, instancedBufferAttribute, length, max, min, mix, normalize, positionGeometry,
   abs, atan, exp, floor, fract, fwidth, mrt, normalView, output, positionWorld, vec2, vec4, pow, sin, smoothstep, step, time, uniform, uv, vec3,
 } from 'three/tsl';
 import { painted } from './paint';
@@ -74,12 +74,13 @@ class FxPool {
     // Unused slots must not render: born far in the future.
     for (let i = 0; i < cap; i++) { this.data[i * STRIDE + 3] = 1e9; this.data[i * STRIDE + 7] = 1; }
     this.ends = new Float32Array(cap);
+    // Static, not dynamic: three uploads a dynamic buffer whole on every frame it draws, where
+    // this one goes up only when flush says, and only the slots written since the last.
     this.buf = new THREE.InstancedInterleavedBuffer(this.data, STRIDE, 1);
-    this.buf.setUsage(THREE.DynamicDrawUsage);
-    const a = instancedDynamicBufferAttribute<'vec4'>(this.buf, 'vec4', STRIDE, 0);
-    const b = instancedDynamicBufferAttribute<'vec4'>(this.buf, 'vec4', STRIDE, 4);
-    const c = instancedDynamicBufferAttribute<'vec4'>(this.buf, 'vec4', STRIDE, 8);
-    const d = instancedDynamicBufferAttribute<'vec4'>(this.buf, 'vec4', STRIDE, 12);
+    const a = instancedBufferAttribute<'vec4'>(this.buf, 'vec4', STRIDE, 0);
+    const b = instancedBufferAttribute<'vec4'>(this.buf, 'vec4', STRIDE, 4);
+    const c = instancedBufferAttribute<'vec4'>(this.buf, 'vec4', STRIDE, 8);
+    const d = instancedBufferAttribute<'vec4'>(this.buf, 'vec4', STRIDE, 12);
     const age = now.sub(a.w);
     const t = clamp(age.div(b.w), 0, 1);
     const alive = step(0, age).mul(step(age, b.w));
@@ -217,7 +218,8 @@ class FxPool {
     this.mesh.count = this.used;
     this.mesh.visible = this.used > 0;
     if (this.hi < 0) return;
-    this.buf.clearUpdateRanges();
+    // three clears the ranges once it has uploaded them; one it has not (a frame not drawn)
+    // stays and goes up with this one.
     this.buf.addUpdateRange(this.lo * STRIDE, (this.hi - this.lo + 1) * STRIDE);
     this.buf.needsUpdate = true;
     this.lo = Infinity; this.hi = -1;
@@ -383,7 +385,7 @@ export class Effects {
     this.crack = new THREE.InstancedMesh(strip, cm, 16);
     this.crack.renderOrder = 3;
     for (const m of [this.lasting, this.lastingFire, this.grenades, this.acid, this.sacs, this.trench, this.crack]) {
-      m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m);
+      m.frustumCulled = false; m.count = 0; m.visible = false; this.group.add(m);
     }
     this.grenades.castShadow = true; this.sacs.castShadow = true;
   }
@@ -1206,7 +1208,7 @@ export class Effects {
   private room(m: THREE.InstancedMesh, n: number): THREE.InstancedMesh {
     if (m.instanceMatrix.count >= n) return m;
     const g = new THREE.InstancedMesh(m.geometry, m.material, Math.max(n, m.instanceMatrix.count * 2));
-    g.frustumCulled = false; g.count = 0; g.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    g.frustumCulled = false; g.count = 0; g.visible = false;
     g.castShadow = m.castShadow; g.renderOrder = m.renderOrder;
     this.group.remove(m);
     m.dispose();
@@ -1337,7 +1339,13 @@ export class Effects {
         }
       }
     }
-    const done = (m: THREE.InstancedMesh, n: number) => { m.count = n; if (n) m.instanceMatrix.needsUpdate = true; };
+    // Each is written afresh from its first instance every frame: only those n go up, and one
+    // with none is hidden, so three does no work on it.
+    const done = (m: THREE.InstancedMesh, n: number) => {
+      m.count = n; m.visible = n > 0;
+      if (!n) return;
+      m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true;
+    };
     done(this.lasting, nr); done(this.lastingFire, nf); done(this.grenades, ng); done(this.acid, na); done(this.sacs, ns);
     done(this.trench, nk); done(this.crack, nk);
     for (const p of [this.glow, this.smoke, this.streaks, this.spheres, this.rings, this.decals, this.stars, this.dust, this.bits]) p.flush(t);
