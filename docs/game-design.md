@@ -1396,7 +1396,10 @@ game, not a game without the base.
   pay double. The pistol is the gun everyone starts with and Dead Eye makes it worth keeping;
   a lucky find makes it worth upgrading, and keeps looting worth it for whoever would rather
   spend on turrets. The second pistol carries nothing of its own: a pistol found with levels,
-  or dropped by a teammate, is just the other hand.
+  or dropped by a teammate, is just the other hand. The other way too: one of a pair dropped
+  goes on the ground plain, its levels and evolution staying with the one still in hand, so
+  a pair is never a way to hand a teammate a copy of an upgraded gun (pistols, SMGs and
+  katanas alike).
 - **Dual SMGs pair as the pistols do.** A weapon find offers a second SMG to whoever carries
   one, and an SMG on the ground can be picked up into the other hand: twice the rounds a
   second and twice the magazine, as upgraded as the first. It is found, never bought, so the
