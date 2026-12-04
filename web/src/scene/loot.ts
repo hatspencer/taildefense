@@ -1121,6 +1121,9 @@ const PAINTED = new Set<number>([SiteKind.Car, SiteKind.Pickup, SiteKind.Moto]);
 // The glint over the plane is over its hold, not its tail.
 const PLANE_GLINT = 3.4;
 
+// The side of a square of the map the props are culled by (Loot.setup).
+const REGION = 32;
+
 const _sail = new THREE.Matrix4(), _m1 = new THREE.Matrix4();
 
 // Loot sites: a prop per site, instanced per kind and state, and a pulsing glint over the
@@ -1132,8 +1135,9 @@ export class Loot {
   private geos: THREE.BufferGeometry[] = [];
   // How high each kind's glint hangs: over the top of its closed prop.
   private glintY: number[] = [];
-  // [kind * 2 + opened]
-  private meshes: THREE.InstancedMesh[] = [];
+  // [(square * PROPS.length + kind) * 2 + opened], and each site's square and kind (-1 none).
+  private meshes = new Map<number, THREE.InstancedMesh>();
+  private cell = new Int32Array(0);
   private glints: THREE.InstancedMesh;
   private sites: SiteDef[] = [];
   // Per site: where the prop stands and which way it faces.
@@ -1151,15 +1155,25 @@ export class Loot {
   // The radio sites' glows and the power line's wires (radio.ts).
   private radio = new RadioLayer(this.group, this.mat);
 
+  // Prop k's model ([kind * 2 + opened]), built the first time a map has one.
+  private geo(k: number): THREE.BufferGeometry {
+    let g = this.geos[k];
+    if (g) return g;
+    const [mk, s] = PROPS[k >> 1];
+    g = merge(mk((k & 1) === 1));
+    if (s !== 1) g.scale(s, s, s);
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    if (!(k & 1)) this.glintY[k >> 1] = mk === planeProp ? PLANE_GLINT : g.boundingBox!.max.y + 0.4;
+    else {
+      // Many props look the same searched (a tank, a windmill, the loco): one model for both.
+      const shut = this.geo(k - 1), a = g.getAttribute('position').array, b = shut.getAttribute('position').array;
+      if (a.length === b.length && a.every((v, i) => v === b[i])) { g.dispose(); g = shut; }
+    }
+    return this.geos[k] = g;
+  }
+
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
-    for (const [mk, k] of PROPS) for (const open of [false, true]) {
-      const g = merge(mk(open));
-      if (k !== 1) g.scale(k, k, k);
-      g.computeBoundingBox();
-      if (!open) this.glintY.push(mk === planeProp ? PLANE_GLINT : g.boundingBox!.max.y + 0.4);
-      this.geos.push(g);
-    }
     const pulse = sin(time.mul(3.2).add(positionWorld.x.mul(1.7)).add(positionWorld.z.mul(2.3))).mul(0.4).add(0.8);
     this.glintMat.colorNode = color(0xffc850).mul(pulse);
     this.glintMat.fog = false;
@@ -1173,8 +1187,8 @@ export class Loot {
   }
 
   setup(sites: SiteDef[]): void {
-    for (const m of this.meshes) { this.group.remove(m); m.dispose(); }
-    this.meshes = [];
+    for (const m of this.meshes.values()) { this.group.remove(m); m.dispose(); }
+    this.meshes.clear();
     if (this.roof) { this.group.remove(this.roof); this.roof.geometry.dispose(); this.roof = null; }
     if (this.base) { this.group.remove(this.base); this.base.geometry.dispose(); this.base = null; }
     // The lab's line-up of the base's pieces, and every military base's buildings and yard.
@@ -1241,14 +1255,26 @@ export class Loot {
       this.px[i] = s.sx + Math.cos(a) * off; this.pz[i] = s.sy + Math.sin(a) * off;
       this.yaw[i] = a + Math.PI;
     });
-    for (let k = 0; k < PROPS.length * 2; k++) {
-      const cap = Math.max(1, counts[k >> 1] ?? 0);
-      const m = new THREE.InstancedMesh(this.geos[k], this.mat, cap);
-      m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
+    // A prop's instances in squares of the map REGION tiles on a side, a mesh a square and state,
+    // each with its own bounds, so what is off screen (and out of the shadow's box) is not drawn.
+    // Only the props this map has are built.
+    const caps = new Map<number, number>();
+    this.cell = new Int32Array(n).fill(-1);
+    sites.forEach((s, i) => {
+      const pk = propOf(s);
+      if (pk < 0 || pk >= PROPS.length) return;
+      const r = (Math.floor(this.px[i] / REGION) + 64) * 128 + Math.floor(this.pz[i] / REGION) + 64;
+      const c = r * PROPS.length + pk;
+      this.cell[i] = c; caps.set(c, (caps.get(c) ?? 0) + 1);
+    });
+    for (const [c, cap] of caps) for (const open of [0, 1]) {
+      const pk = c % PROPS.length, k = pk * 2 + open;
+      const m = new THREE.InstancedMesh(this.geo(k), this.mat, cap);
+      m.castShadow = true; m.receiveShadow = true; m.count = 0;
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
       // Named for the lab's triangle count (debug.ts): the prop and whether searched.
-      m.name = 'loot'; m.userData.prop = k >> 1; m.userData.open = (k & 1) === 1;
-      this.meshes.push(m);
+      m.name = 'loot'; m.userData.prop = pk; m.userData.open = open === 1;
+      this.meshes.set(c * 2 + open, m);
       this.group.add(m);
     }
     this.mills = sites.flatMap((s, i) => (s.kind === SiteKind.Windmill ? [i] : []));
@@ -1272,14 +1298,14 @@ export class Loot {
   // Re-lays the props when a site changes state.
   private lay(game: Game): void {
     const f = game.cur;
-    const fill = this.meshes.map(() => 0);
+    const fill = new Map<number, number>();
     const c = new THREE.Color();
     for (let i = 0; i < this.sites.length; i++) {
       const s = this.sites[i];
-      const pk = propOf(s);
-      if (pk < 0 || pk >= PROPS.length) continue;
+      if (this.cell[i] < 0) continue;
       const open = f.siteSearched(i);
-      const k = pk * 2 + (open ? 1 : 0), m = this.meshes[k], j = fill[k]++;
+      const k = this.cell[i] * 2 + (open ? 1 : 0), m = this.meshes.get(k)!, j = fill.get(k) ?? 0;
+      fill.set(k, j + 1);
       writeMatrix(m.instanceMatrix.array as Float32Array, j * 16, this.px[i], 0, this.pz[i], this.yaw[i], 1);
       if (PAINTED.has(s.kind)) c.copy(lin(PAINT[Math.floor(hash(i, 3) * PAINT.length)])).multiplyScalar(1 / lin(CAR_BODY).r);
       else c.setRGB(1, 1, 1);
@@ -1288,11 +1314,13 @@ export class Loot {
       (m.instanceColor!.array as Float32Array).set([c.r * b, c.g * b, c.b * b], j * 3);
     }
     this.radio.lay((i) => f.siteSearched(i));
-    this.meshes.forEach((m, k) => {
-      m.count = fill[k];
+    for (const [k, m] of this.meshes) {
+      m.count = fill.get(k) ?? 0;
       m.instanceMatrix.needsUpdate = true;
       m.instanceColor!.needsUpdate = true;
-    });
+      // Bounds round the instances it now holds, for the culling.
+      if (m.count) m.computeBoundingSphere();
+    }
   }
 
   update(game: Game, now: number): void {
