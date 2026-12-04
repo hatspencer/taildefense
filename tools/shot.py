@@ -17,12 +17,16 @@ ends in '/'), at most --jobs at once. Exit 1 naming the lines that failed or cam
 Loads internal/web/dist/index.html of the checkout this file is in (build it first with
 ./build.sh web) from file://, waits for the scene (shaders take a while to compile), and
 writes PNGs. Each run starts its own Chrome on its own port with its own profile, so any
-number can run side by side. Console errors are printed to stderr. Exit 1 if the page
-threw or nothing was drawn.
+number can run side by side; but at most SLOTS Chromes shoot at once on the machine, across
+every run of this script from any checkout (a lock file each in LOCKS), and the rest wait
+their turn, saying so once on stderr. Console errors are printed to stderr. Exit 1 if the
+page threw or nothing was drawn.
 """
 import argparse
 import base64
 import concurrent.futures
+import ctypes
+import fcntl
 import json
 import os
 import shutil
@@ -37,6 +41,51 @@ import urllib.request
 # Below this the shot is blank (Page.shot).
 BLANK = 0.03
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Headless Chromes shooting at once on this machine: each draws in software, and with 3 or
+# more, lab shots come out blank (docs/development.md). TD_SHOT_SLOTS for a machine that
+# holds more.
+SLOTS = max(1, int(os.environ.get('TD_SHOT_SLOTS') or 2))
+# The slots' lock files: a fixed place every worktree and every agent's shell shares (not
+# $TMPDIR, which a sandbox may set per session). An flock is the kernel's, so a run that dies
+# or is killed frees its slot.
+LOCKS = f'/tmp/td-shot-slots-{os.getuid()}'
+# Set in a --list run's child: its parent took the slot for it and handed the fd down.
+HELD = 'TD_SHOT_SLOT_HELD'
+_said_wait = []
+
+
+def take_slot():
+    """Blocks until one of the machine's SLOTS is free and returns its open, locked fd; the
+    slot is held until every process holding that fd has closed it or died."""
+    os.makedirs(LOCKS, mode=0o700, exist_ok=True)
+    t0, said = time.time(), False
+    while True:
+        for i in range(SLOTS):
+            fd = os.open(os.path.join(LOCKS, f'{i}.lock'), os.O_RDWR | os.O_CREAT, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                os.close(fd)
+                continue
+            if said:
+                print(f'shot: got a Chrome slot after {time.time() - t0:.0f} s', file=sys.stderr)
+            return fd
+        # Once a process: a --list run's threads all wait on the same queue.
+        if not _said_wait:
+            _said_wait.append(1)
+            said = True
+            print(f'shot: waiting for a Chrome slot ({SLOTS} at once on this machine, TD_SHOT_SLOTS; {LOCKS})',
+                  file=sys.stderr)
+        time.sleep(0.5)
+
+
+def _die_with_parent():
+    """In the Chrome child, before exec: SIGTERM when this script dies (PR_SET_PDEATHSIG), so a
+    killed shot does not leave a Chrome drawing beside the ones that took its slot."""
+    try:
+        ctypes.CDLL(None, use_errno=True).prctl(1, 15)
+    except Exception:
+        pass
 
 
 class WS:
@@ -187,11 +236,17 @@ def shoot_list(a):
             cmd += ['--page', a.page]
         if a.url:
             cmd += ['--url', a.url]
+        # The slot is taken here, so the timeout counts from it; the child inherits the locked
+        # fd and holds the slot as long as it lives, even if this run is killed.
+        slot = take_slot()
         t0 = time.time()
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=a.wait * 3 + 90)
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=a.wait * 3 + 90,
+                               pass_fds=(slot,), env={**os.environ, HELD: '1'})
         except subprocess.TimeoutExpired:
             return n, name, path, f'timed out after {time.time() - t0:.0f} s'
+        finally:
+            os.close(slot)
         if r.returncode == 2:
             return n, name, path, 'blank: nothing drawn (a longer --wait?)'
         if r.returncode != 0:
@@ -234,7 +289,9 @@ def main():
     ap.add_argument('--fail-blank', action='store_true', help='exit 2 when a shot drew nothing (--list passes it)')
     ap.add_argument('--list', default='', help="a shot list: a line each, a name and a hash; shoots them all (with --out, --jobs)")
     ap.add_argument('--out', dest='prefix', default='', help="with --list, what goes before each name: a prefix ('screenshots/r1-') or a directory ('shots/r1/')")
-    ap.add_argument('--jobs', type=int, default=2, help='with --list, shots at once (default 2: with 3 or more, lab shots come out blank; docs/development.md)')
+    ap.add_argument('--jobs', type=int, default=SLOTS,
+                    help=f"with --list, this run's shots at once (default {SLOTS}); never more than the machine's "
+                         f'{SLOTS} slots (TD_SHOT_SLOTS) across all runs, which the rest wait for')
     a = ap.parse_args()
     if a.list:
         shoot_list(a)
@@ -249,6 +306,8 @@ def main():
     if not a.url and not os.path.exists(index):
         sys.exit(f'shot: {index} is missing; run ./build.sh web first')
     w, h = (int(v) for v in a.size.split('x'))
+    # Held until this process exits; a --list run's child already holds its parent's.
+    slot = None if os.environ.get(HELD) else take_slot()
     profile = tempfile.mkdtemp(prefix='td-shot-')
     # No swiftshader flags: the scene renders black with them. The GPU is used when there is one.
     proc = subprocess.Popen(
@@ -257,7 +316,7 @@ def main():
          '--no-default-browser-check', '--allow-file-access-from-files', '--enable-unsafe-webgpu',
          '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
          '--disable-backgrounding-occluded-windows', 'about:blank'],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=_die_with_parent)
     rc = 0
     try:
         port_file = os.path.join(profile, 'DevToolsActivePort')
