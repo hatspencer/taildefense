@@ -401,6 +401,9 @@ export class Effects {
       const rk = f.tKind[i], k = tracerBase(rk);
       const x0 = f.tX0[i], y0 = f.tY0[i], x1 = f.tX1[i], y1 = f.tY1[i];
       const dist = Math.hypot(x1 - x0, y1 - y0);
+      // The shot's direction per tile of it, none for a shot that ends where it starts (point
+      // blank): dividing by its length there would put NaN into a muzzle flash's light.
+      const inv = dist > 1e-4 ? 1 / dist : 0;
       if (k === TRACER_HELI) {
         // The Huey's door gunner, firing down from the hover, out of the gun's muzzle.
         const m = this.heliMuzzle?.(x0, y0, this.muzzleAt);
@@ -445,7 +448,7 @@ export class Effects {
         onTurretShot(x0, y0, x1, y1);
         if (sk === K_TESLA) { this.arc(t, x0, h, y0, x1, 0.6, y1); continue; }
         const col = TURRET[sk] ?? 0xffffff;
-        const ux = (x1 - x0) / dist, uz = (y1 - y0) / dist;
+        const ux = (x1 - x0) * inv, uz = (y1 - y0) * inv;
         if (sk === K_MISSILE) {
           // A battery's launch: a flash at the tubes and a gout of smoke back off them; the
           // missiles themselves fly as rockets do.
@@ -500,7 +503,7 @@ export class Effects {
         if (rk === TRACER_BUSTER) this.smoke.add(t, x0, 1.1, y0, 0, 0.4, 0, 0.5, 0xc8c0b0, 0.15, 0.45, 0, 1, 0.35);
         else this.smoke.add(t, x0, 1.1, y0, 0, 0.6, 0, 0.8, 0x8a8478, 0.3, 0.9, 0, 1, 0.45);
       }
-      const ux = (x1 - x0) / dist, uz = (y1 - y0) / dist;
+      const ux = (x1 - x0) * inv, uz = (y1 - y0) * inv;
       if (awm) {
         const ml = AWM_HERO_MUZZLE;
         const mx = am ? am.x : x0 + ux * ml, my = am ? am.y : 1.12, mz = am ? am.z : y0 + uz * ml;
