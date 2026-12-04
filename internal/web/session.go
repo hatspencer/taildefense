@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"taildefense/internal/config"
@@ -116,13 +117,62 @@ type Result struct {
 	Reason string // why the session ended: "left", or the host's last word
 }
 
-// browser is one page's connection; only the newest is kept.
+// browser is one page's connection; only the newest is kept. What goes to the page waits in
+// three queues, sent in this order: what must arrive, in order (the welcome, the terrain, the
+// end, what changes the game); what may be dropped when the page is behind (acks, the link's
+// readouts, the status line); and the newest frames.
 type browser struct {
 	ws    *wsConn
 	out   chan []byte // binary frames; the newest wins when the page is slow
-	text  chan []byte
+	text  chan []byte // droppable text
+	mu    sync.Mutex
+	must  [][]byte      // must arrive; a leading 0 marks a binary message
+	wake  chan struct{} // a token when must has something
 	gone  chan struct{}
-	ready bool // welcome and terrain sent
+	ready bool // welcome and terrain queued
+}
+
+func newBrowser(ws *wsConn) *browser {
+	return &browser{ws: ws, out: make(chan []byte, 4), text: make(chan []byte, 64),
+		wake: make(chan struct{}, 1), gone: make(chan struct{})}
+}
+
+// push queues a message that must arrive. The queue has no bound: a page that stops reading is
+// hung up on by the socket's write deadline, and the session forgets it.
+func (b *browser) push(p []byte) {
+	b.mu.Lock()
+	b.must = append(b.must, p)
+	b.mu.Unlock()
+	select {
+	case b.wake <- struct{}{}:
+	default:
+	}
+}
+
+// next takes the oldest message that must arrive, if any.
+func (b *browser) next() ([]byte, bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(b.must) == 0 {
+		return nil, false
+	}
+	p := b.must[0]
+	b.must[0] = nil
+	b.must = b.must[1:]
+	return p, true
+}
+
+// forget drops the frames and droppable text still waiting for the page: on a restart they are
+// the last game's, and would reach the page after the new game's welcome.
+func (b *browser) forget() {
+	for {
+		select {
+		case <-b.out:
+		case <-b.text:
+		default:
+			return
+		}
+	}
 }
 
 type inbound struct {
@@ -142,7 +192,8 @@ func Run(ctx context.Context, o Options) (Result, error) {
 	}
 	defer cl.Close()
 	if len(o.Soundbite) > 0 {
-		// Off to the side: a megabyte to a host far away must not hold up the page.
+		// Off to the side: a megabyte to a host far away must not hold up the page. It holds
+		// the connection while it goes, so the session's own writes go through toHost.
 		go func() { _ = cl.SendSoundbite(o.Soundbite) }()
 	}
 
@@ -182,7 +233,7 @@ func Run(ctx context.Context, o Options) (Result, error) {
 		o.Ready(page)
 	}
 
-	s := &session{o: o, cl: cl, start: time.Now(), cmds: newCmdLog(), net: newNetStats()}
+	s := &session{o: o, cl: cl, up: sendToHost(cl, done), start: time.Now(), cmds: newCmdLog(), net: newNetStats()}
 	s.reset(wel)
 	status := time.NewTicker(2 * time.Second)
 	defer status.Stop()
@@ -208,7 +259,7 @@ func Run(ctx context.Context, o Options) (Result, error) {
 			return s.result("left"), nil
 		case b := <-conns:
 			if s.b != nil {
-				s.text(s.b, map[string]any{"t": "end", "reason": "the game was opened in another tab"})
+				s.say(s.b, map[string]any{"t": "end", "reason": "the game was opened in another tab"})
 				close(s.b.out)
 			}
 			s.b = b
@@ -267,15 +318,51 @@ func Run(ctx context.Context, o Options) (Result, error) {
 		case <-echo.C:
 			// Time since start, which the host sends back: monotonic, unlike the wall clock.
 			// Then a count, so an echo that never comes back is noticed.
-			p := binary.LittleEndian.AppendUint64(nil, uint64(time.Since(s.start)))
-			_ = cl.Echo(binary.LittleEndian.AppendUint32(p, s.net.echo()))
+			// One still waiting to go (the soundbite going up) is not followed by another.
+			if len(s.up.echoes) == 0 {
+				p := binary.LittleEndian.AppendUint64(nil, uint64(time.Since(s.start)))
+				s.up.echoes <- binary.LittleEndian.AppendUint32(p, s.net.echo())
+			}
 		}
 	}
+}
+
+// toHost writes the session's commands and echoes to the host from a goroutine of its own. A
+// write waits for the connection, which the soundbite holds for as long as a megabyte takes to
+// go up a slow link; the session goes on sending the page its frames meanwhile, and the
+// commands go in order once the connection is free.
+type toHost struct {
+	cmds   chan netplay.Cmd
+	echoes chan []byte // one at a time: only the session sends, and only when it is empty
+}
+
+// hostWriter is the half of netplay.Client toHost writes with.
+type hostWriter interface {
+	Send(netplay.Cmd) error
+	Echo([]byte) error
+}
+
+func sendToHost(cl hostWriter, done <-chan struct{}) *toHost {
+	h := &toHost{cmds: make(chan netplay.Cmd, 1024), echoes: make(chan []byte, 1)}
+	go func() {
+		for {
+			select {
+			case c := <-h.cmds:
+				_ = cl.Send(c)
+			case p := <-h.echoes:
+				_ = cl.Echo(p)
+			case <-done:
+				return
+			}
+		}
+	}()
+	return h
 }
 
 type session struct {
 	o     Options
 	cl    *netplay.Client
+	up    *toHost
 	start time.Time // the zero the echoes are timed from
 	wel   netplay.Welcome
 	r     *netplay.Replica
@@ -339,6 +426,7 @@ func (s *session) reset(wel netplay.Welcome) {
 	s.r = netplay.NewReplica(wel.W, wel.H, wel.Terrain, wel.You, wel.Seed)
 	if s.b != nil {
 		s.b.ready = false
+		s.b.forget()
 	}
 }
 
@@ -410,7 +498,7 @@ func (s *session) host(m netplay.Msg) {
 		if len(m.Payload) == 1 {
 			s.wel.Diff = game.Difficulty(m.Payload[0])
 			if s.b != nil && s.b.ready {
-				s.text(s.b, difficultyMsg(s.wel.Diff))
+				s.say(s.b, difficultyMsg(s.wel.Diff))
 			}
 		}
 	case netplay.MsgWaves:
@@ -419,7 +507,7 @@ func (s *session) host(m netplay.Msg) {
 		if len(m.Payload) == 1 {
 			s.wel.LastWave = int(m.Payload[0])
 			if s.b != nil && s.b.ready {
-				s.text(s.b, map[string]any{"t": "lastWave", "lastWave": s.wel.LastWave})
+				s.say(s.b, map[string]any{"t": "lastWave", "lastWave": s.wel.LastWave})
 			}
 		}
 	case netplay.MsgSoundbites:
@@ -427,7 +515,7 @@ func (s *session) host(m netplay.Msg) {
 		if mask, err := netplay.DecodeSoundbites(m.Payload); err == nil {
 			s.bites = mask
 			if s.b != nil && s.b.ready {
-				s.text(s.b, bitesMsg{"soundbites", mask})
+				s.say(s.b, bitesMsg{"soundbites", mask})
 			}
 		}
 	case netplay.MsgMVPSound:
@@ -456,7 +544,7 @@ func (s *session) host(m netplay.Msg) {
 	case netplay.MsgToast:
 		level, text := netplay.DecodeToast(m.Payload)
 		if s.b != nil {
-			s.text(s.b, map[string]any{"t": "toast", "level": level, "text": text})
+			s.say(s.b, map[string]any{"t": "toast", "level": level, "text": text})
 		}
 	}
 }
@@ -501,19 +589,21 @@ func (s *session) greet() {
 	m.Music = s.o.Music
 	m.Reticle = s.o.Reticle
 	m.ReticleSize = s.o.ReticleSize
-	s.text(b, m)
+	s.say(b, m)
 	s.send(b, terrainMsg(s.wel.Terrain))
-	s.text(b, bitesMsg{"soundbites", s.bites})
+	s.say(b, bitesMsg{"soundbites", s.bites})
 	b.ready = true
 	// A tab opened later learns the path now rather than in up to pathEvery.
 	if s.path != nil {
 		s.text(b, s.path)
 	}
 	if s.o.Notice != "" {
-		s.text(b, map[string]any{"t": "toast", "level": 2, "text": s.o.Notice})
+		s.say(b, map[string]any{"t": "toast", "level": 2, "text": s.o.Notice})
 	}
 }
 
+// text queues a text message that may be dropped when the page is behind: an ack, the link's
+// readouts, the status line, each soon followed by a newer one.
 func (s *session) text(b *browser, v any) {
 	p, err := json.Marshal(v)
 	if err != nil {
@@ -525,19 +615,23 @@ func (s *session) text(b *browser, v any) {
 	}
 }
 
-// send queues a binary message that must not be dropped, such as the terrain.
-func (s *session) send(b *browser, p []byte) {
-	select {
-	case b.text <- append([]byte{0}, p...):
-	default:
+// say queues a text message that must arrive, such as the welcome or the end.
+func (s *session) say(b *browser, v any) {
+	if p, err := json.Marshal(v); err == nil {
+		b.push(p)
 	}
+}
+
+// send queues a binary message that must arrive, such as the terrain.
+func (s *session) send(b *browser, p []byte) {
+	b.push(append([]byte{0}, p...))
 }
 
 func (s *session) end(reason string) {
 	if s.b == nil {
 		return
 	}
-	s.text(s.b, map[string]any{"t": "end", "reason": reason})
+	s.say(s.b, map[string]any{"t": "end", "reason": reason})
 	// Give the writer a moment to deliver it before the socket goes.
 	select {
 	case <-s.b.gone:
@@ -730,7 +824,8 @@ func (s *session) command(p []byte) bool {
 		return false
 	}
 	s.cmds.sent(&nc, c.Seq, time.Now())
-	_ = s.cl.Send(nc)
+	// Past 1024 commands waiting, the session waits for the host too, rather than lose one.
+	s.up.cmds <- nc
 	return false
 }
 
@@ -788,14 +883,16 @@ func handler(token string, port int, conns chan<- *browser, in chan<- inbound, d
 			ws.refuse(1008, "refused by td: this link is from another game")
 			return
 		}
-		b := &browser{ws: ws, out: make(chan []byte, 4), text: make(chan []byte, 64), gone: make(chan struct{})}
-		go b.writer()
+		b := newBrowser(ws)
 		select {
 		case conns <- b:
 		case <-done:
 			ws.close()
 			return
 		}
+		// Only once the session has the tab: one that comes as it ends has nobody to close
+		// its frames, and its writer would wait for them for good.
+		go b.writer()
 		go func() {
 			for {
 				op, msg, err := ws.read()
@@ -833,12 +930,18 @@ func handler(token string, port int, conns chan<- *browser, in chan<- inbound, d
 	return mux
 }
 
-// writer sends the page its messages: text (and must-arrive binary, marked by a leading 0)
-// first, then the newest frame.
+// writer sends the page its messages: what must arrive first (binary marked by a leading 0),
+// then droppable text, then the newest frame.
 func (b *browser) writer() {
 	defer close(b.gone)
 	defer b.ws.close()
 	for {
+		if p, ok := b.next(); ok {
+			if err := b.writeQueued(p); err != nil {
+				return
+			}
+			continue
+		}
 		select {
 		case p := <-b.text:
 			if err := b.writeQueued(p); err != nil {
@@ -848,6 +951,7 @@ func (b *browser) writer() {
 		default:
 		}
 		select {
+		case <-b.wake:
 		case p := <-b.text:
 			if err := b.writeQueued(p); err != nil {
 				return
@@ -856,13 +960,18 @@ func (b *browser) writer() {
 			if !ok {
 				// Flush what is left, such as the end message, then hang up.
 				for {
-					select {
-					case p := <-b.text:
-						if b.writeQueued(p) != nil {
-							return
+					p, ok := b.next()
+					if !ok {
+						select {
+						case p, ok = <-b.text:
+						default:
 						}
-					default:
+					}
+					if !ok {
 						_ = b.ws.write(opClose, nil)
+						return
+					}
+					if b.writeQueued(p) != nil {
 						return
 					}
 				}

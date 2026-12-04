@@ -24,7 +24,7 @@ sends is read, and it never replaces the tab that is playing. A refused handshak
 the page as 1006, the same as td being away for a moment, which the page retries; on 1008 it
 stops and says the link no longer opens a game. The page counts itself connected only once td
 has sent its first message. One browser tab at a time: a new connection replaces the old
-one, which receives `{"t":"end","reason":"opened in another tab"}`.
+one, which receives `{"t":"end","reason":"the game was opened in another tab"}`.
 
 When a game ends the page draws the field report as a PNG and POSTs it to
 `/shot?token=TOKEN&wave=N` (same token and `Origin` checks, at most 12 MB). The server keeps it
@@ -36,6 +36,18 @@ message, `soundbites`, then frames. A reload of the page therefore resumes the s
 ## Server → browser
 
 Text messages are JSON objects with a `t` field. Binary messages start with a type byte.
+
+A page that falls behind does not get everything. td sends in this order:
+
+- Messages that must arrive, in the order they were sent, however far behind the page is:
+  `welcome`, the terrain, `soundbites` and the MVP's soundbite, `difficulty`, `lastWave`,
+  `toast` and `end`.
+- Then the rest, which td drops when 64 are already waiting: `ack`, `net`, `netstats`, `path`,
+  `status`. A newer one of each soon follows.
+- Then the frames. Only the newest 4 wait; an older one is dropped (`pageDrop` in `netstats`).
+
+A restart's `welcome` throws away the frames and droppable messages still waiting from the
+game before. No frame of the last game comes after it.
 
 ### `welcome` (text)
 
@@ -410,7 +422,12 @@ settings apply to it as to them. A welcome forgets it.
 
 ### Frame (binary, type 1)
 
-All little-endian. Counts precede their lists.
+All little-endian. Counts precede their lists. td encodes it in `internal/web/view.go` and the
+page decodes it in `web/src/protocol.ts`, each by hand: `internal/web/frame_fixture_test.go`
+writes a frame with every field set to `web/test/frame-fixture.json`, with what the page should
+read from it, and `web/test/frame.mts` (`npm run check`) decodes it and compares field by field.
+A change to the layout rewrites the fixture (`TD_GOLDEN=update`, or delete it and run the Go
+test) and changes both sides and this section.
 
 ```
 u8   1
@@ -720,6 +737,8 @@ fall on its clock. The demo host acks numbered commands too.
 {"op": "steer",   "x": 1.57, "on": true}    // WASD: walk along the angle x (radians, map coordinates:
                                             // 0 east, pi/2 south); repeat while held, it lapses
                                             // after 0.4 s; on false stops
+{"op": "sprint",  "on": true}               // Space held: sprint while stamina lasts (frame sprinting, winded);
+                                            // on false lets go
 {"op": "medkit"}                            // use a medkit
 {"op": "buyMedkit"}                         // buy one, at the armory
 {"op": "buyGoggles"}                        // night vision goggles, at the armory, on hard and brutal
@@ -760,6 +779,7 @@ fall on its clock. The demo host acks numbered commands too.
 {"op": "extendWaves"}                        // the host only: the last wave one step up, 20, 30, 40, then endless
 {"op": "chat",    "text": "gg"}
 {"op": "ping",    "x": 150, "y": 98, "kind": 1}  // mark a spot for everyone; 3 back to back, then one a second
+{"op": "pause"}                              // anyone: pause the game, or resume it if paused (frame pausedBy)
 {"op": "leave"}                              // back to the terminal; ends the game if hosting
 {"op": "volume",  "v": 40}                   // this td only, never relayed: save VOLUME (0..100)
 {"op": "music",   "v": 30}                   // this td only, never relayed: save MUSIC (0..100)
