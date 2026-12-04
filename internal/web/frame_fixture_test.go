@@ -49,7 +49,7 @@ func fixtureReplica() *netplay.Replica {
 		Cur: game.WRifle, Ammo: 4, ReloadFrac: 0.5, Respawn: 9,
 		Gold: 123456, Kills: 7890, Damage: 1 << 33, // past a u32: sent clamped
 		Stats: netplay.StatsView{Downs: 1, Revives: 2, Built: 3, Searched: 4, Bosses: 70000, Taken: 5555, Turret: 6666},
-		Dual:  true, DualKatana: false, DualSMG: true,
+		Dual:  true, DualKatana: false, DualSMG: true, Tempered: true, Breaker: true,
 		Buff: 4, BuffLeft: 8.5, Ult: 0.75,
 	}
 	p0.Owned[game.WPistol], p0.Owned[game.WRifle], p0.Owned[game.WGreat] = true, true, true

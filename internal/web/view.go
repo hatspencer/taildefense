@@ -123,6 +123,12 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		if p.DualSMG {
 			owned |= game.DualSMGBit
 		}
+		if p.Tempered {
+			owned |= game.TemperedBit
+		}
+		if p.Breaker {
+			owned |= game.BreakerBit
+		}
 		if p.Picking {
 			owned |= game.PickBit
 		}
