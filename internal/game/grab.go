@@ -48,7 +48,7 @@ func (w *World) creepGrab(c *Creep, d *CreepDef, tp *Player) bool {
 	}
 	if c.grip > 0 {
 		p := w.Players[c.grip-1]
-		if !p.Alive || !p.held || p.holder != c.ID {
+		if !p.Alive || !p.Connected || !p.held || p.holder != c.ID {
 			c.grip = 0
 			return false
 		}
@@ -106,7 +106,7 @@ func (w *World) creepGrab(c *Creep, d *CreepDef, tp *Player) bool {
 // grabbable reports whether c can get its hands on tp: in its reach, on their feet, and
 // neither shielded, unstoppable nor just back up from a stun.
 func (w *World) grabbable(c *Creep, d *CreepDef, tp *Player) bool {
-	if tp == nil || !tp.Alive || tp.held || tp.fly > 0 || tp.Shield > 0 || tp.unstoppable() || tp.steady > 0 {
+	if tp == nil || !tp.Alive || !tp.Connected || tp.held || tp.fly > 0 || tp.Shield > 0 || tp.unstoppable() || tp.steady > 0 {
 		return false
 	}
 	dx, dy := tp.X-c.X, tp.Y-c.Y
