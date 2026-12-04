@@ -140,7 +140,8 @@ func (w *World) order(p *Player, o Order) {
 	}
 }
 
-// creepIndex finds a creep alive at the start of this tick by id, or -1.
+// creepIndex finds a creep by id, or -1: one alive when the creeps were last indexed, at the
+// start of this tick or the end of the last.
 func (w *World) creepIndex(id uint16) int32 {
 	if int(id) >= len(w.byID) {
 		return -1
