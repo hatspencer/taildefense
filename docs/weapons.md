@@ -1,7 +1,9 @@
 # Weapons
 
 A breakdown of the six weapons the armory sells, from `internal/game/defs.go` (`Weapons`,
-`WeaponStats`, `UpgradeCost`) and `internal/game/gunevo.go` (their evolutions). The crowbar and the legendary blades are in `docs/playing.md`.
+`WeaponStats`, `UpgradeCost`) and `internal/game/gunevo.go` (their evolutions), then every
+weapon's [ultimate](#ultimates) and the [blades](#blades): the crowbar, the katana and the
+greatsword. `docs/playing.md` has the short version a player needs.
 
 "Raw DPS" is damage x pellets x rate, before reloads, spread, misses, pierce and the minigun's
 spin-up, so it says what a weapon can do, not what it does to a moving crowd.
@@ -102,7 +104,8 @@ With only those two tracks maxed (damage x2.1, rate x1.65; the pistol damage x2.
 - **Pistol**: free and the cheapest to upgrade, so it carries the early game. A pair of fully
   bought pistols is meant to keep up late (`weapon_balance_test.go`).
 - **Shotgun**: the close-range crowd stopper. Seven pellets and a long stun hold things off, but
-  range is 10 and the magazine is 6.
+  range is 10, the magazine is 6, and it loses up to two thirds of its punch by the end of its
+  reach.
 - **SMG**: steady and cheap. Full rate from the first shot.
 - **Rifle**: 80 a hit at range 28 with 3 pierce, which makes it the pick for brutes, bosses and
   anything armored, and for a line of creeps. Slow to fire, small magazine. Evolved into
@@ -111,7 +114,8 @@ With only those two tracks maxed (damage x2.1, rate x1.65; the pistol damage x2.
 - **Minigun**: the most damage in the game, with the biggest magazine, and the burn on its special
   track. Its barrels spin up (see below), the reload is the longest, and it costs 1400.
 - **Rocket launcher**: the area weapon. Lowest single-target DPS of the six, but a blast of 3
-  (6 maxed) hits a whole pack at once.
+  (6 maxed) hits a whole pack at once. A rocket bursting near you hurts you too, up to 15 health
+  a rocket.
 
 ## SMG against the minigun
 
@@ -216,3 +220,134 @@ an armoured brute, the Sixth Bullet 1.2x it into a file, Anti-Materiel and the T
 their guns on a goliath, and nothing out-hitting the rifle's better evolution on a goliath at
 15 tiles. Only the rocket's plain and Napalm branch hurt their shooter. `TestSlugGun` holds the
 slug over the shotgun at mid range and under it up close.
+
+## Ultimates
+
+Each weapon has an ultimate on Q. Its meter, on the Q slot, fills as you deal damage and revive
+teammates (turrets don't fill it), about once every three waves; it doesn't fill while one is
+running, and going down ends it. No ultimate spends ammo while it runs.
+
+| Weapon | Ultimate | What it does |
+|---|---|---|
+| Pistol | Dead Eye | slow down and mark everything in sight for 1.5 s, then shoot them all; lethal to all but brutes and bosses, which take a heavy hit |
+| Shotgun | Dragon's breath | 8 s of fast fire that sets creeps alight and shoves them back |
+| SMG | Run and gun | 10 s of double fire rate, quicker feet, no stamina drain and no reloads |
+| Rifle | Railgun | for 10 s every shot goes through everything in its line |
+| Minigun | Overdrive | 10 s faster, tighter and piercing, in red tracers, with no reloads |
+| Rocket launcher | Cluster MIRV | a rocket to the cursor that splits into ten bomblets |
+| Crowbar | Berserk | 8 s of double swings that heal you and can't be slowed or stunned |
+| Katana | Crimson Tempest | 8 s of cutting half again as fast, every swing a sweep of blood 4.5 tiles out through up to eight creeps, bleed building twice as fast |
+| Greatsword | Worldsplitter | below |
+
+**Worldsplitter.** Raise the blade 0.8 s, untouchable, then slam it into the ground where you
+stand:
+
+- a shockwave 7 tiles every way: everything in it takes five swings' worth and a quarter of its
+  health (a boss 8%), a little less at the edge;
+- what it hits is sundered to the full, stunned, and thrown back if it lives (a boss stands firm);
+- the ground 4 tiles round the blade stays cracked and erupts every half second for 4 s, holding
+  what walks back onto it;
+- nothing slows, stuns or grabs you till it closes.
+
+## Blades
+
+The crowbar (0) is held on brutal and in blades games. The katana (8) and the greatsword (9) are
+never sold: they are found, and only on the altar of a shrine. All three level at the armory
+like any weapon; handling is longer reach on a blade.
+
+| Blade | A swing |
+|---|---|
+| Crowbar | hits up to four creeps |
+| Katana | quick cuts through up to five creeps that build up blood loss; when a creep's fills, it bursts for a sixth of its health (less on a boss). The special track builds bleed faster |
+| Greatsword | slow, wide, heavy blows through up to eight that stagger and shove what they hit |
+
+A second katana goes in your other hand, and the pair cuts 1.7 times as fast. A second
+greatsword is forged into the first, a **tempered** greatsword: still one blade, counted as a
+second katana is for mastery and crits. Once you carry everything there is, an altar sharpens
+the blade in your hand instead.
+
+### The greatsword's blows
+
+- **Stun.** It stuns longer than any blade, and a blow landing on a creep already stunned renews
+  the stun, so whatever you keep swinging at stays held, a goliath included once the blade is
+  fully bought.
+- **Shockwave.** Every swing sends one out from where the blade lands, about 2 tiles round, that
+  hurts, stuns and pushes back.
+- **Follow-through.** Every third swing in a row hits harder still, shakes the ground further
+  and cleaves a share of each creep's health (3%, up to 10% with mastery; a boss 1% to 8%).
+- **Sunder.** Every blow sunders what it lands on: each stack strips a fifth of its armour and
+  makes every hit on it 8% harder, yours, your team's and the turrets', up to 5 stacks (9 with
+  mastery, +72%), for 5 s after the last blow. Creeps shown cracked are sundered.
+
+### Critical hits
+
+Every hit of the crowbar, the katana or the greatsword (and their weapon arts) may land
+critical, with a white-gold flash on the creep: 1.8 times the damage and twice the stun. Guns
+and turrets never crit.
+
+| | Crit chance |
+|---|---|
+| Just found | 5% |
+| Each level bought | +1.2%, and the damage rises towards 2.5 times |
+| Its evolution | +6% |
+| A second katana | +5% |
+
+A full pair of katanas crits two hits in five.
+
+### Mastery
+
+The further you take a katana or a greatsword, the more it does: every track level counts, its
+evolution counts as five more, and a second katana (or a tempered greatsword) as five more
+again. A little at first and a great deal at the top, it:
+
+- hits harder (up to 60% at full, 86% for a full pair of katanas or a tempered greatsword);
+- stuns longer, and can stun the same creep again sooner, so a full pair of katanas keeps a
+  mauler or even a goliath nearly still;
+- breaks a slam: a long enough stun on a creep winding one up stops it, ring and all, and a
+  creep holding someone lets go. A katana just found can't do this to a mauler; four tenths of
+  the way it can, and a full katana or greatsword can to a goliath. The greatsword's stagger
+  breaks a mauler's after a level or two;
+- takes up to a third of every blow off you while it is in hand, and gets you up from a slam or
+  a fall far sooner (up to 60% less stun);
+- brings its art back sooner: a full katana's Flash Draw in under a second, a full greatsword's
+  Skyfall in about one;
+- for the greatsword, widens its shockwave to 5 tiles and makes it hit and stun far harder,
+  turns its push into a pull (a mastered blow drags the crowd into the crater for the next one)
+  and lands Skyfall over 4.4 tiles.
+
+### Weapon arts
+
+With a blade in hand, F is its weapon art in place of the dash, and needs no buying.
+
+| Blade | Art | What it does | Comes back |
+|---|---|---|---|
+| Katana | Flash Draw | a breath with the blade sheathed, then one drawn cut that carries you up to 7 tiles to the cursor, through every creep on the way: triple damage and heavy bleed. Nothing stuns or grabs you while you draw it, so it is the way out of a slam's ring or a mauler's reach | 6 s, less with mastery |
+| Greatsword | Skyfall | leap to the cursor, untouchable in the air, and come down on everything within 3 tiles, stunning and throwing it back | 9 s, less with mastery |
+| Crowbar | Home Run | wind the bar back, then one swing 3.2 tiles round in front of you: triple damage, a long stun, and what it hits is hurled tiles away. You don't move | 7 s |
+
+### Blade evolutions
+
+Once a blade's four tracks add up to 12 levels, the armory offers it two evolutions; you pick
+one, for 5000 gold (the crowbar's 3000).
+
+| Blade | Evolution | What it does |
+|---|---|---|
+| Katana | Crimson Fang | bleed builds 60% faster; each burst heals you and spatters bleed onto the creeps round it |
+| Katana | Moonlit Edge | every swing looses a crescent 5.5 tiles out through six creeps; Flash Draw reaches 3 tiles further |
+| Greatsword | Ashen Colossus | every hit sets its creep burning, follow-throughs leave the ground on fire, Skyfall lands in a ring of flame |
+| Greatsword | Stormbreaker | every swing throws lightning on to three more creeps; Skyfall calls a thunderbolt down, wider and stunning longer |
+| Crowbar | Bonebreaker | every hit stuns twice as long and knocks its creep back; Home Run swings all the way round you |
+| Crowbar | Scrap King | every kill with the bar pays half its bounty again and heals you 4%; Home Run comes back 3 s sooner |
+
+### Worldbreaker
+
+A greatsword with every track full and an evolution can take one more thing at the armory:
+Worldbreaker, 10000 gold, once, on every difficulty.
+
+- Worldsplitter's cracked ground no longer just closes: it goes off in a shockwave 10 tiles
+  round the blade.
+- Every creep the shockwave catches carries a Tesla charge that leaps on from creep to creep,
+  5 times.
+- With Stormbreaker the charges leap 7 times and hit harder, 9 times while you stand within
+  5 tiles of a Tesla coil (anyone's).
+- With Ashen Colossus every creep a charge strikes is set burning.
