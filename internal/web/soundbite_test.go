@@ -8,7 +8,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"taildefense/internal/netplay"
 )
@@ -68,25 +67,25 @@ func TestTheSoundbiteGoesToTheHost(t *testing.T) {
 // The MVP's soundbite from the host goes to the page as binary type 3 with the MVP's ID; one
 // that is not an MP3 does not, and the page plays its own cue.
 func TestTheMVPsSoundbiteGoesToThePage(t *testing.T) {
-	b := &browser{out: make(chan []byte, 4), text: make(chan []byte, 64), ready: true}
+	b := newBrowser(nil)
+	b.ready = true
 	var logged []string
 	s := &session{b: b, o: Options{Log: func(f string, a ...any) { logged = append(logged, f) }}}
 	mp3 := victory(t)
 	s.host(netplay.Msg{Type: netplay.MsgMVPSound, Payload: append([]byte{2}, mp3...)})
-	select {
-	case p := <-b.text:
-		if len(p) < 3 || p[0] != 0 || p[1] != viewSoundbite || p[2] != 2 || !bytes.Equal(p[3:], mp3) {
-			t.Fatalf("sent %d bytes starting % x", len(p), p[:min(len(p), 3)])
-		}
-	case <-time.After(time.Second):
+	p, ok := b.next()
+	if !ok {
 		t.Fatal("nothing for the page")
 	}
+	if len(p) < 3 || p[0] != 0 || p[1] != viewSoundbite || p[2] != 2 || !bytes.Equal(p[3:], mp3) {
+		t.Fatalf("sent %d bytes starting % x", len(p), p[:min(len(p), 3)])
+	}
 	s.host(netplay.Msg{Type: netplay.MsgMVPSound, Payload: append([]byte{2}, "a host's own text"...)})
-	if len(b.text) != 0 || len(logged) != 1 {
-		t.Fatalf("a soundbite that is not an MP3: %d for the page, %d logged", len(b.text), len(logged))
+	if _, more := b.next(); more || len(logged) != 1 {
+		t.Fatalf("a soundbite that is not an MP3: sent to the page %v, %d logged", more, len(logged))
 	}
 	s.host(netplay.Msg{Type: netplay.MsgSoundbites, Payload: []byte{5}})
-	if p := <-b.text; s.bites != 5 || !strings.Contains(string(p), `"players":5`) {
+	if p, _ := b.next(); s.bites != 5 || !strings.Contains(string(p), `"players":5`) {
 		t.Fatalf("soundbites: %q, kept %d", p, s.bites)
 	}
 }

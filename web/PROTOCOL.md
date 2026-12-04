@@ -37,6 +37,18 @@ message, `soundbites`, then frames. A reload of the page therefore resumes the s
 
 Text messages are JSON objects with a `t` field. Binary messages start with a type byte.
 
+A page that falls behind does not get everything. td sends in this order:
+
+- Messages that must arrive, in the order they were sent, however far behind the page is:
+  `welcome`, the terrain, `soundbites` and the MVP's soundbite, `difficulty`, `lastWave`,
+  `toast` and `end`.
+- Then the rest, which td drops when 64 are already waiting: `ack`, `net`, `netstats`, `path`,
+  `status`. A newer one of each soon follows.
+- Then the frames. Only the newest 4 wait; an older one is dropped (`pageDrop` in `netstats`).
+
+A restart's `welcome` throws away the frames and droppable messages still waiting from the
+game before. No frame of the last game comes after it.
+
 ### `welcome` (text)
 
 Sent on connect, and again when the host restarts the game, on a new map or the same one (the client resets
