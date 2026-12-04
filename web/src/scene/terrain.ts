@@ -618,6 +618,18 @@ function rubble(): THREE.BufferGeometry {
 // An instance tint: brightness b times a colour cast.
 const tint = (b: number, r = 1, g = 1, bl = 1) => [b * r, b * g, b * bl];
 
+// The triangles of a ground piece pw by ph tiles, its corners a grid pw + 1 wide: 16-bit while
+// the corners fit (a full piece has 65 x 65), and shared by every piece of that size.
+function gridIndex(pw: number, ph: number): THREE.BufferAttribute {
+  const cw = pw + 1;
+  const idx = cw * (ph + 1) <= 65536 ? new Uint16Array(pw * ph * 6) : new Uint32Array(pw * ph * 6);
+  for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
+    const a = y * cw + x;
+    idx.set([a, a + cw, a + 1, a + 1, a + cw, a + cw + 1], (y * pw + x) * 6);
+  }
+  return new THREE.BufferAttribute(idx, 1);
+}
+
 export class Terrain {
   group = new THREE.Group();
   private disposables: { dispose(): void }[] = [];
@@ -686,9 +698,13 @@ export class Terrain {
     this.disposables.push(mat, kinds.tex, kinds.road);
     // In square pieces, so three's frustum culling draws only those in view: the whole map
     // as one mesh was its every tile, 128k triangles on a 256 map, however close the camera.
+    // Pieces of one size share one index: every full piece's is the same.
+    const grids = new Map<number, THREE.BufferAttribute>();
     for (let y0 = 0; y0 < h; y0 += GROUND_PIECE) for (let x0 = 0; x0 < w; x0 += GROUND_PIECE) {
       const pw = Math.min(GROUND_PIECE, w - x0), ph = Math.min(GROUND_PIECE, h - y0);
-      const geo = this.groundPiece(ch, w, x0, y0, pw, ph);
+      let idx = grids.get(pw * 4096 + ph);
+      if (!idx) { idx = gridIndex(pw, ph); grids.set(pw * 4096 + ph, idx); }
+      const geo = this.groundPiece(ch, w, x0, y0, pw, ph, idx);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.receiveShadow = true;
       mesh.name = 'ground';
@@ -728,21 +744,16 @@ export class Terrain {
 
   // The ground of tiles x0..x0+pw, y0..y0+ph, one shared corner a grid point; ch holds the
   // corner heights of the whole map. Its colour is all in the material.
-  private groundPiece(ch: Float32Array, w: number, x0: number, y0: number, pw: number, ph: number): THREE.BufferGeometry {
+  private groundPiece(ch: Float32Array, w: number, x0: number, y0: number, pw: number, ph: number, idx: THREE.BufferAttribute): THREE.BufferGeometry {
     const cw = pw + 1;
     const pos = new Float32Array(cw * (ph + 1) * 3);
     for (let y = 0; y <= ph; y++) for (let x = 0; x <= pw; x++) {
       const v = (y * cw + x) * 3;
       pos[v] = x0 + x; pos[v + 1] = ch[(y0 + y) * (w + 1) + x0 + x]; pos[v + 2] = y0 + y;
     }
-    const idx = new Uint32Array(pw * ph * 6);
-    for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
-      const a = y * cw + x;
-      idx.set([a, a + cw, a + 1, a + 1, a + cw, a + cw + 1], (y * pw + x) * 6);
-    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    geo.setIndex(idx);
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
     return geo;
