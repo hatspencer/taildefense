@@ -416,8 +416,15 @@ func (w *World) plan(wave, players int) []Spawn {
 			burst -= cost(CBurster, wave)
 		}
 	}
-	sort.Slice(q, func(i, j int) bool { return q[i].At < q[j].At })
+	sortSpawns(q)
 	return q
+}
+
+// sortSpawns puts a wave's queue in the order its creeps are due. Stable: spawns due at once
+// keep the order they were queued in, whatever the Go release sorts by, so a seed's waves are
+// the same on any.
+func sortSpawns(q []Spawn) {
+	sort.SliceStable(q, func(i, j int) bool { return q[i].At < q[j].At })
 }
 
 func (w *World) spawnDue() {

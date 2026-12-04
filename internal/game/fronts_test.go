@@ -6,6 +6,32 @@ import (
 	"testing"
 )
 
+// A side is named once, and a side whose name is part of another's (east after southeast)
+// is still named: the notice and the forecast say every side a wave comes from.
+func TestEverySideOfAWaveIsNamed(t *testing.T) {
+	var names []string
+	for _, n := range []string{"southeast", "east", "southeast", "northwest", "west", "north"} {
+		names = nameFront(names, n)
+	}
+	if got := strings.Join(names, ","); got != "southeast,east,northwest,west,north" {
+		t.Fatalf("named %s", got)
+	}
+}
+
+// Spawns due at the same moment come out of the sort in the order they were queued.
+func TestSpawnsDueAtOnceKeepTheirOrder(t *testing.T) {
+	q := make([]Spawn, 0, 200)
+	for i := 0; i < 200; i++ {
+		q = append(q, Spawn{At: float32(i % 3), X: float32(i)})
+	}
+	sortSpawns(q)
+	for i := 1; i < len(q); i++ {
+		if q[i].At == q[i-1].At && q[i].X < q[i-1].X {
+			t.Fatalf("spawn %v came out after %v, due at the same moment", q[i-1].X, q[i].X)
+		}
+	}
+}
+
 // The map grew to 640 by 400, but the waves still come in on a box the size it was, so a wave
 // walks about as far as it did at 480 by 300 (about 241 tiles on average from where it came in).
 func TestWavesWalkAsFarAsTheyDid(t *testing.T) {
