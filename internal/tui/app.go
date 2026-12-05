@@ -22,7 +22,6 @@ import (
 
 	"taildefense/internal/cli"
 	"taildefense/internal/config"
-	"taildefense/internal/game"
 	"taildefense/internal/platform"
 	"taildefense/internal/tailnet"
 	"taildefense/internal/ui"
@@ -702,33 +701,6 @@ func (m *Model) menuKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.cursor = (m.cursor + 1) % len(items)
 	case "q", "esc":
 		return m.quit(Action{Kind: ActionQuit})
-	case "left", "right", "h", "l":
-		if m.cursor < len(items) && items[m.cursor] == itemHost {
-			m.cycleDifficulty(keyName(k) == "right" || keyName(k) == "l")
-		}
-	case "y":
-		if m.cursor < len(items) && items[m.cursor] == itemHost {
-			if cmd, ok := m.joinCommand(); ok {
-				m.say(false, "copied: %s", cmd)
-				return m, copyText(cmd)
-			}
-		}
-	case "f":
-		if m.cursor < len(items) && items[m.cursor] == itemHost {
-			key, _ := config.Lookup(config.KeyFog)
-			m.save(key, map[bool]string{false: "on", true: "off"}[m.prefs.Fog()])
-			m.notice = ""
-		}
-	case "w":
-		if m.cursor < len(items) && items[m.cursor] == itemHost {
-			m.cycleWaves()
-		}
-	case "m":
-		if m.cursor < len(items) && items[m.cursor] == itemHost {
-			key, _ := config.Lookup(config.KeyMode)
-			m.save(key, game.Mode((int(m.prefs.Mode())+1)%int(game.NumModes)).String())
-			m.notice = ""
-		}
 	case "enter", "space":
 		if m.cursor >= len(items) {
 			m.cursor = 0
@@ -1004,35 +976,6 @@ func (m *Model) save(key config.Key, raw string) bool {
 		m.say(true, "saved %s = %s, but --%s overrides it for this run", strings.ToLower(key.Name), v, strings.ToLower(key.Name))
 	}
 	return true
-}
-
-// cycleDifficulty steps the difficulty games are hosted at and remembers it, so the next
-// game starts at the same one with a single enter.
-func (m *Model) cycleDifficulty(up bool) {
-	d := int(m.prefs.Difficulty())
-	n := int(game.NumDifficulties)
-	if up {
-		d = (d + 1) % n
-	} else {
-		d = (d + n - 1) % n
-	}
-	key, _ := config.Lookup(config.KeyDifficulty)
-	m.save(key, game.Difficulty(d).String())
-	m.notice = ""
-}
-
-// cycleWaves steps how long the games hosted are, 15, 20, 30 or 40 waves or endless, and
-// remembers it.
-func (m *Model) cycleWaves() {
-	cur, i := m.prefs.Waves(), 0
-	for j, v := range game.LastWaves {
-		if v == cur {
-			i = j
-		}
-	}
-	key, _ := config.Lookup(config.KeyWaves)
-	m.save(key, config.FormatWaves(game.LastWaves[(i+1)%len(game.LastWaves)]))
-	m.notice = ""
 }
 
 func short(h string) string {

@@ -11,7 +11,6 @@ import (
 
 	"taildefense/internal/cli"
 	"taildefense/internal/config"
-	"taildefense/internal/game"
 	"taildefense/internal/netplay"
 	"taildefense/internal/plain"
 	"taildefense/internal/tailnet"
@@ -290,23 +289,6 @@ func (m *Model) menuView(w int) []string {
 		if it == itemUpdate && m.updateWaiting() {
 			label = "Update td now"
 		}
-		if it == itemHost {
-			label += "  ‹ " + m.prefs.Difficulty().String() + " ›"
-			if n := m.prefs.Waves(); n > 0 {
-				label += fmt.Sprintf("  %d waves", n)
-			} else {
-				label += "  endless"
-			}
-			if m.prefs.Fog() {
-				label += "  fog of war"
-			}
-			if md := m.prefs.Mode(); md != game.ModeStandard {
-				label += "  " + md.String()
-			}
-			if l := m.prefs.Wipe().Label(); l != "" {
-				label += "  " + l
-			}
-		}
 		desc := m.itemHint(it)
 		if i == m.cursor {
 			// The hint on its own line under the choice, so a narrow window keeps the end of
@@ -346,9 +328,9 @@ func (m *Model) itemHint(it menuItem) string {
 	switch it {
 	case itemHost:
 		if cmd, ok := m.joinCommand(); ok {
-			return "←/→ difficulty · w waves · f fog · m mode · y copies: " + cmd
+			return "the host's settings, then start; the others join with " + cmd
 		}
-		return fmt.Sprintf("←/→ difficulty · w waves · f fog · m mode · on port %d, this machine only until tailscale is up", m.prefs.Port())
+		return fmt.Sprintf("the host's settings, then start; on port %d, this machine only until tailscale is up", m.prefs.Port())
 	case itemJoin:
 		return "find games on your tailnet, or type an address"
 	case itemSettings:

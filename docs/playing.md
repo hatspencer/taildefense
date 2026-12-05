@@ -342,7 +342,7 @@ music; see [settings.md](settings.md).
 
 ## Blades games and bots
 
-- **Blades** (`td host --mode blades`, or `m` on the menu's Host a game): no guns at all. You pick the
+- **Blades** (`td host --mode blades`, or MODE on the launcher's host screen): no guns at all. You pick the
   crowbar, the katana or the greatsword when you join. The shrine is still the only place to
   find another.
 - **Bots** (`td host --bots 2`, up to three): they shop, build turrets, fight, loot, revive and

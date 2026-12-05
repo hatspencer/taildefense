@@ -1,9 +1,11 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"taildefense/internal/config"
@@ -100,6 +102,68 @@ func TestAHostSettingSaves(t *testing.T) {
 	send(m, keyEnter)
 	if got := saved(t, config.KeySlackChannel); got != "#games" || m.editing {
 		t.Errorf("slack channel: %q, editing %v", got, m.editing)
+	}
+}
+
+// The host's settings change only on the host screen: on the menu, with Host a game picked
+// out, the keys that once stepped them change and save nothing, and the row and its hint name
+// none of them.
+func TestTheMenuChangesNoHostSetting(t *testing.T) {
+	m := menuModel(t)
+	if items := m.menu(); items[m.cursor] != itemHost {
+		t.Fatalf("the menu opens on %v", items[m.cursor])
+	}
+	before := []string{m.prefs.Difficulty().String(), fmt.Sprint(m.prefs.Fog()), fmt.Sprint(m.prefs.Waves()), m.prefs.Mode().String()}
+	for _, k := range []tea.KeyPressMsg{keyLeft, keyRight, typed('h'), typed('l'), typed('f'), typed('w'), typed('m')} {
+		if cmd := send(m, k); cmd != nil || m.screen != screenMenu || m.notice != "" {
+			t.Errorf("%s on the menu: screen %v, notice %q, command %v", k, m.screen, m.notice, cmd != nil)
+		}
+	}
+	after := []string{m.prefs.Difficulty().String(), fmt.Sprint(m.prefs.Fog()), fmt.Sprint(m.prefs.Waves()), m.prefs.Mode().String()}
+	if strings.Join(after, " ") != strings.Join(before, " ") {
+		t.Errorf("settings %v, were %v", after, before)
+	}
+	for _, k := range config.Keys {
+		if v := config.Load().Get(k.Name); v.Source == config.SourceFile {
+			t.Errorf("%s saved as %q", k.Name, v.Value)
+		}
+	}
+	m.width, m.height = 120, 36
+	f := ansi.Strip(m.frame())
+	for _, line := range strings.Split(f, "\n") {
+		if !strings.Contains(line, "Host a game") {
+			continue
+		}
+		if strings.TrimSpace(line) != "▶ Host a game" {
+			t.Errorf("the Host row: %q", line)
+		}
+	}
+	hint := m.itemHint(itemHost)
+	for _, s := range []string{"difficulty", "waves", "fog", "mode", "←", "y copies", m.prefs.Difficulty().String()} {
+		if strings.Contains(hint, s) {
+			t.Errorf("the hint names %q: %s", s, hint)
+		}
+	}
+	// On the host screen they change as before.
+	send(m, keyEnter)
+	send(m, keyDown) // difficulty
+	send(m, keyRight)
+	if got := saved(t, config.KeyDifficulty); got != "hard" {
+		t.Errorf("difficulty → on the host screen: %q", got)
+	}
+}
+
+// y on the host screen does not copy while a setting is typed: it is a letter of it.
+func TestYTypesWhileEditingOnTheHostScreen(t *testing.T) {
+	m := settingsModel(t, config.KeySlackChannel)
+	send(m, keyEnter)
+	if !m.editing {
+		t.Fatal("enter on the Slack channel did not open the field")
+	}
+	m.input.SetValue("")
+	send(m, typed('y'))
+	if !m.editing || m.input.Value() != "y" || strings.HasPrefix(m.notice, "copied") {
+		t.Errorf("y while typing: editing %v, value %q, notice %q", m.editing, m.input.Value(), m.notice)
 	}
 }
 

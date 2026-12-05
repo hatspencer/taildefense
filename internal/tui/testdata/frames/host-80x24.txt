@@ -21,4 +21,4 @@
 
 
 
-  enter host · ↑↓ move · esc back · ? help
+  enter host · y copy the join command · ↑↓ move · esc back · ? help
