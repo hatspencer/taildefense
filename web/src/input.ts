@@ -67,12 +67,13 @@ export class Input {
       const up = keyboard.name(e);
       if (up === 'N') this.holdCore(false);
       if (up === 'G') this.holdDrop(false);
+      ctl.routeHold.up(up, e.code);
     });
   }
 
   // Every key and hold let go, as if released.
   private letGo(): void {
-    this.shiftTap = false; this.keys.clear(); this.steer.clear(); this.spaceUp(false); this.holdCore(false); this.holdDrop(false);
+    this.shiftTap = false; this.keys.clear(); this.steer.clear(); this.spaceUp(false); this.holdCore(false); this.holdDrop(false); this.ctl.routeHold.letGo();
   }
 
   // T: the next turret, in the order they stand in the base's list, selected (so its upgrade
@@ -172,6 +173,8 @@ export class Input {
   private down(e: KeyboardEvent): void {
     const ctl = this.ctl, hud = this.hud;
     ctl.shift = e.shiftKey;
+    // L, held: the creeps' way in on the ground; not while typing, nor with a modifier.
+    ctl.routeHold.down(keyboard.name(e), e.code, e.repeat, hud.chatOpen() || e.ctrlKey || e.metaKey || e.altKey);
     if (hud.chatOpen()) return; // the chat input handles its own keys
     if (hud.navKey(e)) return; // an open window's arrows, Tab and Enter
     const k = e.key;

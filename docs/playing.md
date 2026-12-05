@@ -152,7 +152,7 @@ boss, and the catapult doesn't throw brutes or maulers.
 - The base starts sealed, gates shut (on brutal it starts with no walls). Open a gate with E
   and the dead walk through it: build the maze outside it, under your turrets.
 - While you place a building, orange dots show the way the dead will walk. Red dots mean the
-  base is sealed.
+  base is sealed. Hold L to see them any time, in a wave or between.
 - Brutes and bosses need lanes two tiles wide. Through a one-tile lane they smash.
 - A creep made to walk about three times the straight way in frenzies: red, faster, and
   through anything. Make the maze long, not endless.

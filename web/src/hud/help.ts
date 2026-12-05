@@ -50,6 +50,7 @@ const help = (): { title: string; rows: Row[] }[] => [
       ['Arrows', 'look around, walking or not; a fresh WASD press brings the view back'],
       [`${k('Space')} tap`, 'back to you · twice: lock the view to you'],
       [`${k('N')} hold`, 'look at the generator · twice: walk back to it'],
+      [`${k('L')} hold`, 'the way the dead walk in, as when placing a building'],
       [k('M'), 'big map; click to look (until you move again), double-click or right-click to walk there'],
       ['Compass', 'click it to turn north up'],
     ],

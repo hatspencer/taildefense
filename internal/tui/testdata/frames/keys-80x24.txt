@@ -20,5 +20,5 @@
             G hold            drop the weapon in hand for a teammate
             C                 armory: weapons, gear, abilities
   building  B                 build bar: 1-0 and [ pick what to place
-  1–20 of 46
+  1–20 of 47
   ↑↓ pgup pgdn scroll · esc back · ? help

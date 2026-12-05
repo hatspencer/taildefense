@@ -5,6 +5,7 @@ import type { Effects } from './scene/effects';
 import { keyboard } from './keys';
 import { mapWalk, REFUSED } from './mapwalk';
 import { structOnRay } from './pick';
+import { RouteHold } from './routehold';
 import { SNIPER_DECK, SNIPER_HEAD_Y } from './scene/structs';
 
 // A sniper tower's silhouette for picking: the lattice and sandbagged deck on its tile, then the
@@ -623,8 +624,11 @@ export class Controller {
 
   // --- building ---
 
-  // The maze readout under the build prompt: how far the dead walk in, or that they can't.
+  // The maze readout under the build prompt, or alone with L held: how far the dead walk in,
+  // or that they can't.
   routeNote = '';
+  // L held: the creeps' way in shown at any time (routehold.ts).
+  readonly routeHold = new RouteHold();
 
   // Which way the next build of a kind placed facing a way is turned, 0..7 eighths of a turn
   // from +x towards +y: kept for the session, so the next catapult faces as the last did.

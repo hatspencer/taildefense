@@ -32,5 +32,5 @@
             Alt+wheel         rotate the view
             arrows            look around; a new WASD press brings the view back
             Space tap         back to your hero; twice locks the view to it
-  1–32 of 46
+  1–32 of 47
   ↑↓ pgup pgdn scroll · esc back · ? help

@@ -1302,6 +1302,8 @@ export class Hud {
       s = `Place ${d?.name ?? ''} (${d?.price ?? 0}g): left-click${sticky ? ', again for the next' : ' · Shift keeps placing'}${d?.facing ? ' · X turns it' : ''} · Esc stops`;
       if (this.ctl.routeNote) s += ` · ${this.ctl.routeNote}`;
     }
+    // L held outside build mode: the walk in on the same line, after any other prompt.
+    if (m.k !== 'build' && this.ctl.routeHold.on && this.ctl.routeNote) s += `${s ? ' · ' : ''}${this.ctl.routeNote}`;
     show(this.modeEl, s !== '');
     setText(this.modeEl, s);
   }

@@ -56,6 +56,7 @@ var GameKeys = []GameKey{
 	{"camera", "arrows", "look around; a new WASD press brings the view back"},
 	{"camera", "Space tap", "back to your hero; twice locks the view to it"},
 	{"camera", "N hold", "look at the generator"},
+	{"camera", "L hold", "the way the dead walk in, on the ground"},
 	{"camera", "M", "big map, and back"},
 	{"camera", "compass click", "turn the view north up"},
 
