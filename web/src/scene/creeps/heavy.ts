@@ -352,56 +352,159 @@ export function brute(): CreepRig {
   }, { stride: 0.82, bob: 0.075, drop: 0.38, turn: 3.5, flinch: 0.25, scale: UNIT });
 }
 
-// A slaughterman: thick in the belly and the neck, bald, hunched with his head sunk forward
-// between his shoulders, a long rubber apron bloodied to the knee, bare thick arms,
-// wellingtons, a cleaver in his right fist. He charges, and brings the cleaver down.
+// The slaughterman, built to be told from the brute at a glance from any side: the brute is an
+// upright workman in orange and yellow, the mauler a hulk in pale and blood red, bigger than
+// him and top-heavy. A wedge: a great bare hump of shoulders and back standing higher than the
+// bald head, which is sunk low and forward between them; arms thicker than his legs hanging
+// to the knee with hands like spades; short thick legs in wellingtons. A bone-pale butcher's
+// smock wraps the trunk all round, its straps crossing on the bare back, soaked dark red from
+// the chest down in a hard-edged shape; the skin is the same pallid bruised grey on every one
+// of them, and the kit is fixed (no instance colour shows), so the colour itself is the
+// mauler's. A meat hook rides on a chain across the back, its curve standing up over the right
+// shoulder: the one piece that breaks the outline, kept in the far model. He charges low, head
+// down and shoulders first, and both hands come down together.
+const MAULER = {
+  smock: blend(PAL.shirtWhite, PAL.khaki, 0.35),
+  skin: blend(PAL.deadSkinGreen, PAL.stoneDark, 0.45),
+  face: blend(PAL.deadSkinPale, PAL.deadSkinGreen, 0.55),
+  fringe: PAL.hairBlack,
+  bruise: blend(PAL.purple, PAL.bloodDark, 0.45),
+  soak: blend(PAL.bloodFresh, PAL.blood, 0.4),
+  soakDark: blend(PAL.bloodFresh, PAL.bloodDark, 0.65),
+  clot: PAL.bloodDark,
+  trousers: PAL.wool,
+  welly: 0x2c2e24,
+  strap: PAL.leatherDark,
+  hook: blend(PAL.steelDark, PAL.rust, 0.35),
+  chain: PAL.steel,
+};
 export function mauler(): CreepRig {
   const p: RigPart[] = [];
-  const APRON = 0xa49c80, APROND = darker(APRON, 0.7), WELLY = 0x2c2e24, STEEL = PAL.steelLit, HANDLE = PAL.woodDark;
-  const b: Body = { hip: 0.66, knee: 0.36, hz: 0.11, sh: [0.01, 1.07, 0.24], el: [0.02, 0.84, 0.265], wr: [0.05, 0.63, 0.26], waist: 0.72 };
-  legs(p, b, 1.35, { welly: WELLY, foot: 1.1, tear: false });
-  pelvis(p, b, 0.18, 0.8, false);
-  // A belly like a barrel, the chest over it, a hump of shoulders and a neck as wide as the head.
-  const top = b.sh[1] + 0.02;
-  const bl = tube(p, J.CHEST, [0, b.waist - 0.07, 0], [0.02, b.waist + 0.15, 0], 0.2, 0.235, SHIRT, 6, 0.88, 1, 0);
-  const ch = tube(p, J.CHEST, [0.02, b.waist + 0.13, 0], [0, top, 0], 0.235, 0.24, SHIRT, 6, 0.72, 1, 0);
-  tube(p, J.CHEST, [0, top - 0.005, 0], [0.03, top + 0.08, 0], 0.24, 0.12, SHIRT, 6, 0.72, 1, 2);
-  onTube(p, ch, [-1, 0, 0], 0.5, 0, 0.12, 0.12, CLOT);
-  onTube(p, bl, [0, 0, 1], 0.5, 0, 0.1, 0.08, BLOOD);
-  // The apron: the bib on the chest, the skirt from the belly to the knees, ties round the back.
-  const bib = tube(p, J.CHEST, [0.19, b.waist + 0.08, 0], [0.155, top - 0.04, 0], 0.2, 0.17, APRON, 4, 0.1, 1.05, 3);
-  const skirt = tube(p, -1, [0.2, b.waist + 0.08, 0], [0.24, b.knee - 0.04, 0], 0.22, 0.24, APRON, 4, 0.1, 1.05, 3);
+  const M = MAULER, SMOCK = M.smock, GRIME = blend(M.smock, PAL.dirt, 0.45), YOKE = blend(M.smock, PAL.dirt, 0.18), SOAK = M.soak, SOAKD = M.soakDark, CLOT_ = M.clot, DIRT = blend(M.smock, PAL.dirtDark, 0.55), STAIN = blend(M.smock, PAL.blood, 0.6);
+  const b: Body = { hip: 0.6, knee: 0.32, hz: 0.14, sh: [0.04, 1.2, 0.42], el: [0.1, 0.88, 0.48], wr: [0.15, 0.55, 0.45], waist: 0.7 };
+  // Short thick legs in wellingtons: the thighs hidden in the skirt but for a swing out of it, so
+  // four sides and open ends; the boot's shaft open too (its top in the skirt, its foot in the
+  // boot), and no sole, which is the boot's own colour.
   for (const s of [1, -1]) {
-    bx(p, J.CHEST, 0.1, 0.025, 0.025, APROND, 0.12, top + 0.03, 0.09 * s, -0.8);
-    onTube(p, bl, [0, 0, s], 0.6, 0, 0.03, 0.2, APROND, 0.005);
+    const z = b.hz * s, th = side(s, J.THIGH_L, J.THIGH_R), sn = side(s, J.SHIN_L, J.SHIN_R);
+    const knee: P3 = [0.01, b.knee, z * 1.05], ankle: P3 = [-0.01, 0.05, z * 1.1];
+    tube(p, th, [0, b.hip + 0.04, z], knee, 0.07 * 1.75, 0.055 * 1.75, M.trousers, 4, 1, 1, 0);
+    tube(p, sn, lerp3(knee, ankle, 0.1), ankle, 0.062 * 1.75, 0.056 * 1.75, M.welly, 5, 1, 1, 0);
+    bx(p, sn, 0.11 * 1.35, 0.06 * 1.35, 0.085 * 1.35, M.welly, 0.035 * 1.35, 0.03, z * 1.1);
   }
-  onTube(p, bib, [1, 0, 0], 0.5, 0.1, 0.16, 0.1, BLOOD, 0.005);
-  onTube(p, bib, [1, 0, 0], 0.25, -0.2, 0.08, 0.06, GORE, 0.005);
-  onTube(p, skirt, [1, 0, 0], 0.25, -0.15, 0.14, 0.1, BLOOD, 0.005);
-  onTube(p, skirt, [1, 0, 0], 0.65, 0.2, 0.18, 0.07, CLOT, 0.005);
-  onTube(p, skirt, [1, 0, 0], 0.95, 0, 0.05, 0.3, APROND, 0.005);
-  // The neck thick and short, the bald head sunk low and forward on it, jowls, small eyes.
-  const hx = 0.06, hy = top - 0.02;
-  tube(p, J.HEAD, [0.01, top - 0.06, 0], [hx + 0.01, hy + 0.1, 0], 0.09, 0.075, SKIN, 5, 1, 1, 0);
-  head(p, J.HEAD, hx, hy, 1.0, { bald: true, neck: false, jaw: 0.01 });
-  for (const s of [1, -1]) bx(p, J.HEAD, 0.07, 0.05, 0.03, SKIN, hx + 0.06, hy + 0.08, 0.055 * s);
-  bx(p, J.HEAD, 0.03, 0.06, 0.11, HAIR, hx - 0.065, hy + 0.12);
-  // Bare arms as thick as a man's legs, the sleeves torn off at the shoulder, fists hanging.
-  for (const s of [1, -1]) arm(p, s, mir(b.sh, s), mir(b.el, s), mir(b.wr, s), [0.08, 0.07], [0.07, 0.052], { cut: 0.22, hand: 1.35 });
-  // The cleaver: its handle through the right fist, the blade forward and down.
-  const w: P3 = [b.wr[0] + 0.02, b.wr[1] - 0.1, -b.wr[2]];
-  bx(p, J.FARM_R, 0.11, 0.03, 0.03, HANDLE, w[0] + 0.02, w[1], w[2]);
-  bx(p, J.FARM_R, 0.2, 0.13, 0.016, STEEL, w[0] + 0.17, w[1] - 0.03, w[2], -0.15);
-  bx(p, J.FARM_R, 0.09, 0.03, 0.02, GORE, w[0] + 0.22, w[1] - 0.09, w[2], -0.15);
-  const uarm: JointDef = { p: b.sh, walk: [0.45, Math.PI + 0.3, -0.08, 0.25], flex: [0, 0, 0, 0.04], wind: [2.4, -0.4, 0, 0], strike: [0.45, 0.15, 0, 0], die: [-0.5, -0.2, 0, 0], misc: [-0.15, 0.6, 1, 1] };
-  const farm: JointDef = { p: b.el, walk: [0.15, Math.PI + 0.8, 0, 0.5], flex: [0.45, 1.1, 0, 0.03], wind: [0.9, 0, 0, 0], strike: [-0.3, 0, 0, 0], die: [-0.2, 0, 0, 0], misc: [0, 0.6, 1, 1] };
+  // The smock wraps the trunk from the knees to the chest: a skirt round the hips (on the
+  // pelvis, the thighs swinging inside it), a barrel of a belly, a chest broader still, so the
+  // figure narrows from the shoulders down.
+  const sk = tube(p, -1, [0.03, b.waist + 0.04, 0], [0.05, b.knee + 0.03, 0], 0.25, 0.2, SMOCK, 6, 0.95, 1, 0);
+  const bl = tube(p, J.CHEST, [0.0, b.waist - 0.03, 0], [0.04, b.waist + 0.2, 0], 0.23, 0.33, SMOCK, 6, 0.95, 1, 0);
+  const ch = tube(p, J.CHEST, [0.04, b.waist + 0.18, 0], [0.04, b.sh[1] - 0.02, 0], 0.33, 0.39, SMOCK, 6, 0.88, 1, 0);
+  // The hump: shoulders and back in a great cone rising behind the head, higher than it, the
+  // smock's yoke over it; the bare deltoids rounded over the arms.
+  const hu = tube(p, J.CHEST, [-0.01, b.sh[1] - 0.06, 0], [-0.07, 1.42, 0], 0.39, 0.08, YOKE, 6, 0.78, 1.2, 2);
+  for (const s of [1, -1]) tube(p, J.CHEST, [0.05, b.sh[1] - 0.15, 0.4 * s], [0.03, b.sh[1] + 0.08, 0.36 * s], 0.17, 0.1, M.skin, 5, 1, 1, 2);
+  // The soak: from the middle of the chest down, front and sides, to the hem; hard-edged, the
+  // pale left above it and over the back, darker as it goes down.
+  for (const [d, wbl] of [[[1, 0, 0], 0.28], [[0.5, 0, 0.87], 0.28], [[0.5, 0, -0.87], 0.28]] as [P3, number][]) {
+    onTube(p, bl, d, 0.55, 0, 0.34, wbl, SOAK, 0.004);
+    onTube(p, sk, d, 0.5, 0, 0.42, 0.21, SOAK, 0.004);
+  }
+  // The hem soaked all round, so the red shows from behind too.
+  for (const d of [[-1, 0, 0], [-0.5, 0, 0.87], [-0.5, 0, -0.87]] as P3[]) onTube(p, sk, d, 0.82, 0, 0.36, 0.21, SOAK, 0.006);
+  // The hem ragged: torn tongues of it hanging below, all round.
+  for (const [a, h] of [[0.15, 0.08], [0.95, 0.06], [1.7, 0.09], [2.6, 0.07], [3.3, 0.1], [4.1, 0.06], [5.0, 0.08], [5.7, 0.06]] as const) {
+    const c = Math.cos(a), sn = Math.sin(a);
+    plate(p, -1, [0.05 + 0.168 * c, b.knee + 0.035 - h / 2, 0.175 * sn], [c, 0, sn], 0.055, h, a > 1.6 && a < 4.7 ? CLOT_ : SOAKD);
+  }
+  onTube(p, bl, [1, 0, 0], 0.4, 0.15, 0.12, 0.14, SOAKD, 0.007);
+  // Its top edge run in drips up the chest, so it soaked the cloth rather than sits on it.
+  for (const [t, x, w, h] of [[0.12, -0.25, 0.13, 0.05], [0.08, -0.05, 0.08, 0.04], [0.1, 0.18, 0.11, 0.035], [0.05, 0.36, 0.06, 0.05]] as const) onTube(p, ch, [1, 0, 0], t, x, w, h, SOAK, 0.004);
+  for (const s of [1, -1]) onTube(p, ch, [0.5, 0, 0.87 * s], 0.07, 0.1 * s, 0.09, 0.05, SOAK, 0.004);
+  onTube(p, ch, [1, 0, 0], 0.5, 0.25, 0.06, 0.05, SOAK, 0.004);
+  // Darker mottle through the red: clots on the belly and the skirt.
+  onTube(p, bl, [1, 0, 0], 0.7, -0.25, 0.08, 0.07, CLOT_, 0.008);
+  onTube(p, sk, [1, 0, 0], 0.35, 0.2, 0.1, 0.06, CLOT_, 0.008);
+  onTube(p, sk, [0.5, 0, 0.87], 0.55, -0.15, 0.09, 0.06, CLOT_, 0.008);
+  onTube(p, sk, [0.5, 0, -0.87], 0.3, 0.1, 0.08, 0.05, CLOT_, 0.008);
+  // The cloth worn and stained: dirt and old blood on the sides and the back.
+  for (const s of [1, -1]) {
+    onTube(p, ch, [0.5, 0, 0.87 * s], 0.55, 0.1 * s, 0.14, 0.1, s > 0 ? DIRT : STAIN, 0.005);
+    onTube(p, ch, [-0.5, 0, 0.87 * s], 0.3, -0.1 * s, 0.12, 0.09, s > 0 ? STAIN : DIRT, 0.005);
+  }
+  onTube(p, ch, [-1, 0, 0], 0.75, -0.2, 0.1, 0.12, DIRT, 0.005);
+  onTube(p, hu, [0.4, 0.6, 0.5], 0.3, 0.1, 0.1, 0.08, DIRT, 0.007);
+  // The back: grimy at the hem, spatter, a hand wiped down one side.
+  onTube(p, sk, [-1, 0, 0], 0.56, 0, 0.1, 0.21, GRIME, 0.004);
+  onTube(p, ch, [-1, 0, 0], 0.4, 0.25, 0.08, 0.07, SOAK, 0.006);
+  onTube(p, bl, [-0.5, 0, 0.87], 0.5, 0, 0.12, 0.06, SOAKD, 0.004);
+  onTube(p, sk, [-1, 0, 0], 0.5, -0.2, 0.12, 0.08, SOAKD, 0.007);
+  // Straps: over each shoulder and crossed on the back, a band round the belly.
+  for (const s of [1, -1]) {
+    onTube(p, hu, [0.3, 0.8, 0.5 * s], 0.25, 0, 0.16, 0.05, M.strap, 0.006);
+    plate(p, J.CHEST, [-0.305, b.waist + 0.3, 0], [-1, 0, 0], 0.035, 0.62, M.strap, 0.5 * s);
+  }
+  onTube(p, bl, [-1, 0, 0], 0.15, 0, 0.04, 0.3, M.strap, 0.006);
+  // Spatter up the yoke.
+  onTube(p, hu, [-1, 0.2, 0.3], 0.35, 0, 0.08, 0.06, SOAK, 0.006);
+  onTube(p, hu, [0.3, 0.3, -1], 0.3, 0.2, 0.07, 0.05, SOAKD, 0.006);
+  // A neck as wide as the head, the head bald and sunk low and forward, jowls as wide as the
+  // skull, a heavy brow; paler than the arms and ringed with a dark fringe, so it stands out
+  // from the hump.
+  const hx = 0.39, hy = 1.12, k = 1.2, h0 = p.length;
+  tube(p, J.HEAD, [0.12, 1.02, 0], [hx + 0.01, hy + 0.1, 0], 0.14, 0.1, SKIN, 4, 1, 1, 0);
+  head(p, J.HEAD, hx, hy, k, { bald: true, neck: false, jaw: 0.015 });
+  bx(p, J.HEAD, 0.08, 0.07, 0.16, SKIN, hx + 0.04, hy + 0.08);
+  for (let i = h0; i < p.length; i++) if (p[i].color === SKIN) p[i].color = M.face;
+  // The fringe lies on the skull: a band across the back of it and along each side.
+  plate(p, J.HEAD, [hx - 0.0925, hy + 0.17, 0], [-1, 0, 0], 0.155, 0.06, M.fringe);
+  for (const s of [1, -1]) plate(p, J.HEAD, [hx - 0.03, hy + 0.17, 0.0735 * s], [0, 0, s], 0.1, 0.045, M.fringe);
+  // Arms thicker than his legs, bare and bruised, hanging to the knee; hands like spades, and
+  // blood to the elbows.
+  for (const s of [1, -1]) {
+    const at = p.length;
+    const { U, F } = arm(p, s, mir(b.sh, s), mir(b.el, s), mir(b.wr, s), [0.135, 0.115], [0.12, 0.09], { hand: 2.1, bend: 0.2, blotch: false });
+    p[at + 2].color = SOAKD;
+    p[at + 3].color = SOAK;
+    onTube(p, U, [-0.3, 0, s], 0.4, 0, 0.1, 0.07, M.bruise, 0.005);
+    onTube(p, U, [1, 0, 0], 0.85, 0, 0.1, 0.1, SOAK, 0.006);
+    onTube(p, U, [0, 0, s], 0.92, 0.2, 0.06, 0.05, SOAK, 0.006);
+    onTube(p, F, [1, 0, 0.5 * s], 0.4, 0, 0.1, 0.06, CLOT_, 0.006);
+    onTube(p, F, [-1, 0, 0], 0.65, 0.1, 0.09, 0.05, CLOT_, 0.006);
+    onTube(p, F, [0, 0, s], 0.15, 0, 0.08, 0.06, M.skin, 0.006);
+  }
+  // The meat hook: dark rusted iron on a chain across the back, a thick shank up behind the
+  // right shoulder and its curve over the top, the point down in front, bloody.
+  const hz = -0.27;
+  bx(p, J.CHEST, 0.08, 0.28, 0.075, M.hook, -0.15, 1.4, hz, 0.25);
+  bx(p, J.CHEST, 0.2, 0.08, 0.075, M.hook, -0.07, 1.55, hz, -0.15);
+  bx(p, J.CHEST, 0.075, 0.13, 0.07, M.hook, 0.035, 1.49, hz, -0.35);
+  bx(p, J.CHEST, 0.05, 0.05, 0.075, SOAKD, 0.06, 1.42, hz, -0.35);
+  plate(p, J.CHEST, [-0.31, b.waist + 0.36, -0.03], [-1, 0, 0], 0.03, 0.7, M.chain, -0.75);
+  for (const q of p) {
+    if (q.color === SKIN) q.color = M.skin;
+    else if (q.color === PANTS) q.color = M.trousers;
+  }
+  // How it moves, unlike the brute: the brute lumbers upright, rolling over each leg; the
+  // mauler charges. Bent low on short crouched legs that drive quick and kick high behind, the
+  // trunk pitching further forward the faster it goes and dipping at every footfall (a swing
+  // of c against a one-way fold of 2c is -c|sin|: twice a stride, and none standing), the
+  // shoulders driving round with the legs, the long arms hanging in front and swinging heavy
+  // and late, the knuckles low. Its blow: it rears up on bent knees and raises both arms out
+  // and up in front, the hands closing a shoulder's width apart over its head (half way up they
+  // reach out level: the host's grab is the same wind-up, so the reach, and a survivor held up
+  // between the hands, read in it; the right arm stays out past the hook), then pitches its
+  // whole weight forward and drives both fists into the ground ahead of it. The arms are body
+  // joints in misc (class 0), so no blow leads with one arm: both go up and come down together.
+  // Dying, it rears up on its knees, then goes down on its face (or its back, on the hump).
+  const lean = 0.2;
+  const uarm: JointDef = { p: b.sh, walk: [0.5, Math.PI - 0.5, -0.06, 0.25], flex: [0, 0, 0, 0.04], wind: [1.35, 0.25, 0, 0], strike: [1.15, -0.15, 0, 0], die: [-0.5, -0.2, 0, 0], misc: [-0.15, 0.6, 1, 0] };
+  const farm: JointDef = { p: b.el, walk: [0.18, Math.PI - 1.0, 0, 0.35], flex: [0.35, Math.PI + 0.2, 0, 0.03], wind: [0, 0.9, 0, 0], strike: [-0.25, 0, 0, 0], die: [-0.2, 0, 0, 0], misc: [0, 0.6, 1, 0] };
   return rig(p, {
-    [J.CHEST]: { p: [0, b.waist, 0], walk: [0.05, Math.PI / 2, 0.12, -0.38], flex: [0.08, 0.5, 0.18, 0.03], wind: [0.6, 0, -0.2, 0], strike: [-0.55, 0, 0.2, 0], die: [-0.7, 0, 0.2, 0], misc: [0.12, 0.2, 0, 0] },
-    [J.HEAD]: { p: [hx, top - 0.04, 0], walk: [0.08, 2.0, -0.1, 0.32], flex: [0, 0, 0, 0.05], wind: [0.3, 0, 0, 0], strike: [-0.3, 0, 0, 0], die: [-0.5, 0.3, 0, 0], misc: [0.2, 0.2, 0, 0] },
+    [J.CHEST]: { p: [0, b.waist, 0], walk: [lean, -0.4, 0.04, -0.36], flex: [-2 * lean, 0, -0.2, 0.03], wind: [0.4, 0, 0, 0], strike: [-0.75, 0, 0, 0], die: [1.2, 0, 0.2, 0], misc: [0.12, 0.2, 0, 0] },
+    [J.HEAD]: { p: [0.22, 1.04, 0], walk: [-0.04, -0.6, -0.05, 0.3], flex: [0.08, 0, 0, 0.05], wind: [0.35, 0, 0, 0], strike: [-0.1, 0, 0, 0], die: [-0.8, 0.3, 0, 0], misc: [0.2, 0.2, 0, 0] },
     [J.UARM_L]: uarm, [J.FARM_L]: farm,
-    [J.UARM_R]: restR(uarm, 0.35), [J.FARM_R]: restR(farm, 0.6),
-    ...legJoints(b, 0.44, 0.9, { rest: 0.14, knee: -0.2, thigh: { wind: [0.25, 0, 0, 0], strike: [-0.2, 0, 0, 0], misc: [0, 0.3, 1, 2] }, shin: { wind: [-0.5, 0, 0, 0] } }),
-  }, { stride: 1.12, bob: 0.06, drop: 0.34, turn: 5, flinch: 0.25, scale: UNIT });
+    [J.UARM_R]: restR(uarm, 0.2), [J.FARM_R]: restR(farm, 0.4),
+    ...legJoints(b, 0.27, 0.8, { rest: 0.18, knee: -0.72, thigh: { wind: [0.3, 0, 0, 0], strike: [-0.3, 0, 0, 0], misc: [0, 0.3, 1, 2] }, shin: { wind: [-0.55, 0, 0, 0], strike: [0.1, 0, 0, 0], die: [-2.3, 0, 0, 0] } }),
+  }, { stride: 0.95, bob: 0.018, drop: 0.25, turn: 5, flinch: 0.2, scale: UNIT * 1.22, crouch: 0.035, lunge: 0.15, fall: 1.35, edge: 0.3, lie: 0.03 });
 }
 
 // A dead dog, a big shepherd-like one gone to bone: a deep chest and a tucked waist, the coat

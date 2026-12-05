@@ -191,13 +191,19 @@ export class Lab {
   // Where to look: the whole bench, or one creep row (0..10), or the survivors ('h'), or one
   // of them ('h0'..'h19'), or the crowbar's Home Run ('crowbar'), or Worldsplitter
   // ('worldsplitter'), or the turret shots ('fx').
+  private solo = -1; private mate = -1; // #lab=kN: the one kind drawn, and &with's
   center(at = ''): [number, number] {
     if (at === 'places') return this.placesAt();
     if (this.art) return this.fig >= 0 ? this.artSpot(this.fig) : this.artAt();
     if (at === 'loot' && railFig(this.fig)) { this.lootRow(); return this.rail!.center(this.fig); }
     if (at === 'loot') { const { at: xs } = this.lootRow(), i = rowOf(this.fig); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
-    // One kind at rest: its idle column.
-    if (/^k\d+$/.test(at)) return [this.x0 + DX, this.y0 + Number(at.slice(1)) * DY];
+    // One kind at rest: its idle column, and that kind's row alone, so no bigger kind's row
+    // stands in front of it; &with=M stands kind M's row in the next one, to tell the two apart.
+    if (/^k\d+$/.test(at)) {
+      const w = new URLSearchParams(location.hash.slice(1)).get('with');
+      this.solo = Number(at.slice(1)); this.mate = w === null ? -1 : Number(w);
+      return [this.x0 + DX, this.y0 + this.solo * DY];
+    }
     if (at === 'fx') return [this.fx() + 4.5, this.y0 + 2.5];
     if (at === 'sniper') { const s = this.dressSniper(); if (s) return [s[0], s[1] - 3.5]; }
     if (at === 'awm') return this.spot(19);
@@ -332,12 +338,13 @@ export class Lab {
     const kinds = wd.creeps.length;
     let n = 0;
     for (let k = 0; k < kinds; k++) {
+      if (this.solo >= 0 && k !== this.solo && k !== this.mate) continue;
       const def = wd.creeps[k];
       const rate = def.rate ?? 1, windup = def.windup ?? 0.4;
       for (let c = 0; c < COLS.length; c++) {
         const col = COLS[c];
         const id = 100 + k * 16 + c;
-        const x = this.x0 + c * DX, y = this.y0 + k * DY;
+        const x = this.x0 + c * DX, y = this.y0 + (k === this.mate && k !== this.solo ? this.solo + 1 : k) * DY;
         let px = x, py = y, fl = 0, heading = Math.PI / 2;
         if (col === 'walk') {
           // Back and forth over 2.4 tiles at the kind's speed.
