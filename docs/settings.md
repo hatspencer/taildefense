@@ -5,14 +5,19 @@ README lists the commands; `td config` shows each setting and where its value ca
 
 ## Settings
 
-The launcher's Settings screen lists every setting with the control its kind takes, and saves
-a change the moment it is made, to the same file `td config` writes; it says so above the list.
+The launcher lists the settings on two screens, each setting with the control its kind takes, and
+saves a change the moment it is made, to the same file `td config` writes; each says so above its
+list. Host a game on the menu opens the host screen: Start hosting first and picked out, so enter,
+enter hosts, then the settings only a hosted game reads (`DIFFICULTY`, `FOG`, `WAVES`, `MODE`,
+`WIPE`, `SLACK_TOKEN`, `SLACK_CHANNEL`); esc goes back. Settings has the rest (`NAME`, `PORT`,
+`BROWSER`, `END_SOUND`, `VOLUME`, `MUSIC`, `RETICLE`, `RETICLE_SIZE`); `PORT` stays there because
+joining scans on it too. The controls are the same on both.
 There is no Save step and nothing to confirm: every step of a slider, picker or switch is saved
 as it happens, and esc goes back without undoing any. Only a field being typed is dropped by
 esc. `VOLUME`, `MUSIC` and
 `RETICLE_SIZE` are sliders: ←/→ (or h/l) move one by 5 (the reticle's size by 10) to the next
 step, no further than its range, and enter types an exact number. `FOG` and `RETICLE` are
-switches that ←/→, enter or space flip. `DIFFICULTY`, `WAVES` and `MODE` are pickers that ←/→
+switches that ←/→, enter or space flip. `DIFFICULTY`, `WAVES`, `MODE` and `WIPE` are pickers that ←/→
 step through their values, round the end; enter and space go to the next. `BROWSER` is a picker
 too, through `auto`, `default`, each browser installed and `none`, and enter types a command
 instead. The rest (`NAME`, `PORT`, `END_SOUND` and the Slack keys) are typed after enter; esc
@@ -26,20 +31,26 @@ out past the base you see only a few steps round you (twice as far with a rifle)
 black until someone on the team has been there, the dead come out of the dark, and nobody tells
 you how many guards a site has left. Brutal's night is darker still: you see a small pool round
 you and down your flashlight's beam, only what you, a teammate, the generator or a turret
-lights right now shows, and ground found before goes back to black. On brutal you start with only a crowbar and no gold, and the base has no walls or gates until you build them. A restart keeps the game's difficulty. The host can also change it
+lights right now shows, and ground found before goes back to black. On brutal you start with only a crowbar and no gold, the base has no walls or gates until you build them, the helipad is 64 tiles out, and loot comes once: a searched site never restocks and a shrine never refills (lower the difficulty mid-game and they do again). A restart keeps the game's difficulty. The host can also change it
 mid-game by clicking the difficulty chip at the top left.
 
-`WAVES` is how long the games you host are: `20`, `30` or `40` (the default) waves, after which
+`WAVES` is how long the games you host are: `15`, `20`, `30` (the default) or `40` waves, after which
 the evac Huey comes for the survivors and the game ends, or `endless`, which goes on until the
-generator falls. `--waves` sets it for one run, and the launcher's `w` on Host a game cycles
-through them. The host can also lengthen a game in play with the small `+` button by the
+generator falls. `--waves` sets it for one run, and the launcher's `w` on the menu's Host a game
+cycles through them. The host can also lengthen a game in play with the small `+` button by the
 wave counter on the top bar, one step at a time, up to endless, until the last wave is cleared.
 A restart keeps the length the game had, extended or not.
 
 `MODE` is the kind of game you host: `standard` (the default), or `blades`, a game with no guns.
 In a blades game everyone picks a crowbar, a katana or a greatsword when they join (and again
 after a restart); the armory sells no gun, and nothing out past the walls hands one over. Turrets, traps and abilities are as ever. `--mode`
-sets it for one run, and the launcher's `m` on Host a game flips it. A restart keeps it.
+sets it for one run, and the launcher's `m` on the menu's Host a game flips it. A restart keeps it.
+
+`WIPE` is what happens when every survivor is down at once: `difficulty` (the default) ends the game
+on hard and brutal and waits out the revive on easy and normal, `over` ends it on every
+difficulty, and `respawn` never does: the downed come back at the base once their revive runs
+out. `--wipe` sets it for one run. A rule other than the default shows on the launcher's host line
+and in the Slack announcement. A restart and a change of difficulty keep it.
 
 `FOG` is `off` by default. On, the games you host hide whatever the team cannot see, on any
 difficulty; at night (hard and brutal) that is always so.

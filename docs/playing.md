@@ -24,7 +24,7 @@ Keep the generator standing through the last wave, then get out on the Huey.
 3. **A break** follows: 15 s, or a minute after every fifth wave. That minute is for looting
    outside. You are called home 10 s before it ends, and when everyone is ready it jumps to 3 s.
 4. **Every fifth wave** is a swarm. **Every tenth** brings a boss, and a supply crate after it.
-5. **The last wave** is 40 unless the host picked 20, 30 or endless. Clearing it calls the
+5. **The last wave** is 30 unless the host picked 15, 20, 40 or endless. Clearing it calls the
    [evac](#get-to-the-choppa).
 
 You walk with WASD and your survivor shoots by itself. E uses whatever is beside you.
@@ -53,7 +53,8 @@ carry three. 60 gold at the armory.
 
 - A teammate revives you with E, standing by you a few seconds. A hit starts it over.
 - If nobody comes, you are back at the base when the countdown ends, safe for 5 s.
-- On hard and brutal, if everyone is down at once the game is over.
+- On hard and brutal, if everyone is down at once the game is over, unless the host set `WIPE`:
+  `over` ends it on every difficulty, `respawn` on none.
 
 **Gold**
 
@@ -164,7 +165,8 @@ boss, and the catapult doesn't throw brutes or maulers.
 - A search takes a few seconds and stops if you get hit.
 - A glint marks what nobody has searched. Sites show on the map only once someone finds them.
 - Further from the base is better loot. Searching during a wave is luckier.
-- Some searched sites are restocked every fifth wave.
+- Some searched sites are restocked every fifth wave, and shrines refill after a while; on
+  brutal nothing comes back.
 
 **Guards**
 
@@ -305,7 +307,7 @@ during the break.
 **Top bar**
 
 - The generator's health and the wave (`wave 12 of 30`). Click it to look at the base.
-- The host has a button by the wave counter (`+10`, or `+∞` from 40) that makes the game
+- The host has a button by the wave counter (`+5`, `+10`, or `+∞` from 40) that makes the game
   longer. It can't be undone, so it asks for a second click.
 - A badge (`DERP fra · 61 ms`, `lag 140 ms`) means a slow link to the host. Hover it for what
   to try, starting with `td doctor`.
@@ -340,7 +342,7 @@ music; see [settings.md](settings.md).
 
 ## Blades games and bots
 
-- **Blades** (`td host --mode blades`, or `m` on Host a game): no guns at all. You pick the
+- **Blades** (`td host --mode blades`, or `m` on the menu's Host a game): no guns at all. You pick the
   crowbar, the katana or the greatsword when you join. The shrine is still the only place to
   find another.
 - **Bots** (`td host --bots 2`, up to three): they shop, build turrets, fight, loot, revive and

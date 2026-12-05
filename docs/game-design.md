@@ -31,7 +31,7 @@ it here along with the code.
 | long break, after every 5th wave | 75 s | 60 s | 75 s, day | 75 s, day |
 | starting weapon | pistol | pistol | pistol | crowbar |
 | starting gold | 150 | 150 | 150 | 0 |
-| armory prices | x0.9 | x1 | x1.2 | x1.5 |
+| armory prices | x0.95 | x1 | x1.25 | x1.6 |
 | starting walls and gates | yes | yes | yes | no |
 | sight out past the base, in a wave | 12 | 12 | 7, night | 3 round, 11 ahead, night |
 | sight out past the base, in a break | 12 | 12 | 12, day | 12, day |
@@ -85,13 +85,13 @@ it here along with the code.
   the swings, heals by the hit and can't be slowed or stunned. Guns are bought or found as usual; the crowbar is
   never sold or found, so it is brutal's alone. Nor do they start with any gold: the first
   turret or gun is paid for with the first wave's bounties, swung for with the crowbar. The
-  pistol is one of the guns bought: 75 there. It was free on every difficulty, its price of 0
+  pistol is one of the guns bought: 80 there. It was free on every difficulty, its price of 0
   being the one of the gun everyone else starts with, which on brutal handed out the gun the
-  difficulty takes away. 75 is about wave 1's bonus (44 on brutal) and a dozen or so walkers
+  difficulty takes away. 80 is about wave 1's bonus (41 on brutal) and a dozen or so walkers
   at 2 each, so it is the first wave's work, not the opening's.
 - **The armory is dearer the harder the game.** A weapon, its tracks and evolution, gear and
-  abilities cost Normal's price times 0.9 on easy, 1.2 on hard and 1.5 on brutal, to the nearest
-  5 gold (`Difficulty.Price`), on top of the gold each pays (1.25 to 0.8): on brutal a gun costs
+  abilities cost Normal's price times 0.95 on easy, 1.25 on hard and 1.6 on brutal, to the nearest
+  5 gold (`Difficulty.Price`), on top of the gold each pays (1.15 to 0.75): on brutal a gun costs
   nearly twice the kills it does on normal. Normal keeps the prices the game was balanced at, and
   easy comes in under them so every step up is dearer. One function prices every buy, so the
   host, the bots and the page's tables agree; the welcome carries the game's prices and the
@@ -131,7 +131,7 @@ it here along with the code.
 - **Short breaks** (15 s on Normal) keep the pressure on: enough to shop, repair and drop a
   turret, not enough to wander off. If everyone presses Ready, the countdown jumps to 3 s.
 - **A long break after every fifth wave** (a minute on Normal) is the time to explore and loot.
-  It lines up with the restock (some searched sites refill every fifth wave), so there is
+  It lines up with the restock (some searched sites refill every fifth wave, but not on brutal), so there is
   something worth going out for. 10 s before it ends, everyone is told to head back.
 - **Announcements and a countdown.** The end of a wave says what it paid and how long the
   break is. The long break announces itself. The last 5 s of every break count down big in the
@@ -158,8 +158,9 @@ it here along with the code.
 ## Waves
 
 - **They grow faster the longer the game goes.** The budget (in walker equivalents) is
-  `20 + 12f + 1.1f² + 0.015f³` for wave f, times the difficulty. The early waves are gentle,
-  and by the 30s it is a flood.
+  `20 + 1.08·(12f + 1.1f² + 0.015f³)` for wave f, times the difficulty (`budgetGrowth`: every wave's
+  growth over the first's 20 walkers is 1.08 times what it was, on every difficulty, which is
+  how Normal got a step harder). The early waves are gentle, and by the 30s it is a flood.
 - **Walkers come at half price.** From wave 3 a walker takes half a unit of the budget, so the
   waves bring twice the walkers for the same cost; wave 2 is between. Wave 1 is left as it was,
   as many as the starting turrets can hold alone, since they have no more to spare.
@@ -253,11 +254,12 @@ it here along with the code.
 ## The end: get to the choppa
 
 A game used to end only one way, overrun, so the best a team could do was lose late. Now it
-can be won. The host picks how long the game is: 20, 30 or 40 waves (40 by default), or
-endless, which goes on as before until the generator falls.
+can be won. The host picks how long the game is: 15, 20, 30 or 40 waves (30 by default), or
+endless, which goes on as before until the generator falls. 15 is the short game; 30 is the
+default, by the owner's decision (it was 40).
 
 - **The host can lengthen a game, not shorten it.** A small button by the wave counter, only
-  the host's (as the difficulty is), puts the last wave one step up the same ladder, 20, 30,
+  the host's (as the difficulty is), puts the last wave one step up the same ladder, 15, 20, 30,
   40, then endless, until the last wave is cleared. A team that is doing well can go on
   without starting over, which a restart would make them do. It never lowers: a shorter game
   would hand a struggling team a win it did not hold out for, and a length that only grows
@@ -287,7 +289,7 @@ endless, which goes on as before until the generator falls.
   Huey. The pad is easier to hold than open ground, and running for the Huey is helped in.
 - **The pad is further out the harder the game.** About 22 tiles from the generator on easy,
   28 on normal (in the build ring, where it can be fortified round but not built on), 48 on
-  hard and 58 on brutal, out past the generator's lights. There it has to be found, by day as at night: the pad
+  hard and 64 on brutal, out past the generator's lights. There it has to be found, by day as at night: the pad
   shows on the map and the minimap only once a survivor's light has fallen on it, and the host
   says so. The evac call names the direction anyway, and the Huey's landing lights show it, so
   a team that never went looking still gets a chance, just a worse one.
@@ -309,6 +311,15 @@ their health, and a survivor keeps the weapon they started with. Night falls or 
 Harder modes get longer breaks than Normal, since there is more to build against each wave,
 and on hard and brutal the breaks are the day, the time to go out and find the map; but
 Normal is the reference for timing.
+
+The tiers were shifted a step up, at the owner's decision, so every one is harder than it was and
+Brutal clearly so. The way there was bigger waves, a poorer economy and harsher wastes rather
+than much bigger health multipliers: health x.85, x1, x1.4, x1.9, wave size x.85, x1, x1.3, x1.6,
+gold x1.15, x1, x.9, x.75, prices x.95, x1, x1.25, x1.6, guards x.8, x1, x1.4, x1.9, and Brutal's
+helipad 64 tiles out and loot that comes once. Normal's multipliers did not move; its waves got
+harder through the budget's growth terms, which every tier shares. The crowbar starts weaker, 32
+a swing at 1.7 swings a second, by the owner's decision, and its tracks
+are steeper (+35% damage and +19% rate a level) so fully bought it is the same bar as before.
 
 ## Mazes
 
@@ -369,16 +380,17 @@ them under the guns is the team's plan, and keeping it honest is the game.
   only from landing nearer the generator than the pit, so it could never throw them into the
   base. Thrown at random it was a fall and a few seconds' walk, the same wherever it stood.
   Aimed, where it stands and which way it faces are the choice: back up the road (the most time
-  on the bench's road, 12% of a wave 29 lane alone against 7% aimed on down it or aside),
+  on the bench's road, 15% of a wave 29 lane alone against 8% aimed on down it and 9% aside),
   through a turret's range again, or into a bait pit under the cannons. The generator rule
   went with the random throw: the player points it, and a catapult aimed into the base throws
   them in, which is the builder's mistake to make. Aimed, it was the best gold in the game at
   200 (2 128 hp per 100 gold alone at wave 29, beside a level 3 gun 1 864 against the gun's
   own 820), so it went to 450, above the missile battery's 420 and the dearest building. There
-  it is no early buy (157 per 100 gold alone at wave 9, nothing beside a level 3 turret, which
-  kills the whole wave), half a turret's worth at 19 (536 alone, 383 beside a level 3 gun
-  against its 788), and level with one at 29 (946 alone; beside a level 3 gun 828 against
-  820, beside a level 0 cannon 666, thrown back into a bait pit under a level 3 gun 810). The
+  it is no early buy (175 per 100 gold alone at wave 9, nothing beside a level 3 turret, which
+  kills the whole wave), half a turret's worth at 19 (353 alone, 363 beside a level 3 gun
+  against its 744), and level with one or somewhat below at 29 (900 alone; beside a level 3
+  gun 649 against 679 on one set of the bench's dice and 421 against 674 on another; beside a
+  level 0 cannon 666, thrown back into a bait pit under a level 3 gun 810). The
   fall is a share of health, so it keeps climbing past 29 as turrets fall behind. Beside a
   tesla, a missile battery or a cluster of level 3s it adds next to nothing: what gets past
   them is the brutes and bosses it cannot lift. Its levels cost by its price (360 then 720), so
@@ -468,8 +480,8 @@ The turrets, their evolutions, the traps and the Overload are set on the balance
   carries a breach field down to its far end, and a catapult there faces back up it.
 - **Bosses by gold-seconds.** One creep of every kind, bosses and armoured ones too, killed by
   one turret 6 tiles off at wave 20; a boss killer's figure is seconds times gold.
-- **The gold curve.** A solo game earns about 9 000 by wave 10, 54 000 by 20 and 190 000 by 30
-  while a wave's health grows from 70 000 to 2.6 million: gold outruns health, so late on
+- **The gold curve.** A solo game earns about 10 000 by wave 10, 59 000 by 20 and 209 000 by 30
+  while a wave's health grows from 69 000 to 2.8 million: gold outruns health, so late on
   nothing is short of gold, only of value per gold and of room.
 - **Tuned at 20 Hz, played at 30.** The bench numbers were taken at 20 ticks a second, and some
   of them lean on its whole ticks: a cooldown set afresh when it runs out (a turret's shot, a
@@ -497,45 +509,53 @@ What the bench found, and what changed:
   the special said, since the next pulse came before the slow ran out, so a level 3 tower
   added a quarter of what more gun would. The special now deepens the slow, 45% of a creep's
   pace at level 0 to 75% at 5 (Blizzard another 10%); the deepest slow on a creep holds, so
-  two frost towers don't stack. Beside a level 3 gun at wave 29, frost 3 now adds 913 per 100 gold
-  (741 before) against the gun's own 672, Blizzard 1541 (919), Cryo 1285 (1076). A level 0
-  tower adds 2 000 to 4 000: the first slow on a lane is the best buy there is, and because a
+  two frost towers don't stack. Beside a level 3 gun at wave 29, frost 3 adds 718 per 100 gold
+  against the gun's own 679, Blizzard 923 and Cryo 796: each more than more gun. On the
+  steeper waves frost 3 and Blizzard stand where the retune left them (741 and 919) and Cryo
+  below it (1076), its freeze holding less of a bigger wave. A level 0
+  tower adds 600 to 2 200: the first slow on a lane is the best buy there is, and because a
   second adds nothing it stays one per lane.
 - **The tesla trailed.** At level 3 it took the least per gold of the fighting turrets late
   (629 against 794 to 1006 at wave 29). It now starts with two jumps rather than one, keeps 90%
-  of its damage at each jump (85%), costs 280 (320) and strikes for 36 (32): 899 now, and ahead
+  of its damage at each jump (85%), costs 280 (320) and strikes for 36 (32): 805 now, and ahead
   of the gun turret per gold on a bunched crowd. Its storm conductor, the arc web without its
   jumps when dry, hits a fifth harder rain or not.
 - **The cannon at level 0 was the best buy of all**, 1 600 to 1 900 per 100 gold where the
   other turrets get 700 to 1 400, so it fires every 1.7 s rather than 1.4 and its special adds
-  0.3 blast a level (0.35): 1 609 at wave 29, still the cheap crowd answer, and slow and heavy
+  0.3 blast a level (0.35): 1 434 at wave 29, still the cheap crowd answer, and slow and heavy
   as it should be. Cannon 5, missile 5 and swarm are the fastest on a blob, but in the lane per
-  gold they sit at or below the median (516, 472, 864), so they were left.
+  gold they sit at or below the median (381, 317, 564), so they were left.
 - **Napalm burned a flat 14 a second**, nothing at wave 29; it now burns by its damage, 35% of
   a missile's.
 - **The old traps went unbuilt.** Spikes, tar, the vent and the mine were each cheap and
   narrow, and none was worth a maze's room late. The bait pit and the catapult replaced them,
   tuned on the bench's road (reach 6 → 7, hold 3.5 → 4 s, recharge 14 → 9 s, catapult 4 → 3 s
   to rearm, from the first cut). At wave 29 a level 3 cannon takes 39% of the lane alone and
-  48% with a bait pit, the pit adding 1 258 per 100 gold against the cannon's own 863; a
-  level 0 cannon goes from 12% to 22%. The pit adds little beside a tesla (its jumps already
-  find the next creep in a file) and most beside splash. A catapult alone takes 13% of a
-  wave 9 lane and 10% of a wave 29 one (1 726 per 100 gold there), and beside a level 3 gun
-  at 29 lifts it from 18% to 27%, 1 539 per 100 gold against the gun's 820.
+  43% with a bait pit, the pit adding 461 per 100 gold against the cannon's own 670; a
+  level 0 cannon goes from 13% to 21%. The pit was tuned to add most beside splash; on the
+  steeper waves it adds most beside a gun (977 per 100 gold, where a bunched wave puts more
+  of a bigger crowd under its fire), less beside a cannon (461) and a tesla (296, its jumps
+  already find the next creep in a file), and nothing beside a missile battery (-39), whose
+  salvo is spent on the knot the pit holds. A catapult alone takes 16% of a
+  wave 9 lane and 15% of a wave 29 one (900 per 100 gold there), and beside a level 3 gun
+  at 29 lifts it from 20% to 27%, 421 per 100 gold against the gun's 674.
 - **The Overload grows with the creeps' health** (above): 450 at wave 30 no longer killed a
   walker.
 
-Wave 29 lane, hit points per 100 gold (before → after):
+Wave 29 lane, hit points per 100 gold (before the retune → now, on the steeper waves):
 
 | | level 0 | level 3 | evolutions |
 |---|---|---|---|
-| Gun | 1058 → 1058 | 794 → 794 | Gatling 1049 → 1049, Penetrator 929 → 929 |
-| Cannon | 1920 → 1609 | 975 → 872 | Mortar 945 → 765, Shrapnel 1074 → 955 |
-| Tesla | 687 → 1233 | 629 → 899 | Storm 579 → 935, Arc web 680 → 942 |
-| Sniper | 1131 → 1392 | 1006 → 1120 | Spotter 932 → 1032, Anti-materiel 1158 → 1189 |
-| Missile | 1203 → 1368 | 823 → 869 | Swarm 789 → 864, Napalm 758 → 941 |
+| Gun | 1058 → 1067 | 794 → 674 | Gatling 1049 → 850, Penetrator 929 → 770 |
+| Cannon | 1920 → 1434 | 975 → 670 | Mortar 945 → 658, Shrapnel 1074 → 737 |
+| Tesla | 687 → 1321 | 629 → 805 | Storm 579 → 759, Arc web 680 → 756 |
+| Sniper | 1131 → 1430 | 1006 → 703 | Spotter 932 → 651, Anti-materiel 1158 → 692 |
+| Missile | 1203 → 1252 | 823 → 628 | Swarm 789 → 564, Napalm 758 → 612 |
 
-The evolutions went from a spread of 579 to 1185 (2×) to 765 to 1189 (1.55×). The tests hold
+The evolutions went from a spread of 579 to 1185 (2×) to 564 to 850 (1.5×). On the steeper
+waves the sniper's and the missile battery's level 3s and evolutions fell furthest
+(Anti-materiel 1158 to 692): Gatling is now the best evolution per gold and Swarm the worst,
+about a median of 715. The tests hold
 the shape rather than the numbers: every fighting evolution within 0.65 to 1.45 of their median
 at wave 29, frost's two worth 0.8 of more gun beside one; every level 3 and evolution above half
 the median late; every fighting turret at level 0 taking a fifth of a wave 9 lane, and frost 0
@@ -543,9 +563,10 @@ beside a gun adding more than more gun; the sniper killing a boss for less than 
 else's gold-seconds and by 1.5 at level 0; missiles landing spread and short of their true
 damage on a lone creep; the tesla ahead of the gun on a pack and per gold on a bunched crowd;
 the cannon the slowest crowd turret with the heaviest shell; frost hurting under a tenth of a
-gun, deepening with its special, and adding at least 0.65 of more partner beside each; a bait
-pit beside a level 3 cannon at wave 29 taking 15% more of the lane and more per gold than more
-cannon, a catapult alone aimed back up the road taking 8% of a lane at waves 9 and 29, and
+gun, deepening with its special, and adding at least 0.65 of more partner beside each (at wave
+29; beside the missile battery at wave 39, where the battery no longer nearly clears the lane
+alone); a bait pit beside a level 3 cannon at wave 29 taking 15% more of the lane and more per
+gold than more cannon, both averaged over eight sets of the bench's dice; a catapult alone aimed back up the road taking 8% of a lane at waves 9 and 29, and
 more than one aimed on down it; and
 the Overload killing every small creep at waves 10 to 30 but no brute.
 
@@ -685,7 +706,9 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
 - **Ambushes and nests.** The hardest sites spring creeps as you walk in or search, and a house
   can hide a nest. Danger is never fully known in advance.
 - **Restock.** Every fifth wave, some searched sites refill, so the map stays worth exploring
-  in a long game.
+  in a long game. Not on brutal (`Once`): each site, shrines too, is found once a game, so the
+  wastes are harsher and scouting has to be spent well. It is read at the time, so a difficulty
+  lowered mid-game brings the restock, and a looted shrine's clock, back.
 - **Supply drops.** After every tenth wave a Huey gunship flies a crate 36–50 tiles out from the
   base, onto open ground a survivor can walk to. It's the long break's lure: worth the walk, out
   where the creeps are. The door gunner's minigun thins them on the way in. Opening it takes 2.5 s of
@@ -911,7 +934,7 @@ the edge makes the map's only legendary a longer walk and a single prize the tea
 takes. Ten waves after its altar is taken the shrine is whole again, blade, guards and both
 risings, at the start of that wave and without a line in the news; it is kept out of the
 every-fifth-wave restock, whose third of a chance made the second blade luck rather than a
-plan. A long wait, so a blade for everyone is a long game's reward, not a habit. Pillars are walls
+plan. On brutal, where loot comes once, it does not come back at all. A long wait, so a blade for everyone is a long game's reward, not a habit. Pillars are walls
 to creeps and shots, so the court is a place to fight in, not just to cross.
 
 ## Noise and aggro
@@ -1063,8 +1086,8 @@ take one's place.
   seven in a row at a creep in your face put down a survivor with no armour. Fire is automatic,
   so the risk is in what you hold, not where you click: the launcher for what is still coming,
   another gun for what has arrived. The cluster rocket goes to a point and spares its shooter.
-- **The crowbar hits four.** Four creeps a swing where it was three, 42 a hit at 2 swings a
-  second: in reach, fully bought, it does a pistol and a half, and beats back a wave 25 charge in
+- **The crowbar hits four.** Four creeps a swing where it was three, 88 a hit at 3.3 swings a
+  second fully bought: in reach, it does a pistol and a half, and beats back a wave 25 charge in
   about the time the guns do.
 - **A blade's handling is reach.** Handling buys magazine and reload, which a blade has none of,
   so on the crowbar, katana and greatsword it was gold for nothing but evolution's sum. Each
@@ -1128,7 +1151,7 @@ The numbers that moved, and why:
 | SMG | 8 at 11/s, magazine 40 | 11 at 12/s, magazine 50 | armour took most of an 8-damage round; maxed, it trailed a maxed pair of pistols |
 | rifle | 60 at 1.4/s | 80 at 1.5/s | it was out-killed on one big creep by the minigun and the rocket at its own range |
 | rocket | 140 | 120 | it was the best at crowds and at single targets; it keeps the crowds |
-| crowbar | 34 at 1.8/s, 3 a swing | 42 at 2/s, 4 a swing | maxed, it was half a pistol pair's damage in reach and let a whole charge in |
+| crowbar | 34 at 1.8/s, 3 a swing | 42 at 2/s, 4 a swing (since 32 at 1.7/s, see the difficulty shift) | maxed, it was half a pistol pair's damage in reach and let a whole charge in |
 
 Sustained damage a second on one walker (close, mid, far), and on an armoured brute and an
 abomination at mid (the crowbar in reach), at level 0 and fully bought; gold is what is in it:
@@ -1165,7 +1188,7 @@ their price, and the crowbar is free. The rocket's charge costs its shooter abou
 
 Cost: the upgrade prices are unchanged (UpgradeCost, a quarter of the weapon's price plus 60,
 times 1.55 a level). A solo game has earned a maxed pistol or crowbar by wave 7, a shotgun by 10,
-an SMG by 11, a rifle by 13, a minigun by 16 and a launcher by 18, of about 105000 by wave 25, so
+an SMG by 11, a rifle by 13, a minigun by 16 and a launcher by 18, of about 115000 by wave 25, so
 late every weapon is affordable and the band above is what decides; damage per gold falls from
 the cheap guns to the dear ones (13 a second per 100 gold for a maxed shotgun up close, under 1
 for the launcher on one target), which is the price of range, splash and sustain.
@@ -1427,7 +1450,7 @@ On hard and brutal a team wipe ends the game: every survivor still in the game d
 and the generator falls (`teamDown` in `internal/game/sim.go`, the difficulty's `Wipe`). There
 a downed survivor's countdown was only a pause, so a team could all go down to a wave and
 stand up again at the base for nothing; the respawn should cost, and the harder modes are where
-it should cost most. Easy and normal keep the respawn as the safety net. The evac is spared:
+it should cost most. Easy and normal keep the respawn as the safety net. The host can override it (`WIPE`, `internal/game/wipe.go`): `over` ends the game on every difficulty, `respawn` on none, and the downed come back at the base once their revive runs out; the default follows the difficulty. The rule is kept through a restart and a change of difficulty (`World.Wipes`). The evac is spared:
 whoever got aboard gets away, and those left behind are left behind already. A survivor who has
 left doesn't count, so one player dropping out doesn't hold the game up or end it.
 The bots play to it: the last one standing, with creeps on it or round the downed, breaks

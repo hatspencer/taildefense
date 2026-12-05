@@ -70,7 +70,9 @@ amd64 and arm64 alike because `./build.sh` compiles with `-gcflags=all=-d=fmahas
 would otherwise fuse `a*b+c` into one rounding and play a slightly different game; a bare
 `go test` on arm64 fails `TestProductsAreRoundedOnTheirOwn` to say so. A soak failure,
 a stuck wave included, prints a `TD_SOAK_ONE=seed,diff,players,waves,kit` line that plays that
-game again.
+game again; a game played with a WIPE rule of the host's gets a sixth number, the rule (0 by
+difficulty, 1 over, 2 respawn). The soak also plays Brutal with `respawn`, the armed Normal game
+with `over`, and a 15-wave game to the evac (`TestSoakAFifteenWaveGameToTheChoppa`, soak only).
 
 The bots alone never get far enough to hold the late game's weapons, so some games are armed
 (`playtest.Kit`, `kit.go`). Kit k walks every survivor to the armory and buys through
