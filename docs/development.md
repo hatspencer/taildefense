@@ -277,7 +277,9 @@ the camera where the day shot has it. Every lab view takes these:
 | `&gun=N` | weapon N in every survivor's hands (`#lab=h8&gun=2`: dual SMGs in place of dual pistols) |
 | `&px=N` | the scene pixel's size on screen |
 
-`#lab=kN` looks at creep kind N's idle column, so `#lab=k3&still&plain&nohud&dist=5` is a brute at
+`#lab=kN` looks at creep kind N's idle column and draws that kind's row alone (no bigger kind's
+row in front of it; `&with=M` stands kind M's row in the next one, so `#lab=k9&with=3` is a
+mauler beside a brute), so `#lab=k3&still&plain&nohud&dist=5` is a brute at
 rest and `#lab=h0&still&plain&nohud&arch=4&dist=4&yaw=180` a builder from behind. Nearer than the
 default zoom a lab's scene pixel grows by as much as the view shrinks, so a close-up is the
 game's 40-pixel figure enlarged, not a finer one; `&px=2` shows the model at full fineness.

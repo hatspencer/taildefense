@@ -459,7 +459,7 @@ between joint points, the same head (the walker's, a seventh of the height, a li
 the brute), bands, stains and blotches as plates lying on the prisms' faces. `scale` stands an
 ordinary man at a survivor's 1.8 in the world. The stoop, the reach, the hang of the arms and
 the bend of the knees are the joints' rest angles, so the gait moves the pose they are drawn in.
-Their key colours (shirt, trousers, skin, hair) vary per creep; their kit is painted and fixed.
+Their key colours (shirt, trousers, skin, hair) vary per creep, the mauler's excepted; their kit is painted and fixed.
 
 - **Spitter**: the picture's grabber, an ordinary man of a survivor's build leaning in with both
   arms out, elbows bent and hands drooping, one arm higher than the other, one foot ahead; a
@@ -472,9 +472,18 @@ Their key colours (shirt, trousers, skin, hair) vary per creep; their kit is pai
   sitting up on the crown so the face shows under the brim. He lumbers: the body dips on each
   footfall and rolls over the standing leg, the shoulders counter the hips, and both fists come
   down together.
-- **Mauler**: a slaughterman, a different shape from the brute: a barrel of a belly, hunched,
-  bald and bull-necked with the head sunk forward, a long pale rubber apron bloodied to the
-  knee, bare thick arms, wellingtons, a cleaver in the right fist. He charges low.
+- **Mauler**: told from the brute at a glance: about 1.22 times a man and top-heavy, a hump of
+  shoulders (peak 1.42 units) over a sunk head, wide shoulders on narrow hips, short crouched
+  legs, the chest leaning forward at rest. Its colours are fixed, none per instance: a dark grey
+  bone smock with stains and a ragged hem, soaked brown-red in the skirt with clots and drips,
+  leather straps crossed on the back, grey-green dead skin with blood to the elbows, dark
+  wellingtons, a paler head with a dark fringe. A thick rusted iron meat hook stands over its
+  back above the hump, the tallest point (1.59 units); there is no cleaver. It charges low and
+  quick, trunk pitched forward and dipping at each footfall, the long arms hanging in front.
+  The wind-up (also the grab's reach and hold) rears on bent knees with both arms raised
+  together; the blow, and the throw, which is sent as one, drives both fists into the ground;
+  it dies on its knees and then on its face. 476 near, 226 far triangles. Default: the numbers
+  above were the implementer's, not the owner's.
 - **Hound**: a big dead dog, 0.75 m at the shoulder: a deep chest and tucked waist in prisms, a
   tan coat with a dark saddle (the instance's hair) worn through to ribs and raw skin, the head
   carried low with the lips gone from the teeth. It gallops, crouches and leaps.
