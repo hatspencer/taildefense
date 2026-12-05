@@ -1,12 +1,12 @@
 // The host's button on the top bar, by the wave counter, that makes the game longer: the wave
-// whose end calls the evac goes one step up the ladder the host picks from (20, 30, 40, then
-// endless). It cannot be undone, so the first press asks and a second within CONFIRM_MS
+// whose end calls the evac goes one step up the ladder the host picks from (15, 20, 30, 40,
+// then endless). It cannot be undone, so the first press asks and a second within CONFIRM_MS
 // extends, as H and Delete ask before they spend (input.ts). Only the host sees it, as only the
 // host may change the difficulty, and only while the last wave is still to be cleared. It
 // imports nothing, so test/extend.mts runs it in node against a stand-in element.
 
 // The game lengths a host can pick (game.LastWaves); 0 is endless.
-const LADDER = [20, 30, 40, 0];
+const LADDER = [15, 20, 30, 40, 0];
 export const CONFIRM_MS = 3000;
 
 // The last wave one step up the ladder from n: the first longer one, or endless past the

@@ -568,6 +568,10 @@ func (m *Model) settingsView(room int) []string {
 	if len(gutter)+len(name)+2+ansi.StringWidth(saves) > m.width {
 		saves = "changes save at once, to " + prefsPath()
 	}
+	if m.screen == screenHost {
+		// The file is named in Settings; here a line that fits whatever the path's length.
+		saves = "changes save as you make them, as in Settings"
+	}
 	out := []string{gutter + ui.StyleBold.Render(name) + "  " + ui.StyleDim.Render(saves), ""}
 	var rows []string
 	at := 0 // the picked-out row

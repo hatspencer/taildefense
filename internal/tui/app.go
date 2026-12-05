@@ -1021,7 +1021,7 @@ func (m *Model) cycleDifficulty(up bool) {
 	m.notice = ""
 }
 
-// cycleWaves steps how long the games hosted are, 20, 30 or 40 waves or endless, and
+// cycleWaves steps how long the games hosted are, 15, 20, 30 or 40 waves or endless, and
 // remembers it.
 func (m *Model) cycleWaves() {
 	cur, i := m.prefs.Waves(), 0

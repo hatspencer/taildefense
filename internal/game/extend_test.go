@@ -14,9 +14,9 @@ func clearWave(w *World, n int) {
 
 func TestExtendingTheGameClimbsTheLadderToEndless(t *testing.T) {
 	w := newBare(11)
-	w.LastWave = 20
+	w.LastWave = 15
 	a := mustJoin(t, w, "ana")
-	for _, want := range []int{30, 40, 0} {
+	for _, want := range []int{20, 30, 40, 0} {
 		if err := w.ExtendWaves(a); err != nil {
 			t.Fatalf("extending to %d: %v", want, err)
 		}
@@ -29,6 +29,27 @@ func TestExtendingTheGameClimbsTheLadderToEndless(t *testing.T) {
 	}
 	if got := NextLastWave(25); got != 30 {
 		t.Errorf("past 25 the ladder goes to %d", got)
+	}
+	if LastWaves[0] != 15 || DefaultLastWave != 30 || New(1).LastWave != 30 {
+		t.Errorf("the shortest game %d, the default %d, a new one %d", LastWaves[0], DefaultLastWave, New(1).LastWave)
+	}
+}
+
+// The shortest game, 15 waves, calls the evac once wave 15 is cleared and not before.
+func TestAFifteenWaveGameCallsTheEvacAfterWave15(t *testing.T) {
+	w := newBare(13)
+	w.LastWave = 15
+	mustJoin(t, w, "ana")
+	clearWave(w, 14)
+	if w.Phase != PhaseBuild || w.Evac.Stage != EvacNone {
+		t.Fatalf("phase %s evac %d after wave 14 of 15", w.Phase, w.Evac.Stage)
+	}
+	clearWave(w, 15)
+	if w.Phase != PhaseEvac || w.Evac.Stage != EvacInbound {
+		t.Fatalf("phase %s evac %d after wave 15 of 15", w.Phase, w.Evac.Stage)
+	}
+	if err := w.Check(); err != nil {
+		t.Error(err)
 	}
 }
 

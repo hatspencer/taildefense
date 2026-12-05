@@ -405,7 +405,7 @@ export type Command = (
   | { op: 'restart'; on: boolean }
   | { op: 'revive'; p: number }
   | { op: 'difficulty'; kind: number }
-  // The host only: the game's last wave one step up, 20, 30, 40, then endless.
+  // The host only: the game's last wave one step up, 15, 20, 30, 40, then endless.
   | { op: 'extendWaves' }
   | { op: 'ability'; slot: number; x: number; y: number }
   | { op: 'build'; kind: number; tx: number; ty: number; facing?: number }

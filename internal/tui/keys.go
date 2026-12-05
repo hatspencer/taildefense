@@ -19,7 +19,7 @@ var Keys = []KeyHelp{
 	{"R", "restart into the new td after an update", "everywhere"},
 	{"ctrl+c ctrl+z", "quit; suspend to the shell (fg comes back)", "everywhere"},
 	{"← →", "the difficulty to host at", "host"},
-	{"w", "how long: 20, 30 or 40 waves, or endless", "host"},
+	{"w", "how long: 15, 20, 30 or 40 waves, or endless", "host"},
 	{"f", "fog of war on or off", "host"},
 	{"m", "the mode: standard, or blades (no guns)", "host"},
 	{"y", "copy the command friends join with", "host"},

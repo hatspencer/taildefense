@@ -237,7 +237,7 @@ export class DemoHost implements Transport {
     this.lag = Math.max(0, opt.lag ?? 0);
     this.wrecks = new Wrecks(this.sites, W, H);
     if (opt.evac) this.placePad();
-    else this.welcome.lastWave = [20, 30, 40].find((n) => n > opt.wave) ?? 0; // the shortest game past its wave
+    else this.welcome.lastWave = [15, 20, 30, 40].find((n) => n > opt.wave) ?? 0; // the shortest game past its wave
     this.reset();
     h.onConn('connecting');
     // Asynchronous like a socket, so the client finishes its own setup first.
