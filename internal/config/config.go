@@ -159,7 +159,7 @@ var Keys = []Key{
 		Parse: parseDifficulty, Choices: difficultyChoices, Default: func() string { return strings.ToLower(game.DefaultDifficulty.String()) }},
 	{Name: KeyFog, Host: true, Env: "TAILDEFENSE_FOG", Help: "fog of war in the games you host: only what the team can see is shown",
 		Parse: parseOnOff, Default: func() string { return "off" }, Bool: true},
-	{Name: KeyWaves, Host: true, Env: "TAILDEFENSE_WAVES", Help: "how long the games you host are: 20, 30 or 40 waves, then the evac; or endless",
+	{Name: KeyWaves, Host: true, Env: "TAILDEFENSE_WAVES", Help: "how long the games you host are: 15, 20, 30 or 40 waves, then the evac; or endless",
 		Parse: parseWaves, Choices: wavesChoices, Default: func() string { return FormatWaves(game.DefaultLastWave) }},
 	{Name: KeyMode, Host: true, Env: "TAILDEFENSE_MODE", Help: "the kind of game you host: standard, or blades (no guns; everyone picks a crowbar, katana or greatsword)",
 		Parse: parseMode, Choices: modeChoices, Default: func() string { return game.ModeStandard.String() }},
@@ -711,7 +711,7 @@ func checkEndSound(path string) error {
 	return err
 }
 
-// ParseWaves reads a game length: 20, 30, 40 or endless (0 reads as endless too).
+// ParseWaves reads a game length: 15, 20, 30, 40 or endless (0 reads as endless too).
 func ParseWaves(s string) (int, error) {
 	s = strings.ToLower(strings.TrimSpace(s))
 	if s == "endless" || s == "0" {
@@ -719,7 +719,7 @@ func ParseWaves(s string) (int, error) {
 	}
 	n, err := strconv.Atoi(s)
 	if err != nil || n == 0 || !game.ValidLastWave(n) {
-		return 0, fmt.Errorf("%q is not a game length: 20, 30, 40 or endless", s)
+		return 0, fmt.Errorf("%q is not a game length: 15, 20, 30, 40 or endless", s)
 	}
 	return n, nil
 }

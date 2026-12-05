@@ -57,7 +57,7 @@ flags:
   --name NAME      your name in the game (or TAILDEFENSE_NAME, td config name)
   --difficulty D   easy, normal (the default), hard or brutal, for games you host
                    (or TAILDEFENSE_DIFFICULTY, td config difficulty)
-  --waves W        20, 30, 40 (the default) or endless: the wave whose end calls the evac
+  --waves W        15, 20, 30 (the default), 40 or endless: the wave whose end calls the evac
                    in games you host (or TAILDEFENSE_WAVES, td config waves)
   --mode M         standard (the default), or blades: no guns, and everyone picks a
                    crowbar, katana or greatsword to start with, in games you host

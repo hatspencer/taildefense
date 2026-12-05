@@ -9,15 +9,15 @@ import (
 // Extraction, "get to the choppa": a game is won by holding out to the last wave. When it is cleared a Huey is
 // called to the helipad out past the walls, further out the harder the game, the last of the dead come for the pad, and
 // whoever gets aboard flies out with it. Then the game is over and the field report says who
-// made it. The host picks the last wave, 20, 30 or 40 on every difficulty, or none: an endless
+// made it. The host picks the last wave, 15, 20, 30 or 40 on every difficulty (30 unless they say), or none: an endless
 // game has no pad and no evac, and goes on until the generator falls.
 
 // LastWaves are the game lengths a host can pick: the wave whose end calls the evac Huey, 0
 // for an endless game.
-var LastWaves = [...]int{20, 30, 40, 0}
+var LastWaves = [...]int{15, 20, 30, 40, 0}
 
 // DefaultLastWave is the game length unless the host picks another.
-const DefaultLastWave = 40
+const DefaultLastWave = 30
 
 // ValidLastWave reports whether n is one of LastWaves.
 func ValidLastWave(n int) bool {
@@ -46,8 +46,8 @@ func NextLastWave(n int) int {
 	return 0
 }
 
-// ExtendWaves puts the game's last wave one step up the LastWaves ladder (20, 30, 40, then
-// endless), so a team that is doing well goes on without starting over. It only lengthens,
+// ExtendWaves puts the game's last wave one step up the LastWaves ladder (15, 20, 30, 40,
+// then endless), so a team that is doing well goes on without starting over. It only lengthens,
 // and only until the last wave is cleared: once the evac is called it is too late. The
 // survivors hear of it in the news; the server tells every page the new last wave, and the
 // welcome carries it to those who join after.

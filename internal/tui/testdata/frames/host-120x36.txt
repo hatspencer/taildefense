@@ -9,14 +9,14 @@
   ● box  100.64.0.7
   ✘ could not join pal: this host runs game protocol 2 and you run 1; whoever is older: td update
 
-  Host a game  changes save as you make them, to <config>/prefs
+  Host a game  changes save as you make them, as in Settings
 
   ▶ Start hosting
       host on port 7787; the others join with td join box
 
     difficulty     ◂ normal ▸  (default)
     fog            ○── off  (default)
-    waves          ◂ 40 ▸  (default)
+    waves          ◂ 30 ▸  (default)
     mode           ◂ standard ▸  (default)
     wipe           ◂ difficulty ▸  (default)
     slack_token    —  (default)

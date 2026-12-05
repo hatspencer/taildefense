@@ -317,6 +317,31 @@ func TestBotsGetToTheChoppa(t *testing.T) {
 	}
 }
 
+// The shortest game a host can pick, 15 waves, played to its end: the evac called after wave
+// 15 and the bots aboard and away. Too long for every check, so it runs with the soak
+// (./build.sh soak, TD_SOAK set).
+func TestSoakAFifteenWaveGameToTheChoppa(t *testing.T) {
+	if soak() == 0 {
+		t.Skip("a 15-wave game: ./build.sh soak plays it")
+	}
+	g := setup{seed: 31, diff: game.DiffNormal, players: 3, waves: game.LastWaves[0]}
+	s := New(g.seed, g.diff, g.players)
+	s.Hold = true
+	s.W.LastWave = g.waves
+	bots := make([]*Bot, g.players)
+	for i := range bots {
+		bots[i] = NewBot(uint8(i), g.seed)
+	}
+	res, err := Play(s, bots, 99, (g.waves+4)*8*60*game.TickRate)
+	if err != nil {
+		t.Fatalf("%v: %v", g, err)
+	}
+	t.Logf("%v: %d waves in %ds, %d kills, %d aboard", g, res.Waves, res.Ticks/game.TickRate, res.Kills, res.Out)
+	if !res.Over || res.Waves != g.waves || res.Out == 0 || s.W.Evac.Stage != game.EvacGone {
+		t.Fatalf("%v: over %v after %d waves with %d aboard, evac stage %d", g, res.Over, res.Waves, res.Out, s.W.Evac.Stage)
+	}
+}
+
 // Bots defend with frost and rockets on the creeps' way in, never walls, raise what they
 // built rather than sell it, and go exploring with their free time. Free time is short (the
 // tails of the waves), so how many sites five waves give them to search swings from 0 to 10

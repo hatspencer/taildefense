@@ -28,10 +28,12 @@ function want(what: string, ok: boolean): void {
   if (!ok) { console.error(`extend: ${what}`); bad++; }
 }
 
+want('15 goes to 20', nextLastWave(15) === 20);
 want('20 goes to 30', nextLastWave(20) === 30);
 want('30 goes to 40', nextLastWave(30) === 40);
 want('40 goes to endless', nextLastWave(40) === 0);
 want('endless goes nowhere', nextLastWave(0) === 0);
+want('from 15 the button says +5', extendLook(true, 15, true, false).label === '+5');
 want('a guest has no button', !extendLook(false, 20, true, false).on);
 want('an endless game has no button', !extendLook(true, 0, true, false).on);
 want('once the evac is called there is no button', !extendLook(true, 20, false, false).on);

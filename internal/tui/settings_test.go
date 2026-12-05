@@ -166,7 +166,7 @@ func TestAPickerStepsThroughItsChoices(t *testing.T) {
 	}
 
 	m = settingsModel(t, config.KeyWaves)
-	for _, want := range []string{"endless", "20"} {
+	for _, want := range []string{"40", "endless", "15", "20"} {
 		send(m, keyRight)
 		if got := saved(t, config.KeyWaves); got != want {
 			t.Errorf("waves →: %q, want %q", got, want)
