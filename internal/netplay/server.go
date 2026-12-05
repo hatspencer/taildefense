@@ -62,6 +62,7 @@ type ServerConfig struct {
 	Difficulty game.Difficulty
 	FogOfWar   bool
 	Mode       game.Mode // standard, or blades: no guns
+	Wipe       game.Wipe // what every survivor down at once does: the difficulty's rule, over or respawn
 	LastWave   int       // the wave that ends the game with the evac; 0 endless
 	Version    string
 	Host       string // this machine's name, for the join list
@@ -244,6 +245,7 @@ func Listen(cfg ServerConfig) (*Server, error) {
 	s.world.FogOfWar = cfg.FogOfWar
 	s.lastStats = s.started // the first stats once there are 2 s of ticks to tell of
 	s.world.Mode = cfg.Mode
+	s.world.Wipe = cfg.Wipe
 	s.world.LastWave = cfg.LastWave
 	for _, a := range cfg.Addrs {
 		ln, err := net.Listen("tcp", a)

@@ -14,11 +14,11 @@
     fog            ○── off  (default)
     waves          ◂ 40 ▸  (default)
     mode           ◂ standard ▸  (default)
+    wipe           ◂ difficulty ▸  (default)
     volume         ██████████████░░░░░░  70%  (default)
     music          ██████████░░░░░░░░░░  50%  (default)
     end_sound      —  (default)
     reticle        ━━● on  (default)
     reticle_size   ████░░░░░░░░░░░░░░░░ 100%  (default)
-    browser        ◂ auto ▸  (default)
     ↓ more
   ↑↓ move · enter edit · esc back · ? help

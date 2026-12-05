@@ -368,6 +368,9 @@ type World struct {
 	FogOfWar bool
 	// Mode is the kind of game (mode.go): standard, or blades with no guns.
 	Mode Mode
+	// Wipe is what every survivor down at once does to the game (wipe.go): the difficulty's
+	// rule, the end, or a wait for the respawn. Chosen by the host and kept, like Mode.
+	Wipe Wipe
 	// LastWave is the wave whose end calls the evac Huey and so ends the game (evac.go); 0 for
 	// an endless game, which goes on until the generator falls.
 	LastWave int

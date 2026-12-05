@@ -39,7 +39,7 @@ type DifficultyDef struct {
 	Dark   float32 // how far a survivor sees out in the wastes at night, 0 for no night; night is the waves, the breaks are day (Night)
 	Cone   float32 // brutal: how far the flashlight reaches along the aim at night; the night shows only what is lit now
 	Unsaid bool    // the wave's notice doesn't say which sides it comes from
-	Wipe   bool    // the game is lost when every survivor is down at once, as if the generator fell
+	Wipe   bool    // the game is lost when every survivor is down at once, as if the generator fell, unless the host chose a rule of its own (World.Wipes)
 	Once   bool    // a searched loot site, shrines too, never has anything in it again (restock, refillShrines)
 	Pad    float32 // tiles from the generator to the helipad, give or take padSpread; past BuildRadius, out in the night, it has to be found
 	// Patience is how far a creep walks inside the build ring, as a share of the straight way

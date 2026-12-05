@@ -49,6 +49,7 @@ const (
 	KeyFog          = "FOG"
 	KeyWaves        = "WAVES"
 	KeyMode         = "MODE"
+	KeyWipe         = "WIPE"
 	KeyEndSound     = "END_SOUND"
 	KeyVolume       = "VOLUME"
 	KeyMusic        = "MUSIC"
@@ -158,6 +159,8 @@ var Keys = []Key{
 		Parse: parseWaves, Choices: wavesChoices, Default: func() string { return FormatWaves(game.DefaultLastWave) }},
 	{Name: KeyMode, Env: "TAILDEFENSE_MODE", Help: "the kind of game you host: standard, or blades (no guns; everyone picks a crowbar, katana or greatsword)",
 		Parse: parseMode, Choices: modeChoices, Default: func() string { return game.ModeStandard.String() }},
+	{Name: KeyWipe, Env: "TAILDEFENSE_WIPE", Help: "what happens in the games you host when every survivor is down at once: difficulty (hard and brutal end the game, easy and normal wait out the revive), over (the game ends), or respawn (they come back at the base)",
+		Parse: parseWipe, Choices: wipeChoices, Default: func() string { return game.WipeDifficulty.String() }},
 	{Name: KeyVolume, Env: "TAILDEFENSE_VOLUME", Help: "sound in the game, 0 to 100; 0 turns it off",
 		Parse: parseVolume, Default: func() string { return strconv.Itoa(DefaultVolume) }, Min: 0, Max: 100, Step: 5},
 	{Name: KeyMusic, Env: "TAILDEFENSE_MUSIC", Help: "music in the game, 0 to 100 of the volume; 0 turns it off",
@@ -193,6 +196,14 @@ func modeChoices() []string {
 	var out []string
 	for m := game.Mode(0); m < game.NumModes; m++ {
 		out = append(out, m.String())
+	}
+	return out
+}
+
+func wipeChoices() []string {
+	var out []string
+	for r := game.Wipe(0); r < game.NumWipes; r++ {
+		out = append(out, r.String())
 	}
 	return out
 }
@@ -388,6 +399,12 @@ func (p *Prefs) Fog() bool { return ParseOnOff(p.Get(KeyFog).Value, false) }
 func (p *Prefs) Mode() game.Mode {
 	m, _ := game.ParseMode(p.Get(KeyMode).Value)
 	return m
+}
+
+// Wipe is what every survivor down at once does in the games hosted.
+func (p *Prefs) Wipe() game.Wipe {
+	r, _ := game.ParseWipe(p.Get(KeyWipe).Value)
+	return r
 }
 
 // Waves is the last wave of the games hosted, the one that ends with the evac; 0 is endless.
@@ -653,6 +670,14 @@ func parseMode(s string) (string, error) {
 		return "", err
 	}
 	return m.String(), nil
+}
+
+func parseWipe(s string) (string, error) {
+	r, err := game.ParseWipe(s)
+	if err != nil {
+		return "", err
+	}
+	return r.String(), nil
 }
 
 // parseEndSound takes a path to an MP3, made absolute so it means the same file whichever

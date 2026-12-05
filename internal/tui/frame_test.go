@@ -113,7 +113,7 @@ func TestFramesSayWhatMatters(t *testing.T) {
 	}
 	// At 80x24 the list scrolls, and says so; a taller window holds it all.
 	set := ansi.Strip(Frame(Options{}, 80, 24, FrameSettings))
-	for _, want := range []string{"name", "tester", "port", "7787", "end_sound", "browser", "↓ more"} {
+	for _, want := range []string{"name", "tester", "port", "7787", "end_sound", "reticle", "↓ more"} {
 		if !strings.Contains(set, want) {
 			t.Errorf("settings lacks %q:\n%s", want, set)
 		}
