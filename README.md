@@ -6,7 +6,7 @@ Co-op wave defense played in your browser over your tailnet, inspired by Warcraf
 defense maps. The game is 3D, seen from a tilted camera you can rotate. You and your friends hold
 a walled base around a generator. Between waves you shop at the armory, upgrade weapons and
 abilities, build and repair turrets and walls. During a wave, hordes come in from every side of
-the map. The goal is to hold out until the last wave, 40 by default, then get to the evac Huey;
+the map. The goal is to hold out until the last wave, 30 by default, then get to the evac Huey;
 in an endless game, to survive as many waves as you can.
 
 ```
@@ -43,23 +43,23 @@ WebGL 2 where WebGPU isn't available. Any current Chrome, Edge, Firefox or Safar
 
 | command | what it does |
 |---|---|
-| `td` | launcher: host (←/→ picks the difficulty, w the game's length, f turns fog of war on or off, m the mode (standard, or blades: no guns), y copies the join command for your friends), join (lists the games on your tailnet), settings, the game's keys, a changelog of the latest commits with yours marked, the doctor's checks, the scoreboards' folder, Help & links (report a bug, ask a question or share an idea, the player's guide, r/taildefense, the source, support the author; each opens in the browser, its address shown when none opens), update status, and Uninstall as the last item above Quit when td is installed (Cancel, keep my settings, or remove everything, then "Are you sure?"). It opens with a short splash (any key skips it, `--no-splash` or `--no-anim` turns it off) |
-| `td host [--port N] [--seed S] [--name NAME] [--difficulty D] [--waves W] [--mode M] [--bots N]` | host a game and play it in the browser; `--bots N` brings up to 3 bots to play beside you (also for `td` and `td serve`) |
+| `td` | launcher: host (enter opens the host's settings, Start hosting first, so enter twice hosts; on the menu's Host row ←/→ picks the difficulty, w the game's length, f turns fog of war on or off, m the mode (standard, or blades: no guns), y copies the join command for your friends), join (lists the games on your tailnet), settings, the game's keys, a changelog of the latest commits with yours marked, the doctor's checks, the scoreboards' folder, Help & links (report a bug, ask a question or share an idea, the player's guide, r/taildefense, the source, support the author; each opens in the browser, its address shown when none opens), update status, and Uninstall as the last item above Quit when td is installed (Cancel, keep my settings, or remove everything, then "Are you sure?"). It opens with a short splash (any key skips it, `--no-splash` or `--no-anim` turns it off) |
+| `td host [--port N] [--seed S] [--name NAME] [--difficulty D] [--waves W] [--mode M] [--wipe R] [--bots N]` | host a game and play it in the browser; `--bots N` brings up to 3 bots to play beside you (also for `td` and `td serve`) |
 | `td join HOST[:PORT] [--name NAME]` | join a game by tailnet name or address |
-| `td serve [--port N] [--seed S] [--difficulty D] [--waves W] [--mode M] [--bots N]` | headless dedicated host; logs to stdout until interrupted |
+| `td serve [--port N] [--seed S] [--difficulty D] [--waves W] [--mode M] [--wipe R] [--bots N]` | headless dedicated host; logs to stdout until interrupted |
 | `td ls [--json] [--port N]` | games running on your tailnet, with ping and direct or relayed path |
 | `td bench [--wave N] [--players P] [--seconds S] [--seed S]` | time a busy wave offline: simulation, encoding, relay |
-| `td frame [--width W] [--height H] [--view menu\|join\|settings\|keys\|changelog\|doctor\|help\|splash\|uninstall\|links] [--at S]` | render one launcher frame from demo data, 160×48 unless told otherwise; `--at` is seconds into the splash |
+| `td frame [--width W] [--height H] [--view menu\|join\|host\|settings\|keys\|changelog\|doctor\|help\|splash\|uninstall\|links] [--at S]` | render one launcher frame from demo data, 160×48 unless told otherwise; `--at` is seconds into the splash |
 | `td doctor` | check tailscale, the browser, container engine, install, the Slack token |
 | `td keys` | the game's keys and what each does, the table the launcher's Keys shows |
-| `td config [KEY [VALUE]]` | show or change settings: NAME, PORT, DIFFICULTY, FOG, WAVES, MODE, VOLUME, MUSIC, RETICLE, RETICLE_SIZE, BROWSER, SLACK_TOKEN, SLACK_CHANNEL; `td config KEY --reset` returns one to its default |
+| `td config [KEY [VALUE]]` | show or change settings: NAME, PORT, DIFFICULTY, FOG, WAVES, MODE, WIPE, VOLUME, MUSIC, RETICLE, RETICLE_SIZE, BROWSER, SLACK_TOKEN, SLACK_CHANNEL; `td config KEY --reset` returns one to its default |
 | `td update [-f] [-b BRANCH] [-c COMMIT]` | rebuild from the repo's main (or a branch, or one commit of main to stay pinned to) and reinstall; td never updates itself, the launcher only says when a newer one is out |
 | `td install [-f]` | install this build |
 | `td uninstall [-y] [--purge]` | remove the installed td and its link on PATH, and the build images and stopped build containers td left when nothing else uses them, keeping your settings and screenshots, or with `--purge` everything td wrote; asks first (`-y` does not) |
 | `td version [--offline] [--json]` | this build and whether a newer one exists |
 
 Every setting can also come from the environment (`TAILDEFENSE_NAME`, `TAILDEFENSE_PORT`,
-`TAILDEFENSE_DIFFICULTY`, `TAILDEFENSE_FOG`, `TAILDEFENSE_WAVES`, `TAILDEFENSE_VOLUME`, `TAILDEFENSE_MUSIC`, `TAILDEFENSE_RETICLE`, `TAILDEFENSE_RETICLE_SIZE`, `TAILDEFENSE_BROWSER`,
+`TAILDEFENSE_DIFFICULTY`, `TAILDEFENSE_FOG`, `TAILDEFENSE_WAVES`, `TAILDEFENSE_MODE`, `TAILDEFENSE_WIPE`, `TAILDEFENSE_VOLUME`, `TAILDEFENSE_MUSIC`, `TAILDEFENSE_RETICLE`, `TAILDEFENSE_RETICLE_SIZE`, `TAILDEFENSE_BROWSER`,
 `TAILDEFENSE_SLACK_TOKEN`, `TAILDEFENSE_SLACK_CHANNEL`), and `td config` says where
 each value in force came from. `--theme NAME` (or `TAILDEFENSE_THEME`) picks the colour theme of the
 launcher and td's output, `--no-color` turns colour off, and `--no-browser` prints the game's

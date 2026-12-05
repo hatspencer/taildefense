@@ -12,7 +12,7 @@ spin-up, so it says what a weapon can do, not what it does to a moving crowd.
 
 | Weapon | Price | Damage | Rate /s | Range | Mag | Reload | Pellets | Spread | Pierce | Raw DPS |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Pistol | free (Brutal: 75) | 15 | 3 | 14 | 12 | 1.1 s | 1 | .03 | 0 | 45 |
+| Pistol | free (Brutal: 80) | 15 | 3 | 14 | 12 | 1.1 s | 1 | .03 | 0 | 45 |
 | Shotgun | 250 | 13 | 1.3 | 10 | 6 | 1.8 s | 7 | .30 | 1 | 118 |
 | SMG | 400 | 11 | 12 | 12 | 50 | 1.6 s | 1 | .09 | 0 | 132 |
 | Rifle | 650 | 80 | 1.5 | 28 | 5 | 2.0 s | 1 | .01 | 3 | 120 |
@@ -31,16 +31,16 @@ is sent the host's priced tables in the welcome and again when the host changes 
 
 | | Easy | Normal | Hard | Brutal |
 |---|---|---|---|---|
-| Prices | x0.9 | x1 | x1.2 | x1.5 |
-| Pistol | free | free | free | 75 |
-| Shotgun | 225 | 250 | 300 | 375 |
-| SMG | 360 | 400 | 480 | 600 |
-| Rifle | 585 | 650 | 780 | 975 |
-| Minigun | 1,260 | 1,400 | 1,680 | 2,100 |
-| Rocket launcher | 1,800 | 2,000 | 2,400 | 3,000 |
+| Prices | x0.95 | x1 | x1.25 | x1.6 |
+| Pistol | free | free | free | 80 |
+| Shotgun | 240 | 250 | 315 | 400 |
+| SMG | 380 | 400 | 500 | 640 |
+| Rifle | 620 | 650 | 815 | 1,040 |
+| Minigun | 1,330 | 1,400 | 1,750 | 2,240 |
+| Rocket launcher | 1,900 | 2,000 | 2,500 | 3,200 |
 
 On Brutal the survivors start with the crowbar and no gold, so the pistol is sold like any gun:
-50 at Normal's prices (`pistolPrice`), 75 there. Wave 1 on Brutal pays a lone survivor 44 at its
+50 at Normal's prices (`pistolPrice`), 80 there. Wave 1 on Brutal pays a lone survivor 41 at its
 end and 2 a walker, so the bonus and a dozen or so kills buy it. On the others it is the gun
 everyone starts with, and free.
 
@@ -53,8 +53,8 @@ Every weapon has four tracks, each up to level 5:
 
 | Track | Per level |
 |---|---|
-| Damage | +22% of base (the pistol: +30%) |
-| Fire rate | +13% of base |
+| Damage | +22% of base (the pistol: +30%, the crowbar: +35%) |
+| Fire rate | +13% of base (the crowbar: +19%) |
 | Handling | magazine +25% of base, reload -11% of base |
 | Special | per weapon, below |
 
@@ -257,7 +257,7 @@ like any weapon; handling is longer reach on a blade.
 
 | Blade | A swing |
 |---|---|
-| Crowbar | hits up to four creeps |
+| Crowbar | hits up to four creeps; 32 a swing at 1.7 swings a second at the start, 88 at 3.3 fully bought (its damage track adds 35% of base a level and its rate track 19%, in blades games too) |
 | Katana | quick cuts through up to five creeps that build up blood loss; when a creep's fills, it bursts for a sixth of its health (less on a boss). The special track builds bleed faster |
 | Greatsword | slow, wide, heavy blows through up to eight that stagger and shove what they hit |
 

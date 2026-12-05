@@ -259,7 +259,7 @@ weapon prices, track and evolution costs, gear and ability costs are the game's 
 `prices`, for the page to put in place of the welcome's.
 
 The game's length (`lastWave`) is the host's choice too, and the host can raise it, never
-lower it, with the `extendWaves` op, one step at a time (20, 30, 40, then endless), in a build
+lower it, with the `extendWaves` op, one step at a time (15, 20, 30, 40, then endless), in a build
 phase or a wave: once the last wave is cleared and the evac called it is refused. Every page
 is then sent a `lastWave` message (td's host sends its players a one-byte message, as for the
 difficulty), the news line says who extended it, and a page loaded later, or a player who
@@ -374,7 +374,7 @@ A house's `ruin` is its shape: 0 cottage, 1 two rooms, 2 L-shaped, 3 barn, 4 she
 6 terrace (three houses under one roof, party walls between), 7 burnt shell (stubs of wall at the
 corners only).
 Each site can be searched once; whether it has been is in every frame. Every fifth wave
-some searched sites are restocked, and their guards come back.
+some searched sites are restocked, and their guards come back; not on brutal, where loot comes once and a searched site (a shrine too) stays searched unless the difficulty is lowered.
 
 Most sites are guarded, like small dungeons: creeps (flag 4) sleep around them from the
 start of the game, stronger the higher the site's `guard`. Guards do not take part in waves
@@ -778,7 +778,7 @@ its socket to `td` not open, takes no number and is not predicted (`sendNumbered
 {"op": "ready",   "on": true}                // ready for the next wave (all ready: starts in 3 s; wave 1 waits for it)
 {"op": "restart", "on": true}                // a new game, only once the game is over: on the same map, or (false) a new one
 {"op": "difficulty", "kind": 2}              // the host only: change the difficulty from here on
-{"op": "extendWaves"}                        // the host only: the last wave one step up, 20, 30, 40, then endless
+{"op": "extendWaves"}                        // the host only: the last wave one step up, 15, 20, 30, 40, then endless
 {"op": "chat",    "text": "gg"}
 {"op": "ping",    "x": 150, "y": 98, "kind": 1}  // mark a spot for everyone; 3 back to back, then one a second
 {"op": "pause"}                              // anyone: pause the game, or resume it if paused (frame pausedBy)
