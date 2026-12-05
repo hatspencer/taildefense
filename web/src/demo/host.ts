@@ -41,6 +41,10 @@ export interface DemoOptions {
   evo?: string; dark?: number; cone?: number; found?: string; blades?: boolean; breaker?: boolean;
   // Every place out there searched already (#demo&searched): the props open, the mast on.
   searched?: boolean;
+  // The base's east gates open (#demo&gateopen), so the frames give a way in for the creeps'
+  // route to show (L held, a gate picked). Only the frames say so: the demo's creeps walk as
+  // they did.
+  gateOpen?: boolean;
   // #lab=places: one of each place on plain grass, cut out of the map with its ground
   // (demo/places.ts), nothing else out there.
   places?: boolean;
@@ -95,7 +99,7 @@ interface DPlayer {
   // The scoreboard's tally: downs, revives, built, searched, bosses, damage taken.
   st: number[];
 }
-interface DStruct { alive: boolean; kind: number; x: number; y: number; w: number; h: number; hp: number; maxHp: number; level: number; lv: number[]; owner: number; cd: number; hold?: number; facing?: number }
+interface DStruct { alive: boolean; kind: number; x: number; y: number; w: number; h: number; hp: number; maxHp: number; level: number; lv: number[]; owner: number; cd: number; hold?: number; facing?: number; open?: boolean }
 interface DEffect { kind: number; x0: number; y0: number; x: number; y: number; r: number; left: number; total: number; owner: number; dmg: number }
 
 // How much faster each weapon fires under its ultimate, as the host's playerStats has it.
@@ -289,7 +293,7 @@ export class DemoHost implements Transport {
     const gate = (x: number, y: number) =>
       ((y === r.y0 || y === r.y1) && Math.abs(x - cx) <= 1) || ((x === r.x0 || x === r.x1) && Math.abs(y - cy) <= 1);
     for (let x = r.x0; x <= r.x1; x++) for (const y of [r.y0, r.y1]) this.addStruct(gate(x, y) ? 4 : 3, x, y, -1);
-    for (let y = r.y0 + 1; y < r.y1; y++) for (const x of [r.x0, r.x1]) this.addStruct(gate(x, y) ? 4 : 3, x, y, -1);
+    for (let y = r.y0 + 1; y < r.y1; y++) for (const x of [r.x0, r.x1]) { const s = this.addStruct(gate(x, y) ? 4 : 3, x, y, -1); if (this.opt.gateOpen && x === r.x1 && gate(x, y)) s.open = true; }
     const t = (k: number, x: number, y: number, lv = [0, 0, 0, 0], owner = -1) => {
       const s = this.addStruct(k, x, y, owner);
       s.lv = lv; s.level = 1 + lv.reduce((a, b) => a + b, 0);
@@ -1810,7 +1814,7 @@ export class DemoHost implements Transport {
     w.u16(this.structs.length);
     for (const s of this.structs) {
       w.u8(s.alive ? 1 : 0); w.u8(s.kind); w.u16(s.x); w.u16(s.y); w.u8(s.w); w.u8(s.h);
-      w.u16(s.hp); w.u16(s.maxHp); w.u8(s.level); for (const l of s.lv) w.u8(l); w.i8(s.owner); w.u8(this.trapState(s) << 3); w.u8(s.facing ?? 0);
+      w.u16(s.hp); w.u16(s.maxHp); w.u8(s.level); for (const l of s.lv) w.u8(l); w.i8(s.owner); w.u8((this.trapState(s) << 3) | (s.open ? 1 : 0)); w.u8(s.facing ?? 0);
     }
     let n = 0;
     for (let id = 0; id < MAX_CREEPS; id++) n += this.cAlive[id];

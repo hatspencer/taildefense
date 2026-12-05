@@ -180,7 +180,9 @@ by td it is both. F3's `music` line shows the track wanted, the wave's intensity
 `#demo&reticle=off` hides the ground reticle and `#demo&reticlesize=200` sizes it (100 by default).
 `#demo&searched` starts with every place out there searched (the props open, the radio mast's
 beacons on). `#demo&route` holds L: the creeps' way in drawn on the ground and its line over
-the action bar, until a real L comes up. `#demo&waiting` starts before wave 1 as a real host does, with no clock until you
+the action bar, until a real L comes up; `#demo&gateopen` opens the base's east gates in the
+frames (the demo's creeps walk as before), so the route has a way in: orange dots and the
+tiles walked. `#demo&waiting` starts before wave 1 as a real host does, with no clock until you
 ready (the top bar says who it waits for, the banner under it how many are ready, and the
 opening's fence is drawn and walked into as on a host). `#demo&firstrun` opens the first steps (a real game shows them once per machine), `#demo&phase=over`
 the field report, and `#demo&help`, `#demo&menu` and `#demo&score` the windows.
