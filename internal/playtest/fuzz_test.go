@@ -171,6 +171,15 @@ func randomCommands(t *testing.T, seed uint64) {
 		case netplay.OpAbility:
 			c.A %= game.NumAbilities
 			p.Ult = 1
+		case netplay.OpFixAll:
+			// Something knocked down first, most of the time, so there is a ghost to put back
+			// in the wave, a creep perhaps on its ground.
+			if si := r.IntN(len(w.Structs)); r.IntN(4) > 0 && si != w.Core && w.Structs[si].Alive {
+				w.Structs[si].HP = 0
+				if err := s.Step(); err != nil {
+					t.Fatalf("seed %d: knocking down %d: %v", seed, si, err)
+				}
+			}
 		}
 		_ = s.Do(pl, c)
 		if err := s.W.Check(); err != nil {

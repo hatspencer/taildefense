@@ -11,7 +11,8 @@ import (
 const MaxBots = 3
 
 // Bot plays one survivor roughly as a person would: it shops and builds between waves, goes
-// out for loot, fights what comes near, revives the fallen and now and then does something
+// out for loot, fights what comes near, puts back what the creeps knocked down when none is
+// near, revives the fallen and now and then does something
 // for the sake of it, a taunt, a sprint, a ping. It thinks a few times a second and draws
 // from its own seeded stream, so a game of bots plays the same every time. The playtests
 // play whole games with it; a host plays it beside people (ServerConfig.Bots).
@@ -496,6 +497,12 @@ func (b *Bot) fight(w *game.World, p *game.Player, do func(Cmd)) {
 				do(Cmd{Op: OpAttackMove, X: w.CoreX + b.jitter(10), Y: w.CoreY + b.jitter(10)})
 			}
 		}
+		// Nothing near: what the creeps knocked down goes back up now, if the gold covers it
+		// all, rather than wait for the break.
+		if b.ghosts(w) && p.Gold >= w.FixCost(p) && b.rng.IntN(4) == 0 {
+			do(Cmd{Op: OpFixAll})
+			return
+		}
 		if si := b.damaged(w); si >= 0 && b.rng.IntN(10) == 0 {
 			do(Cmd{Op: OpRepair, T: uint16(si)})
 		}
@@ -794,6 +801,16 @@ func (b *Bot) damaged(w *game.World) int {
 		}
 	}
 	return -1
+}
+
+// ghosts reports whether anything the creeps destroyed waits to be rebuilt.
+func (b *Bot) ghosts(w *game.World) bool {
+	for i := range w.Structs {
+		if w.Structs[i].Ghost {
+			return true
+		}
+	}
+	return false
 }
 
 // taken is how much further off a site someone else is already on the way to search counts:

@@ -116,7 +116,7 @@ faces, however the camera is turned, and the camera follows while you walk.
 | J | taunt: flip them off and shout; every creep around you comes for you for 5 s, sleeping guards too |
 | B | build bar: 1 wall, 2 gate, 3 gun turret, 4 cannon, 5 frost tower, 6 tesla coil, 7 sniper tower, 8 missile battery, 9 bait pit, 0 catapult pit, [ the amplifier pylon; walls and gates keep placing until Esc, Shift keeps a turret placing |
 | X | while placing the catapult pit, turn it an eighth of a turn: it throws the way it faces, and the next one faces the same way |
-| H twice | between waves: rebuild every destroyed building (its ghost stays where it stood) and repair everything damaged; the first press shows the cost |
+| H twice | between waves or in one: rebuild every destroyed building (its ghost stays where it stood) and repair everything damaged; the first press shows the cost |
 | left-click | select a building, creep or player |
 | U / Delete (or Backspace) twice | upgrade / sell the selected structure (a wall or gate gets 60% more HP a level); a turret upgrades a track at a time from its card |
 | C | armory: weapons, upgrade tracks, gear, abilities (you have to be standing by it) |

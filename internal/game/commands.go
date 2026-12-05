@@ -493,13 +493,15 @@ func repairCost(s *Structure) int32 {
 	return int32(math.Ceil(float64((s.MaxHP - s.HP) * RepairRate(s))))
 }
 
-// FixAll is the base put back between waves in one go: every ghost of a structure the creeps
-// destroyed is rebuilt where it stood, at its price and its first level, and then everything
-// damaged is mended, wherever the survivor stands. What the gold does not stretch to is left;
-// a ghost whose ground is taken stays a ghost. It returns how many were rebuilt and mended.
+// FixAll is the base put back in one go, between waves or in one: every ghost of a structure
+// the creeps destroyed is rebuilt where it stood, at its price and its first level, and then
+// everything damaged is mended, wherever the survivor stands, at what repairing it would cost.
+// What the gold does not stretch to is left; a ghost whose ground is taken, by a creep or a
+// survivor, stays a ghost. It is refused only when the game is over, where building is, and to
+// a survivor who is down. It returns how many were rebuilt and mended.
 func (w *World) FixAll(p *Player) (rebuilt, mended int, err error) {
-	if w.Phase != PhaseBuild {
-		return 0, 0, errors.New("rebuild and repair only between waves")
+	if w.Phase == PhaseOver {
+		return 0, 0, errOver
 	}
 	if !p.Alive {
 		return 0, 0, errors.New("you are down")
@@ -545,6 +547,22 @@ func (w *World) FixAll(p *Player) (rebuilt, mended int, err error) {
 		w.toast(p, 2, "not enough gold for the rest")
 	}
 	return rebuilt, mended, nil
+}
+
+// FixCost is what FixAll would cost p now, the gold allowing: every ghost rebuilt and every
+// damaged structure mended, at the price building and repairing them one by one would take.
+// A ghost whose ground is taken is counted, though FixAll would leave it.
+func (w *World) FixCost(p *Player) int32 {
+	var cost int32
+	for i := range w.Structs {
+		s := &w.Structs[i]
+		if s.Ghost {
+			cost += p.Price(s.Kind)
+		} else if s.Alive && !s.mended() {
+			cost += repairCost(s)
+		}
+	}
+	return cost
 }
 
 // UpgradeStruct raises one of a turret's tracks, or a wall's or gate's level (t unused).

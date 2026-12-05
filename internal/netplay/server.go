@@ -1414,7 +1414,7 @@ const (
 	OpDropWeapon // A weapon kind
 	OpPickup     // T the weapon on the ground's id
 	OpBuyGoggles
-	OpFixAll // rebuild every ghost and repair everything, between waves
+	OpFixAll // rebuild every ghost and repair everything, between waves or in one
 	OpBoard  // get aboard the evac Huey on the pad
 	OpGive   // A player id, T gold
 	OpGate   // T structure index: walk to the gate and open or shut it

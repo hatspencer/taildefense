@@ -410,7 +410,7 @@ export type Command = (
   | { op: 'ability'; slot: number; x: number; y: number }
   | { op: 'build'; kind: number; tx: number; ty: number; facing?: number }
   | { op: 'repair' | 'sell'; s: number }
-  // Rebuilds every ghost and mends every damaged structure, between waves.
+  // Rebuilds every ghost and mends every damaged structure, between waves or in one.
   | { op: 'fixAll' }
   // track: which of a turret's tracks (TTrack); a wall or gate ignores it.
   | { op: 'upgradeStruct'; s: number; track: number }

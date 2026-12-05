@@ -747,7 +747,7 @@ its socket to `td` not open, takes no number and is not predicted (`sendNumbered
 {"op": "attack",  "id": 1234}               // chase and shoot one creep
 {"op": "stop"}                               // drop the order, fight what comes in range
 {"op": "hold"}                               // stand still, fight what comes in range
-{"op": "fixAll"}                             // between waves: rebuild every ghost, repair all damaged
+{"op": "fixAll"}                             // rebuild every ghost, repair all damaged; in a wave too
 {"op": "ability", "slot": 1, "x": 150, "y": 98}  // cast Q Shift F V (slot 0..3) at a point
 {"op": "build",   "kind": 5, "tx": 150, "ty": 96}  // walk to the tile and build there
                                                 // a kind whose def has "facing" takes "facing": 0..7, as the frame

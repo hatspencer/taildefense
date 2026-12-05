@@ -454,9 +454,14 @@ them under the guns is the team's plan, and keeping it honest is the game.
   points are dear, keep the flat rate.
 - **The destroyed leave ghosts, and one key puts the base back.** After a bad wave the break
   went on clicking every wall back in place. A destroyed building leaves a ghost, and H (or the
-  top bar's button) between waves rebuilds every ghost at its first level and repairs everything
-  damaged, after showing the total. Only between waves, so it is a decision of the break and
-  not a way to refill walls under attack. Building over a ghost clears it.
+  top bar's button) rebuilds every ghost at its first level and repairs everything damaged,
+  after showing the total. It was once only between waves, to keep it a decision of the break
+  and not a way to refill walls under attack; the owner chose to allow it in a wave too, so
+  that reason no longer holds. What limits it in a wave is what limits building: the gold,
+  charged as between waves (the price, and repair at the same rate; nothing extra for doing it
+  under fire), and the ground: a ghost a creep or a survivor stands on stays a ghost, so a
+  wall the creeps are standing in is not put back under them. A survivor who is down cannot,
+  and once the game is over nobody can. Building over a ghost clears it.
 
 ### Turret balance, by measurement
 
