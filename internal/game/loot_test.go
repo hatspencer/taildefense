@@ -160,6 +160,39 @@ func TestRestockRefillsSome(t *testing.T) {
 	}
 }
 
+// On Brutal loot comes once: the restock fills nothing (and so says nothing); on Hard it still
+// fills some, and so it does once Brutal is lowered to Hard.
+func TestOnBrutalTheRestockFillsNothing(t *testing.T) {
+	for _, d := range []Difficulty{DiffBrutal, DiffHard} {
+		w := New(2)
+		w.Diff = d
+		for i := range w.Sites {
+			w.Sites[i].Searched = true
+		}
+		n := w.restock()
+		if d == DiffBrutal && n != 0 {
+			t.Errorf("brutal restocked %d sites", n)
+		}
+		if d == DiffHard && n == 0 {
+			t.Error("hard restocked nothing")
+		}
+	}
+	w := New(2)
+	w.Diff = DiffBrutal
+	for i := range w.Sites {
+		w.Sites[i].Searched = true
+	}
+	for range 5 {
+		if w.restock() != 0 {
+			t.Fatal("brutal restocked")
+		}
+	}
+	w.Diff = DiffHard
+	if w.restock() == 0 {
+		t.Error("lowered to hard, the restock still fills nothing")
+	}
+}
+
 func TestWrecksHaveTheirOwnTwists(t *testing.T) {
 	w := New(13)
 	p, _ := w.Join("ana", "ana@example")

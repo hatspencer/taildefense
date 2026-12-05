@@ -167,6 +167,25 @@ func TestEveryMapHasAClearHelipadFurtherOutTheHarderTheGame(t *testing.T) {
 	}
 }
 
+// Brutal's pad lies furthest out, and a clear one that can be walked to is found there on
+// every map, not the fallback cleared south of the base.
+func TestBrutalsHelipadIsFoundFarOut(t *testing.T) {
+	want := float64(Difficulties[DiffBrutal].Pad)
+	for seed := uint64(1); seed <= 30; seed++ {
+		w := NewGame(seed, DiffBrutal)
+		d := math.Hypot(float64(w.PadX-w.CoreX), float64(w.PadY-w.CoreY))
+		if math.Abs(d-want) > padSpread+1 {
+			t.Errorf("seed %d: the pad is %.1f tiles from the generator, want %.0f", seed, d, want)
+		}
+		if w.PadX == w.CoreX && w.PadY == w.CoreY+w.diff().Pad {
+			t.Errorf("seed %d: no clear ground for the pad, it fell back south of the base", seed)
+		}
+		if w.PadX < padHalf+1 || w.PadY < padHalf+1 || w.PadX > float32(w.W-padHalf-1) || w.PadY > float32(w.H-padHalf-1) {
+			t.Errorf("seed %d: the pad at %v,%v is at the map's edge", seed, w.PadX, w.PadY)
+		}
+	}
+}
+
 func TestAtNightTheHelipadHasToBeFound(t *testing.T) {
 	w := NewGame(11, DiffHard)
 	p := mustJoin(t, w, "ana")

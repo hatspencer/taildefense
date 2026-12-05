@@ -52,7 +52,24 @@ type arena struct {
 
 // benchDice gives the bench's world dice of their own, so what it measures does not move
 // with how many rolls building the map took: a map with more houses wakes more guards.
-func benchDice(w *World) { w.rng = rand.New(rand.NewPCG(0xbe9c4, 1)) }
+func benchDice(w *World) { w.rng = rand.New(rand.NewPCG(0xbe9c4, benchStream)) }
+
+// benchStream picks the bench's dice; 1 is the bench's own, and overDice rolls the others.
+var benchStream uint64 = 1
+
+// diceSets is how many sets of dice overDice rolls.
+const diceSets = 8
+
+// overDice runs f on diceSets sets of the bench's dice, the bench's own first, the wave's mix
+// and the lane's rolls both drawn anew each time: a measure averaged over them is not decided
+// by one unlucky mix. The bench's tests do not run in parallel, so it may set the stream.
+func overDice(f func()) {
+	defer func() { benchStream = 1 }()
+	for s := uint64(1); s <= diceSets; s++ {
+		benchStream = s
+		f()
+	}
+}
 
 func newArena(wave int) *arena {
 	w := NewGame(7, DiffNormal)

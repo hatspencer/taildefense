@@ -940,8 +940,13 @@ func (w *World) inShrine(si int, p *Player) bool {
 const shrineRefill = 10
 
 // refillShrines, at a wave's start, puts back every shrine whose time has come, silently: the
-// map shows its altar unsearched again.
+// map shows its altar unsearched again. On a difficulty where loot comes once (Once) none comes
+// back; the clock is read only here, so a shrine looted then comes back once the difficulty is
+// lowered, on its own time.
 func (w *World) refillShrines() {
+	if w.diff().Once {
+		return
+	}
 	for _, si := range w.shrineIdx() {
 		s := &w.Sites[si]
 		if !s.Searched || s.refill == 0 || w.Wave < s.refill {

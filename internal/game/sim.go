@@ -284,10 +284,15 @@ func Budget(wave, players int) float32 {
 	return base * crowd
 }
 
+// budgetGrowth steepens the wave curve: what each wave adds over the first's 20 walkers, times
+// this. It is Normal's own step up, so every difficulty is harder by it, Normal's multipliers
+// staying 1.
+const budgetGrowth = 1.08
+
 // baseBudget is a lone survivor's wave in walkers before a swarm swells it.
 func baseBudget(wave int) float32 {
 	f := float32(wave)
-	return 20 + 12*f + 1.1*f*f + .015*f*f*f
+	return 20 + budgetGrowth*(12*f+1.1*f*f+.015*f*f*f)
 }
 
 // hordeFrom is the first swarm wave that also breaks over the base all at once.

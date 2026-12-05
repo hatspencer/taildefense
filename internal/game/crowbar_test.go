@@ -49,3 +49,24 @@ func TestBrutalStartsWithOnlyACrowbar(t *testing.T) {
 		t.Fatal("the crowbar ran out")
 	}
 }
+
+// The bar is weak in the hand it is dealt in and catches up as it is levelled: fully bought it
+// is the bar it was before, 88 damage at 3.3 swings a second.
+func TestTheCrowbarCatchesUpWhenLevelled(t *testing.T) {
+	near := func(a, b float32) bool { return a-b < 1e-3 && b-a < 1e-3 }
+	s := WeaponStats(WCrowbar, [NumTracks]uint8{})
+	if !near(s.Damage, 32) || !near(s.Rate, 1.7) {
+		t.Errorf("a new crowbar: %.2f damage at %.3f a second, want 32 at 1.7", s.Damage, s.Rate)
+	}
+	var lv [NumTracks]uint8
+	lv[TrackDamage], lv[TrackRate] = MaxLevel, MaxLevel
+	s = WeaponStats(WCrowbar, lv)
+	if !near(s.Damage, 88) || !near(s.Rate, 3.315) {
+		t.Errorf("a fully bought crowbar: %.2f damage at %.3f a second, want 88 at 3.315", s.Damage, s.Rate)
+	}
+	// The other blades keep the usual tracks.
+	k := WeaponStats(WKatana, lv)
+	if want := Weapons[WKatana].Damage * (1 + .22*MaxLevel); !near(k.Damage, want) {
+		t.Errorf("a fully bought katana: %.2f damage, want %.2f", k.Damage, want)
+	}
+}

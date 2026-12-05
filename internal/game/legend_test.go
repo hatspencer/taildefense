@@ -306,6 +306,43 @@ func TestTheShrineRefillsTenWavesOn(t *testing.T) {
 	}
 }
 
+// On Brutal a looted shrine never comes back; on Hard it does, ten waves on. A shrine looted on
+// Brutal comes back on its own time once the difficulty is lowered.
+func TestOnBrutalALootedShrineStaysEmpty(t *testing.T) {
+	for _, d := range []Difficulty{DiffBrutal, DiffHard} {
+		w := newBare(4)
+		w.Diff = d
+		p := mustJoin(t, w, "ana")
+		si := w.shrineIdx()[0]
+		s := &w.Sites[si]
+		w.Wave = 7
+		w.search(p, si)
+		if !s.Searched {
+			t.Fatal("the altar was not searched")
+		}
+		w.Wave = 16
+		w.startWave() // 17
+		if d == DiffBrutal && !s.Searched {
+			t.Fatal("on brutal the shrine refilled")
+		}
+		if d == DiffHard && s.Searched {
+			t.Fatal("on hard the shrine did not refill")
+		}
+		if d != DiffBrutal {
+			continue
+		}
+		w.startWave() // 18
+		if !s.Searched {
+			t.Fatal("on brutal the shrine refilled later")
+		}
+		w.Diff = DiffHard
+		w.startWave() // 19
+		if s.Searched {
+			t.Fatal("lowered to hard, the shrine looted on brutal never comes back")
+		}
+	}
+}
+
 // The crowbar has an art too: Home Run winds back, then hits a wide arc for triple damage and
 // hurls what it hits; it evolves as the legendaries do.
 func TestTheCrowbarHitsAHomeRun(t *testing.T) {
