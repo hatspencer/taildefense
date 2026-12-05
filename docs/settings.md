@@ -9,7 +9,8 @@ The launcher lists the settings on two screens, each setting with the control it
 saves a change the moment it is made, to the same file `td config` writes; each says so above its
 list. Host a game on the menu opens the host screen: Start hosting first and picked out, so enter,
 enter hosts, then the settings only a hosted game reads (`DIFFICULTY`, `FOG`, `WAVES`, `MODE`,
-`WIPE`, `SLACK_TOKEN`, `SLACK_CHANNEL`); esc goes back. Settings has the rest (`NAME`, `PORT`,
+`WIPE`, `SLACK_TOKEN`, `SLACK_CHANNEL`), which change there and nowhere else in the launcher; y
+copies the command the others join with, and esc goes back. Settings has the rest (`NAME`, `PORT`,
 `BROWSER`, `END_SOUND`, `VOLUME`, `MUSIC`, `RETICLE`, `RETICLE_SIZE`); `PORT` stays there because
 joining scans on it too. The controls are the same on both.
 There is no Save step and nothing to confirm: every step of a slider, picker or switch is saved
@@ -36,15 +37,15 @@ mid-game by clicking the difficulty chip at the top left.
 
 `WAVES` is how long the games you host are: `15`, `20`, `30` (the default) or `40` waves, after which
 the evac Huey comes for the survivors and the game ends, or `endless`, which goes on until the
-generator falls. `--waves` sets it for one run, and the launcher's `w` on the menu's Host a game
-cycles through them. The host can also lengthen a game in play with the small `+` button by the
+generator falls. `--waves` sets it for one run, and the launcher's host screen
+picks one. The host can also lengthen a game in play with the small `+` button by the
 wave counter on the top bar, one step at a time, up to endless, until the last wave is cleared.
 A restart keeps the length the game had, extended or not.
 
 `MODE` is the kind of game you host: `standard` (the default), or `blades`, a game with no guns.
 In a blades game everyone picks a crowbar, a katana or a greatsword when they join (and again
 after a restart); the armory sells no gun, and nothing out past the walls hands one over. Turrets, traps and abilities are as ever. `--mode`
-sets it for one run, and the launcher's `m` on the menu's Host a game flips it. A restart keeps it.
+sets it for one run, and the launcher's host screen picks it. A restart keeps it.
 
 `WIPE` is what happens when every survivor is down at once: `difficulty` (the default) ends the game
 on hard and brutal and waits out the revive on easy and normal, `over` ends it on every

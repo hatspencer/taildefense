@@ -43,7 +43,7 @@ WebGL 2 where WebGPU isn't available. Any current Chrome, Edge, Firefox or Safar
 
 | command | what it does |
 |---|---|
-| `td` | launcher: host (enter opens the host's settings, Start hosting first, so enter twice hosts; on the menu's Host row ←/→ picks the difficulty, w the game's length, f turns fog of war on or off, m the mode (standard, or blades: no guns), y copies the join command for your friends), join (lists the games on your tailnet), settings, the game's keys, a changelog of the latest commits with yours marked, the doctor's checks, the scoreboards' folder, Help & links (report a bug, ask a question or share an idea, the player's guide, r/taildefense, the source, support the author; each opens in the browser, its address shown when none opens), update status, and Uninstall as the last item above Quit when td is installed (Cancel, keep my settings, or remove everything, then "Are you sure?"). It opens with a short splash (any key skips it, `--no-splash` or `--no-anim` turns it off) |
+| `td` | launcher: host (enter opens the host's settings, Start hosting first, so enter twice hosts; the difficulty, length, fog of war, mode and the rest are changed there and only there, and y there copies the join command for your friends), join (lists the games on your tailnet), settings, the game's keys, a changelog of the latest commits with yours marked, the doctor's checks, the scoreboards' folder, Help & links (report a bug, ask a question or share an idea, the player's guide, r/taildefense, the source, support the author; each opens in the browser, its address shown when none opens), update status, and Uninstall as the last item above Quit when td is installed (Cancel, keep my settings, or remove everything, then "Are you sure?"). It opens with a short splash (any key skips it, `--no-splash` or `--no-anim` turns it off) |
 | `td host [--port N] [--seed S] [--name NAME] [--difficulty D] [--waves W] [--mode M] [--wipe R] [--bots N]` | host a game and play it in the browser; `--bots N` brings up to 3 bots to play beside you (also for `td` and `td serve`) |
 | `td join HOST[:PORT] [--name NAME]` | join a game by tailnet name or address |
 | `td serve [--port N] [--seed S] [--difficulty D] [--waves W] [--mode M] [--wipe R] [--bots N]` | headless dedicated host; logs to stdout until interrupted |
@@ -86,7 +86,7 @@ it needs no Go, Node or container at run time, and the page fetches nothing from
 - **Tailscale**, running and logged in, with the `tailscale` CLI on the PATH: td asks it for this
   machine, the peers and who is connecting (`whois`). No tsnet, nothing of Tailscale is built in.
 - **A browser** with WebGPU or WebGL 2: Chrome, Chromium, Brave, Edge, Vivaldi, Firefox or Safari.
-- **Optional:** a clipboard tool for y on Host (`wl-copy`, `xclip` or `xsel` on Linux, `pbcopy`
+- **Optional:** a clipboard tool for y on the host screen (`wl-copy`, `xclip` or `xsel` on Linux, `pbcopy`
   on macOS; td also asks the terminal, over OSC 52), and git plus the container engine for `td update`.
 
 ## Playing

@@ -191,12 +191,21 @@ func TestPasteElsewhereIsNotACommand(t *testing.T) {
 	}
 }
 
+// y copies the join command on the host's settings, and only there: on the menu's Host a
+// game it copies nothing and says nothing.
 func TestYCopiesTheJoinCommand(t *testing.T) {
 	m := menuModel(t)
 	var got []string
 	old := clipboardTool
 	clipboardTool = func(s string) { got = append(got, s) }
 	t.Cleanup(func() { clipboardTool = old })
+	if cmd := send(m, typed('y')); cmd != nil || m.notice != "" {
+		t.Fatalf("y on the menu: command %v, notice %q", cmd != nil, m.notice)
+	}
+	send(m, keyEnter)
+	if m.screen != screenHost {
+		t.Fatalf("enter on Host a game: screen %v", m.screen)
+	}
 	cmd := send(m, typed('y'))
 	if cmd == nil {
 		t.Fatal("y returned no command")

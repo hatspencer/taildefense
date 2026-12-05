@@ -9,11 +9,7 @@
               u              td update now, when one waits or a host asks
               R              restart into the new td after an update
               ctrl+c ctrl+z  quit; suspend to the shell (fg comes back)
-  host        ← →            the difficulty to host at
-              w              how long: 15, 20, 30 or 40 waves, or endless
-              f              fog of war on or off
-              m              the mode: standard, or blades (no guns)
-              y              copy the command friends join with
+  host        y              copy the command friends join with
   join        r              look again now (it does every 5 s)
               a              type an address: host, host:port or IP
   changelog   ↑↓ pgup pgdn   scroll
@@ -22,6 +18,10 @@
   settings    ← → h l        slide a level, step a choice, flip on or off
               enter          type a setting, a level or a browser command
               esc            cancel what is being typed
+
+
+
+
 
 
 

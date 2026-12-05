@@ -103,6 +103,15 @@ func (m *Model) settingsKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "q", "esc":
 		m.screen = screenMenu
 		return m, nil
+	case "y":
+		// The host's settings are the one place the join command is copied from.
+		if m.screen == screenHost {
+			if cmd, ok := m.joinCommand(); ok {
+				m.say(false, "copied: %s", cmd)
+				return m, copyText(cmd)
+			}
+			return m, nil
+		}
 	}
 	if !ok {
 		// Start hosting: what Host a game on the menu did at once before it had a screen.
@@ -325,6 +334,9 @@ func (m *Model) settingValue(k config.Key, v config.Value, picked bool) string {
 func (m *Model) settingsHint() string {
 	key, ok := m.pickedKey()
 	if !ok {
+		if _, ok := m.joinCommand(); ok {
+			return "enter host · y copy the join command · ↑↓ move · esc back · ? help"
+		}
 		return "enter host · ↑↓ move · esc back · ? help"
 	}
 	switch controlOf(key) {

@@ -5,8 +5,8 @@
   ✘ could not join pal: this host runs game protocol 2 and you run 1; whoever
     is older: td update
 
-  ▶ Host a game  ‹ Normal ›  30 waves
-      ←/→ difficulty · w waves · f fog · m mode · y copies: td join box
+  ▶ Host a game
+      the host's settings, then start; the others join with td join box
     Join a game
     Settings
     Keys
