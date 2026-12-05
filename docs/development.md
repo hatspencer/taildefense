@@ -219,12 +219,12 @@ settle, the muzzle blast and dust, the laser cutting out at the shot and coming 
 AWM, firing at its rate and holding each heading for three rounds, `#lab=evo` at the guns'
 twelve evolutions in two columns (branch 1 left, 2 right, a row a gun from the pistol down),
 each firing east at its rate with its own round, the Tank Buster's burst and a Hellfire
-flare-up at the end (`&fig=0`…`11`, weapon × 2 + branch − 1, looks at one), `#lab=huey` at a supply Huey hovering with its door gunner sweeping round it
+flare-up at the end (`&fig=0`…`11`, weapon × 2 + branch − 1, looks at one), `#lab=huey` at a supply Huey hovering over open ground with its door gunner sweeping round it
 (with a pause each lap, to see the gun go back to rest), `#lab=traps` at a bait pit and a catapult
 pit going off on a loop over a stream of creeps (the knot and its hold, the catapult turned to face
 south-west and its plank snapping up that way, the throw's arc along its facing, a second lying
 stunned where it lands and getting up to walk on, both charge rings filling), `#lab=heli` at the evac Huey
-down on its helipad, its door towards the camera, with a survivor standing by it for scale, and `&dist=11` brings the camera in.
+down on a helipad laid on the open ground nearest the bench (clear of trees, rocks, water and sites), its door towards the camera, with a survivor standing by it for scale, and `&dist=11` brings the camera in.
 `#lab=structs&plain&nohud&still` lines up one of each building on plain ground: the seven turrets
 with some tracks bought, a run of wall with a corner, a shut gate and an open one, the generator
 and the armory. `&fig=0`…`6` looks at a turret, `7` the walls, `8` the generator, `9` the armory

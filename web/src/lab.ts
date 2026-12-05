@@ -1,6 +1,6 @@
 import {
   Art, ART_TIME, BlastKind, CROWBAR, EffectKind, FISSURE_EVERY, GREAT, OWNED_BREAKER, OWNED_TEMPERED, TRACER_HELI, TRACER_SPLIT, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, K_TESLA, KATANA, OWNED_DUAL, OWNED_DUAL_KATANA, OWNED_DUAL_SMG, SMG, TRACER_FLASH, TRACER_FOLLOW, TRACER_GREAT,
-  TRACER_KATANA, TRACER_MOON, THROW_FLIGHT, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, K_SNIPER, TURRET_TRACKS, TRACER_ARC, TRACER_NAPALM, CX_AIR, CX_HELD, K_BAIT, K_CATAPULT, K_ARMORY, K_CANNON, K_CORE, K_FROST, K_GATE, K_GUN, K_MISSILE, K_PYLON, K_WALL, CF_ASLEEP, CF_BURNING, CF_GUARD, CF_STRIKE, CF_WINDUP, Emote, EvacStage, Order, PF_ALIVE, PF_CONNECTED, PF_FIRING, PF_HURT, PF_MOVING, PF_RELOADING, Player, RIFLE, SiteKind, type SiteDef,
+  TRACER_KATANA, TRACER_MOON, THROW_FLIGHT, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, K_SNIPER, TURRET_TRACKS, TRACER_ARC, TRACER_NAPALM, CX_AIR, CX_HELD, K_BAIT, K_CATAPULT, K_ARMORY, K_CANNON, K_CORE, K_FROST, K_GATE, K_GUN, K_MISSILE, K_PYLON, K_WALL, CF_ASLEEP, CF_BURNING, CF_GUARD, CF_STRIKE, CF_WINDUP, Emote, EvacStage, Order, PF_ALIVE, PF_CONNECTED, PF_FIRING, PF_HURT, PF_MOVING, PF_RELOADING, Player, RIFLE, SiteKind, type SiteDef, Tile,
 } from './protocol';
 import type { Game } from './state';
 import { BASE_LAB_ROW } from './scene/base';
@@ -207,7 +207,7 @@ export class Lab {
       const [x, y] = this.evoAt(0, 1);
       return [x + 12, y + 8.75];
     }
-    if (at === 'huey') return [this.fx() + 22, this.y0 - 2]; // north of it, as the Huey is up in the air
+    if (at === 'huey') { const [x, y] = this.hueyAt(); return [x, y - 4.5]; } // north of it, as the Huey is up in the air
     if (at === 'structs') {
       // &fig=0..6 a turret, 7 the walls, 8 the generator, 9 the armory.
       const sx = Math.floor(this.x0), sy = Math.floor(this.y0) - 18, i = this.fig;
@@ -598,15 +598,62 @@ export class Lab {
   private trapsAt(): [number, number] { return [Math.floor(this.fx() + 40) + 0.5, Math.floor(this.y0 + 2) + 0.5]; }
   private trapSlots: [number, number] | null = null;
 
+  // The middle of the open tile nearest x, y whose square of r tiles every way holds no tree,
+  // rock, water, floor, structure or site, so nothing grows over what stands there or hides it
+  // from the camera on any side; at least `away` tiles from `from` when given. Searched ring by
+  // ring out from x, y over a count of the map's blocked tiles; x, y itself if none is found.
+  private blocked: Int32Array | null = null;
+  private openAt(x: number, y: number, r: number, from?: [number, number], away = 0): [number, number] {
+    const g = this.game, w = g.w, h = g.h, W = w + 1;
+    if (!this.blocked) {
+      const bad = new Uint8Array(w * h);
+      for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+        const t = g.tile(tx, ty);
+        bad[ty * w + tx] = (t !== Tile.Grass && t !== Tile.Dirt && t !== Tile.Sand) || g.structAtTile(tx, ty) >= 0 ? 1 : 0;
+      }
+      for (const s of g.welcome!.sites) {
+        for (let ty = Math.max(0, s.y); ty < Math.min(h, s.y + s.h); ty++) for (let tx = Math.max(0, s.x); tx < Math.min(w, s.x + s.w); tx++) bad[ty * w + tx] = 1;
+      }
+      // Sums of the blocked tiles above and left of each corner.
+      const sum = new Int32Array(W * (h + 1));
+      for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+        sum[(ty + 1) * W + tx + 1] = bad[ty * w + tx] + sum[ty * W + tx + 1] + sum[(ty + 1) * W + tx] - sum[ty * W + tx];
+      }
+      this.blocked = sum;
+    }
+    const sum = this.blocked, cx = Math.floor(x), cy = Math.floor(y);
+    const open = (tx: number, ty: number): boolean => {
+      const x0 = tx - r, y0 = ty - r, x1 = tx + r + 1, y1 = ty + r + 1;
+      if (x0 < 0 || y0 < 0 || x1 > w || y1 > h) return false;
+      if (from && Math.hypot(tx + 0.5 - from[0], ty + 0.5 - from[1]) < away) return false;
+      return sum[y1 * W + x1] - sum[y0 * W + x1] - sum[y1 * W + x0] + sum[y0 * W + x0] === 0;
+    };
+    for (let ring = 0; ring < 120; ring++) {
+      for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === ring && open(cx + dx, cy + dy)) return [cx + dx + 0.5, cy + dy + 0.5];
+      }
+    }
+    return [x, y];
+  }
+
+  // #lab=huey's supply Huey: over open ground near where the bench puts it, so no wood under
+  // it hides its crate and sling.
+  private hueySpot: [number, number] | null = null;
+  private hueyAt(): [number, number] { return this.hueySpot ??= this.openAt(this.fx() + 22, this.y0 + 2.5, 9); }
+
   // #lab=heli: the evac Huey down on its pad, south of the hovering one, its door towards the
-  // camera, with the first survivor standing by its cabin for scale.
+  // camera, with the first survivor standing by its cockpit for scale, clear of the door and
+  // of the surfboard on the skid aft of it. The pad is laid as the game lays one (evac.go
+  // placePad: open ground with a tile clear all round it), and wider still, ten tiles each
+  // way, so no crown hangs over the Huey or hides it from any side.
   private heli = false;
-  private heliAt(): [number, number] { return [this.fx() + 22, this.y0 + 19]; }
+  private heliSpot: [number, number] | null = null;
+  private heliAt(): [number, number] { return this.heliSpot ??= this.openAt(this.fx() + 22, this.y0 + 19, 10, this.hueyAt(), 20); }
   private landed(): void {
     const g = this.game, f = g.cur, [x, y] = this.heliAt(), p = f.players[0];
     g.welcome!.evac ??= { pad: { x, y }, half: 3, reach: 3, board: 1, inbound: 60, flight: 20, settle: 4, wait: 90, last: 30, depart: 4, climb: 6 };
     f.evac = EvacStage.Landed; f.evacLeft = 60; f.evacX = x; f.evacY = y; f.evacAlt = 0; f.evacYaw = 0.3;
-    p.x = g.prx[0] = x - 1.4; p.y = g.pry[0] = y + 2.6; p.aim = g.paim[0] = 1.2;
+    p.x = g.prx[0] = x + 2.4; p.y = g.pry[0] = y + 2.6; p.aim = g.paim[0] = 1.2;
   }
 
   // The two traps and their creeps for this moment, from creep slot n: the slots after them.
@@ -712,7 +759,7 @@ export class Lab {
   // walks round it (a pause in each lap, to see the gun go back to rest), out on its right
   // side and round under its nose and tail.
   private huey(t: number, fresh: boolean): void {
-    const f = this.game.cur, x = this.fx() + 22, y = this.y0 + 2.5;
+    const f = this.game.cur, [x, y] = this.hueyAt();
     const e = f.nEffects++;
     f.eKind[e] = EffectKind.Drop; f.eX0[e] = x - 1; f.eY0[e] = y; f.eX[e] = x; f.eY[e] = y; f.eR[e] = 0;
     f.eLeft[e] = 30; f.eTotal[e] = 250;

@@ -192,10 +192,14 @@ Built from what a camp would have dragged in, at true size against a 1.8 m perso
   one would and overhangs the 6-tile helipad (it was drawn at 0.75 of a smaller size). The hull
   is lofted through cross-sections, so the nose is round and the cabin has a real open doorway
   with a floor, jambs and the dark behind it, not boxes. Worn olive drab, faded on top and grimy
-  underneath, soot behind the exhaust, a faded U.S. ARMY and tail number in stencil blocks; the
+  underneath, soot behind the exhaust, a faded U.S. ARMY and tail number as flat stencil cards; the
   accents are the tail rotor's red and white tips, the yellow rotor tips, the red troop seat in
-  the doorway, the gunner's headband and the surfboards. About 2 970 triangles with the gunner
-  and his gun (budget 3 000) (default).
+  the doorway, the gunner's headband and the surfboards. Two longboards, 3.4 by 0.72 m, are
+  lashed outside the skids, nose forward, deck down, fin up and tipped toward the camera (it
+  never saw them standing on edge): yellow with a deep red stripe on the door side, cream with
+  a deep teal one on the left, each held by two dark olive webbing straps to tie-down rings on
+  the hull. The supply and evac Huey carry them; the crashed one (its own hull) does not.
+  About 2 830 triangles with the gunner and his gun (budget 3 000) (default).
 - **The main rotor is drawn as a blur, not blades** (default): at its speed a blade moves
   several metres between frames, so solid blades would stutter round as two black bars across
   whatever is under them. A faint disc, the yellow tips' thin ring, and each blade as a smear

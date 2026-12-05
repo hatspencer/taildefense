@@ -8,8 +8,8 @@ import { ik2 } from './rig';
 import { litMaterial } from './structs';
 import { box, cyl, merge, part, type Part } from './util';
 
-// Supply drops: the Huey gunship that flies the crate in on a sling, with the surfboards
-// strapped to its skid (a nod to Kilgore in Apocalypse Now), the crate coming down under a
+// Supply drops: the Huey gunship that flies the crate in on a sling, with a surfboard
+// strapped to each skid (a nod to Kilgore in Apocalypse Now), the crate coming down under a
 // chute, and the crates waiting on the ground with green smoke over them. And at the end of the
 // last wave the same Huey coming in to the helipad to get the survivors out. Its door gunner (a
 // nod to Tropic Thunder: red headband, aviators, crossed belts of brass) sits in the open
@@ -248,16 +248,16 @@ function tailParts(): Part[] {
   // The tail skid, a bent tube under the fin.
   p.push(tube(-7.8, 1.9, 0, -8.35, 1.35, 0, 0.03, STEEL), tube(-8.35, 1.35, 0, -8.5, 1.4, 0, 0.03, STEEL));
   // The stencils: U.S. ARMY down both sides of the boom, in blocks of the letters' size, and
-  // the tail number on the fin.
+  // the tail number on the fin; each a flat card on the skin, as only its face is ever seen.
   const boom = (x: number) => (x + 2.95) / -2.25; // 0 at the boom's root, 1 at x -5.2
   for (const s of [1, -1]) {
     let x = -3.3;
     for (const w of [0.13, 0.05, 0.13, 0.05, 0, 0.15, 0.13, 0.13, 0.16, 0.13]) {
       const k = boom(x - w / 2);
-      if (w) p.push(part(box(w, 0.2, 0.01), STENCIL, x - w / 2, 1.86 + 0.12 * k * 0.4, s * (0.465 - 0.16 * k)));
+      if (w) p.push(part(new THREE.PlaneGeometry(w, 0.2), STENCIL, x - w / 2, 1.86 + 0.12 * k * 0.4, s * (0.47 - 0.16 * k), 0, s > 0 ? 0 : Math.PI, 0));
       x -= (w || 0.1) + 0.04;
     }
-    for (let k = 0; k < 5; k++) p.push(part(box(0.08, 0.15, 0.01), STENCIL, -8.25 - k * 0.11, 2.6, s * 0.075));
+    for (let k = 0; k < 5; k++) p.push(part(new THREE.PlaneGeometry(0.08, 0.15), STENCIL, -8.25 - k * 0.11, 2.6, s * 0.08, 0, s > 0 ? 0 : Math.PI, 0));
   }
   return p;
 }
@@ -280,20 +280,92 @@ function skids(): Part[] {
   return p;
 }
 
-// A surfboard on its edge along x: a longboard's outline, round-nosed with a square tail,
-// and a stripe down it.
-function board(color: number, stripe: number, x: number, y: number, z: number): Part[] {
-  const L = 2.8, W = 0.28, sh = new THREE.Shape();
-  sh.moveTo(-L / 2, -W * 0.7); sh.lineTo(L * 0.2, -W);
-  sh.quadraticCurveTo(L / 2, -W, L / 2, 0); sh.quadraticCurveTo(L / 2, W, L * 0.2, W);
-  sh.lineTo(-L / 2, W * 0.7); sh.closePath();
-  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: false, curveSegments: 3 });
-  return [part(g, color, x, y, z - 0.035), part(box(L * 0.8, 0.05, 0.075), stripe, x - 0.1, y, z)];
+// A 60s longboard, 3.4 m and 0.72 m across, lying deck down along x with its nose to +x, as
+// a board is carried strapped to a rack: its bottom up, a dark stripe down the middle over the
+// stringer and a band of it across the nose, the fin standing up at the tail. Its rails slope
+// in from the outline to the face and are painted a shade darker, so from above the board has
+// a dark edge all round; it has no underside, as nothing ever sees it. Seen from above it is
+// the whole outline, the nose drawn to a point and the tail narrowing square, which on edge
+// it never was. Built about its middle; `strapped` lashes it beside a skid.
+const BOARD_T = 0.07;
+const BOARD_HW: [number, number][] = [ // half-widths along it, tail to nose
+  [-1.7, 0.17], [-1.4, 0.27], [-0.7, 0.34], [0.1, 0.36], [0.7, 0.33], [1.15, 0.25], [1.45, 0.15],
+];
+const BOARD_NOSE = 1.72;
+const boardHw = (x: number): number => {
+  for (let i = 0; i + 1 < BOARD_HW.length; i++) {
+    const [x0, w0] = BOARD_HW[i], [x1, w1] = BOARD_HW[i + 1];
+    if (x <= x1) return w0 + (w1 - w0) * Math.max(0, (x - x0) / (x1 - x0));
+  }
+  return 0.15 * (BOARD_NOSE - x) / (BOARD_NOSE - 1.45);
+};
+const flat = (w: number, d: number) => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2);
+// Triangles from a flat list of corners, each turned to face along `out` (a function of the
+// triangle's middle), as one part.
+function faces(pts: THREE.Vector3[][], out: (m: THREE.Vector3) => THREE.Vector3, color: number): Part {
+  const arr: number[] = [], e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), m = new THREE.Vector3();
+  for (const [a, b, c] of pts) {
+    m.copy(a).add(b).add(c).divideScalar(3);
+    const n = e1.subVectors(b, a).cross(e2.subVectors(c, a));
+    const [p, q, r] = n.dot(out(m)) >= 0 ? [a, b, c] : [a, c, b];
+    arr.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(arr), 3));
+  return part(g, color);
+}
+function board(color: number, stripe: number): Part[] {
+  // The outline round from the tail's right corner to the nose and back down the left.
+  const ring: [number, number][] = [...BOARD_HW.map(([x, w]) => [x, -w] as [number, number]), [BOARD_NOSE, 0],
+    ...BOARD_HW.slice().reverse().map(([x, w]) => [x, w] as [number, number])];
+  const lo = ring.map(([x, z]) => new THREE.Vector3(x, -BOARD_T / 2, z));
+  const hi = ring.map(([x, z]) => new THREE.Vector3(x * 0.985, BOARD_T / 2, z * 0.84));
+  const rails: THREE.Vector3[][] = [];
+  for (let i = 0; i < ring.length; i++) {
+    const j = (i + 1) % ring.length;
+    rails.push([lo[i], lo[j], hi[i]], [lo[j], hi[j], hi[i]]);
+  }
+  const tris = THREE.ShapeUtils.triangulateShape(hi.map((v) => new THREE.Vector2(v.x, v.z)), []);
+  const top = 0.5 * BOARD_T;
+  const fin = new THREE.Shape();
+  fin.moveTo(-1.62, 0); fin.lineTo(-1.08, 0); fin.quadraticCurveTo(-1.32, 0.1, -1.58, 0.34); fin.closePath();
+  return [
+    faces(rails, (m) => new THREE.Vector3(m.x, 0, m.z), darker(color, 0.55)),
+    faces(tris.map(([a, b, c]) => [hi[a], hi[b], hi[c]]), () => new THREE.Vector3(0, 1, 0), color),
+    part(flat(2.9, 0.1), stripe, -0.15, top + 0.004, 0), // the stripe over the stringer
+    part(flat(0.12, 2 * boardHw(1.2) * 0.84), stripe, 1.2, top + 0.005, 0), // the nose band
+    part(new THREE.ExtrudeGeometry(fin, { depth: 0.035, bevelEnabled: false, curveSegments: 2 }), PAL.inkWarm, 0, top, -0.0175),
+  ];
+}
+
+// A board lashed outboard of a skid (side 1 the right, -1 the left), its middle at x: its
+// inner rail up against the skid's cross tubes under the belly, tipped down to the outside so
+// its face turns to the camera on that side; two dark webbing straps over it, each from its
+// outer rail across its face and up to a tie-down on the hull's side.
+const STRAP = PAL.oliveDark;
+function strapped(color: number, stripe: number, side: number, x: number, ties: number[]): Part[] {
+  const lean = 0.55, hw = 0.36, zi = 1.27, yi = 0.56;
+  const zc = side * (zi + hw * Math.cos(lean)), yc = yi - hw * Math.sin(lean);
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(x, yc, zc),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(side * lean, 0, 0)), new THREE.Vector3(1, 1, 1));
+  const p = board(color, stripe);
+  for (const tx of ties) {
+    const sx = tx - x, w = boardHw(sx) * 2 + 0.03;
+    p.push(part(box(0.09, BOARD_T + 0.03, w), STRAP, sx, 0, 0));
+  }
+  for (const q of p) q.geo.applyMatrix4(m);
+  // From the inner rail's top up to the tie-down under the door's rail.
+  for (const tx of ties) {
+    const a = new THREE.Vector3(tx - x, BOARD_T / 2 + 0.01, -side * (boardHw(tx - x) - 0.02)).applyMatrix4(m);
+    p.push(tube(a.x, a.y, a.z, tx, 0.82, side * 1.19, 0.035, STRAP, 4));
+    p.push(part(box(0.1, 0.06, 0.04), STEEL_DARK, tx, 0.82, side * 1.2)); // the tie-down ring
+  }
+  return p;
 }
 
 // The cabin behind the door: the troop seat along the back wall in its red nylon, the gunner's
 // seat at the door's edge, his legs out over the skid; the minigun's outrigger arm from the
-// door's back post to its pintle; the surfboards strapped along the left skid.
+// door's back post to its pintle; the surfboards lashed outside the skids.
 function crewParts(): Part[] {
   const p: Part[] = [];
   const add = (w: number, h: number, d: number, c: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => p.push(part(box(w, h, d), c, x, y, z, rx, ry, rz));
@@ -311,10 +383,12 @@ function crewParts(): Part[] {
   p.push(tube(PIVOT.x, PIVOT.y - 0.12, PIVOT.z, PIVOT.x, post, PIVOT.z, 0.04, STEEL_DARK));
   p.push(tube(0.08, SILL + 0.1, 1.17, PIVOT.x, post, PIVOT.z, 0.035, STEEL));
   p.push(tube(0.08, 1.75, 1.17, PIVOT.x, PIVOT.y - 0.2, PIVOT.z, 0.03, STEEL));
-  // Two surfboards strapped outside the left skid's cross tubes, Kilgore style.
-  p.push(...board(0xb8ad8a, PAL.medRed, 0.3, 0.62, -1.42));
-  p.push(...board(mute(0xe0b040, 0.7, 0.1), PAL.teal, 0.45, 0.68, -1.52));
-  for (const x of [1.55, -0.85]) add(0.06, 0.66, 0.24, PAL.webbing, x + 0.1, 0.64, -1.44);
+  // Two surfboards lashed outside the skids, one a side, nose forward, Kilgore style, so one
+  // shows from the camera whichever way the Huey heads: the yellow one with its red stripe
+  // aft of the gunner's boots on the door side, tied at the aft cross tube and below the slid
+  // door; the cream one with its teal stripe along the cabin on the left, tied at both.
+  p.push(...strapped(darker(blend(PAL.hardHat, PAL.packYellow, 0.5), 0.92), darker(PAL.medRed, 0.85), 1, -1.2, [-0.85, -1.7]));
+  p.push(...strapped(blend(PAL.medWhite, PAL.canvasLight, 0.35), darker(PAL.teal, 0.8), -1, 0.15, [1.2, -0.85]));
   return p;
 }
 
@@ -565,6 +639,7 @@ export class Helis {
     const root = new THREE.Group(), body = new THREE.Group();
     root.add(body);
     const hull = new THREE.Mesh(this.bodyGeo, this.mat);
+    hull.name = 'huey'; // what the art tools find it by
     hull.castShadow = true;
     body.add(hull);
     // The rotor: the hub and blade roots, solid and throwing their shadow; the disc, its tips'
