@@ -162,7 +162,7 @@ export class Hud {
     const kills = el('div', 'kills', top);
     kills.title = 'Creeps the team has killed this game';
     const readies = el('div', 'readies', top);
-    // Between waves, while anything is destroyed or damaged: the base put back in one go.
+    // While anything is destroyed or damaged, between waves or in one: the base put back in one go.
     const fix = el('button', 'fix', top, 'Rebuild');
     fix.title = `Rebuild everything the creeps destroyed and repair everything damaged (${keyboard.label('H')})`;
     fix.onclick = () => ctl.fixAll();
@@ -784,7 +784,8 @@ export class Hud {
     const kills = `<b>${fmtGold(f.totalKills)}</b><span class="lbl">kills</span>`;
     if (this.top.kills.innerHTML !== kills) this.top.kills.innerHTML = kills;
     const build = f.phase === Phase.Build;
-    const fc = build ? this.ctl.fixCost() : null;
+    // Rebuild all shows between waves and in them, where Ready stood; not once it is over.
+    const fc = f.phase !== Phase.Over ? this.ctl.fixCost() : null;
     show(this.top.fix, !!fc && (fc.ghosts > 0 || fc.damaged > 0));
     if (fc) {
       setText(this.top.fix, `Rebuild ${fmtGold(fc.gold)}g`);
@@ -1283,11 +1284,11 @@ export class Hud {
     const b1 = el('button', '', btns); b1.innerHTML = `Build ${kbd('B')}`; b1.onclick = () => { this.buildCard = true; };
     const b2 = el('button', '', btns); b2.innerHTML = `Armory ${kbd('C')}`; b2.onclick = () => ctl.openArmory(true);
     const b3 = el('button', '', btns); b3.innerHTML = 'Stop'; b3.onclick = () => ctl.send({ op: 'stop' });
-    // What rebuilding everything costs, as on the top bar's button; between waves, when it can be done.
-    const fc = ctl.fixCost(), fixing = f.phase === Phase.Build && fc.ghosts + fc.damaged > 0;
+    // What rebuilding everything costs, as on the top bar's button, until the game is over.
+    const fc = ctl.fixCost(), fixing = f.phase !== Phase.Over && fc.ghosts + fc.damaged > 0;
     const b4 = el('button', fixing && gold < fc.gold ? 'short' : '', btns);
     b4.innerHTML = `Rebuild all${fixing ? ` <span class="gold">${fmtGold(fc.gold)}g</span>` : ''} ${kbd('H')}`;
-    b4.title = fixing ? `Rebuild ${fc.ghosts} destroyed and repair ${fc.damaged} damaged, for ${fmtGold(fc.gold)}g` : 'Nothing to rebuild or repair, or a wave is on';
+    b4.title = fixing ? `Rebuild ${fc.ghosts} destroyed and repair ${fc.damaged} damaged, for ${fmtGold(fc.gold)}g` : 'Nothing to rebuild or repair';
     b4.onclick = () => ctl.fixAll();
     el('div', 'hint', c).innerHTML = `${['W', 'A', 'S', 'D'].map(kbd).join('')} walk · ${kbd('E')} use · ${kbd('Q')} ultimate · <kbd>Shift</kbd> ${kbd('F')} ${kbd('V')} abilities · <kbd>F1</kbd> all controls`;
   }

@@ -116,6 +116,47 @@ func TestALiveBotFollowsTheTeam(t *testing.T) {
 	}
 }
 
+// A wall knocked down in a wave is put back by a bot with the gold for it, before the break.
+func TestABotRebuildsInAWave(t *testing.T) {
+	w := game.NewGame(9, game.DiffNormal)
+	me, _ := w.Join("me", "me@x")
+	pl, _ := w.Join("bot-1", "bot-1@bots")
+	b := NewBot(pl.ID, 9)
+	w.SetReady(me, true)
+	w.SetReady(pl, true)
+	for i := 0; i < 120*game.TickRate && w.Phase != game.PhaseWave; i++ {
+		w.Step()
+	}
+	if w.Phase != game.PhaseWave {
+		t.Fatal("no wave")
+	}
+	wall := -1
+	for i := range w.Structs {
+		if w.Structs[i].Kind == game.SWall && w.Structs[i].Alive {
+			wall = i
+			break
+		}
+	}
+	w.Structs[wall].HP = 0
+	w.Step()
+	if !w.Structs[wall].Ghost {
+		t.Fatal("no ghost")
+	}
+	pl.Gold = 1000
+	fixed := false
+	for i := 0; i < 20*game.TickRate && w.Phase == game.PhaseWave && !fixed; i++ {
+		b.Act(w, func(c Cmd) {
+			if _, err := Exec(w, pl, c); c.Op == OpFixAll && err == nil {
+				fixed = true
+			}
+		})
+		w.Step()
+	}
+	if !fixed || w.Structs[wall].Ghost {
+		t.Fatalf("not rebuilt in the wave: fixed %v, phase %v", fixed, w.Phase)
+	}
+}
+
 // A weapon a teammate drops is picked up by a bot with a hand free for it.
 func TestABotPicksUpADroppedWeapon(t *testing.T) {
 	w := game.NewGame(9, game.DiffNormal)

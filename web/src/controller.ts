@@ -740,11 +740,12 @@ export class Controller {
     return { gold, ghosts, damaged };
   }
 
-  // H, or the break banner's button: the base put back in one go, between waves.
+  // H, or the top bar's button: the base put back in one go, between waves or in one; the
+  // host leaves a ghost a creep or a survivor stands on, and charges as fixCost reckons.
   fixAll(): void {
     const me = this.me();
     if (!me || !(me.flags & PF_ALIVE)) { this.onToast('you are down', 2); return; }
-    if (this.game.cur.phase !== Phase.Build) { this.onToast('rebuild and repair only between waves', 2); return; }
+    if (this.game.cur.phase === Phase.Over) { this.onToast('the game is over', 2); return; }
     const c = this.fixCost();
     if (!c.ghosts && !c.damaged) { this.onToast('nothing to rebuild or repair', 1); return; }
     this.send({ op: 'fixAll' });

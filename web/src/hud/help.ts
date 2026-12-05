@@ -38,7 +38,7 @@ const help = (): { title: string; rows: Row[] }[] => [
       [k('X'), 'while placing the catapult pit, turn it: it throws the way it faces'],
       ['Left-click', 'select a structure, creep or survivor'],
       [`${k('U')} · ${k('Del')} twice`, 'upgrade · sell the selected structure (Backspace too)'],
-      [`${k('H')} twice`, 'rebuild what was destroyed and repair the rest'],
+      [`${k('H')} twice`, 'rebuild what was destroyed and repair the rest, in a wave too'],
       [k('T'), 'the next turret, selected'],
       [k('Y'), 'ready for the next wave'],
     ],

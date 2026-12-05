@@ -130,8 +130,9 @@ B opens the build bar. You build between waves and during them.
 - **Sell:** Delete twice. You get half of what went in, less if it is damaged. Anyone can sell
   anything but the generator and the armory.
 - **Repair:** E on a damaged building. Always cheaper than selling and building again.
-- **Rebuild:** a destroyed building leaves a ghost. Between waves, H shows the price of
-  rebuilding and repairing everything; H again pays it.
+- **Rebuild:** a destroyed building leaves a ghost. H shows the price of rebuilding and
+  repairing everything, between waves or in one; H again pays it. A ghost a creep stands on
+  stays a ghost.
 
 **Traps** lie flat: everyone walks over them, nothing breaks them, and they go off by
 themselves. Put a bait pit under a cannon, a battery or a tesla coil. Neither trap moves a

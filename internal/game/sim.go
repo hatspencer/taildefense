@@ -1853,7 +1853,7 @@ func (w *World) reap() {
 		}
 		w.Blasts = append(w.Blasts, Blast{s.CX(), s.CY(), 1.5, 0})
 		w.remove(i)
-		// Its outline stays, to be put back between waves (FixAll).
+		// Its outline stays, to be put back (FixAll).
 		s.Ghost = Structs[s.Kind].Price > 0
 	}
 }

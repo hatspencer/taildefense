@@ -160,7 +160,7 @@ func TestAHighGrenadeLeavesFire(t *testing.T) {
 }
 
 // A structure the creeps destroy leaves a ghost; FixAll rebuilds it and mends the rest, and
-// only between waves.
+// not once the game is over.
 func TestFixAllRebuildsAndRepairs(t *testing.T) {
 	w := New(5)
 	w.PhaseLeft = 1e6
@@ -219,10 +219,110 @@ func TestFixAllRebuildsAndRepairs(t *testing.T) {
 			t.Fatal("a ghost under a gate")
 		}
 	}
-	w.Phase = PhaseWave
 	w.Structs[turret].HP = 1
-	if _, _, err := w.FixAll(p); err == nil {
-		t.Fatal("fixed during a wave")
+	w.Phase = PhaseOver
+	if _, _, err := w.FixAll(p); err == nil || w.Structs[turret].mended() {
+		t.Fatalf("fixed a game that is over: %v", err)
+	}
+}
+
+// fixInPhase knocks two walls down to ghosts and a turret to a third of its health on seed 5,
+// puts the world in phase, lets setup do its part, gives the survivor 1000 gold and has them
+// fix all. It returns what was quoted and spent and the ghosts' slots.
+func fixInPhase(t *testing.T, phase Phase, setup func(w *World, p *Player, ghosts [2]int)) (w *World, quoted, spent int32, rebuilt, mended int, err error, ghosts [2]int) {
+	t.Helper()
+	w = New(5)
+	w.PhaseLeft = 1e6
+	p, _ := w.Join("ana", "ana@example")
+	n, turret := 0, -1
+	for i := range w.Structs {
+		switch w.Structs[i].Kind {
+		case SWall:
+			if n < 2 {
+				ghosts[n] = i
+				n++
+			}
+		case STurretGun:
+			if turret < 0 {
+				turret = i
+			}
+		}
+	}
+	for _, i := range ghosts {
+		w.Structs[i].HP = 0
+	}
+	w.Structs[turret].HP = w.Structs[turret].MaxHP / 3
+	w.Step()
+	for _, i := range ghosts {
+		if !w.Structs[i].Ghost {
+			t.Fatal("a destroyed wall left no ghost")
+		}
+	}
+	w.Phase = phase
+	w.Queue = []Spawn{{At: 1e9}}
+	if setup != nil {
+		setup(w, p, ghosts)
+	}
+	p.Gold = 1000
+	quoted = w.FixCost(p)
+	rebuilt, mended, err = w.FixAll(p)
+	return w, quoted, 1000 - p.Gold, rebuilt, mended, err, ghosts
+}
+
+// FixAll in a wave is FixAll between waves: the ghosts rebuilt at their price and first level,
+// the damaged mended at what repairing them costs, a ghost a creep stands on left a ghost, and
+// nothing for a survivor who is down.
+func TestFixAllInAWave(t *testing.T) {
+	_, quoted, between, rebuilt, mended, err, _ := fixInPhase(t, PhaseBuild, nil)
+	if err != nil || rebuilt != 2 || mended != 1 || between != quoted {
+		t.Fatalf("between waves: rebuilt %d mended %d spent %d quoted %d: %v", rebuilt, mended, between, quoted, err)
+	}
+	w, quoted, spent, rebuilt, mended, err, ghosts := fixInPhase(t, PhaseWave, nil)
+	if err != nil || rebuilt != 2 || mended != 1 || spent != between || spent != quoted {
+		t.Fatalf("in a wave: rebuilt %d mended %d spent %d (between waves %d, quoted %d): %v", rebuilt, mended, spent, between, quoted, err)
+	}
+	for _, i := range ghosts {
+		g := &w.Structs[i]
+		si := w.StructAt(int(g.X), int(g.Y))
+		if si < 0 || w.Structs[si].Kind != SWall || w.Structs[si].Level != 1 || !w.Structs[si].mended() || w.Structs[si].Ghost {
+			t.Fatal("a wall is not back whole at its first level")
+		}
+	}
+	if err := w.Check(); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 * TickRate {
+		w.Step()
+	}
+	if err := w.Check(); err != nil {
+		t.Fatal(err)
+	}
+	// A creep on a ghost's ground: that one stays a ghost and is not paid for; the other
+	// comes back.
+	var wallPrice int32
+	w, _, spent, rebuilt, mended, err, ghosts = fixInPhase(t, PhaseWave, func(w *World, p *Player, ghosts [2]int) {
+		wallPrice = p.Price(SWall)
+		g := &w.Structs[ghosts[0]]
+		if !w.SpawnCreep(CWalker, float32(g.X)+.5, float32(g.Y)+.5) {
+			t.Fatal("no creep spawned")
+		}
+		w.Step() // into the grid the creeps are found by
+	})
+	if err != nil || rebuilt != 1 || mended != 1 || !w.Structs[ghosts[0]].Ghost {
+		t.Fatalf("creep on a ghost: rebuilt %d mended %d ghost %v: %v", rebuilt, mended, w.Structs[ghosts[0]].Ghost, err)
+	}
+	if spent != between-wallPrice {
+		t.Fatalf("spent %d with one ghost left, %d for both", spent, between)
+	}
+	// Down, nothing.
+	_, _, spent, _, _, err, _ = fixInPhase(t, PhaseWave, func(w *World, p *Player, _ [2]int) { p.Alive, p.HP = false, 0 })
+	if err == nil || spent != 0 {
+		t.Fatalf("fixed while down: spent %d", spent)
+	}
+	// The evac comes after the last wave: building goes on in it, and so does this.
+	_, _, _, rebuilt, _, err, _ = fixInPhase(t, PhaseEvac, nil)
+	if err != nil || rebuilt != 2 {
+		t.Fatalf("in the evac: rebuilt %d: %v", rebuilt, err)
 	}
 }
 
@@ -297,19 +397,4 @@ func TestUltimateMeterGrowsSlowerLate(t *testing.T) {
 	if got := full(24, DiffHard); !near(got, 608053.52) {
 		t.Fatalf("hard wave 24: %.1f", got)
 	}
-}
-
-// FixCost is what FixAll would cost p now: every ghost rebuilt and every damaged structure
-// mended, at the price building and repairing them one by one would take.
-func (w *World) FixCost(p *Player) int32 {
-	var cost int32
-	for i := range w.Structs {
-		s := &w.Structs[i]
-		if s.Ghost {
-			cost += p.Price(s.Kind)
-		} else if s.Alive && !s.mended() {
-			cost += repairCost(s)
-		}
-	}
-	return cost
 }

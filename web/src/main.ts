@@ -620,7 +620,7 @@ async function main(): Promise<void> {
       const inRange = range <= 0 || Math.hypot(ctl.ground.x - hx, ctl.ground.z - hy) <= range;
       overlays.areaPreview(ctl.groundOk && (a?.radius ?? 0) > 0, ctl.ground.x, ctl.ground.z, a?.radius ?? 1, inRange ? 0xff7040 : 0x808080);
     } else { overlays.ring('range', false); overlays.areaPreview(false); }
-    // The outlines of what the creeps destroyed, to rebuild between waves.
+    // The outlines of what the creeps destroyed, to rebuild (H).
     overlays.ruins(f);
     // What was just placed, until its frame comes in.
     ctl.prunePending(performance.now());
