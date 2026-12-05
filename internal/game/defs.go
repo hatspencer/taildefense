@@ -210,7 +210,7 @@ var Weapons = [NumWeapons]WeaponDef{
 	WRifle:    {Name: "Rifle", Short: "RFL", Price: 650, Damage: 80, Rate: 1.5, Range: 28, Mag: 5, Reload: 2, Pellets: 1, Spread: .01, Pierce: 3, Special: "+2 pierce"},
 	WMinigun:  {Name: "Minigun", Short: "MNG", Price: 1400, Damage: 9, Rate: 22, Range: 16, Mag: 150, Reload: 3.5, Pellets: 1, Spread: .12, Special: "+1 pierce, +burn"},
 	WLauncher: {Name: "Rocket launcher", Short: "RKT", Price: 2000, Damage: 120, Rate: .8, Range: 24, Mag: 4, Reload: 2.6, Pellets: 1, Spread: .02, Fire: FireRocket, Blast: 3, Special: "+blast radius"},
-	WCrowbar:  {Name: "Crowbar", Short: "BAR", Price: 0, Damage: 42, Rate: 2, Range: 1.9, Mag: 1, Reload: 0, Pellets: 1, Spread: .8, Fire: FireMelee, Special: "+wider swing"},
+	WCrowbar:  {Name: "Crowbar", Short: "BAR", Price: 0, Damage: 32, Rate: 1.7, Range: 1.9, Mag: 1, Reload: 0, Pellets: 1, Spread: .8, Fire: FireMelee, Special: "+wider swing"},
 	// The legendaries carry a price only to scale their upgrades; nobody sells them.
 	WKatana: {Name: "Katana", Short: "KTN", Price: 1800, Damage: 34, Rate: 2.6, Range: 2.2, Mag: 1, Pellets: 1, Spread: .75, Fire: FireMelee, Legend: true, Hits: 5, Special: "+bleed"},
 	WGreat:  {Name: "Greatsword", Short: "GSW", Price: 1800, Damage: 100, Rate: .85, Range: 2.8, Mag: 1, Pellets: 1, Spread: 1.15, Fire: FireMelee, Legend: true, Hits: 8, Special: "+wider, +stagger"},
@@ -302,6 +302,14 @@ type Stats struct {
 // them fully bought keeps up late.
 const pistolDamageLevel = .3
 
+// crowbarDamageLevel and crowbarRateLevel are what each level of the crowbar's damage and rate
+// tracks add to it, more than the others' .22 and .13: the bar is weak in the hand it is dealt
+// in, and fully bought it is the same bar as before, 88 damage at 3.3 swings a second.
+const (
+	crowbarDamageLevel = .35
+	crowbarRateLevel   = .19
+)
+
 // meleeReachLevel is the share of a blade's base reach each level of handling adds.
 const meleeReachLevel = .08
 
@@ -349,6 +357,8 @@ func WeaponStats(w WeaponKind, lv [NumTracks]uint8) Stats {
 	case WLauncher:
 		s.Blast += .6 * float32(sp)
 	case WCrowbar:
+		s.Damage = d.Damage * (1 + crowbarDamageLevel*float32(lv[TrackDamage]))
+		s.Rate = d.Rate * (1 + crowbarRateLevel*float32(lv[TrackRate]))
 		s.Spread += .15 * float32(sp)
 	case WKatana:
 		s.Bleed = katanaBleed + katanaBleedLevel*float32(sp)

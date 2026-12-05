@@ -232,31 +232,51 @@ func TestFrostMultipliesTheOthers(t *testing.T) {
 		}
 		prev = c
 	}
-	const wave = 29
-	kinds := laneWave(wave)
-	for _, p := range []rig{t3(STurretGun), t3(STurretCannon), t3(STurretTesla), t3(STurretMissile)} {
-		gain, own := supportGain(p, []piece{{f, 1, 0}}, kinds, wave)
+	// Summed over several sets of dice, each its own wave 29 mix: one mix with few brutes in it
+	// must not decide what frost is worth. A partner that takes nearly the whole lane alone
+	// leaves frost nothing to add whatever it does, so each is measured on a wave it does not
+	// nearly clear: wave 29 for the gun, cannon and tesla (a fifth to a half of it alone), and
+	// for the missile battery, which takes three quarters of wave 29, wave 39, the longest
+	// game's last of the normal mix, where it takes 63%.
+	for _, c := range []struct {
+		p    rig
+		wave int
+	}{{t3(STurretGun), 29}, {t3(STurretCannon), 29}, {t3(STurretTesla), 29}, {t3(STurretMissile), 39}} {
+		p, wave := c.p, c.wave
+		var gain, own float32
+		overDice(func() {
+			g, o := supportGain(p, []piece{{f, 1, 0}}, laneWave(wave), wave)
+			gain, own = gain+g, own+o
+		})
 		if gain < .65*own {
-			t.Errorf("frost 3 beside %s adds %.0f per 100 gold, more of it %.0f", p.name, gain, own)
+			t.Errorf("frost 3 beside %s at wave %d adds %.0f per 100 gold, more of it %.0f (mean of %d sets of dice)", p.name, wave, gain/diceSets, own/diceSets, diceSets)
 		}
 	}
 }
 
 // The bait pit turns a stream into a crowd: beside a cannon on a wave 29 road, the cannon
 // takes clearly more of the wave with it than without, and more than the pit's gold in more
-// cannon would add.
+// cannon would add. Summed over several sets of dice, as frost's is.
 func TestTheBaitPitBunchesTheWaveForTheGuns(t *testing.T) {
 	const wave = 29
-	kinds := laneWave(wave)
 	p := t3(STurretCannon)
-	alone := runLane(laneOne(p), kinds, wave, 0)
-	with := runLane(append(laneOne(p), trapOn(rigBait, 0)...), kinds, wave, 0)
-	if with.killed < 1.15*alone.killed {
-		t.Errorf("%s takes %.0f%% of the wave with a bait pit, %.0f%% without", p.name, with.share*100, alone.share*100)
+	var alone, with, total float32
+	var gold int32
+	overDice(func() {
+		kinds := laneWave(wave)
+		a := runLane(laneOne(p), kinds, wave, 0)
+		w := runLane(append(laneOne(p), trapOn(rigBait, 0)...), kinds, wave, 0)
+		alone, with, gold = alone+a.killed, with+w.killed, a.gold
+		if a.share > 0 {
+			total += a.killed / a.share
+		}
+	})
+	if with < 1.15*alone {
+		t.Errorf("%s takes %.0f%% of the waves with a bait pit, %.0f%% without (%d sets of dice)", p.name, with/total*100, alone/total*100, diceSets)
 	}
-	gain := (with.killed - alone.killed) / float32(rigBait.cost())
-	if own := alone.killed / float32(alone.gold); gain < own {
-		t.Errorf("a bait pit beside %s adds %.0f per 100 gold, more of it %.0f", p.name, gain*100, own*100)
+	gain := (with - alone) / float32(rigBait.cost())
+	if own := alone / float32(gold); gain < own {
+		t.Errorf("a bait pit beside %s adds %.0f per 100 gold, more of it %.0f (mean of %d sets of dice)", p.name, gain*100/diceSets, own*100/diceSets, diceSets)
 	}
 }
 

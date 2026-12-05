@@ -9,7 +9,7 @@ import {
   BlastKind, EffectKind, Emote, lootable, type RailLine, scenery, type SiteDef, SiteKind, TRACER_HELI, TRACER_ULT, WET, Weather, type Welcome,
   TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, TRACER_NAPALM,
 } from '../protocol';
-import { ABILITY_RADIUS, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, bladesWelcome, demoWelcome, turretStats } from './defs';
+import { ABILITY_RADIUS, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, bladesWelcome, demoWelcome, dmgLevel, rateLevel, turretStats } from './defs';
 import { Writer } from './encode';
 import { nextLastWave } from '../hud/extend';
 import { type Blocker, type Fence, Wrecks, canStand, fenceStep, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
@@ -1068,7 +1068,7 @@ export class DemoHost implements Transport {
     // plain gun's numbers).
     const evo = (p.evo >>> (2 * p.cur)) & 3, sixth = p.cur === 0 && evo === 2 && ++p.rounds % 6 === 0;
     const tk = ult ? p.cur + TRACER_ULT : evo ? DEMO_EVO_TRACER[p.cur * 2 + evo - 1] ?? (sixth ? TRACER_SIXTH : p.cur) : p.cur;
-    const dmg = w.dmg * (1 + 0.22 * p.levels[p.cur * 4]);
+    const dmg = w.dmg * (1 + dmgLevel(w) * p.levels[p.cur * 4]);
     if (p.cur === 1 && tk === TRACER_SLUG) {
       this.tracer(mx, my, tx, ty, tk);
       this.hurt(target, dmg * 4, p);
@@ -1106,7 +1106,7 @@ export class DemoHost implements Transport {
     }
     if (!ult) p.ammo--;
     p.shot = 0.2;
-    p.fireCd += 1 / (w.rate * (1 + 0.13 * p.levels[p.cur * 4 + 1]) * (ult ? ULT_RATE[p.cur] : 1));
+    p.fireCd += 1 / (w.rate * (1 + rateLevel(w) * p.levels[p.cur * 4 + 1]) * (ult ? ULT_RATE[p.cur] : 1));
     if (p.ammo <= 0) p.reloadLeft = w.reload;
   }
 

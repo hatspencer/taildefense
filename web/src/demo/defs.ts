@@ -22,7 +22,11 @@ export const CREEPS: CreepDef[] = [
   { name: 'burster', hp: 30, speed: 3.4, radius: 0.42, size: 1, ranged: false, bounty: 5, rate: 1, windup: 0.45 },
 ];
 
-interface W0 { name: string; short: string; price: number; range: number; fire: string; special: string; dmg: number; rate: number; mag: number; reload: number; ult: WeaponDef['ult'] }
+// dl and rl are what a level of the damage and rate tracks adds, where it is not the usual .22
+// and .13: the crowbar's, as defs.go's crowbarDamageLevel and crowbarRateLevel.
+interface W0 { name: string; short: string; price: number; range: number; fire: string; special: string; dmg: number; rate: number; mag: number; reload: number; dl?: number; rl?: number; ult: WeaponDef['ult'] }
+export const dmgLevel = (w: W0): number => w.dl ?? 0.22;
+export const rateLevel = (w: W0): number => w.rl ?? 0.13;
 export const WEAPON_BASE: W0[] = [
   { name: 'Pistol', short: 'PST', price: 0, range: 14, fire: 'hitscan', special: '+1 pierce', dmg: 14, rate: 3, mag: 12, reload: 1.1,
     ult: { name: 'Dead Eye', desc: 'Mark every creep in sight for 1.5 seconds, walking slowly, then shoot each once: deadly to anything short of a brute.', time: 1.5, range: 0, radius: 0, target: 'self' } },
@@ -36,7 +40,7 @@ export const WEAPON_BASE: W0[] = [
     ult: { name: 'Overdrive', desc: '10 seconds of 80% more fire rate, two more pierce, half the spread and no reloading, in red-hot rounds.', time: 10, range: 0, radius: 0, target: 'self' } },
   { name: 'Rocket launcher', short: 'RKT', price: 2000, range: 24, fire: 'rocket', special: '+blast radius', dmg: 140, rate: 0.8, mag: 4, reload: 2.6,
     ult: { name: 'Cluster MIRV', desc: 'One rocket to a point that splits over it into ten bomblets, each hitting like a rocket.', time: 0, range: 24, radius: 4.5, target: 'point' } },
-  { name: 'Crowbar', short: 'BAR', price: 0, range: 1.9, fire: 'melee', special: '+wider swing', dmg: 34, rate: 1.8, mag: 1, reload: 0,
+  { name: 'Crowbar', short: 'BAR', price: 0, range: 1.9, fire: 'melee', special: '+wider swing', dmg: 32, rate: 1.7, mag: 1, reload: 0, dl: 0.35, rl: 0.19,
     ult: { name: 'Berserk', desc: '8 seconds of swinging twice as fast, every hit healing you, shrugging off slows and stuns.', time: 8, range: 0, radius: 0, target: 'self' } },
   // The legendaries: never sold, and the demo's survivors never find one.
   { name: 'Katana', short: 'KTN', price: 1800, range: 2.2, fire: 'melee', special: '+bleed', dmg: 34, rate: 2.6, mag: 1, reload: 0,
@@ -57,8 +61,8 @@ function weaponDefs(): WeaponDef[] {
       const c: number[] = [], v: string[] = [];
       for (let l = 0; l < 5; l++) c.push(upgradeCost(w.price, l));
       for (let l = 0; l <= 5; l++) {
-        if (t === 0) v.push(`${Math.round(w.dmg * (1 + 0.22 * l))} dmg`);
-        else if (t === 1) v.push(`${(w.rate * (1 + 0.13 * l)).toFixed(1)}/s`);
+        if (t === 0) v.push(`${Math.round(w.dmg * (1 + dmgLevel(w) * l))} dmg`);
+        else if (t === 1) v.push(`${(w.rate * (1 + rateLevel(w) * l)).toFixed(1)}/s`);
         else if (t === 2) v.push(w.fire === 'melee' ? `${(w.range * (1 + 0.08 * l)).toFixed(1)} m reach` : `${Math.round(w.mag * (1 + 0.25 * l))} mag, ${(w.reload * (1 - 0.11 * l)).toFixed(1)}s reload`);
         else v.push(l === 0 ? 'base' : `${w.special} ×${l}`);
       }

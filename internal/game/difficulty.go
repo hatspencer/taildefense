@@ -40,6 +40,7 @@ type DifficultyDef struct {
 	Cone   float32 // brutal: how far the flashlight reaches along the aim at night; the night shows only what is lit now
 	Unsaid bool    // the wave's notice doesn't say which sides it comes from
 	Wipe   bool    // the game is lost when every survivor is down at once, as if the generator fell
+	Once   bool    // a searched loot site, shrines too, never has anything in it again (restock, refillShrines)
 	Pad    float32 // tiles from the generator to the helipad, give or take padSpread; past BuildRadius, out in the night, it has to be found
 	// Patience is how far a creep walks inside the build ring, as a share of the straight way
 	// in, before it loses patience with a maze and frenzies (maze.go).
@@ -52,10 +53,10 @@ type DifficultyDef struct {
 
 // Difficulties is indexed by Difficulty.
 var Difficulties = [NumDifficulties]DifficultyDef{
-	DiffEasy:   {Name: "Easy", HP: .75, Count: .75, Gold: 1.25, Prices: .9, Start: 150, First: 40, Build: 20, Rest: 75, Revive: 28, Guard: .7, Pad: 22, Patience: 3.5},
+	DiffEasy:   {Name: "Easy", HP: .85, Count: .85, Gold: 1.15, Prices: .95, Start: 150, First: 40, Build: 20, Rest: 75, Revive: 28, Guard: .8, Pad: 22, Patience: 3.5},
 	DiffNormal: {Name: "Normal", HP: 1, Count: 1, Gold: 1, Prices: 1, Start: 150, First: 20, Build: 15, Rest: 60, Revive: 20, Guard: 1, Pad: 28, Patience: 3},
-	DiffHard:   {Name: "Hard", HP: 1.3, Count: 1.25, Gold: .9, Prices: 1.2, Start: 150, First: 25, Build: 30, Rest: 75, Revive: 16, Guard: 1.3, Dark: 7, Unsaid: true, Wipe: true, Pad: 48, Patience: 2.6},
-	DiffBrutal: {Name: "Brutal", HP: 1.7, Count: 1.5, Gold: .8, Prices: 1.5, Start: 0, First: 30, Build: 30, Rest: 75, Revive: 12, Guard: 1.7, Melee: true, Bare: true, Dark: 3, Cone: 11, Unsaid: true, Wipe: true, Pad: 58, Patience: 2.2},
+	DiffHard:   {Name: "Hard", HP: 1.4, Count: 1.3, Gold: .9, Prices: 1.25, Start: 150, First: 25, Build: 30, Rest: 75, Revive: 16, Guard: 1.4, Dark: 7, Unsaid: true, Wipe: true, Pad: 48, Patience: 2.6},
+	DiffBrutal: {Name: "Brutal", HP: 1.9, Count: 1.6, Gold: .75, Prices: 1.6, Start: 0, First: 30, Build: 30, Rest: 75, Revive: 12, Guard: 1.9, Melee: true, Bare: true, Dark: 3, Cone: 11, Unsaid: true, Wipe: true, Once: true, Pad: 64, Patience: 2.2},
 }
 
 // String is the difficulty's name.
@@ -95,7 +96,7 @@ func (d Difficulty) Price(cost int32) int32 {
 }
 
 // pistolPrice is the pistol's price at Normal's prices where survivors start without it (Melee):
-// Brutal's 75, about what the first wave's bonus and a dozen kills pay there. Elsewhere it is
+// Brutal's 80, about what the first wave's bonus and a dozen kills pay there. Elsewhere it is
 // the gun everyone starts with, free.
 const pistolPrice = 50
 

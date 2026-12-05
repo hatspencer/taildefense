@@ -424,8 +424,12 @@ func (w *World) ambush(si int, p *Player) {
 }
 
 // restock fills about a third of the searched sites again and returns how many. The shrine
-// keeps a clock of its own (refillShrines), as the church's bell and the radio mast do.
+// keeps a clock of its own (refillShrines), as the church's bell and the radio mast do. On a
+// difficulty where loot comes once (Once) it fills nothing.
 func (w *World) restock() int {
+	if w.diff().Once {
+		return 0
+	}
 	n := 0
 	for i := range w.Sites {
 		if k := w.Sites[i].Kind; w.Sites[i].Searched && k.Lootable() && k != SiteChurch && k != SiteShrine && k != SiteMast && w.rng.IntN(3) == 0 {

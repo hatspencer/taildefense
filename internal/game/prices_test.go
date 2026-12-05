@@ -33,13 +33,13 @@ func TestPricesRiseWithTheDifficulty(t *testing.T) {
 			}
 		}
 	}
-	if got := DiffBrutal.UpgradeCost(WShotgun, 0); got != 185 { // (60+250/4)*1.5 = 183.75
+	if got := DiffBrutal.UpgradeCost(WShotgun, 0); got != 195 { // (60+250/4)*1.6 = 196
 		t.Errorf("brutal's first shotgun upgrade at %d", got)
 	}
-	if got := DiffBrutal.WeaponPrice(WRifle); got != 975 {
+	if got := DiffBrutal.WeaponPrice(WRifle); got != 1040 {
 		t.Errorf("brutal's rifle at %d", got)
 	}
-	if got := DiffEasy.GearCost(GearArmor, 0); got != 80 { // 90*.9 = 81
+	if got := DiffEasy.GearCost(GearArmor, 0); got != 85 { // 90*.95 = 85.5
 		t.Errorf("easy's first armor at %d", got)
 	}
 }
@@ -85,7 +85,7 @@ func TestBrutalSellsThePistol(t *testing.T) {
 		}
 	}
 	price := DiffBrutal.WeaponPrice(WPistol)
-	if price != 75 {
+	if price != 80 {
 		t.Errorf("brutal's pistol at %d", price)
 	}
 
