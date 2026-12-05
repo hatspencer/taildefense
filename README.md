@@ -123,6 +123,7 @@ faces, however the camera is turned, and the camera follows while you walk.
 | Y | ready for the next wave |
 | T | the next turret: selects it (its upgrade and sell card shows) and looks at it; again for the one after |
 | N (hold) | look at the generator; tap twice to walk back to it |
+| L (hold) | the way the dead walk in right now, as orange dots on the ground (red when the base is sealed) and how many tiles it is; in a wave or between, gone on release |
 | P | pause or resume the game, for everyone; anyone can do either |
 | M | big map, and back |
 | double-click (or right-click) the map | walk there by path, on the minimap or the big map; refused on water or in a wood with no ground within 2 tiles, or where no ground leads |

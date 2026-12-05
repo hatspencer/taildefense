@@ -44,7 +44,7 @@ export const STEER_CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
 
 // Every letter and sign the game binds outside the number row (input.ts, controller.ts KEYS,
 // the build bar's keys from the host's StructDef.Key): keep it in step with them.
-const HOT = new Set([...'QFVRJEGCBXZHTYNMPU[']);
+const HOT = new Set([...'QFVRJEGCBXZHTYNMPUL[']);
 
 // The part of a KeyboardEvent read here, so tests can make one up.
 export interface KeyPress {

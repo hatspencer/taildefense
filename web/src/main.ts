@@ -31,8 +31,9 @@ import { Sound } from './sound/sound';
 import { World } from './scene/world';
 import { Game } from './state';
 import { keyboard } from './keys';
+import { showRoute } from './routehold';
 
-// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&webgl
+// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&route&webgl
 // A malformed escape is left as typed rather than failing the start.
 function unescape(v: string): string {
   try { return decodeURIComponent(v); } catch { return v; }
@@ -369,6 +370,8 @@ async function main(): Promise<void> {
     if (P.has('score')) hud.showScore(true);
     if (P.has('menu')) hud.toggleMenu();
     if (P.has('f3')) hud.toggleStats();
+    // &route: L held, the creeps' way in shown, until a real L comes up.
+    if (P.has('route')) ctl.routeHold.down('L', '', false, false);
     const sel = P.get('sel');
     if (sel) {
       const [t, id] = sel.split(':');
@@ -584,8 +587,8 @@ async function main(): Promise<void> {
     const m = ctl.mode;
     const hx = me ? game.prx[me.id] : 0, hy = me ? game.pry[me.id] : 0;
     // Build mode: radius and ghost.
-    // The creeps' way in through the maze, while building or with a gate picked out: with
-    // the ghost standing, and how much longer or shorter it makes their walk.
+    // The creeps' way in through the maze, while building, with a gate picked out or with L
+    // held: with the ghost standing, and how much longer or shorter it makes their walk.
     let ghost: { tx: number; ty: number; w: number; h: number; floor?: boolean } | undefined;
     if (m.k === 'build' && ctl.groundOk) {
       const t = ctl.buildTile(m.kind), ok = ctl.canPlace(m.kind, t.tx, t.ty) === '';
@@ -593,7 +596,7 @@ async function main(): Promise<void> {
       if (ok) ghost = { ...t, floor: wd.structs[m.kind]?.floor };
     } else overlays.buildGhost(-1);
     const gatePick = (ctl.sel?.t === 'struct' && f.sKind[ctl.sel.id] === K_GATE) || (ctl.hover?.t === 'struct' && f.sKind[ctl.hover.id] === K_GATE);
-    if (m.k === 'build' || gatePick) {
+    if (showRoute(m.k === 'build', gatePick, ctl.routeHold.on)) {
       const { now, then } = routes.get(game, ghost);
       const r = then ?? now;
       overlays.route(r.paths, (i) => [routes.tileX(i), routes.tileY(i)], r.walk < 0 ? 0xff3020 : 0xff8a3a);

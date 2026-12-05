@@ -36,9 +36,9 @@ for (const map of [true, false]) {
   // US QWERTY: everything where it is printed.
   {
     const p = page('us', map);
-    for (const [c, k] of [['KeyQ', 'Q'], ['KeyE', 'E'], ['KeyZ', 'Z'], ['KeyM', 'M'], ['KeyY', 'Y'], ['Digit1', '1'], ['Digit0', '0'], ['BracketLeft', '['], ['Numpad3', '3']])
+    for (const [c, k] of [['KeyQ', 'Q'], ['KeyE', 'E'], ['KeyZ', 'Z'], ['KeyM', 'M'], ['KeyY', 'Y'], ['KeyL', 'L'], ['Digit1', '1'], ['Digit0', '0'], ['BracketLeft', '['], ['Numpad3', '3']])
       want(`us ${how}: ${c}`, p.name(c), k);
-    for (const k of ['Q', 'Z', 'E', 'M', '[', 'W', 'A', '1', 'Shift', 'Del']) want(`us ${how}: label ${k}`, p.kb.label(k), k);
+    for (const k of ['Q', 'Z', 'E', 'M', 'L', '[', 'W', 'A', '1', 'Shift', 'Del']) want(`us ${how}: label ${k}`, p.kb.label(k), k);
   }
 
   // French AZERTY: the walking keys are printed ZQSD, so Q and Z (ultimate, ping) stay on
@@ -55,12 +55,12 @@ for (const map of [true, false]) {
       want('azerty learnt: label Q after walking', q.kb.label('Q'), 'A');
       want('azerty learnt: label Z after walking', q.kb.label('Z'), 'W');
     }
-    for (const [c, k] of [['KeyQ', 'Q'], ['KeyZ', 'Z'], ['Semicolon', 'M'], ['KeyE', 'E'], ['KeyR', 'R'], ['KeyY', 'Y'], ['Digit1', '1'], ['Digit2', '2'], ['Digit7', '7'], ['Digit9', '9'], ['Digit0', '0'], ['Numpad8', '8'], ['BracketLeft', '[']])
+    for (const [c, k] of [['KeyQ', 'Q'], ['KeyZ', 'Z'], ['Semicolon', 'M'], ['KeyE', 'E'], ['KeyR', 'R'], ['KeyY', 'Y'], ['KeyL', 'L'], ['Digit1', '1'], ['Digit2', '2'], ['Digit7', '7'], ['Digit9', '9'], ['Digit0', '0'], ['Numpad8', '8'], ['BracketLeft', '[']])
       want(`azerty ${how}: ${c}`, p.name(c), k);
     want(`azerty ${how}: shifted Digit1`, p.name('Digit1', true), '1');
     want(`azerty ${how}: shifted KeyQ`, p.name('KeyQ', true), 'Q');
     want(`azerty ${how}: KeyM types a comma, not M`, p.name('KeyM'), ',');
-    for (const [k, l] of [['Q', 'A'], ['Z', 'W'], ['W', 'Z'], ['A', 'Q'], ['S', 'S'], ['D', 'D'], ['M', 'M'], ['E', 'E'], ['[', '^'], ['1', '1'], ['9', '9']])
+    for (const [k, l] of [['Q', 'A'], ['Z', 'W'], ['W', 'Z'], ['A', 'Q'], ['S', 'S'], ['D', 'D'], ['M', 'M'], ['E', 'E'], ['L', 'L'], ['[', '^'], ['1', '1'], ['9', '9']])
       want(`azerty ${how}: label ${k}`, p.kb.label(k), l);
     // AltGr+5 types [ on AZERTY: not what Digit5 types.
     p.kb.learn({ code: 'Digit5', key: '[', getModifierState: (m) => m === 'AltGraph' });
@@ -71,9 +71,9 @@ for (const map of [true, false]) {
   // German QWERTZ: Y and Z swapped, by label as printed; [ has no key, so it is the key there (Ü).
   {
     const p = page('qwertz', map);
-    for (const [c, k] of [['KeyY', 'Z'], ['KeyZ', 'Y'], ['KeyQ', 'Q'], ['KeyE', 'E'], ['Digit1', '1'], ['BracketLeft', '[']])
+    for (const [c, k] of [['KeyY', 'Z'], ['KeyZ', 'Y'], ['KeyQ', 'Q'], ['KeyE', 'E'], ['KeyL', 'L'], ['Digit1', '1'], ['BracketLeft', '[']])
       want(`qwertz ${how}: ${c}`, p.name(c), k);
-    for (const [k, l] of [['Y', 'Y'], ['Z', 'Z'], ['Q', 'Q'], ['W', 'W'], ['[', 'Ü']])
+    for (const [k, l] of [['Y', 'Y'], ['Z', 'Z'], ['Q', 'Q'], ['W', 'W'], ['L', 'L'], ['[', 'Ü']])
       want(`qwertz ${how}: label ${k}`, p.kb.label(k), l);
   }
 
@@ -81,9 +81,9 @@ for (const map of [true, false]) {
   // US E key, printed '.'.
   {
     const p = page('dvorak', map);
-    for (const [c, k] of [['KeyE', 'E'], ['KeyX', 'Q'], ['KeyB', 'X'], ['KeyR', 'P'], ['KeyO', 'R'], ['KeyC', 'J'], ['Minus', '['], ['Digit1', '1']])
+    for (const [c, k] of [['KeyE', 'E'], ['KeyX', 'Q'], ['KeyB', 'X'], ['KeyR', 'P'], ['KeyO', 'R'], ['KeyC', 'J'], ['KeyP', 'L'], ['KeyL', 'N'], ['Minus', '['], ['Digit1', '1']])
       want(`dvorak ${how}: ${c}`, p.name(c), k);
-    for (const [k, l] of [['E', '.'], ['Q', 'Q'], ['R', 'R'], ['W', ','], ['S', 'O'], ['[', '[']])
+    for (const [k, l] of [['E', '.'], ['Q', 'Q'], ['R', 'R'], ['W', ','], ['S', 'O'], ['L', 'L'], ['[', '[']])
       want(`dvorak ${how}: label ${k}`, p.kb.label(k), l);
     want(`dvorak ${how}: relabel`, p.kb.relabel('press E by it'), 'press . by it');
   }
@@ -96,9 +96,9 @@ for (const map of [true, false]) {
   // Russian: Cyrillic letters, so every key is its US position and printed as such.
   {
     const p = page('russian', map);
-    for (const [c, k] of [['KeyQ', 'Q'], ['KeyE', 'E'], ['KeyZ', 'Z'], ['KeyM', 'M'], ['Digit1', '1'], ['BracketLeft', '[']])
+    for (const [c, k] of [['KeyQ', 'Q'], ['KeyE', 'E'], ['KeyZ', 'Z'], ['KeyM', 'M'], ['KeyL', 'L'], ['Digit1', '1'], ['BracketLeft', '[']])
       want(`russian ${how}: ${c}`, p.name(c), k);
-    for (const k of ['Q', 'E', 'W', 'A', 'M', '[']) want(`russian ${how}: label ${k}`, p.kb.label(k), k);
+    for (const k of ['Q', 'E', 'W', 'A', 'M', 'L', '[']) want(`russian ${how}: label ${k}`, p.kb.label(k), k);
   }
 }
 
