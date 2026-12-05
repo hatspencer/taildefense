@@ -301,6 +301,9 @@ func (m *Model) menuView(w int) []string {
 			if md := m.prefs.Mode(); md != game.ModeStandard {
 				label += "  " + md.String()
 			}
+			if l := m.prefs.Wipe().Label(); l != "" {
+				label += "  " + l
+			}
 		}
 		desc := m.itemHint(it)
 		if i == m.cursor {

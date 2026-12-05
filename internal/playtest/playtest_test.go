@@ -25,7 +25,8 @@ type setup struct {
 	diff    game.Difficulty
 	players int
 	waves   int
-	kit     Kit // 0: as the bots arm themselves
+	kit     Kit       // 0: as the bots arm themselves
+	wipe    game.Wipe // what everyone down does; 0: as the difficulty says
 }
 
 func (g setup) String() string {
@@ -33,11 +34,17 @@ func (g setup) String() string {
 	if g.kit != 0 {
 		s += fmt.Sprintf(", kit %d", g.kit)
 	}
+	if g.wipe != game.WipeDifficulty {
+		s += ", all down: " + g.wipe.String()
+	}
 	return s
 }
 
 // replay is the line that plays g again.
 func (g setup) replay() string {
+	if g.wipe != game.WipeDifficulty {
+		return fmt.Sprintf("TD_SOAK_ONE=%d,%d,%d,%d,%d,%d go test ./internal/playtest -run Soak -v", g.seed, g.diff, g.players, g.waves, g.kit, g.wipe)
+	}
 	return fmt.Sprintf("TD_SOAK_ONE=%d,%d,%d,%d,%d go test ./internal/playtest -run Soak -v", g.seed, g.diff, g.players, g.waves, g.kit)
 }
 
@@ -58,6 +65,7 @@ func play(t *testing.T, g setup) (Result, *Session) {
 	}()
 	s := New(g.seed, g.diff, g.players)
 	s.Hold = true
+	s.W.Wipe = g.wipe
 	if err := s.Arm(g.kit); err != nil {
 		t.Fatalf("%v: %v\n  replay: %s", g, err, g.replay())
 	}
@@ -74,23 +82,24 @@ func play(t *testing.T, g setup) (Result, *Session) {
 
 // armed are the soak's armed games, at night on Hard and Brutal and by day on Normal: between
 // them every entry of Blades, so both evolutions of each blade, Worldbreaker on both of the
-// greatsword's, and a survivor with guns alone (kit k gives survivor i Blades[(k+i)%7]).
+// greatsword's, and a survivor with guns alone (kit k gives survivor i Blades[(k+i)%7]). The
+// Normal one is played with everyone down ending the game, as the host may choose (WIPE over).
 var armed = []setup{
 	{seed: 11, diff: game.DiffHard, players: 2, waves: 6, kit: 7},
 	{seed: 12, diff: game.DiffBrutal, players: 3, waves: 6, kit: 12},
-	{seed: 14, diff: game.DiffNormal, players: 3, waves: 6, kit: 2},
+	{seed: 14, diff: game.DiffNormal, players: 3, waves: 6, kit: 2, wipe: game.WipeOver},
 }
 
 // Bots play whole games on a spread of maps, difficulties and team sizes, and nothing they
 // do breaks the world, the wire or the wave clock; armed games (Kit) do the same with the
 // late game's weapons in hand. TD_SOAK=n plays n more games, longer, half of them armed;
-// TD_SOAK_ONE=seed,diff,players,waves[,kit] plays one again.
+// TD_SOAK_ONE=seed,diff,players,waves[,kit[,wipe]] plays one again.
 func TestSoak(t *testing.T) {
 	games := []setup{
 		{seed: 1, diff: game.DiffNormal, players: 1, waves: 4},
 		{seed: 2, diff: game.DiffEasy, players: 4, waves: 4},
 		{seed: 3, diff: game.DiffHard, players: 2, waves: 4},
-		{seed: 5, diff: game.DiffBrutal, players: 3, waves: 3},
+		{seed: 5, diff: game.DiffBrutal, players: 3, waves: 3, wipe: game.WipeRespawn}, // the host's WIPE respawn: everyone down waits out the revive
 	}
 	games = append(games, armed...)
 	if testing.Short() {
@@ -107,10 +116,13 @@ func TestSoak(t *testing.T) {
 	one := os.Getenv("TD_SOAK_ONE")
 	if one != "" {
 		var g setup
-		if _, err := fmt.Sscanf(one, "%d,%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves, &g.kit); err != nil {
-			g.kit = 0
-			if _, err := fmt.Sscanf(one, "%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves); err != nil {
-				t.Fatalf("TD_SOAK_ONE=%q: %v", one, err)
+		if _, err := fmt.Sscanf(one, "%d,%d,%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves, &g.kit, &g.wipe); err != nil {
+			g.wipe = 0
+			if _, err := fmt.Sscanf(one, "%d,%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves, &g.kit); err != nil {
+				g.kit = 0
+				if _, err := fmt.Sscanf(one, "%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves); err != nil {
+					t.Fatalf("TD_SOAK_ONE=%q: %v", one, err)
+				}
 			}
 		}
 		games = []setup{g}

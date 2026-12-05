@@ -18,7 +18,8 @@ import (
 //
 //	a number in a range (VOLUME, MUSIC, RETICLE_SIZE)  a slider: ← → step it, enter types one
 //	on or off (FOG, RETICLE)                           a switch: ← → enter space flip it
-//	one of a few values (DIFFICULTY, WAVES, MODE)      a picker: ← → step, enter space advance
+//	one of a few values (DIFFICULTY, WAVES, MODE,      a picker: ← → step, enter space advance
+//	WIPE)
 //	BROWSER                                            a picker that also takes a command,
 //	                                                   typed after enter
 //	anything else (NAME, PORT, END_SOUND, Slack)       text, typed after enter

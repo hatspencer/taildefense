@@ -247,6 +247,9 @@ func AnnounceText(plan HostPlan) string {
 	if c.Mode != game.ModeStandard {
 		kind = append(kind, c.Mode.String())
 	}
+	if l := c.Wipe.Label(); l != "" {
+		kind = append(kind, l)
+	}
 	if c.FogOfWar {
 		kind = append(kind, "fog of war")
 	}

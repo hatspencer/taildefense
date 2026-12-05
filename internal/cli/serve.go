@@ -28,6 +28,7 @@ func serveRows(addrs []string, plan HostPlan, version string) [][2]string {
 		{"fog of war", map[bool]string{false: "off", true: "on"}[plan.Config.FogOfWar]},
 		{"waves", config.FormatWaves(plan.Config.LastWave)},
 		{"mode", plan.Config.Mode.String()},
+		{"everyone down", plan.Config.Wipe.String()},
 		{"bots", fmt.Sprint(plan.Config.Bots)},
 		{"version", version},
 	}

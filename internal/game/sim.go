@@ -890,12 +890,12 @@ func (w *World) hurtPlayer(p *Player, dmg float32) {
 	}
 }
 
-// teamDown reports whether, on a difficulty that ends a game that way (hard and brutal),
-// every survivor in the game is down at once: nobody is left standing to revive the rest,
+// teamDown reports whether, in a game that ends that way (Wipes: hard and brutal, unless the
+// host chose otherwise), every survivor in the game is down at once: nobody is left standing to revive the rest,
 // so the generator falls and the game is over. Not in the evac, where the Huey is the way
 // out and those aboard still get away; a survivor who has left is not counted.
 func (w *World) teamDown() bool {
-	if !w.diff().Wipe || w.Phase == PhaseEvac || w.Phase == PhaseOver {
+	if !w.Wipes() || w.Phase == PhaseEvac || w.Phase == PhaseOver {
 		return false
 	}
 	n := 0

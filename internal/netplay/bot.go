@@ -697,12 +697,12 @@ const (
 	holdHome = 6
 )
 
-// holdOut is the last survivor standing, where every survivor down ends the game (hard and
-// brutal): with creeps on it or round the teammates it would revive, it breaks off any revive
+// holdOut is the last survivor standing, where every survivor down ends the game (World.Wipes:
+// hard and brutal, unless the host chose otherwise): with creeps on it or round the teammates it would revive, it breaks off any revive
 // and falls back to the generator, holding there and shooting what comes, until the countdowns put the others
 // back at the base. It reports whether it took charge of the bot.
 func (b *Bot) holdOut(w *game.World, p *game.Player, do func(Cmd)) bool {
-	if !game.Difficulties[w.Diff].Wipe || w.Phase == game.PhaseEvac {
+	if !w.Wipes() || w.Phase == game.PhaseEvac {
 		return false
 	}
 	down, danger := 0, b.nearest(w, p, holdR) >= 0

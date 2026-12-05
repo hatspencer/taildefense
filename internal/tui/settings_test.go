@@ -172,6 +172,16 @@ func TestAPickerStepsThroughItsChoices(t *testing.T) {
 	if got := saved(t, config.KeyMode); got != "blades" {
 		t.Errorf("mode →: %q", got)
 	}
+	m = settingsModel(t, config.KeyWipe)
+	for _, want := range []string{"over", "respawn", "difficulty"} {
+		send(m, keyRight)
+		if got := saved(t, config.KeyWipe); got != want {
+			t.Errorf("wipe →: %q, want %q", got, want)
+		}
+	}
+	if controlOf(config.Keys[m.scursor]) != controlPicker {
+		t.Error("WIPE is not a picker")
+	}
 }
 
 // BROWSER steps through its choices, and takes a command typed after enter.
