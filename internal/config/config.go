@@ -123,6 +123,10 @@ type Key struct {
 	// Custom marks a key with Choices that also takes a value of its own: BROWSER's command,
 	// which the settings screen lets be typed.
 	Custom bool
+	// Host marks a key only a hosted game reads: the launcher lists it on its host screen, with
+	// Start hosting, rather than in Settings. td config, the environment and the flags take it
+	// like any other.
+	Host bool
 	// Min, Max and Step make a number in a range, which the settings screen slides Step at a
 	// time; zero for a key that is not one.
 	Min, Max, Step int
@@ -151,15 +155,15 @@ var Keys = []Key{
 		Parse: parseName, Default: func() string { return DefaultName() }},
 	{Name: KeyPort, Env: "TAILDEFENSE_PORT", Help: "port games are hosted and looked for on",
 		Parse: parsePort, Default: func() string { return strconv.Itoa(DefaultPort) }},
-	{Name: KeyDifficulty, Env: "TAILDEFENSE_DIFFICULTY", Help: "how hard the games you host are: easy, normal, hard or brutal",
+	{Name: KeyDifficulty, Host: true, Env: "TAILDEFENSE_DIFFICULTY", Help: "how hard the games you host are: easy, normal, hard or brutal",
 		Parse: parseDifficulty, Choices: difficultyChoices, Default: func() string { return strings.ToLower(game.DefaultDifficulty.String()) }},
-	{Name: KeyFog, Env: "TAILDEFENSE_FOG", Help: "fog of war in the games you host: only what the team can see is shown",
+	{Name: KeyFog, Host: true, Env: "TAILDEFENSE_FOG", Help: "fog of war in the games you host: only what the team can see is shown",
 		Parse: parseOnOff, Default: func() string { return "off" }, Bool: true},
-	{Name: KeyWaves, Env: "TAILDEFENSE_WAVES", Help: "how long the games you host are: 20, 30 or 40 waves, then the evac; or endless",
+	{Name: KeyWaves, Host: true, Env: "TAILDEFENSE_WAVES", Help: "how long the games you host are: 20, 30 or 40 waves, then the evac; or endless",
 		Parse: parseWaves, Choices: wavesChoices, Default: func() string { return FormatWaves(game.DefaultLastWave) }},
-	{Name: KeyMode, Env: "TAILDEFENSE_MODE", Help: "the kind of game you host: standard, or blades (no guns; everyone picks a crowbar, katana or greatsword)",
+	{Name: KeyMode, Host: true, Env: "TAILDEFENSE_MODE", Help: "the kind of game you host: standard, or blades (no guns; everyone picks a crowbar, katana or greatsword)",
 		Parse: parseMode, Choices: modeChoices, Default: func() string { return game.ModeStandard.String() }},
-	{Name: KeyWipe, Env: "TAILDEFENSE_WIPE", Help: "what happens in the games you host when every survivor is down at once: difficulty (hard and brutal end the game, easy and normal wait out the revive), over (the game ends), or respawn (they come back at the base)",
+	{Name: KeyWipe, Host: true, Env: "TAILDEFENSE_WIPE", Help: "what happens in the games you host when every survivor is down at once: difficulty (hard and brutal end the game, easy and normal wait out the revive), over (the game ends), or respawn (they come back at the base)",
 		Parse: parseWipe, Choices: wipeChoices, Default: func() string { return game.WipeDifficulty.String() }},
 	{Name: KeyVolume, Env: "TAILDEFENSE_VOLUME", Help: "sound in the game, 0 to 100; 0 turns it off",
 		Parse: parseVolume, Default: func() string { return strconv.Itoa(DefaultVolume) }, Min: 0, Max: 100, Step: 5},
@@ -174,9 +178,9 @@ var Keys = []Key{
 		Min: MinReticleSize, Max: MaxReticleSize, Step: 10},
 	{Name: KeyBrowser, Env: "TAILDEFENSE_BROWSER", Help: "what opens the game: auto (best browser, full screen), default, chrome, firefox…, none or a command",
 		Parse: parseBrowser, Choices: browserChoices, Custom: true, Default: func() string { return BrowserAuto }},
-	{Name: KeySlackToken, Env: "TAILDEFENSE_SLACK_TOKEN", Help: "the Slack bot token (xoxb-…) that announces the games you host; empty is off",
+	{Name: KeySlackToken, Host: true, Env: "TAILDEFENSE_SLACK_TOKEN", Help: "the Slack bot token (xoxb-…) that announces the games you host; empty is off",
 		Parse: parseSlackToken, Default: func() string { return "" }, Secret: true},
-	{Name: KeySlackChannel, Env: "TAILDEFENSE_SLACK_CHANNEL", Help: "the Slack channel the games you host are announced in: #name or an ID such as C0123ABCD",
+	{Name: KeySlackChannel, Host: true, Env: "TAILDEFENSE_SLACK_CHANNEL", Help: "the Slack channel the games you host are announced in: #name or an ID such as C0123ABCD",
 		Parse: parseSlackChannel, Default: func() string { return "" }},
 }
 

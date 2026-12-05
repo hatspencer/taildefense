@@ -55,6 +55,8 @@ func (m *Model) title() string {
 		return "td · join a game"
 	case m.screen == screenSettings:
 		return "td · settings"
+	case m.screen == screenHost:
+		return "td · host a game"
 	case m.screen == screenChangelog:
 		return "td · changelog"
 	case m.screen == screenDoctor:
@@ -105,7 +107,7 @@ func (m *Model) render(live bool) (string, *tea.Cursor) {
 		body = m.helpView()
 	case m.screen == screenJoin:
 		body = m.joinView(elapsed, h-len(head)-3)
-	case m.screen == screenSettings:
+	case m.screen == screenSettings || m.screen == screenHost:
 		// Every setting in view first: a short header (the wordmark's line) before scrolling.
 		if len(head)+len(m.settingsView(h))+len(foot) > h {
 			head = m.header(w, 0)
@@ -332,6 +334,14 @@ func (m *Model) menuView(w int) []string {
 	return out
 }
 
+// startHint is said under Start hosting: how the others join.
+func (m *Model) startHint() string {
+	if cmd, ok := m.joinCommand(); ok {
+		return "host on port " + fmt.Sprint(m.prefs.Port()) + "; the others join with " + cmd
+	}
+	return fmt.Sprintf("host on port %d, this machine only until tailscale is up", m.prefs.Port())
+}
+
 func (m *Model) itemHint(it menuItem) string {
 	switch it {
 	case itemHost:
@@ -544,35 +554,53 @@ func (m *Model) doctorView(elapsed time.Duration, room int) []string {
 	return out
 }
 
-// settingsView is the settings, as many as room rows hold: past that the list scrolls to keep
-// the one picked out, and its help, in view, so a short window or a long error over it never
-// hides a setting for good.
+// settingsView is the settings screen or the host screen, as many rows as room holds: past
+// that the list scrolls to keep the one picked out, and its help, in view, so a short window
+// or a long error over it never hides a setting for good.
 func (m *Model) settingsView(room int) []string {
+	name := "Settings"
+	if m.screen == screenHost {
+		name = "Host a game"
+	}
 	// No save step and nothing to confirm: every change is written as it is made, and says so
 	// up front. Shorter where a long path would push the point off the line.
 	saves := "changes save as you make them, to " + prefsPath()
-	if len(gutter)+len("Settings  ")+ansi.StringWidth(saves) > m.width {
+	if len(gutter)+len(name)+2+ansi.StringWidth(saves) > m.width {
 		saves = "changes save at once, to " + prefsPath()
 	}
-	out := []string{gutter + ui.StyleBold.Render("Settings") + "  " + ui.StyleDim.Render(saves), ""}
+	out := []string{gutter + ui.StyleBold.Render(name) + "  " + ui.StyleDim.Render(saves), ""}
 	var rows []string
-	at := 0 // the picked-out setting's row
+	at := 0 // the picked-out row
+	cur := *m.cursorAt()
+	if m.screen == screenHost {
+		// Start hosting first, and picked out on the way in, so enter, enter hosts.
+		label, hint := "  Start hosting", ui.StyleDim.Render(m.startHint())
+		if cur == 0 {
+			label = ui.StyleAccent.Render("▶ ") + ui.StyleBold.Render("Start hosting")
+		}
+		rows = append(rows, gutter+label)
+		if cur == 0 {
+			rows = append(rows, gutter+"    "+hint)
+		}
+		rows = append(rows, "")
+	}
 	width := keyColumn()
-	for i, k := range config.Keys {
+	for i, k := range m.settingList() {
+		picked := i+m.startRow() == cur
 		v := m.prefs.Get(k.Name)
 		mark := "  "
-		if i == m.scursor {
+		if picked {
 			mark = ui.StyleAccent.Render("▶ ")
 			at = len(rows)
 		}
-		value := m.settingValue(k, v, i == m.scursor)
+		value := m.settingValue(k, v, picked)
 		src := string(v.Source)
 		if v.Source == config.SourceEnv {
 			src = k.Env + " overrides"
 		}
 		rows = append(rows, fmt.Sprintf("%s%s%s %s  %s", gutter, mark, ui.StyleBold.Render(pad(strings.ToLower(k.Name), width)),
 			value, ui.StyleDim.Render("("+src+")")))
-		if i == m.scursor {
+		if picked {
 			rows = append(rows, gutter+"    "+ui.StyleDim.Render(k.Help))
 		}
 	}
@@ -698,7 +726,7 @@ func (m *Model) footer() []string {
 		keys = "any key closes"
 	case m.screen == screenJoin:
 		keys = "↑↓ move · enter join · a address · r rescan · esc back · ? help"
-	case m.screen == screenSettings:
+	case m.screen == screenSettings || m.screen == screenHost:
 		keys = m.settingsHint()
 	case m.screen == screenChangelog:
 		keys = "↑↓ scroll · r read again · esc back · ? help"
@@ -751,6 +779,7 @@ const (
 	FrameMenu      = "menu"
 	FrameJoin      = "join"
 	FrameSettings  = "settings"
+	FrameHost      = "host"
 	FrameHelp      = "help"
 	FrameChangelog = "changelog"
 	FrameDoctor    = "doctor"
@@ -793,6 +822,8 @@ func Frame(o Options, width, height int, view string) string {
 		m.screen = screenJoin
 	case FrameSettings:
 		m.screen = screenSettings
+	case FrameHost:
+		m.screen = screenHost
 	case FrameHelp:
 		m.help = true
 	case FrameChangelog:

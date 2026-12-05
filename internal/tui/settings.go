@@ -14,7 +14,9 @@ import (
 	"taildefense/internal/ui"
 )
 
-// The settings screen draws each setting as the control its kind takes, all in one list:
+// The settings screen and the host screen draw each setting as the control its kind takes, in
+// one list each: the host screen the settings only a hosted game reads (config.Key.Host), under
+// a Start hosting row, and Settings the rest.
 //
 //	a number in a range (VOLUME, MUSIC, RETICLE_SIZE)  a slider: ← → step it, enter types one
 //	on or off (FOG, RETICLE)                           a switch: ← → enter space flip it
@@ -25,6 +27,45 @@ import (
 //	anything else (NAME, PORT, END_SOUND, Slack)       text, typed after enter
 //
 // Every change is saved at once through save, as typing one and pressing enter always was.
+
+// settingList is the settings the screen lists: the host's on the host screen, the rest on
+// Settings.
+func (m *Model) settingList() []config.Key {
+	host := m.screen == screenHost
+	var out []config.Key
+	for _, k := range config.Keys {
+		if k.Host == host {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// startRow is how many rows come before the settings: Start hosting, on the host screen.
+func (m *Model) startRow() int {
+	if m.screen == screenHost {
+		return 1
+	}
+	return 0
+}
+
+// cursorAt is the screen's row picked out: each screen keeps its own.
+func (m *Model) cursorAt() *int {
+	if m.screen == screenHost {
+		return &m.hostCursor
+	}
+	return &m.scursor
+}
+
+// pickedKey is the setting picked out, and false on Start hosting.
+func (m *Model) pickedKey() (config.Key, bool) {
+	list := m.settingList()
+	i := *m.cursorAt() - m.startRow()
+	if i < 0 || i >= len(list) {
+		return config.Key{}, false
+	}
+	return list[i], true
+}
 
 // control is the kind of control a setting is drawn and driven as.
 type control int
@@ -49,16 +90,29 @@ func controlOf(k config.Key) control {
 }
 
 func (m *Model) settingsKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	n := len(config.Keys)
-	key := config.Keys[m.scursor]
-	c := controlOf(key)
+	n := len(m.settingList()) + m.startRow()
+	cur := m.cursorAt()
+	key, ok := m.pickedKey()
 	switch keyName(k) {
 	case "up", "k":
-		m.scursor = (m.scursor + n - 1) % n
+		*cur = (*cur + n - 1) % n
+		return m, nil
 	case "down", "j", "tab":
-		m.scursor = (m.scursor + 1) % n
+		*cur = (*cur + 1) % n
+		return m, nil
 	case "q", "esc":
 		m.screen = screenMenu
+		return m, nil
+	}
+	if !ok {
+		// Start hosting: what Host a game on the menu did at once before it had a screen.
+		if name := keyName(k); name == "enter" || name == "space" {
+			return m.quit(Action{Kind: ActionHost})
+		}
+		return m, nil
+	}
+	c := controlOf(key)
+	switch keyName(k) {
 	case "left", "h":
 		m.adjust(key, -1)
 	case "right", "l":
@@ -163,7 +217,11 @@ func (m *Model) openEdit(key config.Key) tea.Cmd {
 }
 
 func (m *Model) editSetting(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	key := config.Keys[m.scursor]
+	key, ok := m.pickedKey()
+	if !ok {
+		m.editing = false
+		return m, nil
+	}
 	switch k.Code {
 	case tea.KeyEscape:
 		m.editing = false
@@ -265,7 +323,10 @@ func (m *Model) settingValue(k config.Key, v config.Value, picked bool) string {
 
 // settingsHint is the footer's keys for the setting picked out.
 func (m *Model) settingsHint() string {
-	key := config.Keys[m.scursor]
+	key, ok := m.pickedKey()
+	if !ok {
+		return "enter host · ↑↓ move · esc back · ? help"
+	}
 	switch controlOf(key) {
 	case controlSwitch:
 		return "↑↓ move · ←→ enter flip · esc back · ? help"

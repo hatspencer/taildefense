@@ -176,6 +176,7 @@ const (
 	screenMenu screen = iota
 	screenJoin
 	screenSettings
+	screenHost
 	screenChangelog
 	screenDoctor
 	screenKeys
@@ -253,10 +254,11 @@ type Model struct {
 	// help & links: the link picked out
 	hcursor int
 
-	// settings
-	scursor int
-	editing bool
-	input   textinput.Model // the setting being typed, while editing
+	// settings: the row picked out on Settings, and on the host screen (0 is Start hosting)
+	scursor    int
+	hostCursor int
+	editing    bool
+	input      textinput.Model // the setting being typed, while editing
 
 	ticking bool
 	splash  bool // the boot splash is playing
@@ -626,7 +628,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch m.screen {
 	case screenJoin:
 		return m.joinKey(k)
-	case screenSettings:
+	case screenSettings, screenHost:
 		return m.settingsKey(k)
 	case screenChangelog:
 		return m.changelogKey(k)
@@ -733,7 +735,8 @@ func (m *Model) menuKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		switch items[m.cursor] {
 		case itemHost:
-			return m.quit(Action{Kind: ActionHost})
+			// The host's settings first, Start hosting picked out: enter, enter hosts.
+			m.screen, m.hostCursor, m.notice = screenHost, 0, ""
 		case itemJoin:
 			m.screen, m.jcursor, m.notice = screenJoin, 0, ""
 			return m, m.scan()

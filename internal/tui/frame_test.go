@@ -27,7 +27,7 @@ func isolate(t *testing.T) {
 
 func TestEveryScreenFitsTheWindow(t *testing.T) {
 	isolate(t)
-	for _, view := range []string{FrameMenu, FrameJoin, FrameSettings, FrameChangelog, FrameDoctor, FrameKeys, FrameHelp, FrameSplash, FrameUninstall, FrameLinks} {
+	for _, view := range []string{FrameMenu, FrameJoin, FrameSettings, FrameHost, FrameChangelog, FrameDoctor, FrameKeys, FrameHelp, FrameSplash, FrameUninstall, FrameLinks} {
 		for _, size := range [][2]int{{80, 24}, {160, 48}, {80, 12}, {40, 20}} {
 			out := Frame(Options{}, size[0], size[1], view)
 			lines := strings.Split(out, "\n")
@@ -111,18 +111,26 @@ func TestFramesSayWhatMatters(t *testing.T) {
 	if got := ansi.Strip(km.frame()); !strings.Contains(got, last.Does) {
 		t.Errorf("scrolled to the end, keys lacks %q:\n%s", last.Does, got)
 	}
-	// At 80x24 the list scrolls, and says so; a taller window holds it all.
+	// Settings holds what a joining player uses too; the host's settings are on the host screen.
 	set := ansi.Strip(Frame(Options{}, 80, 24, FrameSettings))
-	for _, want := range []string{"name", "tester", "port", "7787", "end_sound", "reticle", "↓ more"} {
+	for _, want := range []string{"Settings", "name", "tester", "port", "7787", "end_sound", "browser"} {
 		if !strings.Contains(set, want) {
 			t.Errorf("settings lacks %q:\n%s", want, set)
 		}
 	}
-	set = ansi.Strip(Frame(Options{}, 120, 36, FrameSettings))
-	for _, want := range []string{"end_sound", "slack_token", "slack_channel"} {
-		if !strings.Contains(set, want) {
-			t.Errorf("settings at 120x36 lacks %q:\n%s", want, set)
+	for _, not := range []string{"difficulty", "wipe", "slack_token"} {
+		if strings.Contains(set, not) {
+			t.Errorf("settings shows the host's %q:\n%s", not, set)
 		}
+	}
+	host := ansi.Strip(Frame(Options{}, 120, 36, FrameHost))
+	for _, want := range []string{"Host a game", "▶ Start hosting", "the others join with", "difficulty", "fog", "waves", "mode", "wipe", "slack_token", "slack_channel"} {
+		if !strings.Contains(host, want) {
+			t.Errorf("host at 120x36 lacks %q:\n%s", want, host)
+		}
+	}
+	if strings.Contains(host, "volume") || strings.Contains(host, "browser") {
+		t.Errorf("the host screen shows a player's setting:\n%s", host)
 	}
 }
 

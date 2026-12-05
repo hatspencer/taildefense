@@ -13,6 +13,7 @@ import (
 var (
 	keyLeft  = tea.KeyPressMsg{Code: tea.KeyLeft}
 	keyRight = tea.KeyPressMsg{Code: tea.KeyRight}
+	keyDown  = tea.KeyPressMsg{Code: tea.KeyDown}
 )
 
 // settingsModel is the launcher on its settings screen with name picked out, the prefs in a
@@ -21,13 +22,17 @@ func settingsModel(t *testing.T, name string) *Model {
 	t.Helper()
 	m := menuModel(t)
 	m.screen = screenSettings
-	m.scursor = -1
-	for i, k := range config.Keys {
+	if key, ok := config.Lookup(name); ok && key.Host {
+		m.screen = screenHost
+	}
+	cur := m.cursorAt()
+	*cur = -1
+	for i, k := range m.settingList() {
 		if k.Name == name {
-			m.scursor = i
+			*cur = i + m.startRow()
 		}
 	}
-	if m.scursor < 0 {
+	if *cur < 0 {
 		t.Fatalf("no setting %s", name)
 	}
 	return m
@@ -179,7 +184,7 @@ func TestAPickerStepsThroughItsChoices(t *testing.T) {
 			t.Errorf("wipe →: %q, want %q", got, want)
 		}
 	}
-	if controlOf(config.Keys[m.scursor]) != controlPicker {
+	if k, _ := m.pickedKey(); controlOf(k) != controlPicker {
 		t.Error("WIPE is not a picker")
 	}
 }

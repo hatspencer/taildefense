@@ -11,7 +11,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"taildefense/internal/cli"
-	"taildefense/internal/config"
 	"taildefense/internal/tailnet"
 )
 
@@ -53,14 +52,17 @@ func quits(cmd tea.Cmd) bool {
 func TestEnterChoosesWhateverIsHeldWithIt(t *testing.T) {
 	for name, k := range map[string]tea.KeyPressMsg{"enter": keyEnter, "shift+enter": keyShiftEnter, "space": keySpace} {
 		m := menuModel(t)
+		if cmd := send(m, k); quits(cmd) || m.screen != screenHost {
+			t.Errorf("%s on Host a game: screen %v, quit %v", name, m.screen, quits(cmd))
+		}
 		if cmd := send(m, k); !quits(cmd) || m.action.Kind != ActionHost {
-			t.Errorf("%s on Host a game: action %v, quit %v", name, m.action.Kind, quits(cmd))
+			t.Errorf("%s on Start hosting: action %v, quit %v", name, m.action.Kind, quits(cmd))
 		}
 	}
 	// Space chooses on the settings screen too, and flips an on/off setting.
 	m := menuModel(t)
 	m.screen = screenSettings
-	for i, k := range config.Keys {
+	for i, k := range m.settingList() {
 		if k.Bool {
 			m.scursor = i
 			break

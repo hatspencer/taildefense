@@ -1,4 +1,9 @@
-  TAIL DEFENSE  co-op wave defense over your tailnet
+
+  ▄▄▄▄▄▄  ▄▄▄▄  ▄▄ ▄▄     ▄▄▄▄▄  ▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄  ▄▄  ▄▄▄▄▄ ▄▄▄▄▄▄
+  ▀▀▀▀▀▀ ▀█  ▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀     ▀▀     ▀▀     ▀▀▀▄▀▀ ▀▀     ▀▀
+    ▀▀   ▀▀▀▀▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀▀▀▀  ▀▀▀▀▀  ▀▀▀▀▀  ▀▀ ▀▀▀  ▀▀▀▀▄ ▀▀▀▀▀
+    ▀▀   ▀▀  ▀▀ ▀▀ ▀▀▀▀▀▀ ▀▀▄▄▀▀ ▀▀▄▄▄▄ ▀▀     ▀▀▄▄▄▄ ▀▀  ▀▀ ▄▄▄▄▀▀ ▀▀▄▄▄▄
+  co-op wave defense over your tailnet
 
   td abc1234  ✔ updated abc1234 → def5678 · R restart now
   ● box  100.64.0.7
@@ -10,15 +15,10 @@
   ▶ name           tester  (default)
       your name in games, as the others see it
     port           7787  (default)
-    difficulty     ◂ normal ▸  (default)
-    fog            ○── off  (default)
-    waves          ◂ 40 ▸  (default)
-    mode           ◂ standard ▸  (default)
-    wipe           ◂ difficulty ▸  (default)
     volume         ██████████████░░░░░░  70%  (default)
     music          ██████████░░░░░░░░░░  50%  (default)
     end_sound      —  (default)
     reticle        ━━● on  (default)
     reticle_size   ████░░░░░░░░░░░░░░░░ 100%  (default)
-    ↓ more
+    browser        ◂ auto ▸  (default)
   ↑↓ move · enter edit · esc back · ? help
