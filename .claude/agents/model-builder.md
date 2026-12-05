@@ -79,8 +79,35 @@ Screenshots and shot lists go in the main checkout's `screenshots/`, also from a
 3. Read the PNGs (crop and enlarge with `magick ... -filter point -resize 400%` into your
    scratch folder when detail is small). Hold them beside the picture and beside the round
    before. Fix. Repeat from 2. The night shots are not optional where the list has them.
-4. `./build.sh check` must pass. Commit on your branch (no attribution lines). Never delete or
+4. Once the look is settled, the simplify pass below, every time, also when the model is
+   under its budget.
+5. `./build.sh check` must pass. Commit on your branch (no attribution lines). Never delete or
    overwrite screenshots; never push.
+
+## The simplify pass (last, on every model built or reworked)
+A budget is a ceiling, not the aim: the horde, the base and the railway were each gone over
+after they were built and gave back a fifth to a half of their triangles with the picture
+unchanged (`git log --grep='triangles'` has those commits and their numbers). Do that pass
+yourself before the report. Note `--tris` for each model, go through its parts for the
+following, then shoot the list again and hold it beside the round before:
+- **Faces nobody sees**: the cap of a prism or cylinder inside another part or flat on the
+  ground (`cyl`'s `ends`, a tube's `caps`), the back and edges of a box lying on a surface,
+  the tops and bottoms of a band round a wall, a part wholly inside another.
+- **A box that is really one face**: a decal, stain, patch, band or plate lying on a surface
+  is the plane that shows (2 triangles, not 12).
+- **A box thinner than a pixel at game zoom**: a wire, strap, tatter or mesh strand is a flat
+  strip or a three-sided strip with its flat face to the camera (4 to 8 triangles, not 12).
+- **A run of boxes end to end**: one ribbon, capped only where the run starts and stops.
+- **More sides than show**: a limb or pipe a few pixels across reads the same with 4 or 5
+  sides as with 8; a far thing with 3.
+- **Detail that does not survive**: a part you cannot find in the default-zoom shot goes,
+  from the near model too.
+- **The far model** (creeps): only what is a tenth of the figure's height stays in it; check
+  what `farParts` kept, and that it is not sitting at its budget by luck.
+The picture is the test: a cut that changes the default-zoom or the close shot is put back,
+and one tried and put back is said so in the report with why, so the next pass does not try
+it again. Report each model's triangles before and after the pass, as `--tris` printed
+them, and "nothing to cut" with what you looked at if that is the answer.
 
 ## Limits
 - Edit only the files the brief gives you. If you need a change in a shared file (`util.ts`,
@@ -92,6 +119,7 @@ Screenshots and shot lists go in the main checkout's `screenshots/`, also from a
 The output of `git status -sb` and of `git log --oneline origin/main..HEAD`, pasted, not
 described (and no claim about what a push would need: you do not push); the shot list's path
 and the last round's prefix, so a critic can read the same views; per model: triangles as
-`--tris` printed them against budget, what is on it; honest weak spots (what does not read
+`--tris` printed them against budget, before and after the simplify pass and what the pass
+cut or tried and put back, what is on it; honest weak spots (what does not read
 at game zoom or at dusk); what you needed from a shared file or from the sim and did not
 change; any choice the brief did not cover, marked "default".
