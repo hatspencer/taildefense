@@ -34,7 +34,9 @@ three.js browser client embedded from `internal/web/dist`.
     screenshots in `screenshots/` and returns what it saw.
   - `model-builder` (Opus): builds or reworks one family of models in `web/src/scene` and
     iterates on its renders against `docs/artdirection.png`. One family and one worktree each;
-    several in parallel.
+    several in parallel. It ends with a simplify pass (hidden faces, boxes that are one face,
+    sub-pixel parts) and reports triangles before and after: a model built or reworked is not
+    done, whoever built it, until that pass is in the report, also when it is under budget.
   - `animator` (Opus): how one family of figures moves, judged on frame strips.
   - `art-critic` (Sonnet): holds screenshots beside the picture and lists the differences; a
     read that is not the author's. Edits nothing. Run it on a model-builder's or animator's
