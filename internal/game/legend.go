@@ -959,6 +959,55 @@ func (w *World) refillShrines() {
 	}
 }
 
+// goliathShrineFrom is the wave from which a shrine's champion is a goliath; before it, a
+// mauler. The owner's call: the map's only legendary is guarded by more than a brute from the
+// first wave, and by a boss late.
+const goliathShrineFrom = 20
+
+// shrineChampion is the kind of a shrine's champion, its first guard, at wave n.
+func shrineChampion(n int) CreepKind {
+	if n >= goliathShrineFrom {
+		return CGoliath
+	}
+	return CMauler
+}
+
+// crownShrines, at a wave's start from goliathShrineFrom on, makes a goliath of every shrine's
+// champion mauler still asleep at its post, at a guard goliath's full health, so a shrine left
+// alone does not keep its early champion for ever. One awake (in a fight, or walking home) is
+// left as it is, and a dead one stays dead: the shrine's next refill brings a goliath. On every
+// difficulty, since it is the guard and not the loot; no draw on the rng. A shrine's only
+// mauler is its champion: its other guards are brutes and smaller. The goliath takes a fresh id
+// and the mauler's goes back as a dead creep's does, since the wire sends a creep's kind only
+// with its id's first record: the page sees the mauler go and a goliath come.
+func (w *World) crownShrines() {
+	if w.Wave < goliathShrineFrom {
+		return
+	}
+	for i := range w.Creeps {
+		if len(w.freeIDs) == 0 {
+			return
+		}
+		c := &w.Creeps[i]
+		if c.Kind != CMauler || c.Home == 0 || c.HP <= 0 || !c.Asleep || c.Returning {
+			continue
+		}
+		si := int(c.Home - 1)
+		s := &w.Sites[si]
+		if s.Kind != SiteShrine {
+			continue
+		}
+		id := w.freeIDs[len(w.freeIDs)-1]
+		w.freeIDs = w.freeIDs[:len(w.freeIDs)-1]
+		w.freed = append(w.freed, c.ID)
+		c.ID, w.byID[id] = id, int32(i)
+		c.Kind = CGoliath
+		c.HP = w.guardHP(CGoliath, int(s.Guard))
+		c.MaxHP = c.HP
+		c.slam, c.sore = 0, 0
+	}
+}
+
 // searchShrine hands over what lies on the altar: a legendary blade, and something rare or
 // better besides. Someone who carries every legendary there is gets its whetstones instead:
 // levels on the one in their hands, or on the first they carry.

@@ -442,3 +442,144 @@ func TestFangSpatterEndsInTheDark(t *testing.T) {
 		t.Errorf("a lit clump didn't chain: %d bursts, hp %.0f and %.0f", bursts, w.Creeps[0].HP, w.Creeps[1].HP)
 	}
 }
+
+// shrineChampions lists the creeps guarding shrine si by kind: its maulers and its goliaths.
+func shrineChampions(w *World, si int) (maulers, goliaths []int) {
+	for i := range w.Creeps {
+		c := &w.Creeps[i]
+		if int(c.Home) != si+1 || c.HP <= 0 {
+			continue
+		}
+		switch c.Kind {
+		case CMauler:
+			maulers = append(maulers, i)
+		case CGoliath:
+			goliaths = append(goliaths, i)
+		}
+	}
+	return
+}
+
+// A shrine's champion is a mauler from the first wave, and one at its post when wave 20 starts
+// becomes a goliath at full health; one in a fight, or dead, is left alone, and a refill from
+// wave 20 brings a goliath.
+func TestTheShrinesChampionIsAMaulerThenAGoliath(t *testing.T) {
+	for seed := uint64(1); seed <= 8; seed++ {
+		w := free(New(seed))
+		si := w.shrineIdx()[0]
+		m, g := shrineChampions(w, si)
+		if len(m) != 1 || len(g) != 0 {
+			t.Fatalf("seed %d: at wave 0 the shrine has %d maulers and %d goliaths", seed, len(m), len(g))
+		}
+		brutes := 0
+		for i := range w.Creeps {
+			if c := &w.Creeps[i]; int(c.Home) == si+1 && c.Kind == CBrute {
+				brutes++
+			}
+		}
+		if brutes != 1 {
+			t.Errorf("seed %d: %d brutes at the shrine beside its champion", seed, brutes)
+		}
+		champ := w.Creeps[m[0]].ID
+		mustJoin(t, w, "ana")
+
+		// Before wave 20 the champion stays a mauler.
+		w.Wave = 18
+		w.startWave() // 19
+		if m, _ := shrineChampions(w, si); len(m) != 1 {
+			t.Fatalf("seed %d: at wave 19 the shrine has %d maulers", seed, len(m))
+		}
+		// A twin world whose champion is awake and hunting keeps its mauler at wave 20.
+		fight := free(New(seed))
+		mustJoin(t, fight, "ana")
+		fight.Wave = 19
+		fm, _ := shrineChampions(fight, si)
+		c := &fight.Creeps[fm[0]]
+		c.Asleep, c.Hunt, c.HuntLeft = false, 0, 10
+
+		w.startWave() // 20
+		m, g = shrineChampions(w, si)
+		if len(m) != 0 || len(g) != 1 {
+			t.Fatalf("seed %d: at wave 20 the shrine has %d maulers and %d goliaths", seed, len(m), len(g))
+		}
+		gc := &w.Creeps[g[0]]
+		// A new id, as the wire sends a creep's kind only with its id's first record.
+		if gc.ID == champ || !gc.Asleep || gc.HP != gc.MaxHP || gc.MaxHP != w.guardHP(CGoliath, int(w.Sites[si].Guard)) {
+			t.Errorf("seed %d: the crowned champion: id %d (was %d), asleep %v, hp %v of %v", seed, gc.ID, champ, gc.Asleep, gc.HP, gc.MaxHP)
+		}
+		if err := w.Check(); err != nil {
+			t.Fatalf("seed %d: %v", seed, err)
+		}
+
+		fight.startWave() // 20
+		if m, g := shrineChampions(fight, si); len(m) != 1 || len(g) != 0 {
+			t.Errorf("seed %d: a champion in a fight at wave 20: %d maulers, %d goliaths", seed, len(m), len(g))
+		}
+	}
+}
+
+// A shrine looted and refilled from wave 20 on stands a goliath over its altar, a guard like any
+// other: asleep at its post, and the world whole while it wakes, fights and goes home.
+func TestARefilledShrineFromWave20HasAGoliath(t *testing.T) {
+	for seed := uint64(1); seed <= 6; seed++ {
+		w := newBare(seed)
+		p := mustJoin(t, w, "ana")
+		si := w.shrineIdx()[0]
+		s := &w.Sites[si]
+		w.Wave = 12
+		s.Sprung = 2
+		w.search(p, si)
+		// Below wave 20 a refill still brings a mauler.
+		under := newBare(seed)
+		up := mustJoin(t, under, "ana")
+		under.Wave = 5
+		under.Sites[si].Sprung = 2
+		under.search(up, si)
+		under.Wave = 14
+		under.startWave() // 15
+		if m, g := shrineChampions(under, si); under.Sites[si].Searched || len(m) != 1 || len(g) != 0 {
+			t.Errorf("seed %d: refilled at wave 15: %d maulers, %d goliaths", seed, len(m), len(g))
+		}
+
+		w.Wave = 21
+		w.startWave() // 22
+		if s.Searched {
+			t.Fatalf("seed %d: the shrine did not refill", seed)
+		}
+		m, g := shrineChampions(w, si)
+		if len(m) != 0 || len(g) != 1 {
+			t.Fatalf("seed %d: refilled at wave 22: %d maulers, %d goliaths", seed, len(m), len(g))
+		}
+		gid := w.Creeps[g[0]].ID
+		if c := &w.Creeps[g[0]]; !c.Asleep || c.Home != int16(si+1) {
+			t.Fatalf("seed %d: the goliath is no sleeping guard", seed)
+		}
+		// Walk up to it: it wakes, and whatever follows the world holds together.
+		c := &w.Creeps[g[0]]
+		p.HP, p.MaxHP = 1e6, 1e6
+	place:
+		for r := float32(3); r < 8; r++ {
+			for _, o := range [][2]float32{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+				if x, y := float32(int(c.X+o[0]*r))+.5, float32(int(c.Y+o[1]*r))+.5; CanStand(w, x, y) {
+					p.X, p.Y = x, y
+					break place
+				}
+			}
+		}
+		woke := false
+		for range 600 {
+			w.Step()
+			if err := w.Check(); err != nil {
+				t.Fatalf("seed %d: %v", seed, err)
+			}
+			for i := range w.Creeps {
+				if w.Creeps[i].ID == gid && !w.Creeps[i].Asleep {
+					woke = true
+				}
+			}
+		}
+		if !woke {
+			t.Errorf("seed %d: the shrine's goliath slept through a survivor beside it", seed)
+		}
+	}
+}

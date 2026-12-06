@@ -345,7 +345,6 @@ func (w *World) spawnGuards(si int) {
 		size += baseGarrison
 	}
 	n := int(math.Round(float64(float32(size+w.Wave/5) * df.Guard)))
-	hp := df.Guard * (1 + .15*float32(lv))
 	for j := 0; j < max(n, 1); j++ {
 		k := CWalker
 		r := w.rng.IntN(10)
@@ -359,8 +358,8 @@ func (w *World) spawnGuards(si int) {
 			k = CMauler
 		case lv == 4 && j <= 2 && s.Kind != SiteBase:
 			k = CBrute
-		case s.Kind == SiteShrine && j == 0 && w.Wave >= 12:
-			k = CMauler // the shrine's champion
+		case s.Kind == SiteShrine && j == 0:
+			k = shrineChampion(w.Wave)
 		case s.Kind == SiteShrine && j <= 1:
 			k = CBrute
 		case lv == 3 && j == 0:
@@ -397,13 +396,20 @@ func (w *World) spawnGuards(si int) {
 			}
 			if w.SpawnCreep(k, x, y) {
 				c := &w.Creeps[len(w.Creeps)-1]
-				c.HP *= hp
+				c.HP = w.guardHP(k, lv)
 				c.MaxHP = c.HP
 				c.Home, c.HX, c.HY, c.Asleep = int16(si+1), x, y, true
 			}
 			break
 		}
 	}
+}
+
+// guardHP is the full health of a guard of kind k on a site of guard level lv, at the current
+// wave: a creep of the waves' health, made stronger by the difficulty's guard and the level.
+func (w *World) guardHP(k CreepKind, lv int) float32 {
+	df := w.diff()
+	return Creeps[k].HP * HPScale(max(w.Wave, 1)) * df.HP * (df.Guard * (1 + .15*float32(lv)))
 }
 
 // countGuards refreshes each site's count of living guards.

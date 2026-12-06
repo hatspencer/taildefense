@@ -179,6 +179,7 @@ func (w *World) startWave() {
 		p.Ready = false
 	}
 	w.refillShrines()
+	w.crownShrines()
 	label := ""
 	switch {
 	case w.Wave%10 == 0:
