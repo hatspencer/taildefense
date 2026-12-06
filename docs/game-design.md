@@ -1522,6 +1522,13 @@ choice, not a cheat guard.
   refunded on a sale, which pays back half of the listed price, so it cannot be sold for gold.
   The office worker's tenth is carried from kill to kill until it makes a coin, as a repair's
   cost is: most kills pay under ten gold, and rounding each one down would pay nothing extra.
+  The Tab scoreboard and the field report write each survivor's class and its passive on their
+  card (Student · sprints 30% longer), so a team knows what it has without asking (the owner
+  asked for it). It is written out, one line cut short rather than wrapped, not a tip on hover:
+  the owner played a hover tip and found it blinking and jumping in a busy game, the board
+  redrawn under it many times a second while Tab is held and the mouse aims.
+  The welcome carries the names and passives (`roles`) from `roles.go`, so the host stays the
+  one source of the texts.
 - **Assignment.** A new player is dealt one of the least-used archetypes, so a team is varied
   by default. A player who reconnects keeps their look, and so does everyone on a restart.
 

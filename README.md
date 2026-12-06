@@ -133,7 +133,7 @@ faces, however the camera is turned, and the camera follows while you walk.
 | wheel | zoom |
 | arrows | look around, even while walking or locked; the view stays until you move again (a fresh WASD press), tapping Space recenters on your hero, a double tap locks the camera to it |
 | Enter | chat with the team; in the chat, Tab adds where you are ("NE of the base, 40 m") |
-| Tab, F1 (or ?), F3, F4 | scoreboard (everyone's gold, kills and kit; give a teammate gold), help, performance readout, the pixel view on or off |
+| Tab, F1 (or ?), F3, F4 | scoreboard (everyone's class and its passive, gold, kills and kit; give a teammate gold), help, performance readout, the pixel view on or off |
 | Esc, F10 | cancel the current mode or window, else the menu |
 
 The keys are named as a US keyboard prints them. On another layout the walking keys stay

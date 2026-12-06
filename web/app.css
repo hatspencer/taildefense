@@ -442,6 +442,11 @@ b.legend { color: #e8c060; }
 .scorecards .give button .gold { color: var(--amber); }
 .scorecards .dot { display: inline-block; flex: none; width: 8px; height: 12px; border: 2px solid var(--black); align-self: center; }
 .scorecards .st { font-family: var(--small); font-size: 14px; }
+/* The survivor's class and its passive, written out: one line at one height on every card,
+   cut short with an ellipsis rather than wrapped, so no card is taller than another. */
+.scorecards .role { flex: 0 1 auto; min-width: 0; align-self: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 15px/18px var(--small); color: var(--bone); }
+.scorecards .role .lbl { font: 600 11px/18px var(--small); color: #a8894a; text-transform: uppercase; letter-spacing: 0.06em; margin-right: 5px; }
+.scorecards .role .muted { font-size: 14px; }
 .scorecards .st.down { color: var(--rust); }
 .scorecards .st.out { color: var(--moss); }
 .scorecards .nums { display: grid; grid-template-columns: repeat(9, minmax(max-content, 1fr)); gap: 2px 10px; padding: 4px 6px 3px; background: var(--scan), var(--screen); border: 2px solid var(--black); }
@@ -454,7 +459,7 @@ b.legend { color: #e8c060; }
 .scorecards .pchip b { font-weight: 600; color: var(--amber); margin-left: 4px; }
 .scorecards .pchip.held { border-color: var(--amber); box-shadow: inset 0 0 0 1px rgba(224, 166, 58, 0.35); }
 .scorecards .pchip.ab { color: var(--steel); }
-@media (max-width: 560px) { .scorecards .nums { grid-template-columns: repeat(5, minmax(max-content, 1fr)); } }
+@media (max-width: 560px) { .scorecards .nums { grid-template-columns: repeat(5, minmax(max-content, 1fr)); } .scorecards .who { flex-wrap: wrap; row-gap: 2px; } .scorecards .role { order: 1; flex: 1 0 100%; } }
 
 .help { width: min(660px, calc(100% - 32px)); }
 .help table { border-collapse: collapse; }

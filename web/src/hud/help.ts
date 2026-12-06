@@ -60,7 +60,7 @@ const help = (): { title: string; rows: Row[] }[] => [
     rows: [
       [`${k('Alt')}+click · ${k('Z')}`, 'ping a spot for the team'],
       [k('Enter'), `chat · ${k('Tab')} in the chat adds where you are`],
-      [`${k('Tab')} hold`, 'scoreboard; its buttons give a teammate gold'],
+      [`${k('Tab')} hold`, 'scoreboard: everyone\'s class and what it does; its buttons give a teammate gold'],
       [k('P'), 'pause or resume, for everyone'],
     ],
   },
