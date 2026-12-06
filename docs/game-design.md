@@ -421,6 +421,15 @@ them under the guns is the team's plan, and keeping it honest is the game.
   buttons on each teammate's card, usable anywhere at any time, so the one saving for a rocket
   launcher can be topped up and the one who left with a fortune doesn't take it with them. The
   log says who gave whom what, briefly, as it does upgrades, and the one given to gets a toast.
+- **The Tab window's cards hold their places while it is open.** They are ranked (still here,
+  kills, damage) when it opens and stay in that order until it shuts, one who joins meanwhile at
+  the end, and the window keeps its top where it opened. Ranked afresh on every redraw, two
+  teammates' cards swapped as their kills passed each other mid-wave, a whole card under the
+  pointer, and a give meant for one went to the other, or to nothing: the owner met it as
+  presses that did not register. A press on a give button shows at once it was taken (the
+  button lit, "sent 50g" beside it) and the gold figures redraw with the next frame that changes
+  them; one that cannot be given (not enough gold) says so. The field report keeps the live
+  ranking: nothing is pressed there.
 - **Turrets and traps pay the team.** A creep finished by a turret, or by a fuel pump or a
   plane's engine a survivor set off (the blast or its burning fuel), splits its bounty evenly
   among everyone in the game, the part that does not divide carried to the next. A turret

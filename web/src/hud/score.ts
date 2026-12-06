@@ -1,7 +1,7 @@
 import { EvacStage, PF_ALIVE, PF_CONNECTED, Phase, type Frame, type Player, type Welcome } from '../protocol';
 import { cssHex, playerColor } from '../scene/util';
 import { readLook } from '../scene/look';
-import { bestOf, byStanding, mvpScore } from './mvp';
+import { bestOf, byStanding, heldOrder, mvpScore } from './mvp';
 import { roleText, type RoleText } from './role';
 
 // What the scoreboard says about one survivor, for the Tab window, the field report and the
@@ -111,11 +111,12 @@ export function awards(rows: ScoreRow[]): Award[] {
 
 function r0(n: number): string { return Math.floor(n).toLocaleString('en-US'); }
 
-// The survivors, best first, those still here before those who left.
-export function scoreRows(wd: Welcome, f: Frame): ScoreRow[] {
+// The survivors, best first, those still here before those who left; with held, in the order
+// held there since the Tab window opened (heldOrder).
+export function scoreRows(wd: Welcome, f: Frame, held?: number[]): ScoreRow[] {
   const nt = wd.tracks.length;
-  return f.players.slice(0, f.nPlayers)
-    .sort(byStanding)
+  const ps = f.players.slice(0, f.nPlayers);
+  return (held ? heldOrder(ps, held) : ps.sort(byStanding))
     .map((p) => {
       const chips: ScoreRow['chips'] = [];
       wd.weapons.forEach((w, k) => {
