@@ -63,7 +63,7 @@ var GameKeys = []GameKey{
 	{"team", "Alt+click", "ping a spot for the team"},
 	{"team", "Z", "ping mode: the next left-click pings"},
 	{"team", "Enter", "chat; Tab in the chat adds where you are"},
-	{"team", "Tab hold", "scoreboard; give a teammate gold there"},
+	{"team", "Tab hold", "scoreboard, with classes and passives; give gold"},
 	{"team", "P", "pause or resume, for everyone"},
 
 	{"screen", "Esc", "cancel or close a window, else the menu"},

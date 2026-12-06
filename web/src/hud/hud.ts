@@ -6,6 +6,7 @@ import { kbd, keyboard } from '../keys';
 import { cssHex, playerColor } from '../scene/util';
 import { Armory, medkitOf } from './armory';
 import { archetypeName } from '../scene/look';
+import { roleName } from './role';
 import { el, esc, fmtGold, patch, setClass, setText, show } from './dom';
 import { abilityIcon, TAUNT_ICON, weatherIcon } from './icons';
 import { ExtendButton } from './extend';
@@ -650,7 +651,7 @@ export class Hud {
       const nums = r.nums.map((n) => `<div class="n${n.bad ? ' bad' : ''}${n.v ? '' : ' zero'}"><b>${fmtGold(n.v)}</b><span>${n.label}</span></div>`).join('');
       const kit = r.chips.map((c) => `<span class="pchip${c.held ? ' held' : ''}${c.ab ? ' ab' : ''}" title="${esc(c.title)}">${esc(c.text)}${c.lv ? `<b>${esc(c.lv)}</b>` : ''}</span>`).join('');
       return `<div class="pcard${r.away ? ' away' : ''}">
-        <div class="who"><span class="dot" style="background:${r.color}"></span><span class="name">${esc(p.name)}</span>${you} <span class="muted">${esc(r.arch)}</span>${st}<span class="gold" title="gold to spend"><span class="lbl">gold</span>${fmtGold(p.gold)}g</span></div>
+        <div class="who"><span class="dot" style="background:${r.color}"></span><span class="name">${esc(p.name)}</span>${you}<span class="role"><span class="lbl">class</span>${esc(roleName(r.role))}${r.role.passive ? `<span class="muted"> · ${esc(r.role.passive)}</span>` : ''}</span>${st}<span class="gold" title="gold to spend"><span class="lbl">gold</span>${fmtGold(p.gold)}g</span></div>
         <div class="nums">${nums}</div>
         <div class="kit">${kit}</div>${give && !r.you && !r.away ? giveRow(p.id) : ''}
       </div>`;

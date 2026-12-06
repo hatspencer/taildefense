@@ -31,7 +31,8 @@ You walk with WASD and your survivor shoots by itself. E uses whatever is beside
 
 ## Your survivor
 
-Each outfit has one small passive:
+Each outfit is a class with one small passive. Hold Tab: every card on the scoreboard says
+the survivor's class and its passive.
 
 | Survivor | Passive |
 |---|---|

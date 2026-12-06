@@ -185,6 +185,21 @@ export const WEATHERS = [
   { name: 'Heavy snow', info: 'creeps 15% slower, survivors 8% slower' },
 ];
 
+// The classes and their passives, as internal/game/roles.go has them (internal/web/roles_test.go
+// holds the two to the same texts).
+export const ROLES = [
+  { name: 'paramedic', passive: 'revives in 40% less time' },
+  { name: 'mechanic', passive: 'repairs 50% faster' },
+  { name: 'hunter', passive: 'guns reach 10% further' },
+  { name: 'student', passive: 'sprints 30% longer' },
+  { name: 'builder', passive: 'builds for 15% less' },
+  { name: 'nurse', passive: 'medkits heal 50%, carries 4' },
+  { name: 'biker', passive: 'moves 8% faster' },
+  { name: 'farmer', passive: '+20 max HP' },
+  { name: 'ex-soldier', passive: 'reloads 15% faster' },
+  { name: 'office worker', passive: '+10% gold from kills' },
+];
+
 export function demoWelcome(w: number, h: number): Welcome {
   return {
     t: 'welcome', proto: 4, version: 'demo', you: 0, w, h, seed: '424242', host: 'demo',
@@ -218,6 +233,7 @@ export function demoWelcome(w: number, h: number): Welcome {
     taunt: { cool: 12, radius: 12, time: 5 },
     medkit: { heal: 0.4, time: 3, max: 3, cost: 60 },
     revive: { reach: 1.6, time: 2.5, hp: 0.4 },
+    roles: ROLES,
   };
 }
 

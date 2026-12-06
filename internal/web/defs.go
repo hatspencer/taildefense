@@ -152,6 +152,12 @@ type weatherDef struct {
 	Info string `json:"info"`
 }
 
+// roleDef is a survivor's class: the archetype's name and its passive (game.RolePassives).
+type roleDef struct {
+	Name    string `json:"name"`
+	Passive string `json:"passive"`
+}
+
 type tauntDef struct {
 	Cool   float32 `json:"cool"`
 	Radius float32 `json:"radius"`
@@ -262,6 +268,7 @@ type welcomeMsg struct {
 	Patience        []float32     `json:"patience"`    // per difficulty: how far past the straight way in a creep walks a maze before it frenzies
 	Gate            gateDef       `json:"gate"`
 	Affixes         []string      `json:"affixes"` // a wave's affixes, bit by bit
+	Roles           []roleDef     `json:"roles"`   // the classes, in the order of the look's low bits
 	Tiers           tiersDef      `json:"tiers"`
 }
 
@@ -416,6 +423,9 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 	gt, gc, gr := game.GateInfo()
 	m.Gate = gateDef{gt, gc, gr}
 	m.Affixes = game.AffixNames[:]
+	for r, n := range game.ArchetypeNames {
+		m.Roles = append(m.Roles, roleDef{n, game.RolePassives[r]})
+	}
 	m.Tiers = tiersDef{Step: game.TierStep, Max: game.MaxTier, Pylon: game.PylonTier, Evolve: game.EvolveTier, EvolveAt: game.EvolveAt,
 		Overload: game.OverloadTier, OverloadReach: game.OverloadReach}
 	for _, d := range game.Weathers {

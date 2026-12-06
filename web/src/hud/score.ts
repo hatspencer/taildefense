@@ -2,6 +2,7 @@ import { EvacStage, PF_ALIVE, PF_CONNECTED, Phase, type Frame, type Player, type
 import { cssHex, playerColor } from '../scene/util';
 import { readLook } from '../scene/look';
 import { bestOf, byStanding, mvpScore } from './mvp';
+import { roleText, type RoleText } from './role';
 
 // What the scoreboard says about one survivor, for the Tab window, the field report and the
 // screenshot of it alike.
@@ -13,6 +14,7 @@ export interface ScoreRow {
   aboard: boolean; // got aboard the evac Huey
   behind: boolean; // still here when the evac Huey left without them
   arch: string;
+  role: RoleText; // the class and its passive, for the tip over it
   color: string;
   nums: { v: number; label: string; bad?: boolean }[];
   // Guns (the one in hand held), gear, abilities (ab) and medkits.
@@ -129,7 +131,7 @@ export function scoreRows(wd: Welcome, f: Frame): ScoreRow[] {
         p, you: p.id === wd.you, away: !(p.flags & PF_CONNECTED),
         down: !(p.flags & PF_ALIVE) && f.phase !== Phase.Over && !p.aboard,
         aboard: p.aboard, behind: !p.aboard && f.evac === EvacStage.Gone && (p.flags & PF_CONNECTED) !== 0,
-        arch: readLook(p.look).arch.name, color: cssHex(playerColor(p.id)),
+        arch: readLook(p.look).arch.name, role: roleText(wd, p.look, readLook(p.look).arch.name), color: cssHex(playerColor(p.id)),
         nums: [
           { v: p.kills, label: 'kills' }, { v: p.damage, label: 'damage' }, { v: p.turret, label: 'turret dmg' },
           { v: p.bosses, label: 'bosses' }, { v: p.taken, label: 'taken', bad: true }, { v: p.downs, label: 'downs', bad: true },

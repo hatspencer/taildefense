@@ -297,6 +297,9 @@ export interface Welcome {
   gate?: { time: number; cool: number; reach: number };
   // A wave's affixes, bit by bit: armoured, hasty, sappers, splitters.
   affixes?: string[];
+  // The survivors' classes, in the order of the look's low bits (predict.ts roleOf): the
+  // archetype's name and its one passive (internal/game/roles.go).
+  roles?: { name: string; passive: string }[];
   // The generator's tiers: gold a pay-in puts in, the top tier, the tiers that unlock the pylon,
   // evolutions (once a turret's tracks add up to evolveAt) and the Overload, and its reach.
   tiers?: { step: number; max: number; pylon: number; evolve: number; evolveAt: number; overload: number; overloadReach: number };

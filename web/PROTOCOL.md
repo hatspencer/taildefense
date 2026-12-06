@@ -93,6 +93,10 @@ everything it knows, a terrain message follows).
                                // from where it entered the build ring (+12 tiles) before it frenzies
   "gate": {"time": 0.8, "cool": 4, "reach": 2.3}, // working a gate: s at it, s before it swings again, how near
   "affixes": ["armoured", "hasty", "sappers", "splitters"], // a wave's affixes, bit by bit (1, 2, 4, 8)
+  "roles": [                   // the classes, index = (look & 15) % 10: the archetype's name and
+    {"name": "paramedic", "passive": "revives in 40% less time"},  // its passive (internal/game/roles.go),
+    {"name": "mechanic", "passive": "repairs 50% faster"}          // which the scoreboard's class tip shows
+  ],
   "tiers": {"step": 100, "max": 3,  // the generator's tiers: gold a pay-in puts in, the top tier,
     "pylon": 2, "evolve": 3,        // the tier that unlocks the pylon, and evolutions (once a
     "evolveAt": 12,                 // turret's tracks add up to evolveAt), and the Overload
