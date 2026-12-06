@@ -194,7 +194,7 @@ boss, and the catapult doesn't throw brutes or maulers.
 | Crashed cargo plane | the wilds | a field manual, kit, rare or better | a garrison, engines that explode |
 | Outposts (up to four) | far out | three finds, the first rare at least | a garrison and its warlord |
 | Radio station | far out | something rare, rounds | see below |
-| Shrine | the edge | a legendary blade, always | a champion, two ambushes |
+| Shrine | the edge | a legendary blade, always | a champion (a mauler, a goliath from wave 20), two ambushes |
 | Military base | as far as the map goes | the best find on the map | a goliath, a mauler, brutes: go as a team |
 
 **Wrecks by kind**
@@ -221,7 +221,7 @@ to search.
 - **Radio mast:** E at the mast. A supply crate lands on the base's helipad 30 s later, and a
   pack of the dead walks to the mast. Works again after six minutes.
 - **Shrine altar:** a new blade stands on it ten waves after the last was taken, with the
-  guards back.
+  guards back. From wave 20 its champion is a goliath, also one still asleep at its post.
 - **Supply crate:** after every tenth wave one comes down outside the walls under green smoke.
   Stand by it a few seconds, unhurt: gold and full medkits for everyone, a rare find for you.
 - **Fuel pumps and plane engines** blow up when shot. The fireball hurts you too.

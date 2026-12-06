@@ -940,8 +940,15 @@ not.
 One shrine on every map, out by its edge (its middle within 34 tiles of the edge and 10 tiles
 or more past the middle ring, which leaves any side of the map): a walled
 court of broken stone with pillars down its length, gate posts at its mouth facing the base, and
-an altar at the far end with a blade standing in it. It is a lair with a champion, and the dead
-rise from the court when someone walks in and again at the altar, as at the gas station. The
+an altar at the far end with a blade standing in it. It is a lair with a champion, a brute and
+smaller guards, and the dead rise from the court when someone walks in and again at the altar,
+as at the gas station. The champion is a mauler from the first wave and a goliath from wave 20:
+the owner asked for it, as the map's only legendary should be guarded by more than a brute
+early and by a boss late. A shrine nobody has taken does not keep its mauler: when a wave from
+the 20th starts, a champion mauler still asleep at its post becomes a goliath at full health,
+on every difficulty; one in a fight or dead is left, and the next refill brings a goliath. The
+goliath is a guard like the base's: it sleeps, wakes and leashes as guards do, and pays a
+goliath's bounty and counts as a boss killed. The
 altar always gives a legendary, which is the point: a shrine is a known, hard objective for a
 team that wants melee, and the only place a blade is found. There were two, nearer in; one at
 the edge makes the map's only legendary a longer walk and a single prize the team decides who
