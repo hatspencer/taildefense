@@ -11,6 +11,7 @@ import { el, esc, fmtGold, patch, setClass, setText, show } from './dom';
 import { abilityIcon, TAUNT_ICON, weatherIcon } from './icons';
 import { ExtendButton } from './extend';
 import { awards, ending, scoreRows, verdict } from './score';
+import { giveAmounts, giveRefusal } from './give';
 import { drawReport } from './shot';
 import { Compass, where } from './compass';
 import { Minimap } from './minimap';
@@ -124,6 +125,12 @@ export class Hud {
   private chatTimer = 0;
   private lastSec = -1;
   private lastBoard = 0;
+  // The Tab window's cards' order, held while it is open (heldOrder), empty while it is shut.
+  private scoreHeld: number[] = [];
+  // The give button last pressed (data-key, "player:button") and until when it shows it was taken.
+  private scoreSent = { key: '', gold: 0, until: 0 };
+  // The players' gold as the window last drew it, to draw again as soon as a frame changes it.
+  private scoreGold = '';
   private extend: ExtendButton;
 
   constructor(parent: HTMLElement, private ctl: Controller) {
@@ -319,13 +326,19 @@ export class Hud {
 
     this.armory = new Armory(root, ctl);
     this.score = el('div', 'window panel score hidden', root);
-    // The give buttons, on pointerdown: the window is redrawn twice a second, which could take
-    // the button away between the press and a click.
+    // The give buttons, on pointerdown, so a redraw between the press and a click cannot lose
+    // it (the window is patched, not replaced, and its cards hold their places while it is open:
+    // renderScore). What is sent is the gold the button showed; one that cannot be given says
+    // why (the buttons are marked off, not disabled, so a press on one still arrives here).
     this.score.addEventListener('pointerdown', (e) => {
       const b = (e.target as HTMLElement).closest('button[data-give]') as HTMLButtonElement | null;
-      if (!b || b.disabled || e.button !== 0) return;
+      if (!b || e.button !== 0) return;
       e.preventDefault();
-      ctl.send({ op: 'give', p: Number(b.dataset.give), gold: Number(b.dataset.gold) });
+      const gold = Number(b.dataset.gold), why = giveRefusal(gold, this.ctl.me()?.gold ?? 0);
+      if (why) { this.flash(why); return; }
+      ctl.send({ op: 'give', p: Number(b.dataset.give), gold });
+      this.scoreSent = { key: b.dataset.key ?? '', gold, until: performance.now() + 1200 };
+      this.renderScore();
     });
     this.help = el('div', 'window panel help hidden', root);
     this.buildHelp();
@@ -483,10 +496,26 @@ export class Hud {
   }
 
   // The game-over report carries its own scoreboard, so the window stays shut then.
+  // Opening it takes the cards' order (the standing then) and its place on screen, both held
+  // until it shuts, so the give buttons stay where the pointer found them; called again on each
+  // Tab auto-repeat, which only redraws.
   showScore(on: boolean): void {
     if (this.ctl.game.cur.phase === Phase.Over) on = false;
+    const opening = on && this.score.classList.contains('hidden');
     show(this.score, on);
-    if (on) this.renderScore();
+    if (!on) return;
+    if (opening) {
+      this.scoreHeld.length = 0;
+      this.scoreSent.until = 0;
+      Object.assign(this.score.style, { top: '', transform: '', maxHeight: '' });
+    }
+    this.renderScore();
+    if (opening) {
+      // Centred as every window, then pinned by its top, so a card growing or a row of buttons
+      // coming or going does not move the window's top half with the centring.
+      const top = Math.max(0, this.score.offsetTop - this.score.offsetHeight / 2);
+      Object.assign(this.score.style, { top: `${top}px`, transform: 'translateX(-50%)', maxHeight: `calc(100% - ${top}px - var(--bottom-h) - 14px)` });
+    }
   }
   toggleHelp(): void { this.toggle(this.help); }
   // Opens or closes a window; one opened has its first button in focus, for the keyboard.
@@ -640,10 +669,16 @@ export class Hud {
   private scoreTable(give = false): string {
     const g = this.ctl.game, wd = g.welcome;
     if (!wd) return '';
-    const mine = this.ctl.me()?.gold ?? 0;
-    const giveRow = (id: number) => `<div class="give"><span class="lbl">give</span>${[50, 250, Math.floor(mine / 2)].map((n, i) =>
-      `<button data-give="${id}" data-gold="${n}"${n < 1 || n > mine ? ' disabled' : ''}>${i === 2 ? `half · ` : ''}<span class="gold">${fmtGold(n)}g</span></button>`).join('')}</div>`;
-    const cards = scoreRows(wd, g.cur).map((r) => {
+    const mine = this.ctl.me()?.gold ?? 0, sent = performance.now() < this.scoreSent.until ? this.scoreSent : null;
+    // A button pressed shows it was taken for a moment, and the row says what went.
+    const giveRow = (id: number) => `<div class="give"><span class="lbl">give</span>${giveAmounts(mine).map((n, i) => {
+      const key = `${id}:${i}`, off = giveRefusal(n, mine) !== null;
+      return `<button data-give="${id}" data-gold="${n}" data-key="${key}"${off ? ' class="off" aria-disabled="true"' : sent?.key === key ? ' class="sent"' : ''}>${i === 2 ? `half · ` : ''}<span class="gold">${fmtGold(n)}g</span></button>`;
+    }).join('')}${sent?.key.startsWith(`${id}:`) ? `<span class="sent">sent ${fmtGold(sent.gold)}g</span>` : ''}</div>`;
+    // A teammate away keeps the row's room, so one who leaves does not move the cards under
+    // theirs (your own card never has the row, and stays as it is).
+    const noGive = '<div class="give none" aria-hidden="true"><span class="lbl">give</span><button tabindex="-1">0g</button></div>';
+    const cards = scoreRows(wd, g.cur, give ? this.scoreHeld : undefined).map((r) => {
       const p = r.p;
       const st = r.aboard ? '<span class="st out">extracted</span>' : r.away ? '<span class="st muted">away</span>'
         : r.behind ? '<span class="st down">left behind</span>' : r.down ? `<span class="st down">down ${p.respawn}s</span>` : '';
@@ -653,7 +688,7 @@ export class Hud {
       return `<div class="pcard${r.away ? ' away' : ''}">
         <div class="who"><span class="dot" style="background:${r.color}"></span><span class="name">${esc(p.name)}</span>${you}<span class="role"><span class="lbl">class</span>${esc(roleName(r.role))}${r.role.passive ? `<span class="muted"> · ${esc(r.role.passive)}</span>` : ''}</span>${st}<span class="gold" title="gold to spend"><span class="lbl">gold</span>${fmtGold(p.gold)}g</span></div>
         <div class="nums">${nums}</div>
-        <div class="kit">${kit}</div>${give && !r.you && !r.away ? giveRow(p.id) : ''}
+        <div class="kit">${kit}</div>${!give || r.you ? '' : r.away ? noGive : giveRow(p.id)}
       </div>`;
     });
     return `<div class="scorecards">${cards.join('')}</div>`;
@@ -664,7 +699,20 @@ export class Hud {
     // The team's gold, what everyone still in the game has to spend between them.
     let gold = 0;
     for (let i = 0; i < f.nPlayers; i++) if (f.players[i].flags & PF_CONNECTED) gold += f.players[i].gold;
-    this.score.innerHTML = `<h2><span class="tape">Scoreboard</span><span class="muted">wave ${f.wave} · ${fmtGold(f.totalKills)} kills · team gold <span class="gold">${fmtGold(gold)}g</span></span></h2>${this.scoreTable(true)}`;
+    this.scoreGold = this.goldSeen();
+    // Drawn afresh and patched onto the window on screen, so the elements under the pointer
+    // (a button hovered or being pressed) are the same ones after the redraw.
+    const t = this.score.cloneNode(false) as HTMLElement;
+    t.innerHTML = `<h2><span class="tape">Scoreboard</span><span class="muted">wave ${f.wave} · ${fmtGold(f.totalKills)} kills · team gold <span class="gold">${fmtGold(gold)}g</span></span></h2>${this.scoreTable(true)}`;
+    patch(this.score, t);
+  }
+
+  // Every player's gold in the frame, as a string to compare: a gift shows as soon as it lands.
+  private goldSeen(): string {
+    const f = this.ctl.game.cur;
+    let s = '';
+    for (let i = 0; i < f.nPlayers; i++) s += `${f.players[i].id}:${f.players[i].gold},`;
+    return s;
   }
 
   // --- per frame ---
@@ -688,7 +736,7 @@ export class Hud {
     if (this.tipFor && this.tipEl && now - this.lastSec > 250) { this.placeTip(this.tipEl); this.lastSec = now; }
     const tick = now - this.lastBoard > 500;
     if (tick) this.lastBoard = now;
-    if (tick && !this.score.classList.contains('hidden')) this.renderScore();
+    if (!this.score.classList.contains('hidden') && (tick || this.goldSeen() !== this.scoreGold)) this.renderScore();
     this.updateOver(tick);
   }
 

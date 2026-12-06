@@ -45,6 +45,10 @@ export interface DemoOptions {
   // route to show (L held, a gate picked). Only the frames say so: the demo's creeps walk as
   // they did.
   gateOpen?: boolean;
+  // #demo&churn: every second the teammate with the fewest kills overtakes the one with the
+  // most, so the standing keeps changing under a Tab window held open (its cards hold their
+  // places; a give pressed during it goes to the card's teammate).
+  churn?: boolean;
   // #lab=places: one of each place on plain grass, cut out of the map with its ground
   // (demo/places.ts), nothing else out there.
   places?: boolean;
@@ -1729,6 +1733,7 @@ export class DemoHost implements Transport {
       this.stepStructs();
       this.stepEffects();
       this.stepCrates();
+      if (this.opt.churn && this.tick % DEMO_TICK_RATE === 0) this.churn();
     }
     this.deliver(this.encode());
     if (this.seqDirty) {
@@ -1741,6 +1746,15 @@ export class DemoHost implements Transport {
       const n = this.cAlive.reduce((a, b) => a + b, 0);
       dispatch(this.h, JSON.stringify({ t: 'status', text: `demo · 3/8 players · ${n} creeps` }));
     }
+  }
+
+  // #demo&churn: the last of the teammates by kills goes past the first.
+  private churn(): void {
+    const mates = this.players.filter((p) => p.bot);
+    if (mates.length < 2) return;
+    let lo = mates[0], hi = mates[0];
+    for (const p of mates) { if (p.kills < lo.kills) lo = p; if (p.kills > hi.kills) hi = p; }
+    lo.kills = hi.kills + 1 + Math.floor(this.rnd() * 5);
   }
 
   // The creeps holding the wave open, as the host counts them: to spawn, and alive but guards.

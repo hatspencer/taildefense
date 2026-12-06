@@ -186,6 +186,11 @@ tiles walked. `#demo&waiting` starts before wave 1 as a real host does, with no 
 ready (the top bar says who it waits for, the banner under it how many are ready, and the
 opening's fence is drawn and walked into as on a host). `#demo&firstrun` opens the first steps (a real game shows them once per machine), `#demo&phase=over`
 the field report, and `#demo&help`, `#demo&menu` and `#demo&score` the windows.
+`#demo&score&churn` keeps the standing changing: every second the teammate with the fewest
+kills goes past the one with the most, so a give pressed during it shows whether the Tab
+window's cards hold their places (they should: a press on mira's card gives to mira) and
+whether the press is shown taken; `tools/shot.py` with `--eval` can press one
+(`dispatchEvent(new PointerEvent('pointerdown', …))`) and read the cards back.
 `#demo&blades` is a blades game whose survivor has yet to choose, so it opens the blade picker
 (1, 2, 3, a click, or the arrows and Enter pick one).
 The demo and the lab are a bundle of their own, `demo.js`, which the page fetches only for `#demo` and `#lab`.

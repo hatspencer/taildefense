@@ -440,6 +440,11 @@ b.legend { color: #e8c060; }
 .scorecards .give .lbl { font: 600 13px/1 var(--small); color: #a8894a; text-transform: uppercase; letter-spacing: 0.06em; margin-right: 2px; }
 .scorecards .give button { font-size: 14px; padding: 2px 9px 3px; }
 .scorecards .give button .gold { color: var(--amber); }
+.scorecards .give.none { visibility: hidden; }
+.scorecards .give button.off { opacity: 0.42; cursor: default; filter: saturate(0.4); }
+.scorecards .give button.off:hover, .scorecards .give button.off:active { color: var(--bone); background: var(--drab); transform: none; box-shadow: inset 0 2px 0 var(--drab-hi), inset 0 -2px 0 rgba(0, 0, 0, 0.45); }
+.scorecards .give button.sent, .scorecards .give button.sent:hover { color: #fff; background: #2f6a5a; box-shadow: inset 0 2px 0 #4a8a78, inset 0 -2px 0 rgba(0, 0, 0, 0.45), 0 0 0 2px var(--moss); }
+.scorecards .give span.sent { font: 600 13px/1 var(--small); color: var(--moss); text-transform: uppercase; letter-spacing: 0.06em; margin-left: 4px; }
 .scorecards .dot { display: inline-block; flex: none; width: 8px; height: 12px; border: 2px solid var(--black); align-self: center; }
 .scorecards .st { font-family: var(--small); font-size: 14px; }
 /* The survivor's class and its passive, written out: one line at one height on every card,
