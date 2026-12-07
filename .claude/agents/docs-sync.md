@@ -17,6 +17,10 @@ the lab, the tools), `docs/game-design.md` (decisions and their reasons),
   accurate, not longer.
 - Write only what the diff or the caller's verified commands support. A choice the implementer
   made without the owner is marked "default" in `docs/art-direction.md`.
+- `README.md`, `CONTRIBUTING.md`, `docs/settings.md`, `docs/development.md` and
+  `web/PROTOCOL.md` follow the writing rules in `CLAUDE.md` (sentence length, one instruction
+  per sentence, one name per thing, active voice, short table cells). Text you add or change
+  there follows them; a fact that does not fit one sentence becomes two, or a list.
 - Do not touch code, tests or `screenshots/`. Do not commit unless asked.
 
 Reply with the files changed, one line each, and anything you could not confirm.

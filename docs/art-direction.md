@@ -116,7 +116,7 @@ is settled, with the file that holds it; "default" marks a choice the owner has 
   edge only (`.hurt` in `web/app.css`), never a tint over the scene (default).
 - **Palette** (`scene/palette.ts`): the table above as `PAL`, with `darker`, `lighter`, `blend`,
   `stained`, and `mute`/`garment` for a player's colour. Models take their colours from it.
-- **Ground**: the terrain's grass is the picture's lit ground, `#5e532a`, and the ground's
+- **Ground**: the terrain's grass is the picture's lit ground, `#5e512a`, and the ground's
   colours are no longer multiplied in twice (which was most of the old gloom). Its patches,
   tufts and props are still the old ones.
 - **Models** are built in code from parts on the shared 12-joint skeleton (`web/src/scene/rig.ts`),
@@ -368,8 +368,8 @@ the lakes have sunk, and the air is dusty.
   of a pine's tiers) and added three instanced meshes (burnt tree, snag, dead bush) and a wall
   material. The ground's shader reads its textures about twenty times a pixel: the four layers,
   the warp and kinds, the yard's cracks, puddles and snow, and new for the wasteland a crack
-  field, two of scorch and five of the road's depth (an R8 texture of 16 texels a tile, 1 MB on
-  a 320 by 200 map, built on the CPU with the map).
+  field, two of scorch and five of the road's depth (an R8 texture of 16 texels a tile, 4 MB on
+  a 640 by 400 map, built on the CPU with the map).
 
 ## The common dead
 
@@ -474,8 +474,8 @@ Their key colours (shirt, trousers, skin, hair) vary per creep, the mauler's exc
   down together.
 - **Mauler**: told from the brute at a glance: about 1.22 times a man and top-heavy, a hump of
   shoulders (peak 1.42 units) over a sunk head, wide shoulders on narrow hips, short crouched
-  legs, the chest leaning forward at rest. Its colours are fixed, none per instance: a dark grey
-  bone smock with stains and a ragged hem, soaked brown-red in the skirt with clots and drips,
+  legs, the chest leaning forward at rest. Its colours are fixed, none per instance: a bone-pale
+  smock with stains and a ragged hem, soaked brown-red in the skirt with clots and drips,
   leather straps crossed on the back, grey-green dead skin with blood to the elbows, dark
   wellingtons, a paler head with a dark fringe. A thick rusted iron meat hook stands over its
   back above the hump, the tallest point (1.59 units); there is no cleaver. It charges low and
