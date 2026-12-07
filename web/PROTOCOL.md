@@ -7,31 +7,39 @@ server on `127.0.0.1` that serves this client and relays to the host over the ta
 browser ──WebSocket (localhost)──▶ td (this machine) ──TCP, deflate, deltas (tailnet)──▶ host
 ```
 
-The local `td` decodes the host's delta stream into a replica and sends the browser a
-**full view of the world every tick** (30 Hz; the welcome's `tickRate` says, and the page paces
-itself by that rather than assuming it). Localhost bandwidth is free, so the client
-keeps no delta state: each frame replaces the last. Interpolation between frames (the page keeps
-a short buffer of them) is the client's business.
+The local `td` decodes the host's delta stream into a replica. It sends the browser a
+**full view of the world every tick**, 30 Hz. The welcome's `tickRate` gives the rate, and the
+page paces itself by that rather than assuming it. Localhost bandwidth is free, so the page
+keeps no delta state: each frame replaces the last. Interpolation between frames is the
+page's business (it keeps a short buffer of them).
 
 ## Connecting
 
-The page is opened as `http://127.0.0.1:PORT/#TOKEN`. The client connects to
-`ws://127.0.0.1:PORT/ws?token=TOKEN` (same host and port as the page). A foreign `Origin` is
-refused with HTTP 403 before the handshake. A wrong or missing token (a tab left open from an
-earlier td, a link from another game) gets the handshake and then only a close frame with code
-1008 and a reason starting `refused by td`; nothing else is sent on that socket, nothing it
-sends is read, and it never replaces the tab that is playing. A refused handshake would reach
-the page as 1006, the same as td being away for a moment, which the page retries; on 1008 it
-stops and says the link no longer opens a game. The page counts itself connected only once td
-has sent its first message. One browser tab at a time: a new connection replaces the old
-one, which receives `{"t":"end","reason":"the game was opened in another tab"}`.
+The page is opened as `http://127.0.0.1:PORT/#TOKEN`. It connects to
+`ws://127.0.0.1:PORT/ws?token=TOKEN` (same host and port as the page). Before the handshake, td
+refuses a foreign `Origin` with HTTP 403. A wrong or missing token gets the handshake and
+then only a close frame. Such a token comes from a tab left open from an earlier td, or from a
+link from another game. The close frame has code 1008 and a reason starting `refused by td`.
+On that socket td sends nothing else and reads nothing the page sends. That socket never replaces
+the tab that is playing. A refused handshake would reach the page as 1006, the same as td
+being away for a moment, and the page retries on 1006. On 1008 the page stops and says the link
+no longer opens a game. The page counts itself connected only once td has sent its first
+message. One browser tab plays at a time. A new connection replaces the old one, and the old
+one receives `{"t":"end","reason":"the game was opened in another tab"}`.
 
-When a game ends the page draws the field report as a PNG and POSTs it to
-`/shot?token=TOKEN&wave=N` (same token and `Origin` checks, at most 12 MB). The server keeps it
-in `screenshots/` under td's install folder and answers `{"path": "~/…/taildefense-….png"}`.
+When a game ends, the page draws the field report as a PNG. It POSTs the PNG to
+`/shot?token=TOKEN&wave=N`, with the same token and `Origin` checks. The POST may hold at most
+12 MB. td keeps the PNG in `screenshots/` under its install folder. It answers
+`{"path": "~/…/taildefense-….png"}`.
 
-On every (re)connection the server sends, in order: the `welcome` JSON, the terrain binary
-message, `soundbites`, then frames. A reload of the page therefore resumes the same game.
+On every (re)connection td sends, in this order:
+
+1. the `welcome` JSON
+2. the terrain binary message
+3. `soundbites`
+4. then frames.
+
+A reload of the page therefore resumes the same game.
 
 ## Server → browser
 
@@ -39,9 +47,9 @@ Text messages are JSON objects with a `t` field. Binary messages start with a ty
 
 A page that falls behind does not get everything. td sends in this order:
 
-- Messages that must arrive, in the order they were sent, however far behind the page is:
-  `welcome`, the terrain, `soundbites` and the MVP's soundbite, `difficulty`, `lastWave`,
-  `toast` and `end`.
+- Messages that must arrive, in the order they were sent, however far behind the page is.
+  These are `welcome`, the terrain, `soundbites` and the MVP's soundbite, `difficulty`,
+  `lastWave`, `toast` and `end`.
 - Then the rest, which td drops when 64 are already waiting: `ack`, `net`, `netstats`, `path`,
   `status`. A newer one of each soon follows.
 - Then the frames. Only the newest 4 wait; an older one is dropped (`pageDrop` in `netstats`).
@@ -51,8 +59,8 @@ game before. No frame of the last game comes after it.
 
 ### `welcome` (text)
 
-Sent on connect, and again when the host restarts the game, on a new map or the same one (the client resets
-everything it knows, a terrain message follows).
+td sends it on connect. It sends it again when the host restarts the game, on a new map or
+the same one. The page resets everything it knows, and a terrain message follows.
 
 ```jsonc
 {
@@ -95,7 +103,7 @@ everything it knows, a terrain message follows).
   "affixes": ["armoured", "hasty", "sappers", "splitters"], // a wave's affixes, bit by bit (1, 2, 4, 8)
   "roles": [                   // the classes, index = (look & 15) % 10: the archetype's name and
     {"name": "paramedic", "passive": "revives in 40% less time"},  // its passive (internal/game/roles.go),
-    {"name": "mechanic", "passive": "repairs 50% faster"}          // which the scoreboard's class tip shows
+    {"name": "mechanic", "passive": "repairs 50% faster"}          // the scoreboard's cards write both out
   ],
   "tiers": {"step": 100, "max": 3,  // the generator's tiers: gold a pay-in puts in, the top tier,
     "pylon": 2, "evolve": 3,        // the tier that unlocks the pylon, and evolutions (once a
@@ -240,8 +248,8 @@ everything it knows, a terrain message follows).
 }
 ```
 
-Weather is the host's and the same for everyone. It changes between waves, easing out and
-the next one in over a few seconds; its effects scale with `weatherAmt`:
+Weather is the host's and the same for everyone. It changes between waves: one eases out and
+the next one in over a few seconds. Its effects scale with `weatherAmt`:
 
 | kind | name  | effect |
 |------|-------|--------|
@@ -254,147 +262,159 @@ the next one in over a few seconds; its effects scale with `weatherAmt`:
 | 6    | Thunder shower | light rain, and lightning now and then (every 7–15 s) |
 | 7    | Heavy snow | creeps 15% slower, survivors 8% slower (rare) |
 
-Difficulty is the host's choice (a restart keeps it), and the host can change it mid-game
-with the `difficulty` op; every page is then sent a `difficulty` message. It scales creep
-health and wave size, the gold creeps drop, the build time between waves, the strength of
-loot guards, how long a downed survivor can be revived, and the armory's prices: the welcome's
-weapon prices, track and evolution costs, gear and ability costs are the game's difficulty's
-(the host's own, `game.Difficulty.Price`), and the `difficulty` message carries the new ones in
-`prices`, for the page to put in place of the welcome's.
+Difficulty is the host's choice, and a restart keeps it. The host can change it mid-game with
+the `difficulty` op. Every page then gets a `difficulty` message. Difficulty scales:
 
-The game's length (`lastWave`) is the host's choice too, and the host can raise it, never
-lower it, with the `extendWaves` op, one step at a time (15, 20, 30, 40, then endless), in a build
-phase or a wave: once the last wave is cleared and the evac called it is refused. Every page
-is then sent a `lastWave` message (td's host sends its players a one-byte message, as for the
-difficulty), the news line says who extended it, and a page loaded later, or a player who
-joins or comes back, is welcomed with the new value. At 0 (endless) the welcome has no `evac`
-and the page forgets the one it had. A restart keeps the extended length.
+- creep health and wave size
+- the gold creeps drop
+- the build time between waves
+- the strength of loot guards
+- how long a downed survivor can be revived
+- the armory's prices.
 
-A player ID is a place in the game, 0 to 7. A restart keeps only the players connected,
-numbered again from 0 in the order they were, so its welcome's `you` may differ from the last
-one, as may everyone else's IDs. Mid-game an ID can change hands: a newcomer to a game whose 8
-places are taken gets the place of whoever has been gone longest, and the next frame's player
-record under that ID has the newcomer's name, look and fresh survivor in it, with the
-structures (`owner`) of the one before.
+The welcome's weapon prices, track and evolution costs, gear and ability costs are the game's
+difficulty's (the host's own, `game.Difficulty.Price`). The `difficulty` message carries the
+new ones in `prices`, for the page to put in place of the welcome's.
 
-Loot sites are fixed for a map. A house is a ruin of rock tiles with a doorway; the
-searcher stands inside at `sx, sy`; an outpost is a walled fort searched in its keep. A wreck
-(kinds 1, 4..8 and 11..14: car, pickup, police cruiser, ambulance, school bus, army truck, fire
-engine, armoured van, camper van, motorbike) lies along its road at `yaw` and is solid to
-survivors, a box the size of its model; creeps climb over. A crate covers one tile and is not
-solid. Pickups, ambulances and fire engines lean towards gear, cruisers and army trucks
-towards weapons, and the armoured van towards gold; an ambulance's kit heals the searcher, a
-fire engine always holds a medkit, a bus gives two finds and often hides a nest, a camper van
-may hide one, and army trucks and armoured vans are always guarded.
-Every map has one gas station (kind 9), beside a road out near the edge: `x, y, w, h` is its
-shop, a walled room searched at its counter, and its search always gives a weapon the
-searcher does not have yet. Its fuel pumps (kind 10, one tile each) stand on the concrete lot
-in front, under a canopy the client draws over them. They are sites only to share the list and
-the searched bit, which for a pump means blown up: they cannot be searched. A shot, a
-rocket or a blast that reaches a standing pump sets it off: a fireball (blast kind 0) that
-hurts survivors as well as creeps, sets off the pumps beside it, and leaves burning fuel
-(effect kind 2). A standing pump blocks survivors like a wreck. The station's garrison sleeps
-round the pumps, and more creeps hide in the shop: they burst out at the first survivor on
-the lot, and again when someone starts on the counter.
-Every map has one crashed plane (kind 15) out in the wilds: `sx, sy` is beside the hull,
+The game's length (`lastWave`) is the host's choice too. The host can raise the length with the
+`extendWaves` op, but never lower it. Each op raises it one step (15, 20, 30, 40, then
+endless), in a build phase or a wave. Once the last wave is cleared and the evac called, the
+host refuses the op. After a raise, every page gets a `lastWave` message. The host sends its
+players a one-byte message, as for the difficulty. The news line says who extended the game.
+A page loaded later, or a player who joins or comes back, gets the new value in its welcome.
+At 0 (endless) the welcome has no `evac`, and the page forgets the one it had. A restart keeps
+the extended length.
+
+A player ID is a place in the game, 0 to 7. A restart keeps only the players connected. It
+numbers them again from 0, in the order of their old IDs. So the restart's welcome may give a
+page another `you` than before, and everyone else's IDs may change too. Mid-game an ID can
+change hands. A newcomer to a game whose 8 places are taken gets the place of whoever has been
+gone longest. The next frame's player record under that ID then has the newcomer's name, look
+and fresh survivor in it. The structures of the one before keep that ID as their `owner`.
+
+Loot sites are fixed for a map. A house is a ruin of rock tiles with a doorway. Its searcher
+stands inside at `sx, sy`. An outpost is a walled fort searched in its keep. A wreck lies along
+its road at `yaw`. The wreck kinds are 1, 4..8 and 11..14: car, pickup, police cruiser,
+ambulance, school bus, army truck, fire engine, armoured van, camper van, motorbike. A wreck is
+solid to survivors, a box the size of its model. Creeps climb over it. A crate covers one tile
+and is not solid. Pickups, ambulances and fire engines lean towards gear. Cruisers and army
+trucks lean towards weapons, and the armoured van towards gold. An ambulance's kit heals the
+searcher, and a fire engine always holds a medkit. A bus gives two finds and often hides a
+nest. A camper van may hide one. Army trucks and armoured vans are always guarded.
+Every map has one gas station (kind 9), beside a road out near the edge. Its `x, y, w, h` is
+its shop, a walled room searched at its counter. Its search always gives a weapon the searcher
+does not have yet. Its fuel pumps (kind 10, one tile each) stand on the concrete lot in front.
+The page draws a canopy over them. They are sites only to share the list and the searched
+bit. For a pump the searched bit means blown up: pumps cannot be searched. A shot, a rocket or
+a blast that reaches a standing pump sets it off. It goes off as a fireball (blast kind 0)
+that hurts survivors as well as creeps. The fireball sets off the pumps beside it and leaves
+burning fuel (effect kind 2). A standing pump blocks survivors like a wreck. The station's
+garrison sleeps round the pumps, and more creeps hide in the shop. They burst out at the first
+survivor on the lot, and again when someone starts on the counter.
+Every map has one crashed plane (kind 15) out in the wilds. Its `sx, sy` is beside the hull,
 where its hold is searched, and `yaw` is its heading. The hull and the broken-off tail are
-solid. Its two engines (kind 16) are like the pumps: sites only to share the list and the
-searched bit (blown up), and a shot or blast that reaches one sets it off. A garrison sleeps in
-the wreckage, and more creeps come out at the first survivor in it and again at the hold.
-Every map has one church (kind 17) out on the outskirts: `x, y, w, h` is its nave, walled,
-and its bell tower stands beyond the nave's end wall, three tiles deep and centred on it, the
-way `yaw` points (a multiple of a right angle, towards the map's middle). It is not loot: the
-`loot` op sent on it rings the bell, which takes its `search` seconds at the rope, at `sx, sy`
-inside the nave at the tower's foot. A rung bell draws every creep on the map, guards, wanderers
-and the wave, to the church for a minute; its searched bit stays set until it can be rung
-again.
-Three more places are laid from plans (`internal/game/landmarks.go`), which the client keeps a copy
-of (`web/src/scene/places.ts`, checked against the host's by a test). Each is searched from inside
-at `sx, sy`, the plan's `'s'` cell, and its rows run the way `yaw` points (a multiple of a right
-angle), so the client finds every cell from those two:
+solid. Its two engines (kind 16) are like the pumps. They are sites only to share the list and
+the searched bit (blown up). A shot or blast that reaches one sets it off. A garrison sleeps in
+the wreckage. More creeps come out at the first survivor in it and again at the hold.
+Every map has one church (kind 17) out on the outskirts. Its `x, y, w, h` is its walled nave.
+Its bell tower stands beyond the nave's end wall, three tiles deep and centred on it. The tower
+stands the way `yaw` points (a multiple of a right angle, towards the map's middle). The church
+is not loot. The `loot` op sent on it rings the bell. Ringing takes its `search` seconds at the
+rope, at `sx, sy` inside the nave at the tower's foot. A rung bell draws every creep on the map
+to the church for a minute: guards, wanderers and the wave. Its searched bit stays set until it
+can be rung again.
+Three more places are laid from plans (`internal/game/landmarks.go`). The page keeps a copy of
+them (`web/src/scene/places.ts`), and a test checks it against the host's. Each is searched from
+inside at `sx, sy`, the plan's `'s'` cell. Its rows run the way `yaw` points (a multiple of a
+right angle). So the page finds every cell from those two:
 - **Checkpoint (kind 19)**, one per map, across a road: `x, y, w, h` is its command tent. Its
   barriers, sandbags and the tent's canvas are rock tiles. Its trucks are separate army truck
   wrecks (kind 8). Weapons mostly, two finds, a medkit; a lair's garrison round the barriers.
 - **Cemetery (kind 20)**, one per map, far out: `x, y, w, h` is the whole railed yard. The
   railings, the gravestones (lone rock tiles) and the crypt are rock tiles. Searched in the crypt:
   gold and a find that is rare or better. The first search to start raises its dead all over the
-  yard (blast kind as any ambush).
+  yard (blast kind 6 at the searcher, as any ambush).
 - **Quarantine camp (kind 21)**, one per map: `x, y, w, h` is the whole fenced yard. The wire and
   the tents' canvas are rock tiles. Searched in the hospital tent: it heals the searcher, two
   finds leaning to gear and a medkit, and half the time a nest.
 The army's wrecks and the windmills out in the wilds (`internal/game/scenery.go`) each cover one
-tile, `sx, sy` its middle, and are solid to survivors (creeps climb over), lying at `yaw`:
-- **Wrecked APC (kind 22)**: searched like a wreck, a box of 2.3 by 1.04 tiles; far out on the
-  roads, and on half the maps one of the checkpoint's trucks. Weapons mostly, always guarded.
+tile, with `sx, sy` its middle. They are solid to survivors (creeps climb over) and lie at `yaw`:
+- **Wrecked APC (kind 22)**: searched like a wreck, a box of 2.3 by 1.04 tiles. It lies far out
+  on the roads, and on half the maps it is one of the checkpoint's trucks. Weapons mostly,
+  always guarded.
 - **Battle tank (kind 23)**: scenery, a box of 2.6 by 1.24 tiles, on the far roads and in the
   fields. It cannot be searched: the `loot` op on it is refused, and it has no guards.
-- **Crashed helicopter (kind 24)**: searched from beside its fuselage, a box of 3 by 1.2 tiles
-  (the tail boom and the blades are only drawn), out in open country away from the roads. Gear
-  mostly and a medkit, always guarded.
+- **Crashed helicopter (kind 24)**: searched from beside its fuselage, a box of 3 by 1.2 tiles.
+  The tail boom and the blades are only drawn. It lies out in open country away from the roads.
+  Gear mostly and a medkit, always guarded.
 - **Windmill (kind 25)**: scenery like the tank, its tower a solid circle of radius 1.1 tiles;
   `yaw` is the way its sails face.
-The expanse's places (`internal/game/expanse.go`), out past the far ring where the map has room,
-are laid the same way: one tile each, `sx, sy` its middle, solid to survivors as a box of half
-length by half width at `yaw` (whole 256ths of a turn), the mast and the silo as circles. A
-searched one finds good or better whatever its guard:
-- **Military base (26)**, one per map, as far out as there is room: laid from a plan like the
-  checkpoint's (`internal/game/base.go`, `BASE_PLAN` in `places.ts`), so unlike the other
-  expanse kinds `x, y, w, h` is the whole fenced compound and `yaw` the way its rows run
-  (towards the gate and the middle). Walled: searched inside its armoury at `sx, sy`, the plan's
-  `'s'`. The fence, the armoury's walls, the sandbags, the hangar, the towers and the guard hut
-  are rock tiles; the armoury's floor and the helipad are floor. The base itself is not solid.
-  A jackpot, something rare, rounds for the gun in hand and a medkit; the heaviest garrison. Its
-  parked armour are ordinary APC (22) and tank (23) sites inside the box.
+The expanse's places (`internal/game/expanse.go`) stand out past the far ring where the map has
+room. All but the military base are laid the same way: one tile each, `sx, sy` its middle.
+Each of those is solid to survivors as a box of half length by half width at `yaw` (whole
+256ths of a turn). The mast and the silo are solid as circles. A searched one finds good or
+better whatever its guard:
+- **Military base (26)**, one per map, as far out as there is room. It is laid from a plan like
+  the checkpoint's (`internal/game/base.go`, `BASE_PLAN` in `places.ts`). So unlike the other
+  expanse kinds, `x, y, w, h` is the whole fenced compound. Its `yaw` is the way its rows run
+  (towards the gate and the middle). It is searched at `sx, sy` (the plan's `'s'`), inside its
+  armoury, a walled blockhouse and not the armory shop. The fence, the armoury's walls and the
+  sandbags are rock tiles. So are the hangar, the towers and the guard hut. The armoury's floor
+  and the helipad are floor. The base itself is not solid. A jackpot, something rare, rounds
+  for the gun in hand and a medkit; the heaviest garrison. Its parked armour are ordinary APC (22) and tank (23) sites inside the box.
 - **Radio bunker (29)**, 1.2 x 0.9, its blast door at its +x: rare or better and a crate of
-  rounds; two guards. **Radio mast (30)**, radius 0.7, 4.5 to 7 tiles from its bunker: not
-  loot but a switch, as the church's bell is: the `loot` op on it throws the switch in its
-  `search` seconds, calling a supply drop to the base's helipad and a pack of the dead to the
-  mast (blast kind 24). Its searched bit stays set (the page lights its beacons) until it can
-  be thrown again, six minutes on.
-- **Freight wagon (27)**, 1.6 x 0.5: four to six of them behind the **Locomotive (28)**, 1.75 x
-  0.55, scenery, derailed on the railway's torn stretch, thrown off the line or askew. Each wagon
-  is searched on its own, now and then a nest inside; a light guard, one wagon heavier.
+  rounds; two guards. **Radio mast (30)**, radius 0.7, 4.5 to 7 tiles from its bunker. The mast is
+  not loot but a switch, as the church's bell is. The `loot` op on it throws the switch in its
+  `search` seconds. That calls a supply drop to the base's helipad and a pack of creeps to the
+  mast (blast kind 24). Its searched bit stays set until it can be thrown again, six minutes on.
+  The page lights its beacons while the bit is set.
+- **Freight wagon (27)**, 1.6 x 0.5: four to six of them stand behind the **Locomotive (28)**,
+  1.75 x 0.55, scenery. They are derailed on the railway's torn stretch, thrown off the line or
+  askew. Each wagon is searched on its own, now and then a nest inside; a light guard, one wagon
+  heavier.
 - **Barn (31)**, 2.2 x 1.5, its doors towards `yaw`: a farmstead's, one per map, two on a third
   of them. Gear first and a medkit; unguarded or lightly. Its **Grain silo (32)**, radius 0.8,
-  stands behind it, a **Tractor (33)**, 0.85 x 0.5, in its yard or a field (and two or three
-  more alone in the fields), a windmill by its fields. The yard round the barn, about 13 tiles,
-  is open grass off the roads: the page dresses it.
-- **Hunter's cabin (34)**, 1.4 x 1.1, its porch towards `yaw` and the path out: two per map,
+  stands behind it. A **Tractor (33)**, 0.85 x 0.5, stands in its yard or a field. Two or three
+  more stand alone in the fields. A windmill stands by its fields. The yard round the barn,
+  about 13 tiles, is open grass off the roads: the page dresses it.
+- **Hunter's cabin (34)**, 1.4 x 1.1, its porch towards `yaw` and the path out. Two per map,
   each in a clearing cut deep in a wood. A rifle first if the searcher has none; lightly guarded.
-- **Lookout tower (35)**, 0.7 x 0.7, at a wood's edge; **Excavator (36)**, 1.3 x 0.6, on the
-  quarry's floor (an oval of sand about 14 by 10 tiles ringed by lone rock tiles, boulders, with
-  one or two ramps in); scenery.
-- **Pylon (37)**, 0.8 x 0.8, `yaw` along the power line: laid edge to edge in list order, each
-  next one 9 to 28 tiles on, so the page wires each to the nearest later pylon 6 to 30 tiles off;
-  searched means snapped (about one in six, from the start). **Substation (38)**, 1.6 x 1.2,
-  by the line: the page runs three wires to it from the nearest pylon within 30 tiles. Scenery.
+- **Lookout tower (35)**, 0.7 x 0.7, at a wood's edge. **Excavator (36)**, 1.3 x 0.6, on the
+  quarry's floor. The quarry is an oval of sand about 14 by 10 tiles, ringed by lone rock tiles
+  (boulders), with one or two ramps in. The tower and the excavator are scenery.
+- **Pylon (37)**, 0.8 x 0.8, `yaw` along the power line. Pylons are laid edge to edge in list
+  order, each next one 9 to 28 tiles on. So the page wires each to the nearest later pylon 6 to
+  30 tiles off. Searched means snapped (about one in six, from the start). **Substation (38)**,
+  1.6 x 1.2, by the line: the page runs three wires to it from the nearest pylon within 30
+  tiles. Scenery.
 
 `rail` is the railway: one line across one side of the map, edge to edge, outside the middle
-ring all along. Its bed, three tiles wide, is floor tiles (2), walked over by everything and
-built on by nothing; where a dirt road crosses it the road's tiles stay dirt. The page lays the
-track and dresses it (`web/src/scene/railplan.ts` dressLine, the same for every player): poles,
-signals, the freight spilled round each torn stretch.
+ring all along. Its bed is three tiles wide, of floor tiles (2). Everything walks over it and
+nothing builds on it. Where a dirt road crosses it, the road's tiles stay dirt. The page lays
+the track and dresses it (`web/src/scene/railplan.ts` dressLine, the same for every player):
+poles, signals, the freight spilled round each torn stretch.
 A house's `ruin` is its shape: 0 cottage, 1 two rooms, 2 L-shaped, 3 barn, 4 shed, 5 collapsed,
-6 terrace (three houses under one roof, party walls between), 7 burnt shell (stubs of wall at the
-corners only).
-Each site can be searched once; whether it has been is in every frame. Every fifth wave
-some searched sites are restocked, and their guards come back; not on brutal, where loot comes once and a searched site (a shrine too) stays searched unless the difficulty is lowered.
+6 terrace, 7 burnt shell. A terrace is three houses under one roof, party walls between. A
+burnt shell has stubs of wall at the corners only.
+Each site can be searched once, and every frame says whether it has been. Every fifth wave the
+game restocks some searched sites, and their guards come back. Not on brutal: there loot comes
+once, and a searched site (a shrine too) stays searched unless the difficulty is lowered.
 
 Most sites are guarded, like small dungeons: creeps (flag 4) sleep around them from the
 start of the game, stronger the higher the site's `guard`. Guards do not take part in waves
 and a wave ends without them. They wake when a survivor comes close or shoots one, chase,
 and go back home when led too far away. A site can be searched with its guards still alive,
-if you dare; the frame carries how many are left per site. Better guarded sites find better
-loot, and the guard level caps it: unguarded sites never give more than a common find, bar
+if you dare. The frame carries how many are left per site. Better guarded sites find better
+loot, and the guard level caps it. Unguarded sites never give more than a common find, bar
 now and then.
 
-The ultimate (slot 0, Q) depends on the equipped weapon: its name, duration and range are in
-`weapons[cur].ult`. It has no cooldown but a meter, the player's `ult` byte, that damage and
-revives fill; it casts only when full, and not while one is running. Slots 1–3 start at level 0
-(locked) and are bought at the armory up to the length of their `costs` (the grenade 5, the
-others 3); `costs[l]` is the price of l -> l+1 and
-`cool[l-1]` the cooldown at level l, `radius[l-1]` the area at level l. A turret's
-`ranges[l-1]` is its reach at level l (absent for walls and gates).
+The ultimate (slot 0, Q) depends on the equipped weapon. Its name, duration and range are in
+`weapons[cur].ult`. It has no cooldown but a meter, the player's `ult` byte. Damage and revives
+fill the meter. The ultimate casts only when the meter is full, and not while one is running.
+Slots 1–3 start at level 0 (locked). A player buys them at the armory up to the length of their
+`costs` (the grenade 5, the others 3). `costs[l]` is the price of l -> l+1. `cool[l-1]` is the
+cooldown at level l, and `radius[l-1]` the area at level l. A turret's `ranges[l-1]` is its
+reach at level l (absent for walls and gates).
 
 ### Terrain (binary, type 2)
 
@@ -417,21 +437,26 @@ u8   player ID       the game's MVP, as the host reckons it
 u8   mp3[...]        the rest of the message: their soundbite
 ```
 
-Sent once at a game's end, when its MVP has a soundbite, from the host to every player; td
-has checked it is an MP3 of at most 60 s and 1 MiB and drops anything else. It may come before
-the frame that ends the game (frames over TCP queue behind it) or after it (frames over UDP).
-The page plays only its first 15 s, fading out over the last second of those (a shorter one
-plays to its end, without a fade), through the music cues' bus, so the `volume` and `music`
-settings apply to it as to them. A welcome forgets it.
+The host sends it once at a game's end to every player, when its MVP has a soundbite. By then
+td has checked that it is an MP3 of at most 60 s and 1 MiB, and drops anything else.
+It may come before the frame that ends the game (frames over TCP queue behind it) or after it
+(frames over UDP). The page plays only its first 15 s, fading out over the last second of
+those. A shorter soundbite plays to its end, without a fade. The soundbite plays through the
+music cues' bus, so the `volume` and `music` settings apply to it as to them. A welcome
+forgets it.
 
 ### Frame (binary, type 1)
 
-All little-endian. Counts precede their lists. td encodes it in `internal/web/view.go` and the
-page decodes it in `web/src/protocol.ts`, each by hand: `internal/web/frame_fixture_test.go`
+All little-endian. Counts precede their lists. td encodes it in `internal/web/view.go`, and
+the page decodes it in `web/src/protocol.ts`, each by hand. `internal/web/frame_fixture_test.go`
 writes a frame with every field set to `web/test/frame-fixture.json`, with what the page should
-read from it, and `web/test/frame.mts` (`npm run check`) decodes it and compares field by field.
-A change to the layout rewrites the fixture (`TD_GOLDEN=update`, or delete it and run the Go
-test) and changes both sides and this section.
+read from it. `web/test/frame.mts` (`npm run check`) decodes it and compares field by field.
+
+To change the layout:
+
+1. Rewrite the fixture (`TD_GOLDEN=update`, or delete it and run the Go test).
+2. Change both sides.
+3. Change this section.
 
 ```
 u8   1
@@ -672,27 +697,35 @@ u8   nPings           spots players marked for the team this tick
 ```
 
 `soundbites` says which players brought a soundbite (their `END_SOUND`, see
-docs/settings.md): bit `i` of `players` is player ID `i`. A welcome forgets it, and the next
-`soundbites` after it says again. At the frame whose `phase` turns Over the page finds the MVP as
-the field report does (`src/hud/mvp.ts`). If that player's bit is set it waits up to 3 s for the
-soundbite message (binary, type 3) naming that player and plays it in place of the `victory` or
-`defeat` cue; if it does not come, will not decode, decodes longer than 60 s, or names someone
-else, the cue plays instead. Never both. Without the bit the cue plays at once.
+docs/settings.md). Bit `i` of `players` is player ID `i`. A welcome forgets it, and the next
+`soundbites` after it says again. At the frame whose `phase` turns Over, the page finds the MVP
+as the field report does (`src/hud/mvp.ts`). If that player's bit is set, the page waits up to
+3 s for the soundbite message (binary, type 3) naming that player. The page plays the soundbite in
+place of the `victory` or `defeat` cue. If it does not come, will not decode, decodes longer
+than 60 s, or names someone else, the cue plays instead. Never both. Without the bit the cue
+plays at once.
 
-`path` is how tailscale sends this machine's packets to the host, for F3 and the link badge:
-`direct`, `derp` (through a Tailscale DERP server; `via` is its region code), `peer-relay`
-(through another node of the tailnet; `via` is its address), `idle` (no path chosen yet) or
-`local` (the host is this machine, or on loopback). `via` is absent when there is nothing to
-name. It is sent only when tailscale answered, so a page may never get one, such as for a host
-reached over a LAN; a tab opened later gets the last one with its welcome.
+`path` is how tailscale sends this machine's packets to the host, for F3 and the link badge.
+Its values:
+
+- `direct`
+- `derp`: through a Tailscale DERP server, and `via` is its region code
+- `peer-relay`: through another node of the tailnet, and `via` is its address
+- `idle`: no path chosen yet
+- `local`: the host is this machine, or on loopback.
+
+`via` is absent when there is nothing to name. The local `td` sends `path` only when tailscale
+answered, so a page may never get one, such as for a host reached over a LAN. A tab opened later gets the
+last one with its welcome.
 
 An `ack` says the host has applied every command up to the one the page numbered `seq` (see
-`seq` below; absent when none of the commands it covers had one), and that their effect is
-in the frame of `tick`. Acks are cumulative and come at most once a tick, so one ack may
-cover several commands. `wire` is td's own count for the command; `ms` is the time from td
-relaying it to the ack coming back, absent when td no longer remembers it. An ack can reach
-the page before the frame it names (text goes ahead of frames): a command is in the page's
-view once it has drawn a frame whose tick is at least the ack's.
+`seq` below). `seq` is absent when none of the commands the ack covers had one. The ack also
+says that their effect is in the frame of `tick`. Acks are cumulative and come at most once a
+tick, so one ack may cover several commands. `wire` is td's own count for the command. `ms` is
+the time from td relaying it to the ack coming back. `ms` is absent when td no longer remembers
+the command. An ack can reach the page before the frame it names, because text goes ahead of
+frames. A command is in the page's view once the page has drawn a frame whose tick is at least
+the ack's.
 
 `netstats` is what td and the host measure of the link. Every part is absent until there is
 something to say, and the demo sends none:
@@ -721,17 +754,21 @@ something to say, and the demo sends none:
 
 ## Browser → server
 
-Text messages, JSON, one command each. Coordinates are tiles (floats); `tx`, `ty` are tile
-integers. The host checks everything; a refusal comes back as a `toast` with level 2.
+Text messages, JSON, one command each. Coordinates are tiles (floats). `tx`, `ty` are tile
+integers. The host checks everything. A refusal comes back as a `toast` with level 2.
 
 Any command relayed to the host may carry `"seq": n`, the page's own count for it (a number,
-increasing); the `ack` that covers it echoes it back. `volume`, `music`, `reticle` and
-`reticleSize` stay here and are never acked. The page numbers every other command and predicts its own WASD walk from them
-(`web/src/predict.ts`): from each frame it replays the steers and sprints the ack does not yet
-cover, and the ack's tick for a command sent at a known time tells it where the host's ticks
-fall on its clock. The demo host acks numbered commands too. A command the page could not send,
-its socket to `td` not open, takes no number and is not predicted (`sendNumbered` in
-`web/src/net.ts`), so the count has no holes and no ack is waited for that cannot come.
+increasing). The `ack` that covers it echoes it back. `volume`, `music`, `reticle` and
+`reticleSize` stay here and are never acked. The page numbers every other command. It predicts
+its own WASD walk from them (`web/src/predict.ts`):
+
+- From each frame it replays the steers and sprints the ack does not yet cover.
+- The ack's tick for a command sent at a known time tells it where the host's ticks fall on its
+  clock.
+
+The demo host acks numbered commands too. The page cannot send a command while its socket to
+`td` is not open. Such a command takes no number and is not predicted (`sendNumbered` in
+`web/src/net.ts`). So the count has no holes, and the page waits for no ack that cannot come.
 
 ```jsonc
 {"op": "move",    "x": 160.5, "y": 103.2}   // walk there by path, shooting on the way, never stopping

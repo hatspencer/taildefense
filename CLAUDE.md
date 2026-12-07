@@ -57,6 +57,18 @@ three.js browser client embedded from `internal/web/dist`.
   kept list of views each round, `--tris` prints a model's triangles, `--feet` a figure's feet
   against the ground; `#lab=places` and `&site=<name>` look at the map's places, `&night` at
   dusk (`docs/development.md`).
+- How `README.md`, `CONTRIBUTING.md`, `docs/settings.md`, `docs/development.md` and
+  `web/PROTOCOL.md` are written (four rules taken from ASD-STE100, not its dictionary):
+  - A sentence that tells the reader to do something has at most 20 words, one that describes
+    at most 25. A code span counts as one word. Table cells and list items too.
+  - One instruction per sentence.
+  - One name per thing, always the same.
+  - Active voice. Two or more steps are a numbered list.
+  - A table cell holds a short item or at most two short sentences, and no code span longer
+    than about 30 characters: GitHub does not wrap one, and it starves the other columns.
+    Usage lines and flags go in a code block or a list under the table.
+  The other docs (`docs/game-design.md`, `docs/art-direction.md`, `docs/playing.md`,
+  `docs/weapons.md`, `docs/architecture.md`) keep their own voice.
 - Where things are written down:
   - `README.md`: what td is, setup, dependencies, commands, keys, the architecture picture. Keep
     it short; longer text goes in `docs/`.

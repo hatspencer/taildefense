@@ -180,7 +180,7 @@ it here along with the code.
 - **Every fifth wave is a swarm.** Its budget is multiplied by `1.5 + 0.05·min(f, 40)`, so the
   swarms swell as the game goes on.
 - **Hordes from wave 10.** On swarm waves from 10 on, a third of the budget pours out of every
-  entry point on the wave's fronts at once, within 4–8 s, mostly swarmers. The HUD labels the wave "HORDE". This is
+  entry point on the wave's fronts at once, starting 4–8 s in and spread over the next 6 s, mostly swarmers. The HUD labels the wave "HORDE". This is
   the moment the base has to hold, and why the walls matter.
 - **Every tenth wave brings a boss** to rally around: wave 10 an abomination, 20 a
   broodmother and a goliath, 30 one of each, and so on, the three taking turns. Outposts'
@@ -205,8 +205,8 @@ it here along with the code.
   because the other bosses can be kited: the abomination is slow and the broodmother keeps her
   distance, so standing off and shooting was always safe. The goliath punishes that, and the
   grab is what makes a teammate's fire matter in the moment rather than eventually.
-- **Maulers** are the goliath's brute: from wave 12, alone, growing commoner up to wave 30 (a
-  fifth as common as brutes at their peak). 420 health, armour 5, 2.6 tiles a second where a
+- **Maulers** are the goliath's brute: from wave 12, alone, growing commoner up to wave 30 (seven
+  tenths as common as brutes at their peak). 420 health, armour 5, 2.6 tiles a second where a
   brute walks 1.5, and charging like the goliath. Its slam is a brute's size but stuns 3 s; its
   grab holds 0.9 s, throws 7 tiles and the fall takes 35 and stuns 1.2 s; 12% of its health
   shot off frees whoever it holds. A level 4 site's second guard is a mauler from wave 15.
@@ -723,7 +723,7 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
   in a long game. Not on brutal (`Once`): each site, shrines too, is found once a game, so the
   wastes are harsher and scouting has to be spent well. It is read at the time, so a difficulty
   lowered mid-game brings the restock, and a looted shrine's clock, back.
-- **Supply drops.** After every tenth wave a Huey gunship flies a crate 36–50 tiles out from the
+- **Supply drops.** After every tenth wave a Huey gunship flies a crate 48–62 tiles out from the
   base, onto open ground a survivor can walk to. It's the long break's lure: worth the walk, out
   where the creeps are. The door gunner's minigun thins them on the way in. Opening it takes 2.5 s of
   standing by it unhurt, and it pays the whole team (gold, full medkits) plus a rare find for the
@@ -904,7 +904,7 @@ It pays the best of any place on the map, because it is the furthest and the har
 the armoury gives a **jackpot** (the launcher, or a pile of gold with a share for everyone),
 something **rare or better** besides, a crate of rounds (two levels on the gun in hand, or a
 good find if it can take no more) and a medkit, the army's weapons first. An outpost's lair
-gives three finds, the first rare. It is held the hardest too: a garrison six over a lair's
+gives three finds, the first rare. It is held the hardest too: a garrison six over an outpost's
 (18 at the start on normal, scaled by difficulty and a fifth of the wave like any guard), the
 **goliath** asleep in the yard before the sandbags that cover the armoury's door (its three-tile
 room is too small for him), a **mauler** at the door itself, brutes inside the gate
@@ -1045,11 +1045,11 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
   that works. `web/src/keys.ts` holds the rule; chat and every typed field type what the layout
   types.
 - **Numbers are the inventory.** 1 is the medkit, the thing reached for in a hurry; 2–7 the
-  weapons in the order they are bought, 0 the crowbar. A weapon run dry reloads in
+  weapons in the order they are bought, 8 the katana, 9 the greatsword, 0 the crowbar. A weapon run dry reloads in
   the background, so switching to a loaded one is the fast way out of an empty magazine and
   carrying two guns pays.
-- **Medkits are a decision, not a regen stat.** One heals 40% over 3 s, and a hit cuts it
-  short, so you heal after you get clear, not in the crowd. You carry up to three, start with
+- **Medkits are a decision, not a regen stat.** One heals 40% over 3 s (a nurse's 50%), and a hit cuts it
+  short, so you heal after you get clear, not in the crowd. You carry up to three (a nurse four), start with
   one, buy them for 60 gold or find them in ambulances and fire engines. The old regen gear row is Vitamins.
 - **Night vision goggles are the way out of the dark, at a price.** 3000 gold, more than the
   rocket launcher, for daytime sight (12, the rifle's scope doubles it) at night, worn instead
@@ -1396,8 +1396,8 @@ crowbar, katana or greatsword when they join; the pick is one-off, and until it 
 hold the crowbar, so nobody stands unarmed. Rather than a separate rule set, a blades game gates
 the existing sources: the armory, the loot table, the gas station and a weapon on the ground all
 ask the world whether a kind is allowed, and a gun never is; the check that runs every tick
-fails a game where anyone carries one. The gas station's counter, otherwise a gun, always gives
-a legendary there, so the map still has a reason to walk to it. Turrets stay: it is a melee
+fails a game where anyone carries one. The gas station's counter, otherwise a gun, gives
+levels on the weapon in hand there, so the map still has a reason to walk to it. Turrets stay: it is a melee
 game, not a game without the base.
 
 ## Ultimates and abilities
@@ -1421,7 +1421,7 @@ game, not a game without the base.
   It doesn't fill while one runs, and going down ends it.
 - **Each ultimate leans into its weapon.** Dead Eye makes the pistol, the weakest gun, the one
   that clears the screen: a 1.5 s mark at half speed, then a shot at everything in sight, lethal
-  to all but brutes and bosses (200 for them, so it can't erase a boss, growing with creep
+  to all but brutes, maulers and bosses (200 for them, so it can't erase a boss, growing with creep
   health past wave 10 as the grenade does). Dragon's breath gives
   the shotgun its crowd control as fire and a shove. The SMG's Run and gun is about moving,
   the rifle's Railgun about lines, the minigun's Overdrive about holding a lane, the launcher's

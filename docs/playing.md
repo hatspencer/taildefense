@@ -243,7 +243,7 @@ to search.
 | Broodmother (boss) | 10 | lobs bile over walls: keep moving when the ring is under you |
 | Goliath (boss) | 10 | charges, grabs, stuns longest |
 
-The bosses take turns, one every tenth wave.
+The bosses take turns: one at wave 10, two at 20, three at 30.
 
 **Staying alive**
 
