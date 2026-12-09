@@ -146,6 +146,9 @@ kbd { display: inline-block; min-width: 15px; text-align: center; font: 13px/12p
 .top .chip.base.hit .bbar i { background: #f0d4b8; }
 @keyframes basepulse { 50% { box-shadow: var(--bevel), 0 0 0 2px var(--rust); } }
 /* Text says what is wrong, the amber only draws the eye; the title says what to do. */
+.top .chip.rebuild .lbl { font: 700 14px/1 var(--small); color: var(--khaki); text-transform: uppercase; letter-spacing: 0.06em; }
+.top .chip.rebuild .num { font-size: 17px; line-height: 1; min-width: 3.5em; text-align: right; color: var(--amber); }
+.top .chip.rebuild.ready .num { color: var(--moss); }
 .top .chip.link { font: 700 14px/1 var(--small); color: var(--amber); cursor: help; }
 .top .spacer { flex: 1; }
 .top .kills { font: 16px/1 var(--crt); color: var(--khaki); white-space: nowrap; }
@@ -159,6 +162,8 @@ kbd { display: inline-block; min-width: 15px; text-align: center; font: 13px/12p
 .top button.extend { padding: 0 6px; font-size: 14px; margin-left: -4px; }
 .top button.extend.armed { background: #4a2018; color: #f0d4c4; box-shadow: inset 0 2px 0 #6a3024, inset 0 -2px 0 rgba(0, 0, 0, 0.5); }
 .top button.fix.short, .card button.short .gold { color: var(--rust); }
+/* Rebuild all while the team waits for it: marked off, not disabled, so a press says why. */
+.top button.fix.off, .card button.off { opacity: 0.42; cursor: default; filter: saturate(0.4); }
 .top button.ready.on { background: var(--moss); color: #18150f; box-shadow: inset 0 2px 0 #a2b45a, inset 0 -2px 0 #55642a; }
 .compass { position: absolute; top: 38px; left: 50%; transform: translateX(-50%); width: min(260px, calc(100% - 32px)); height: 24px; cursor: pointer;
   background: var(--grain), rgba(34, 30, 17, 0.8); border: 2px solid var(--black); box-shadow: 0 0 0 1px var(--line); }
@@ -616,7 +621,7 @@ canvas, .hud img, .hud svg { image-rendering: pixelated; }
   .console { gap: 10px; padding: 8px 10px; }
   .wslot { width: 42px; height: 32px; }
   .top .chip.weather .info { display: none; }
-  .top .kills, .top .chip.base .lbl { display: none; }
+  .top .kills, .top .chip.base .lbl, .top .chip.rebuild .lbl { display: none; }
   .top { gap: 6px; }
   .top button.ready, .top button.fix { padding: 0 8px; }
   .card .grid { grid-template-columns: repeat(2, 1fr); }
@@ -627,7 +632,7 @@ canvas, .hud img, .hud svg { image-rendering: pixelated; }
   .top .kills, .top .readies { display: none; }
   .top .wave { font-size: 16px; padding: 0 6px; }
   .top .chip.weather { display: none; }
-  .top .chip.base .lbl { display: none; }
+  .top .chip.base .lbl, .top .chip.rebuild .lbl { display: none; }
   .top .chip.base .bbar { width: 60px; }
   .top button { padding: 0 6px; }
   .slot .cooltxt { font-size: 17px; }
@@ -643,7 +648,7 @@ canvas, .hud img, .hud svg { image-rendering: pixelated; }
   .top .wave .affix { font-size: 20px; }
   .top .chip { height: 30px; font-size: 17px; }
   .top .chip.base .bbar { width: 120px; height: 12px; }
-  .top .chip.base .num { font-size: 21px; }
+  .top .chip.base .num, .top .chip.rebuild .num { font-size: 21px; }
   .top button { height: 32px; font-size: 17px; }
   .top .kills { font-size: 18px; }
   .compass { top: 52px; width: 340px; height: 30px; }

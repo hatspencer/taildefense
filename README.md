@@ -184,7 +184,7 @@ view faces, however the camera is turned, and the camera follows while you walk.
 | J | taunt: flip them off and shout. Every creep around you comes for you for 5 s, sleeping guards too |
 | B | build bar ([below](#the-build-bar)) |
 | X | while placing the catapult pit, turn it an eighth of a turn ([below](#the-build-bar)) |
-| H twice | rebuild every destroyed building (its ghost stays where it stood) and repair everything damaged, between waves or in one. The first press shows the cost |
+| H twice | rebuild every destroyed building (its ghost stays where it stood) and repair everything damaged. The first press shows the cost. The team then waits 30 to 180 s, by difficulty |
 | left-click | select a building, creep or player |
 | U | upgrade the selected building (a wall or gate gets 60% more HP a level). A turret upgrades a track at a time, from its card |
 | Delete (or Backspace) twice | sell the selected building |

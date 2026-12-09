@@ -92,10 +92,12 @@ export class Input {
   }
 
   // H: every ghost rebuilt and every damaged structure mended, after a press that names the
-  // price; a second within SELL_CONFIRM ms pays it.
+  // price; a second within SELL_CONFIRM ms pays it. While the team waits for it, a press says
+  // how long instead, and names no price.
   private fixArm = 0;
   private fixAll(): void {
     const ctl = this.ctl, now = performance.now();
+    if (ctl.game.cur.fixWait > 0) { this.fixArm = 0; ctl.fixAll(); return; }
     if (now - this.fixArm < SELL_CONFIRM) { this.fixArm = 0; ctl.fixAll(); return; }
     const c = ctl.fixCost();
     if (!c.ghosts && !c.damaged) { ctl.fixAll(); return; }

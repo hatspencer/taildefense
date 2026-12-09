@@ -29,7 +29,7 @@ const TOL: Record<string, number> = {
   aim: 2 * Math.PI / 65536, evacYaw: 2 * Math.PI / 65536,
   weatherAmt: BYTE, reload: BYTE, channel: BYTE, revived: BYTE, stamina: BYTE, ult: BYTE, open: BYTE, evacAlt: BYTE,
   artFrac: 1 / 31 + 1e-6,
-  phaseLeft: 1, emoteLeft: DECI, tauntCool: DECI, buffLeft: DECI, abCool: DECI, heal: DECI, artCool: DECI, evacLeft: DECI,
+  phaseLeft: 1, emoteLeft: DECI, tauntCool: DECI, buffLeft: DECI, abCool: DECI, heal: DECI, artCool: DECI, evacLeft: DECI, fixWait: DECI,
   slow: 0.01 + 1e-6,
 };
 

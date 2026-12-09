@@ -166,7 +166,10 @@ type Replica struct {
 	WaitingOn uint8
 	// A bit for each connected player who is a person, not one of the host's bots
 	// (World.People): with WaitingOn, how many of them are ready.
-	People   uint8
+	People uint8
+	// FixWait is the seconds the team waits before Rebuild all can be used again
+	// (World.FixWait), 0 when it can.
+	FixWait  float32
 	Players  []PlayerView
 	Searched []bool  // per loot site, from the welcome's list
 	Guards   []uint8 // per loot site, its living guards
@@ -533,6 +536,7 @@ func (r *Replica) header(d *dec) {
 	r.OverloadReady = d.u8()&1 != 0
 	r.WaitingOn = d.u8()
 	r.People = d.u8()
+	r.FixWait = float32(d.u16()) / 10
 	nsv := d.uv()
 	if nsv > 4096 {
 		d.err = fmt.Errorf("%d loot sites", nsv)

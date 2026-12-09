@@ -136,6 +136,13 @@ func randomCommands(t *testing.T, seed uint64) {
 	for _, p := range w.Players {
 		p.Gold = 1 << 20
 	}
+	// Rebuild all is met done and refused while the team waits for it.
+	fixes, waits := 0, 0
+	defer func() {
+		if !t.Failed() && (fixes == 0 || waits == 0) {
+			t.Errorf("seed %d: rebuild all done %d times, refused for the wait %d", seed, fixes, waits)
+		}
+	}()
 	for i := 0; i < 2000; i++ {
 		pl := uint8(r.IntN(len(w.Players)))
 		p := w.Players[pl]
@@ -181,7 +188,16 @@ func randomCommands(t *testing.T, seed uint64) {
 				}
 			}
 		}
-		_ = s.Do(pl, c)
+		waited := w.FixWait() > 0
+		err := s.Do(pl, c)
+		if c.Op == netplay.OpFixAll {
+			switch {
+			case err == nil:
+				fixes++
+			case waited:
+				waits++
+			}
+		}
 		if err := s.W.Check(); err != nil {
 			t.Fatalf("seed %d: after %+v between ticks: %v", seed, c, err)
 		}

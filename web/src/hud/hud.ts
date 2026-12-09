@@ -12,6 +12,7 @@ import { abilityIcon, TAUNT_ICON, weatherIcon } from './icons';
 import { ExtendButton } from './extend';
 import { awards, ending, scoreRows, verdict } from './score';
 import { giveAmounts, giveRefusal } from './give';
+import { fixClock, fixLeft, fixWaitSecs, fixWaitTitle } from './fixwait';
 import { drawReport } from './shot';
 import { Compass, where } from './compass';
 import { Minimap } from './minimap';
@@ -75,7 +76,7 @@ export class Hud {
   buildCard = false;
   // The generator's health, always in the top bar: the one number the game is lost on.
   private base: { root: HTMLElement; fill: HTMLElement; num: HTMLElement; lbl: HTMLElement; hp: number; hitUntil: number };
-  private top: { wave: HTMLElement; diff: HTMLElement; weather: HTMLElement; kills: HTMLElement; fix: HTMLButtonElement; ready: HTMLButtonElement; readies: HTMLElement };
+  private top: { wave: HTMLElement; rebuild: HTMLElement; diff: HTMLElement; weather: HTMLElement; kills: HTMLElement; fix: HTMLButtonElement; ready: HTMLButtonElement; readies: HTMLElement };
   private statusEl: HTMLElement;
   private linkEl!: HTMLElement;
   private pauseBtn!: HTMLElement;
@@ -153,6 +154,8 @@ export class Hud {
       if (id >= 0) { this.buildCard = false; ctl.sel = { t: 'struct', id }; }
     };
     this.base = { root: base, fill: base.querySelector('.bbar i') as HTMLElement, num: base.querySelector('.num') as HTMLElement, lbl: base.querySelector('.lbl') as HTMLElement, hp: -1, hitUntil: 0 };
+    // The team's wait for Rebuild all, counted down, or ready: for everyone, until it is over.
+    const rebuild = el('div', 'chip rebuild', top);
     const diff = el('div', 'chip diff', top);
     this.tipOn(diff, () => this.diffTip());
     // The host clicks through the difficulties, round to the easiest again.
@@ -171,8 +174,9 @@ export class Hud {
     kills.title = 'Creeps the team has killed this game';
     const readies = el('div', 'readies', top);
     // While anything is destroyed or damaged, between waves or in one: the base put back in one go.
+    // While the team waits for it, it shows how long and is marked off, not disabled, so a
+    // press says why.
     const fix = el('button', 'fix', top, 'Rebuild');
-    fix.title = `Rebuild everything the creeps destroyed and repair everything damaged (${keyboard.label('H')})`;
     fix.onclick = () => ctl.fixAll();
     const ready = el('button', 'ready', top, 'Ready');
     ready.title = `Ready for the next wave (${keyboard.label('Y')})`;
@@ -193,7 +197,7 @@ export class Hud {
     const menuBtn = el('button', '', top, 'Menu');
     menuBtn.title = 'Menu (F10)';
     menuBtn.onclick = () => this.toggleMenu();
-    this.top = { wave, diff, weather, kills, fix, ready, readies };
+    this.top = { wave, rebuild, diff, weather, kills, fix, ready, readies };
     this.statusEl = el('div', 'status', root);
     this.compass = new Compass(root, ctl.rig);
     // Down the left: the team.
@@ -820,6 +824,14 @@ export class Hud {
 
     this.updateBase(now);
 
+    const fixWait = fixLeft(f.fixWait, (now - ctl.game.frameAt) / 1000), fixOn = fixWaitSecs(fixWait) > 0;
+    show(this.top.rebuild, f.phase !== Phase.Over);
+    const rb = `<span class="lbl">rebuild</span><span class="num crt">${fixOn ? fixClock(fixWait) : 'ready'}</span>`;
+    if (this.top.rebuild.innerHTML !== rb) this.top.rebuild.innerHTML = rb;
+    setClass(this.top.rebuild, 'ready', !fixOn);
+    const rbTip = fixOn ? fixWaitTitle(fixWait) : `Rebuild all is ready for the team (${keyboard.label('H')})`;
+    if (this.top.rebuild.title !== rbTip) this.top.rebuild.title = rbTip;
+
     const di = Math.max(0, Math.min(wd.difficulties.length - 1, wd.difficulty.id));
     const diff = `<span class="pips">${wd.difficulties.map((_, i) => `<i class="${i <= di ? 'on' : ''}"></i>`).join('')}</span>${esc(wd.difficulty.name)}`;
     if (this.top.diff.innerHTML !== diff) this.top.diff.innerHTML = diff;
@@ -837,8 +849,12 @@ export class Hud {
     const fc = f.phase !== Phase.Over ? this.ctl.fixCost() : null;
     show(this.top.fix, !!fc && (fc.ghosts > 0 || fc.damaged > 0));
     if (fc) {
-      setText(this.top.fix, `Rebuild ${fmtGold(fc.gold)}g`);
-      setClass(this.top.fix, 'short', !!me && me.gold < fc.gold);
+      const wait = fixWaitSecs(fixWait);
+      setText(this.top.fix, wait ? `Rebuild ${wait}s` : `Rebuild ${fmtGold(fc.gold)}g`);
+      setClass(this.top.fix, 'off', wait > 0);
+      setClass(this.top.fix, 'short', !wait && !!me && me.gold < fc.gold);
+      const tip = wait ? fixWaitTitle(fixWait) : `Rebuild everything the creeps destroyed and repair everything damaged (${keyboard.label('H')})`;
+      if (this.top.fix.title !== tip) this.top.fix.title = tip;
     }
     show(this.top.ready, build);
     show(this.top.readies, build);
@@ -1333,11 +1349,13 @@ export class Hud {
     const b1 = el('button', '', btns); b1.innerHTML = `Build ${kbd('B')}`; b1.onclick = () => { this.buildCard = true; };
     const b2 = el('button', '', btns); b2.innerHTML = `Armory ${kbd('C')}`; b2.onclick = () => ctl.openArmory(true);
     const b3 = el('button', '', btns); b3.innerHTML = 'Stop'; b3.onclick = () => ctl.send({ op: 'stop' });
-    // What rebuilding everything costs, as on the top bar's button, until the game is over.
+    // What rebuilding everything costs, as on the top bar's button, until the game is over; while
+    // the team waits for it, how long, marked off.
     const fc = ctl.fixCost(), fixing = f.phase !== Phase.Over && fc.ghosts + fc.damaged > 0;
-    const b4 = el('button', fixing && gold < fc.gold ? 'short' : '', btns);
-    b4.innerHTML = `Rebuild all${fixing ? ` <span class="gold">${fmtGold(fc.gold)}g</span>` : ''} ${kbd('H')}`;
-    b4.title = fixing ? `Rebuild ${fc.ghosts} destroyed and repair ${fc.damaged} damaged, for ${fmtGold(fc.gold)}g` : 'Nothing to rebuild or repair';
+    const wait = f.phase !== Phase.Over ? fixWaitSecs(f.fixWait) : 0;
+    const b4 = el('button', wait ? 'off' : fixing && gold < fc.gold ? 'short' : '', btns);
+    b4.innerHTML = `Rebuild all${wait ? ` <span class="wait">${wait}s</span>` : fixing ? ` <span class="gold">${fmtGold(fc.gold)}g</span>` : ''} ${kbd('H')}`;
+    b4.title = wait ? fixWaitTitle(f.fixWait) : fixing ? `Rebuild ${fc.ghosts} destroyed and repair ${fc.damaged} damaged, for ${fmtGold(fc.gold)}g` : 'Nothing to rebuild or repair';
     b4.onclick = () => ctl.fixAll();
     el('div', 'hint', c).innerHTML = `${['W', 'A', 'S', 'D'].map(kbd).join('')} walk · ${kbd('E')} use · ${kbd('Q')} ultimate · <kbd>Shift</kbd> ${kbd('F')} ${kbd('V')} abilities · <kbd>F1</kbd> all controls`;
   }
