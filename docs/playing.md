@@ -257,7 +257,7 @@ The bosses take turns: one at wave 10, two at 20, three at 30.
 **Pulling them**
 
 - Gunfire is loud: it wakes guards and draws wave creeps. Rain and storms muffle it.
-- A taunt (J) pulls everything around you for 5 s.
+- A taunt (J) pulls everything around you for 5 s. You choose which lines it shouts in Settings.
 - Small packs wander the wastes and come for you if you get close. Every tenth wave they all
   rush the generator, and the wave isn't over until they are dead.
 
