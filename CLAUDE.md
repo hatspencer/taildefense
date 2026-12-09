@@ -22,6 +22,22 @@ three.js browser client embedded from `internal/web/dist`.
   explain is probably the complaint. Ask before building on a guess.
 - Commits and pull requests carry no attribution lines: no `Co-Authored-By`, no
   `Claude-Session`, no "Generated with" footer or session link.
+- An agent's commits follow these rules, subagents too. `CONTRIBUTING.md`, "Commits", is the
+  loose form for people: the figures and the four rules bind agents only, and a person's
+  `Co-Authored-By` is theirs to add.
+  - Never a merge commit. A branch that needs what is new on `main` is rebased on it, and a
+    worktree's branch comes into another by rebase or cherry-pick, never `git merge` or a
+    plain `git pull`.
+  - The subject is one imperative sentence of at most 72 characters, no full stop: what the
+    change does, not the files it touched and not the whole story.
+  - A description is optional, after one empty line, wrapped at 72. It follows the four rules
+    below (20 and 25 words, one instruction per sentence, one name per thing, active voice),
+    and two or more items are a list. The detail that used to fill the subject goes here or
+    in the docs.
+  - A branch with many commits is squashed before its pull request is called ready: one
+    commit, or a few that are each a complete change passing `./build.sh check`. Squashing
+    or rebasing a branch already pushed needs `git push --force-with-lease`; ask first on a
+    branch someone else may hold.
 - `main` takes changes only through pull requests: the remote refuses a direct push. Push a
   branch and open a pull request from it.
 - In a worktree, `./build.sh` uses the main checkout's `.gocache` by itself, so run it without

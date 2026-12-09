@@ -53,6 +53,35 @@ Flavours are welcome to stay flavours for good. Rebase on `main` when you want w
   - `docs/playing.md` for what a player sees
 - One change per pull request, against `main`.
 
+## Commits
+
+`main` has a linear history: one commit after another, and no merge commits.
+
+- Put one change in each commit.
+- Make sure that `./build.sh check` passes at each commit.
+- Do not make merge commits. To get what is new on `main`, rebase your branch on `main`.
+- Squash a pull request that has many commits before the merge. One commit is best.
+- Keep more than one commit only when each commit is a complete change.
+- The maintainer merges with a squash or a rebase, never with a merge commit.
+
+A good commit message is short and to the point:
+
+- The subject is one short line that says what the change does.
+- A description is welcome when the subject cannot hold the reason or the detail.
+- Put one empty line between the subject and the description.
+- `Co-authored-by` lines are fine.
+
+An example:
+
+```
+Hold the scoreboard's order while it is open
+
+A give went to the wrong teammate when kills changed mid-wave.
+The cards now take their order when the scoreboard opens.
+```
+
+These are guidelines, not a gate. The maintainer can tidy the message at the squash.
+
 ## Claude Code
 
 taildefense is developed and maintained with [Claude Code](https://claude.com/claude-code). The
@@ -62,11 +91,12 @@ repository carries its setup:
 - `.claude/agents/`: the subagent definitions, such as `implementer.md`, `checker.md` and
   `browser-check.md`.
 - `.claude/settings.json`: the `./build.sh` commands allowed without asking, and no attribution
-  lines on commits.
+  lines on commits that AI agents make.
 
 You don't need Claude Code to contribute. The maintainer judges contributions written with any tool
 or none the same way. If you do use it, it picks all of this up by itself. Put what is particular to
 your machine in `CLAUDE.local.md` and `.claude/settings.local.json`, which git ignores.
+`CLAUDE.md` holds stricter commit rules for agents, such as a length limit. They do not bind you.
 
 ## Licence of contributions
 
