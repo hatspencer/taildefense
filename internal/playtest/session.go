@@ -50,9 +50,13 @@ func New(seed uint64, diff game.Difficulty, players int) *Session {
 	w := game.NewGame(seed, diff)
 	for i := 0; i < players; i++ {
 		name := string(rune('a' + i))
-		if _, err := w.Join(name, name+"@playtest"); err != nil {
+		p, err := w.Join(name, name+"@playtest")
+		if err != nil {
 			panic(err)
 		}
+		// Each survivor's TAUNTS as a bot's would be (netplay.BotTauntLines), so the replica
+		// below is checked to carry every kind of mask.
+		p.TauntLines = netplay.BotTauntLines(i)
 	}
 	s := &Session{W: w}
 	s.replica = netplay.NewReplica(w.W, w.H, w.Terrain, 0, w.Seed)
@@ -199,8 +203,8 @@ func far(a, b float32) bool { return math.Abs(float64(a-b)) > .1 }
 // agreeKit compares the slow parts of a player's record, the ones a delta sends only when
 // they change.
 func agreeKit(p *game.Player, v *netplay.PlayerView) error {
-	if v.Name != p.Name || v.Look != p.Look {
-		return fmt.Errorf("name %q look %x, world %q %x", v.Name, v.Look, p.Name, p.Look)
+	if v.Name != p.Name || v.Look != p.Look || v.TauntLines != p.TauntLines {
+		return fmt.Errorf("name %q look %x taunt lines %08b, world %q %x %08b", v.Name, v.Look, v.TauntLines, p.Name, p.Look, p.TauntLines)
 	}
 	if v.Cur != p.Cur || int(v.Ammo) != int(max(p.Weapons[p.Cur].Ammo, 0)) || v.MaxHP != uint16(p.MaxHP) || v.Medkits != p.Medkits || v.Gear != p.Gear {
 		return fmt.Errorf("weapon %d ammo %d max hp %d medkits %d gear %v, world %d %d %.0f %d %v",

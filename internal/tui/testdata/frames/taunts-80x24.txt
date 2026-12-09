@@ -1,0 +1,24 @@
+  TAIL DEFENSE  co-op wave defense over your tailnet
+
+  td abc1234  ✔ updated abc1234 → def5678 · R restart now
+  ● box  100.64.0.7
+  ✘ could not join pal: this host runs game protocol 2 and you run 1; whoever
+    is older: td update
+
+  Taunts  the lines your survivor shouts on J; everyone hears them
+
+  ▶ fuck-you    ○── off  Fuck you!
+    turtles     ━━● on   I like turtles!
+    name        ━━● on   What is your name?
+    creep       ━━● on   'Cause I'm a creep, I'm a weirdo...
+    starwarz    ○── off  Star Warz is overrated!
+    brother     ━━● on   Brother, eww!
+    scum        ━━● on   Stop right there, criminal scum!
+    bankruptcy  ━━● on   I declare bankruptcy!
+
+  taunts = turtles,name,creep,brother,scum,bankruptcy  (default)
+  a change is heard from your next join
+
+
+
+  ↑↓ move · ←→ enter flip · esc back · ? help

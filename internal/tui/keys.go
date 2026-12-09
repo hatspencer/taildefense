@@ -27,4 +27,5 @@ var Keys = []KeyHelp{
 	{"← → h l", "slide a level, step a choice, flip on or off", "settings"},
 	{"enter", "type a setting, a level or a browser command", "settings"},
 	{"esc", "cancel what is being typed", "settings"},
+	{"← → enter", "turn a taunt line on or off", "taunts"},
 }

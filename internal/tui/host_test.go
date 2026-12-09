@@ -68,7 +68,7 @@ func TestTheHostsSettingsAreOnTheHostScreen(t *testing.T) {
 	if got := names(host); got != "DIFFICULTY FOG WAVES MODE WIPE SLACK_TOKEN SLACK_CHANNEL" {
 		t.Errorf("the host screen: %s", got)
 	}
-	if got := names(set); got != "NAME PORT VOLUME MUSIC END_SOUND RETICLE RETICLE_SIZE BROWSER" {
+	if got := names(set); got != "NAME PORT VOLUME MUSIC END_SOUND RETICLE RETICLE_SIZE TAUNTS BROWSER" {
 		t.Errorf("settings: %s", got)
 	}
 	m.screen = screenSettings

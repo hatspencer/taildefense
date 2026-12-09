@@ -66,6 +66,8 @@ func (m *Model) title() string {
 		return "td · uninstall"
 	case m.screen == screenLinks:
 		return "td · help & links"
+	case m.screen == screenTaunts:
+		return "td · taunts"
 	}
 	return "td"
 }
@@ -120,6 +122,11 @@ func (m *Model) render(live bool) (string, *tea.Cursor) {
 		body = m.keysView(h - len(head) - len(foot))
 	case m.screen == screenUninstall:
 		body = m.uninstallView()
+	case m.screen == screenTaunts:
+		body = m.tauntsView()
+		if len(head)+len(body)+len(foot) > h {
+			head = m.header(w, 0)
+		}
 	case m.screen == screenLinks:
 		body = m.linksView()
 		// Every link in view: a short header when a notice makes the list too long, as the menu.
@@ -722,6 +729,8 @@ func (m *Model) footer() []string {
 		keys = "↑↓ pgup pgdn scroll · esc back · ? help"
 	case m.screen == screenLinks:
 		keys = "↑↓ move · enter open · esc back · ? help"
+	case m.screen == screenTaunts:
+		keys = "↑↓ move · ←→ enter flip · esc back · ? help"
 	default:
 		keys = "↑↓ move · enter choose · q quit · ? help"
 	}
@@ -773,6 +782,7 @@ const (
 	FrameSplash    = "splash"
 	FrameUninstall = "uninstall"
 	FrameLinks     = "links"
+	FrameTaunts    = "taunts"
 )
 
 // Frame renders one launcher frame without a terminal, from synthetic data: a tailnet, two
@@ -844,6 +854,8 @@ func Frame(o Options, width, height int, view string) string {
 		m.screen = screenUninstall
 	case FrameLinks:
 		m.screen = screenLinks
+	case FrameTaunts:
+		m.screen = screenTaunts
 	case FrameSplash:
 		at := o.SplashAt
 		if at <= 0 {

@@ -55,6 +55,7 @@ type PlayerView struct {
 	ArtFrac                                    float32 // how far through it, 0..1
 	ArtCool                                    float32 // seconds until the art is ready
 	Look                                       uint32  // see game.dealLook
+	TauntLines                                 uint8   // the lines their taunts shout, a bit a line (game.TauntLines)
 	Sprinting, Winded, Goggles, Shielded       bool
 	Aboard                                     bool // got aboard the evac Huey
 	Picking                                    bool // a blades game's survivor yet to pick their blade
@@ -664,6 +665,7 @@ func (p *PlayerView) group(d *dec, g int) {
 		p.Name = d.str()
 	case pgLook:
 		p.Look = d.u32()
+		p.TauntLines = d.u8()
 	case pgArsenal:
 		owned := d.u16()
 		p.Dual = owned&game.DualBit != 0

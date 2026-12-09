@@ -1,5 +1,6 @@
 // Wire types and the binary frame decoder for web/PROTOCOL.md. Frames are decoded into
 // preallocated typed arrays: nothing per creep is allocated while the game runs.
+import { DEFAULT_TAUNT_LINES } from './sound/taunt';
 
 // Weapon kinds there are, and the crowbar's: brutal's starting weapon, on the 0 key. The
 // legendary blades, found and never sold, come after it: the katana on 8, the greatsword on 9.
@@ -476,6 +477,9 @@ export class Player {
   // taunts: a counter of the survivor's taunts, bumped on each, wrapping at 256; the line shouted
   // is picked from it and the id (sound/taunt.ts), so every page hears the same one.
   taunts = 0;
+  // tauntLines: the lines the survivor's taunts may shout, a bit a line: their player's TAUNTS,
+  // given when they joined (sound/taunt.ts); none on, and their taunts are silent.
+  tauntLines = DEFAULT_TAUNT_LINES;
   // Seconds left walking at half speed after a creep's blow.
   slow = 0;
   // The game so far: times down, teammates revived, structures built, sites searched, bosses
@@ -651,7 +655,7 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
       p.abLevel[a] = d.getUint8(o); p.abCool[a] = d.getUint16(o + 1, true) / 10; o += 3;
     }
     p.medkits = d.getUint8(o); p.heal = d.getUint8(o + 1) / 10; p.reloading = d.getUint16(o + 2, true);
-    p.swings = bytes[o + 4]; const art = bytes[o + 5]; p.art = art >> 5; p.artFrac = (art & 31) / 31; p.artCool = d.getUint16(o + 6, true) / 10; p.slow = bytes[o + 8] / 100; p.taunts = bytes[o + 9]; o += 10;
+    p.swings = bytes[o + 4]; const art = bytes[o + 5]; p.art = art >> 5; p.artFrac = (art & 31) / 31; p.artCool = d.getUint16(o + 6, true) / 10; p.slow = bytes[o + 8] / 100; p.taunts = bytes[o + 9]; p.tauntLines = bytes[o + 10]; o += 11;
     p.downs = d.getUint16(o, true); p.revives = d.getUint16(o + 2, true); p.built = d.getUint16(o + 4, true);
     p.searched = d.getUint16(o + 6, true); p.bosses = d.getUint16(o + 8, true);
     p.taken = d.getUint32(o + 10, true); p.turret = d.getUint32(o + 14, true); o += 18;

@@ -181,6 +181,7 @@ const (
 	screenKeys
 	screenUninstall
 	screenLinks
+	screenTaunts // opened from the TAUNTS row in Settings (taunts.go)
 )
 
 type menuItem int
@@ -256,8 +257,10 @@ type Model struct {
 	// settings: the row picked out on Settings, and on the host screen (0 is Start hosting)
 	scursor    int
 	hostCursor int
-	editing    bool
-	input      textinput.Model // the setting being typed, while editing
+	// taunts: the line picked out
+	tcursor int
+	editing bool
+	input   textinput.Model // the setting being typed, while editing
 
 	ticking bool
 	splash  bool // the boot splash is playing
@@ -639,6 +642,8 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.uninstallKey(k)
 	case screenLinks:
 		return m.linksKey(k)
+	case screenTaunts:
+		return m.tauntsKey(k)
 	}
 	return m.menuKey(k)
 }

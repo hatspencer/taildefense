@@ -55,6 +55,7 @@ const (
 	KeyMusic        = "MUSIC"
 	KeyReticle      = "RETICLE"
 	KeyReticleSize  = "RETICLE_SIZE"
+	KeyTaunts       = "TAUNTS"
 )
 
 // DefaultVolume is VOLUME with nothing set: loud enough to hear, not so loud it startles.
@@ -130,6 +131,9 @@ type Key struct {
 	// Min, Max and Step make a number in a range, which the settings screen slides Step at a
 	// time; zero for a key that is not one.
 	Min, Max, Step int
+	// Lines marks TAUNTS, a set of switches: the settings screen opens a screen of its own for
+	// it, a switch a line, rather than a field to type the list in.
+	Lines bool
 }
 
 // Ranged is whether the key is a number in a range, slid rather than typed.
@@ -176,6 +180,8 @@ var Keys = []Key{
 	{Name: KeyReticleSize, Env: "TAILDEFENSE_RETICLE_SIZE", Help: "the ground reticle's size, 50 to 300 percent of its own",
 		Parse: parseReticleSize, Default: func() string { return strconv.Itoa(DefaultReticleSize) },
 		Min: MinReticleSize, Max: MaxReticleSize, Step: 10},
+	{Name: KeyTaunts, Env: "TAILDEFENSE_TAUNTS", Help: "the lines your survivor shouts on a taunt (J), heard by everyone, from your next join: all, none or a comma list of " + strings.Join(TauntNames(), ", "),
+		Parse: parseTaunts, Default: func() string { return FormatTaunts(game.DefaultTauntLines) }, Lines: true},
 	{Name: KeyBrowser, Env: "TAILDEFENSE_BROWSER", Help: "what opens the game: auto (best browser, full screen), default, chrome, firefox…, none or a command",
 		Parse: parseBrowser, Choices: browserChoices, Custom: true, Default: func() string { return BrowserAuto }},
 	{Name: KeySlackToken, Host: true, Env: "TAILDEFENSE_SLACK_TOKEN", Help: "the Slack bot token (xoxb-…) that announces the games you host; empty is off",
@@ -452,6 +458,16 @@ func (p *Prefs) ReticleSize() int {
 		return DefaultReticleSize
 	}
 	return n
+}
+
+// Taunts is the taunt lines this player's survivor shouts, a bit a line (game.TauntLines).
+// The host takes it when they join, so a change applies from their next join.
+func (p *Prefs) Taunts() uint8 {
+	m, err := ParseTaunts(p.Get(KeyTaunts).Value)
+	if err != nil {
+		return game.DefaultTauntLines
+	}
+	return m
 }
 
 // SlackToken is the Slack bot token, "" when none is set.
@@ -840,6 +856,74 @@ func parseReticleSize(s string) (string, error) {
 		return "", fmt.Errorf("%q is not a reticle size: %d to %d percent", s, MinReticleSize, MaxReticleSize)
 	}
 	return strconv.Itoa(n), nil
+}
+
+// TauntNames are the taunt lines' names, in line order, the way TAUNTS takes them.
+func TauntNames() []string {
+	out := make([]string, len(game.TauntLines))
+	for i, l := range game.TauntLines {
+		out[i] = l.Name
+	}
+	return out
+}
+
+// ParseTaunts reads TAUNTS as a mask, bit i for line i: all, none, default, or the names of
+// the lines on, separated by commas or spaces, in any case and order, a name twice as once.
+func ParseTaunts(s string) (uint8, error) {
+	words := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
+	if len(words) == 1 {
+		switch words[0] {
+		case "all":
+			return game.AllTauntLines, nil
+		case "none":
+			return 0, nil
+		case "default":
+			return game.DefaultTauntLines, nil
+		}
+	}
+	if len(words) == 0 {
+		return 0, fmt.Errorf("no taunt lines named: all, none, or some of %s", strings.Join(TauntNames(), ", "))
+	}
+	var m uint8
+	for _, w := range words {
+		i := -1
+		for k, l := range game.TauntLines {
+			if l.Name == w {
+				i = k
+			}
+		}
+		if i < 0 {
+			return 0, fmt.Errorf("%q is not a taunt line: all, none, or some of %s", w, strings.Join(TauntNames(), ", "))
+		}
+		m |= 1 << i
+	}
+	return m, nil
+}
+
+// FormatTaunts writes a mask the way ParseTaunts reads it: all, none, or the names of the
+// lines on, in line order.
+func FormatTaunts(m uint8) string {
+	switch m {
+	case game.AllTauntLines:
+		return "all"
+	case 0:
+		return "none"
+	}
+	var on []string
+	for i, l := range game.TauntLines {
+		if m&(1<<i) != 0 {
+			on = append(on, l.Name)
+		}
+	}
+	return strings.Join(on, ",")
+}
+
+func parseTaunts(s string) (string, error) {
+	m, err := ParseTaunts(s)
+	if err != nil {
+		return "", err
+	}
+	return FormatTaunts(m), nil
 }
 
 func parseOnOff(s string) (string, error) {

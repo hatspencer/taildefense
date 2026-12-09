@@ -29,6 +29,9 @@ type Hello struct {
 	Version string `json:"version"`
 	Name    string `json:"name"`
 	Probe   bool   `json:"probe,omitempty"`
+	// TauntLines is the lines the player's survivor shouts on a taunt, a bit a line
+	// (game.TauntLines): their TAUNTS. Absent is game.DefaultTauntLines, as from a td before it.
+	TauntLines *uint8 `json:"tauntLines,omitempty"`
 	// UDP asks for frames over UDP when the host offers it (see udp.go).
 	UDP bool `json:"udp,omitempty"`
 	// UDPVia sends the client's datagrams here instead of the host's UDP port, for tests
@@ -167,6 +170,7 @@ type peer struct {
 	conn    net.Conn
 	id      tailnet.Identity
 	name    string
+	lines   uint8 // the hello's TauntLines, given to the survivor on joining
 	player  *game.Player
 	out     chan outMsg
 	needKey bool
@@ -565,7 +569,11 @@ func (s *Server) handshake(c net.Conn, ln int) {
 	if name == "" {
 		name = "survivor"
 	}
-	pr := &peer{conn: c, id: id, name: name, out: make(chan outMsg, outCap), result: make(chan error, 1), ln: ln, wantUDP: h.UDP, applied: noSeq}
+	lines := game.DefaultTauntLines
+	if h.TauntLines != nil {
+		lines = *h.TauntLines
+	}
+	pr := &peer{conn: c, id: id, name: name, lines: lines, out: make(chan outMsg, outCap), result: make(chan error, 1), ln: ln, wantUDP: h.UDP, applied: noSeq}
 	select {
 	case s.joinCh <- pr:
 	case <-s.done:
@@ -812,6 +820,9 @@ func (s *Server) join(p *peer) {
 		p.result <- err
 		return
 	}
+	// Each join brings the player's TAUNTS as it is now; a change made in a game applies from
+	// the next.
+	pl.TauntLines = p.lines
 	p.player = pl
 	p.needKey = true
 	p.out <- s.welcome(p)
@@ -841,6 +852,7 @@ func (s *Server) addBots() {
 			return
 		}
 		pl.Bot = true
+		pl.TauntLines = BotTauntLines(i)
 		s.bots = append(s.bots, s.newBot(pl.ID))
 		s.cfg.Log("%s joined", name)
 	}

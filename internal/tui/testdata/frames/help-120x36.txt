@@ -18,7 +18,7 @@
   settings    ← → h l        slide a level, step a choice, flip on or off
               enter          type a setting, a level or a browser command
               esc            cancel what is being typed
-
+  taunts      ← → enter      turn a taunt line on or off
 
 
 

@@ -197,6 +197,7 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		e.u16(deci16(p.ArtCool))
 		e.u8(uint8(min(math.Ceil(float64(p.SlowLeft*100)), 255)))
 		e.u8(p.Taunts)
+		e.u8(p.TauntLines)
 		s := &p.Stats
 		for _, v := range [...]uint64{s.Downs, s.Revives, s.Built, s.Searched, s.Bosses} {
 			e.u16(uint16(min(v, math.MaxUint16)))
