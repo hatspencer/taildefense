@@ -50,6 +50,9 @@ export interface DemoOptions {
   // most, so the standing keeps changing under a Tab window held open (its cards hold their
   // places; a give pressed during it goes to the card's teammate).
   churn?: boolean;
+  // #demo&fixwait=42: the team starts waiting that many seconds for Rebuild all, as if someone
+  // had just used it, so the top bar's rebuild section and the buttons can be looked at.
+  fixWait?: number;
   // #lab=places: one of each place on plain grass, cut out of the map with its ground
   // (demo/places.ts), nothing else out there.
   places?: boolean;
@@ -78,6 +81,8 @@ const LOB_EVERY = 4.5 * DEMO_TICK_RATE, LOB_MIN = 4, LOB_MAX = 16;
 const boss = (k: number) => k === 5 || k === 7;
 
 // A tick in seconds and in ms.
+// Rebuild all's team-wide wait by difficulty, Easy to Brutal, in seconds (DifficultyDef.Fix).
+const FIX_WAIT = [30, 60, 120, 180];
 const W = 640, H = 400, DT = 1 / DEMO_TICK_RATE, TICK_MS = 1000 / DEMO_TICK_RATE, DTF = Math.fround(DT);
 // The helipad and the evac Huey's timing, as internal/game/evac.go has them.
 const EVAC = { half: 3, reach: 4, board: 1, inbound: 60, flight: 16, settle: 3, wait: 90, last: 30, depart: 10, climb: 2.5 };
@@ -164,6 +169,8 @@ export class DemoHost implements Transport {
   private searched = new Uint8Array(0);
   private guardIds: number[][] = [];
   private paused = -1;
+  // The tick Rebuild all can be used again, by anyone, as on the host (World.FixAt).
+  private fixAt = 0;
   // #demo&evac: the last wave over and the Huey coming in to the helipad, as evac.go flies it.
   private evac = { stage: EvacStage.None, left: 0, x: 0, y: 0, alt: 0, yaw: 0, fx: 0, fy: 0 };
   private weather = 0; private weatherAmt = 0; private nextWeather = 0; private weatherT = 0; private boltT = 2;
@@ -244,6 +251,7 @@ export class DemoHost implements Transport {
     }
     if (opt.blades) bladesWelcome(this.welcome);
     this.lag = Math.max(0, opt.lag ?? 0);
+    if (opt.fixWait && opt.fixWait > 0) this.fixAt = Math.round(opt.fixWait * DEMO_TICK_RATE);
     this.wrecks = new Wrecks(this.sites, W, H);
     if (opt.evac) this.placePad();
     else this.welcome.lastWave = [15, 20, 30, 40].find((n) => n > opt.wave) ?? 0; // the shortest game past its wave
@@ -1777,6 +1785,7 @@ export class DemoHost implements Transport {
     let people = 0;
     for (const p of this.players) if (!p.bot) people |= 1 << p.id;
     w.u8(people);
+    w.u16(Math.ceil(Math.max(0, this.fixAt - this.tick) / DEMO_TICK_RATE * 10)); // Rebuild all's wait, in tenths
     w.u8(this.players.length);
     for (const p of this.players) {
       const alive = p.hp > 0 && !p.aboard;
@@ -1926,8 +1935,17 @@ export class DemoHost implements Transport {
         break;
       }
       case 'repair': p.order = Order.Repair; p.repairId = cmd.s; break;
-      // The demo keeps no ghosts: it mends what stands, free.
-      case 'fixAll': for (const st of this.structs) if (st.alive) st.hp = st.maxHp; this.toast('repaired everything'); break;
+      // The demo keeps no ghosts: it mends what stands, free, and then the team waits the
+      // difficulty's FIX_WAIT seconds for the next, as on the host.
+      case 'fixAll': {
+        if (this.fixAt > this.tick) { this.toast(`rebuild all is ready in ${Math.ceil((this.fixAt - this.tick) / DEMO_TICK_RATE)}s`); break; }
+        let n = 0;
+        for (const st of this.structs) if (st.alive && st.hp < st.maxHp) { st.hp = st.maxHp; n++; }
+        if (!n) { this.toast('nothing to rebuild or repair'); break; }
+        this.fixAt = this.tick + (FIX_WAIT[this.welcome.difficulty.id] ?? 60) * DEMO_TICK_RATE;
+        this.toast(`repaired ${n}`);
+        break;
+      }
       case 'loot':
         if (!this.sites[cmd.site] || !lootable(this.sites[cmd.site].kind)) break;
         if (this.fence()) { this.toast('nothing is searched before wave 1: exploring and looting open once everyone is ready'); break; }

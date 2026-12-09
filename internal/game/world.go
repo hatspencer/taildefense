@@ -450,6 +450,9 @@ type World struct {
 	Tier       uint8
 	TierPaid   int32
 	Overloaded bool
+	// FixAt is the tick Rebuild all may be used again, by anyone: a FixAll that rebuilt or
+	// mended anything puts it the difficulty's Fix seconds ahead. At or before Tick, it is ready.
+	FixAt      uint32
 	pylons     []int32 // standing amplifier pylons, found afresh each tick
 	noArmor    bool    // the shot being dealt ignores armour
 	mastery    float32 // while a legendary blade's swing or art is dealt: its mastery (legend.go)

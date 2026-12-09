@@ -35,6 +35,7 @@ it here along with the code.
 | starting walls and gates | yes | yes | yes | no |
 | sight out past the base, in a wave | 12 | 12 | 7, night | 3 round, 11 ahead, night |
 | sight out past the base, in a break | 12 | 12 | 12, day | 12, day |
+| Rebuild all, team cooldown | 30 s | 60 s | 120 s | 180 s |
 
 - **Night on hard and brutal, and day in the breaks.** Night falls when a wave starts and
   holds through it, the evac and the end of the game; the sun comes up in every break, the
@@ -466,9 +467,15 @@ them under the guns is the team's plan, and keeping it honest is the game.
   top bar's button) rebuilds every ghost at its first level and repairs everything damaged,
   after showing the total. It was once only between waves, to keep it a decision of the break
   and not a way to refill walls under attack; the owner chose to allow it in a wave too, so
-  that reason no longer holds. What limits it in a wave is what limits building: the gold,
-  charged as between waves (the price, and repair at the same rate; nothing extra for doing it
-  under fire), and the ground: a ghost a creep or a survivor stands on stays a ghost, so a
+  that reason no longer holds. Then the owner limited it with a team-wide cooldown, to stop it
+  being a free refill: after any survivor's Rebuild all that rebuilt or repaired anything
+  (also one that ran short of gold for the rest), nobody can use it again for 30 s on easy, 60
+  on normal, 120 on hard, 180 on brutal. It counts in waves, breaks and the evac alike. A press
+  that is refused or finds nothing to rebuild starts no cooldown. The length is the
+  difficulty's at the press; a difficulty change leaves a running clock and a restart clears it.
+  The bots wait for it too. Besides the cooldown, what limits it is what limits building: the
+  gold, charged as between waves (the price, and repair at the same rate; nothing extra for
+  doing it under fire), and the ground: a ghost a creep or a survivor stands on stays a ghost, so a
   wall the creeps are standing in is not put back under them. A survivor who is down cannot,
   and once the game is over nobody can. Building over a ghost clears it.
 

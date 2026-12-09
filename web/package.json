@@ -6,7 +6,7 @@
   "description": "Browser client of taildefense",
   "scripts": {
     "build": "node build.mjs",
-    "check": "tsc --noEmit -p . && node test/predict.mts && node test/detail.mts && node test/pick.mts && node test/net.mts && node test/extend.mts && node test/taunt.mts && node test/sting.mts && node test/finds.mts && node test/mvp.mts && node test/spring.mts && node test/keys.mts && node test/mapwalk.mts && node test/vision.mts && node test/slots.mts && node test/steer.mts && node test/frame.mts && node test/state.mts && node test/routehold.mts && node test/role.mts && node test/scoreorder.mts"
+    "check": "tsc --noEmit -p . && node test/predict.mts && node test/detail.mts && node test/pick.mts && node test/net.mts && node test/extend.mts && node test/taunt.mts && node test/sting.mts && node test/finds.mts && node test/mvp.mts && node test/spring.mts && node test/keys.mts && node test/mapwalk.mts && node test/vision.mts && node test/slots.mts && node test/steer.mts && node test/frame.mts && node test/state.mts && node test/routehold.mts && node test/role.mts && node test/scoreorder.mts && node test/fixwait.mts"
   },
   "dependencies": {
     "@types/three": "0.187.0",

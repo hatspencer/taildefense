@@ -506,8 +506,8 @@ func (b *Bot) fight(w *game.World, p *game.Player, do func(Cmd)) {
 			}
 		}
 		// Nothing near: what the creeps knocked down goes back up now, if the gold covers it
-		// all, rather than wait for the break.
-		if b.ghosts(w) && p.Gold >= w.FixCost(p) && b.rng.IntN(4) == 0 {
+		// all and the team is not waiting for Rebuild all, rather than wait for the break.
+		if b.ghosts(w) && w.FixWait() == 0 && p.Gold >= w.FixCost(p) && b.rng.IntN(4) == 0 {
 			do(Cmd{Op: OpFixAll})
 			return
 		}

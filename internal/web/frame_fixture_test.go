@@ -35,7 +35,7 @@ func fixtureReplica() *netplay.Replica {
 	r.Weather, r.WeatherAmt, r.PausedBy = game.WeatherKind(6), 0.5, 2
 	r.Affix, r.NextAffix, r.NextFrom = game.Affix(5), game.Affix(10), 0xA5
 	r.Tier, r.TierPaid, r.TierCost, r.OverloadReady = 3, 1234, 4321, true
-	r.WaitingOn, r.People = 0x81, 0x42
+	r.WaitingOn, r.People, r.FixWait = 0x81, 0x42, 42.5
 
 	p0 := netplay.PlayerView{
 		ID: 3, Name: "Ana ✓", Connected: true, Alive: true, Firing: false, Ready: true,
@@ -133,7 +133,7 @@ func frameWant(r *netplay.Replica) fixtureMap {
 		"weather": int(r.Weather), "weatherAmt": f64(r.WeatherAmt), "pausedBy": r.PausedBy,
 		"affix": int(r.Affix), "nextAffix": int(r.NextAffix), "nextFrom": r.NextFrom,
 		"tier": r.Tier, "tierPaid": r.TierPaid, "tierCost": r.TierCost, "overloadReady": r.OverloadReady,
-		"waitingOn": r.WaitingOn, "people": r.People,
+		"waitingOn": r.WaitingOn, "people": r.People, "fixWait": r.FixWait,
 		"nPlayers": len(r.Players), "nSites": len(r.Searched), "nStructs": len(r.Structs), "nCreeps": r.Count,
 		"nTracers": len(r.Tracers), "nBlasts": len(r.Blasts), "nDeaths": len(r.Deaths), "nEffects": len(r.Effects),
 		"evac": int(r.Evac.Stage), "evacLeft": f64(r.Evac.Left), "evacX": f64(r.Evac.X), "evacY": f64(r.Evac.Y),

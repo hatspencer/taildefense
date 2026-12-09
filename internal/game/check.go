@@ -16,6 +16,9 @@ func (w *World) Check() error {
 	if !finite(w.PhaseLeft) || !finite(w.WaveTime) {
 		return fmt.Errorf("phase left %v, wave time %v", w.PhaseLeft, w.WaveTime)
 	}
+	if most := maxFix(); w.FixWait() > most {
+		return fmt.Errorf("rebuild all waits %vs, longer than any difficulty's %vs", w.FixWait(), most)
+	}
 	if n := len(w.Creeps) + len(w.freeIDs) + len(w.freed); n != MaxCreeps {
 		return fmt.Errorf("%d creeps and %d+%d free ids do not make %d", len(w.Creeps), len(w.freeIDs), len(w.freed), MaxCreeps)
 	}
@@ -152,6 +155,15 @@ func (w *World) Check() error {
 	return nil
 }
 
+// maxFix is the longest wait for Rebuild all on any difficulty.
+func maxFix() float32 {
+	var most float32
+	for _, d := range Difficulties {
+		most = max(most, d.Fix)
+	}
+	return most
+}
+
 func finite(v float32) bool { return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) }
 
 func (w *World) inside(x, y float32) bool {
@@ -175,6 +187,9 @@ func (w *World) Hash() uint64 {
 	if w.Evac.Stage != EvacNone {
 		u(uint64(w.Evac.Stage))
 		f(w.Evac.Left)
+	}
+	if w.FixAt > w.Tick {
+		u(uint64(w.FixAt))
 	}
 	for i := range w.Creeps {
 		c := &w.Creeps[i]

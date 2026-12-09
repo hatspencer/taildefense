@@ -532,6 +532,8 @@ export class Frame {
   // A bit for each connected player who is a person, not one of the host's bots: with
   // waitingOn, how many of them are ready.
   people = 0;
+  // The seconds the team waits before Rebuild all can be used again, 0 when it can.
+  fixWait = 0;
 
   nPlayers = 0;
   players: Player[] = [];
@@ -626,7 +628,7 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
   f.weather = d.getUint8(o); f.weatherAmt = d.getUint8(o + 1) / 255; f.pausedBy = d.getUint8(o + 2) - 1; o += 3;
   f.affix = bytes[o]; f.nextAffix = bytes[o + 1]; f.nextFrom = bytes[o + 2]; o += 3;
   f.tier = bytes[o]; f.tierPaid = d.getUint16(o + 1, true); f.tierCost = d.getUint16(o + 3, true); f.overloadReady = (bytes[o + 5] & 1) !== 0; o += 6;
-  f.waitingOn = bytes[o]; f.people = bytes[o + 1]; o += 2;
+  f.waitingOn = bytes[o]; f.people = bytes[o + 1]; f.fixWait = d.getUint16(o + 2, true) / 10; o += 4;
 
   const np = d.getUint8(o); o += 1;
   f.nPlayers = np;

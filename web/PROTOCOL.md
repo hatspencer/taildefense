@@ -490,6 +490,8 @@ u8   waitingOn        before wave 1, bit id set for each player the game waits f
 u8   people           bit id set for each connected player who is a person, not one of the host's
                       bots, always: the opening's "2 of 4 ready" is those of people not in
                       waitingOn, out of people
+u16  fixWait          deciseconds until the team can use fixAll again, rounded up; 0 when it can.
+                      Anyone's fixAll that rebuilds or repairs something starts it for everyone
 
 u8   nPlayers
   u8   id
@@ -793,6 +795,7 @@ The demo host acks numbered commands too. The page cannot send a command while i
 {"op": "stop"}                               // drop the order, fight what comes in range
 {"op": "hold"}                               // stand still, fight what comes in range
 {"op": "fixAll"}                             // rebuild every ghost, repair all damaged; in a wave too
+                                             // refused (toast) while the frame's fixWait runs
 {"op": "ability", "slot": 1, "x": 150, "y": 98}  // cast Q Shift F V (slot 0..3) at a point
 {"op": "build",   "kind": 5, "tx": 150, "ty": 96}  // walk to the tile and build there
                                                 // a kind whose def has "facing" takes "facing": 0..7, as the frame

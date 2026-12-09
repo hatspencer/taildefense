@@ -3,6 +3,7 @@ import type { CameraRig } from './camera';
 import { artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_GATE, K_SNIPER } from './protocol';
 import type { Effects } from './scene/effects';
 import { keyboard } from './keys';
+import { fixRefusal } from './hud/fixwait';
 import { mapWalk, REFUSED } from './mapwalk';
 import { structOnRay } from './pick';
 import { RouteHold } from './routehold';
@@ -741,11 +742,14 @@ export class Controller {
   }
 
   // H, or the top bar's button: the base put back in one go, between waves or in one; the
-  // host leaves a ghost a creep or a survivor stands on, and charges as fixCost reckons.
+  // host leaves a ghost a creep or a survivor stands on, and charges as fixCost reckons. After
+  // anyone's, the whole team waits (fixWait) for the next.
   fixAll(): void {
     const me = this.me();
     if (!me || !(me.flags & PF_ALIVE)) { this.onToast('you are down', 2); return; }
     if (this.game.cur.phase === Phase.Over) { this.onToast('the game is over', 2); return; }
+    const wait = fixRefusal(this.game.cur.fixWait);
+    if (wait) { this.onToast(wait, 1); return; }
     const c = this.fixCost();
     if (!c.ghosts && !c.damaged) { this.onToast('nothing to rebuild or repair', 1); return; }
     this.send({ op: 'fixAll' });

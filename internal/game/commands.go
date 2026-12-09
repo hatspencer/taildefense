@@ -498,13 +498,18 @@ func repairCost(s *Structure) int32 {
 // everything damaged is mended, wherever the survivor stands, at what repairing it would cost.
 // What the gold does not stretch to is left; a ghost whose ground is taken, by a creep or a
 // survivor, stays a ghost. It is refused only when the game is over, where building is, and to
-// a survivor who is down. It returns how many were rebuilt and mended.
+// a survivor who is down, and while the team waits for it: one that rebuilt or mended anything,
+// short of gold for the rest or not, makes everyone wait the difficulty's Fix seconds, in a wave,
+// a break or the evac alike (FixWait). It returns how many were rebuilt and mended.
 func (w *World) FixAll(p *Player) (rebuilt, mended int, err error) {
 	if w.Phase == PhaseOver {
 		return 0, 0, errOver
 	}
 	if !p.Alive {
 		return 0, 0, errors.New("you are down")
+	}
+	if wait := w.FixWait(); wait > 0 {
+		return 0, 0, fmt.Errorf("rebuild all is ready in %ds", int(math.Ceil(float64(wait))))
 	}
 	short := false
 	for i := range w.Structs {
@@ -546,7 +551,17 @@ func (w *World) FixAll(p *Player) (rebuilt, mended int, err error) {
 	if short {
 		w.toast(p, 2, "not enough gold for the rest")
 	}
+	w.FixAt = w.Tick + uint32(math.Round(float64(w.diff().Fix*TickRate)))
 	return rebuilt, mended, nil
+}
+
+// FixWait is how many seconds the team waits before Rebuild all can be used again; 0 when it
+// can.
+func (w *World) FixWait() float32 {
+	if w.FixAt <= w.Tick {
+		return 0
+	}
+	return float32(w.FixAt-w.Tick) / TickRate
 }
 
 // FixCost is what FixAll would cost p now, the gold allowing: every ghost rebuilt and every

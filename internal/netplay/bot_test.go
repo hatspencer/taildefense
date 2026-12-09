@@ -157,6 +157,59 @@ func TestABotRebuildsInAWave(t *testing.T) {
 	}
 }
 
+// While the team waits for Rebuild all a bot does not press it, and it does once the wait is
+// over.
+func TestABotWaitsForRebuildAll(t *testing.T) {
+	w := game.NewGame(9, game.DiffNormal)
+	me, _ := w.Join("me", "me@x")
+	pl, _ := w.Join("bot-1", "bot-1@bots")
+	b := NewBot(pl.ID, 9)
+	w.SetReady(me, true)
+	w.SetReady(pl, true)
+	for i := 0; i < 120*game.TickRate && w.Phase != game.PhaseWave; i++ {
+		w.Step()
+	}
+	wall := -1
+	for i := range w.Structs {
+		if w.Structs[i].Kind == game.SWall && w.Structs[i].Alive {
+			wall = i
+			break
+		}
+	}
+	w.Structs[wall].HP = 0
+	w.Step()
+	me.Gold, pl.Gold = 1000, 1000
+	w.Structs[w.Core].HP = w.Structs[w.Core].MaxHP / 2
+	if _, err := Exec(w, me, Cmd{Op: OpFixAll}); err != nil {
+		t.Fatal(err)
+	}
+	// Knocked down again at once: the bot sees a ghost it may not put back yet.
+	if si := w.StructAt(int(w.Structs[wall].X), int(w.Structs[wall].Y)); si >= 0 {
+		w.Structs[si].HP = 0
+	}
+	w.Step()
+	w.FixAt = w.Tick + 8*game.TickRate // the wait cut short, to end within the wave
+	pressed, fixed := 0, false
+	for i := 0; i < 30*game.TickRate && w.Phase == game.PhaseWave && !fixed; i++ {
+		wait := w.FixWait()
+		b.Act(w, func(c Cmd) {
+			if c.Op != OpFixAll {
+				_, _ = Exec(w, pl, c)
+				return
+			}
+			if wait > 0 {
+				pressed++
+			}
+			_, err := Exec(w, pl, c)
+			fixed = err == nil
+		})
+		w.Step()
+	}
+	if pressed > 0 || !fixed {
+		t.Fatalf("pressed %d times while the team waited; fixed after %v, phase %v", pressed, fixed, w.Phase)
+	}
+}
+
 // A weapon a teammate drops is picked up by a bot with a hand free for it.
 func TestABotPicksUpADroppedWeapon(t *testing.T) {
 	w := game.NewGame(9, game.DiffNormal)
