@@ -384,7 +384,7 @@ web_build() {
   run_node sh -c "$NPM_CI && npm run --silent build"
 }
 
-GO_FILES='find . -name "*.go" -not -path "./.gocache/*" -not -path "./dist/*" -not -path "./web/*"'
+GO_FILES='find . -name "*.go" -not -path "./.gocache/*" -not -path "./dist/*" -not -path "./web/node_modules/*"'
 
 cmd=${1:-build}
 [ $# -gt 0 ] && shift

@@ -28,4 +28,5 @@ var Keys = []KeyHelp{
 	{"enter", "type a setting, a level or a browser command", "settings"},
 	{"esc", "cancel what is being typed", "settings"},
 	{"← → enter", "turn a taunt line on or off", "taunts"},
+	{"p", "play the line; again once it has ended", "taunts"},
 }

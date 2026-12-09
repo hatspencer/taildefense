@@ -33,4 +33,4 @@
 
 
 
-  ↑↓ move · ←→ enter flip · esc back · ? help
+  ↑↓ move · ←→ enter flip · p play · esc back · ? help
