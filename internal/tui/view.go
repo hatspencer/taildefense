@@ -730,7 +730,7 @@ func (m *Model) footer() []string {
 	case m.screen == screenLinks:
 		keys = "↑↓ move · enter open · esc back · ? help"
 	case m.screen == screenTaunts:
-		keys = "↑↓ move · ←→ enter flip · esc back · ? help"
+		keys = "↑↓ move · ←→ enter flip · p play · esc back · ? help"
 	default:
 		keys = "↑↓ move · enter choose · q quit · ? help"
 	}

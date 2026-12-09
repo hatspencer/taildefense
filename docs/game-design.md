@@ -1919,6 +1919,19 @@ about -29, ambience -32 to -42, footsteps under -45.
   others' level (their loudest 400 ms at -12 LUFS); the sung line and "bankruptcy" are the
   longest, 6.7 s and 3.9 s, where the others run 0.9 to 2.1 s.
   One revived gasps for air, recorded. Both are a man's or a woman's voice.
+- **The launcher plays a line before you switch it on.** The Taunts screen plays the line under
+  the cursor on p, so nobody turns on words they have never heard. td has no audio library: sound
+  from Go means cgo or a library per OS, for a few seconds of speech on one screen, and it would
+  cost the static binary every machine builds from one container. A program that plays an MP3 is
+  on nearly every desktop already (ffplay, mpv, mpg123, gst-play, pw-play or paplay on Linux,
+  afplay on macOS), so td writes the recording to a temporary file and runs the first one found,
+  and says which it looked for when there is none. The recordings are the page's own, embedded
+  from `web/src/sound/samples` by a Go file beside them, so there is one copy. One line plays at
+  a time and nothing queues: p does nothing until the player exits, so it cannot be mashed into
+  a din, and leaving the screen kills it. It is as loud as the game at `VOLUME`, on the page's
+  curve (the square of the setting) given in each player's own scale, and at 0 nothing starts.
+  The voice in the game follows the survivor's body, which the host deals on joining, so the
+  launcher cannot know it and plays the man's take.
 - **Music only at the turns.** A few seconds of recorded music (`web/src/sound/cues/`, CC0,
   credited in its `CREDITS.md`, apart from the sound effects' recordings) mark when the night turns: a
   wave starting, a boss wave, a wave cleared, a last stand (the generator under a quarter, or

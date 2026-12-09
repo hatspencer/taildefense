@@ -14,8 +14,10 @@ import (
 // (J) may shout, which decides the lines this player's survivor shouts, heard by everyone in
 // the game. The switches are one setting, TAUNTS, saved the moment one flips as every other
 // setting is; the host takes it when the player joins, so a change applies from the next join.
+// p plays the line under the cursor, on or off (shout.go).
 
-// tauntsKey drives the Taunts screen: ↑↓ move, ← → enter space flip, esc back to Settings.
+// tauntsKey drives the Taunts screen: ↑↓ move, ← → enter space flip, p play, esc back to
+// Settings.
 func (m *Model) tauntsKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	n := game.NumTauntLines
 	switch keyName(k) {
@@ -23,7 +25,10 @@ func (m *Model) tauntsKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.tcursor = (m.tcursor + n - 1) % n
 	case "down", "j", "tab":
 		m.tcursor = (m.tcursor + 1) % n
+	case "p":
+		return m, m.playShout()
 	case "q", "esc":
+		m.stopShout(false)
 		m.screen = screenSettings
 	case "left", "h", "right", "l", "enter", "space":
 		key, _ := config.Lookup(config.KeyTaunts)
@@ -33,7 +38,7 @@ func (m *Model) tauntsKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 // tauntsView is the Taunts screen: a switch and the words for each line, where the setting
-// comes from under them, and what the last flip said.
+// comes from under them, the line playing, and what the last flip or play said.
 func (m *Model) tauntsView() []string {
 	out := []string{gutter + ui.StyleBold.Render("Taunts") + "  " + ui.StyleDim.Render("the lines your survivor shouts on J; everyone hears them"), ""}
 	mask := m.prefs.Taunts()
@@ -50,7 +55,11 @@ func (m *Model) tauntsView() []string {
 		if mask&(1<<i) != 0 {
 			sw = ui.StyleAccent.Render("━━●") + " " + ui.StyleCyan.Render("on ")
 		}
-		out = append(out, fmt.Sprintf("%s%s%s %s  %s", gutter, mark, ui.StyleBold.Render(pad(l.Name, width+1)), sw, l.Text))
+		row := fmt.Sprintf("%s%s%s %s  %s", gutter, mark, ui.StyleBold.Render(pad(l.Name, width+1)), sw, l.Text)
+		if m.shout != nil && m.shout.line == i {
+			row += "  " + ui.StyleAccent.Render("♪ playing")
+		}
+		out = append(out, row)
 	}
 	v := m.prefs.Get(config.KeyTaunts)
 	src := string(v.Source)

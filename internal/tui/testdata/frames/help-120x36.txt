@@ -19,7 +19,7 @@
               enter          type a setting, a level or a browser command
               esc            cancel what is being typed
   taunts      ← → enter      turn a taunt line on or off
-
+              p              play the line; again once it has ended
 
 
 

@@ -34,6 +34,8 @@ in.
   enter on it to type a command instead.
 - `TAUNTS` opens a screen of its own. Press enter, space or → on its row. The screen has one
   switch per taunt line. ←/→, enter or space flip a switch, and td saves it at once. esc goes back.
+- On the Taunts screen, p plays the line under the cursor, on or off. The row says `♪ playing`.
+  p does nothing until the line ends. esc stops it.
 - Typed fields: the rest (`NAME`, `PORT`, `END_SOUND` and the Slack keys). You type them after
   enter. esc leaves a field as it was, unsaved.
 
@@ -154,6 +156,15 @@ the game hears your choice. A change applies from your next join. The values:
 
 An empty value is refused. `td config taunts all` turns them back on, and `--reset` restores the
 default. The Settings row reads like `6 of 8 on`.
+
+The Taunts screen plays a line in the man's voice, because the host picks your survivor's look
+when you join. It plays as loud as `VOLUME`, and not at all at `0`. td has no sound of its own. It
+runs the first player program it finds:
+
+- Linux: `ffplay`, `mpv`, `mpg123`, `gst-play-1.0`, `pw-play` or `paplay`.
+- macOS: `afplay`.
+
+With none of them installed, the screen names the programs td looked for.
 
 `BROWSER` is `auto` by default. With `auto`, td finds the browsers installed (Chrome, Chromium,
 Brave, Edge, Vivaldi, Firefox, and Safari on macOS) and starts the best one full screen. It runs as

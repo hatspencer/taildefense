@@ -257,8 +257,9 @@ type Model struct {
 	// settings: the row picked out on Settings, and on the host screen (0 is Start hosting)
 	scursor    int
 	hostCursor int
-	// taunts: the line picked out
+	// taunts: the line picked out, and the line playing (shout.go), nil when none is
 	tcursor int
+	shout   *shoutPlay
 	editing bool
 	input   textinput.Model // the setting being typed, while editing
 
@@ -334,6 +335,8 @@ func Run(o Options) (Action, error) {
 	// VTE, kitty, iTerm2) get theirs back from it; the rest ignore both sequences.
 	io.WriteString(os.Stdout, ansi.WindowOp(pushTitle, 0))
 	final, err := tea.NewProgram(m, opts...).Run()
+	// However the launcher ended, a taunt line it was playing ends with it.
+	m.stopShout(true)
 	io.WriteString(os.Stdout, ansi.WindowOp(popTitle, 0))
 	// The program hands the terminal's own colours back when it ends; whatever prints next
 	// still belongs to the theme.
@@ -537,6 +540,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// back and asks for the size itself; the clock and the spinners pick up from now.
 		m.now = time.Now()
 		return m, m.ensureTick()
+	case shoutDoneMsg:
+		m.shoutDone(msg)
+		return m, nil
 	case tea.KeyPressMsg:
 		return m.key(msg)
 	case tea.PasteMsg:
