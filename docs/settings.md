@@ -18,7 +18,7 @@ Host a game, on the menu, opens the host screen:
 - esc goes back.
 
 Settings has the rest (`NAME`, `PORT`, `BROWSER`, `END_SOUND`, `VOLUME`, `MUSIC`, `RETICLE`,
-`RETICLE_SIZE`). `PORT` stays there because joining scans on it too. The controls are the same
+`RETICLE_SIZE`, `TAUNTS`). `PORT` stays there because joining scans on it too. The controls are the same
 on both screens.
 
 There is no Save step and nothing to confirm. The launcher saves every step of a slider, picker or
@@ -32,6 +32,8 @@ in.
   end, and enter or space goes to the next.
 - `BROWSER` is a picker too, through `auto`, `default`, each browser installed and `none`. Press
   enter on it to type a command instead.
+- `TAUNTS` opens a screen of its own. Press enter, space or → on its row. The screen has one
+  switch per taunt line. ←/→, enter or space flip a switch, and td saves it at once. esc goes back.
 - Typed fields: the rest (`NAME`, `PORT`, `END_SOUND` and the Slack keys). You type them after
   enter. esc leaves a field as it was, unsaved.
 
@@ -140,6 +142,18 @@ slider in the menu (F10). The switch takes effect the moment it flips, and td sa
 grows as the camera pulls back, so it stays about the same size on screen. This is a multiplier on
 top of that. It has its own slider in the menu, under the reticle's switch. The slider resizes it
 as you drag and saves it when you let go.
+
+`TAUNTS` is the taunt lines your survivor may shout on J. It is this machine's own. Everyone in
+the game hears your choice. A change applies from your next join. The values:
+
+- `all` turns every line on.
+- `none` turns every line off: your taunt is silent but still pulls the creeps.
+- `default` turns on every line but `fuck-you` and `starwarz`. This is the default.
+- A comma list names the lines that are on: `fuck-you`, `turtles`, `name`, `creep`, `starwarz`,
+  `brother`, `scum` and `bankruptcy`.
+
+An empty value is refused. `td config taunts all` turns them back on, and `--reset` restores the
+default. The Settings row reads like `6 of 8 on`.
 
 `BROWSER` is `auto` by default. With `auto`, td finds the browsers installed (Chrome, Chromium,
 Brave, Edge, Vivaldi, Firefox, and Safari on macOS) and starts the best one full screen. It runs as

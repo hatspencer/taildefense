@@ -2,9 +2,12 @@
 // frames shout the same line in the same voice; the taunter's own page, which shouts on the
 // key, does not shout again when the frame shows it; a survivor first seen, or a taunt seen
 // too late, is not shouted; a listener out of earshot (src/sound/earshot.ts) does not hear it;
-// and the lines come up evenly, never the same twice running. Run by `npm run check`.
+// and the lines come up evenly, never the same twice running. A survivor shouts only the lines
+// their player left on (TAUNTS): with every line on the walk is the one before there was a
+// choice, with the default the two left off never come up, and with none a taunt is silent,
+// on the taunter's own key too. Run by `npm run check`.
 import { earshot } from '../src/sound/earshot.ts';
-import { TAUNT_HOLD, TAUNT_LINES, TAUNT_REACH, TauntEar, tauntLine, type Taunter } from '../src/sound/taunt.ts';
+import { ALL_TAUNT_LINES, DEFAULT_TAUNT_LINES, TAUNT_HOLD, TAUNT_LINES, TAUNT_REACH, TauntEar, tauntLine, type Taunter } from '../src/sound/taunt.ts';
 
 let bad = 0;
 function want(what: string, ok: boolean): void {
@@ -12,7 +15,7 @@ function want(what: string, ok: boolean): void {
 }
 
 const survivor = (id: number, look: number, x: number, y: number): Taunter =>
-  ({ id, x, y, look, emote: 0, emoteLeft: 0, taunts: 0 });
+  ({ id, x, y, look, emote: 0, emoteLeft: 0, taunts: 0, tauntLines: ALL_TAUNT_LINES });
 // The frame of the tick a taunt went off in: the count up, the emote fresh.
 const taunt = (p: Taunter) => { p.taunts = (p.taunts + 1) & 255; p.emote = 1; p.emoteLeft = 1.6; };
 const calm = (p: Taunter) => { p.emote = 0; p.emoteLeft = 0; };
@@ -52,7 +55,7 @@ calm(b);
 now += 13000;
 taunt(a);
 const late = pageA.read(ps, 2, 1, now);
-want('your taunt is shouted from the frame when it was not on the key', late.length === 1 && late[0].mine && late[0].line === tauntLine(1, a.taunts));
+want('your taunt is shouted from the frame when it was not on the key', late.length === 1 && late[0].mine && late[0].line === tauntLine(1, a.taunts, a.tauntLines));
 calm(a);
 // A key whose taunt the host refused stands in for nothing once the hold is past.
 now += 13000;
@@ -89,18 +92,91 @@ const count = new Array(TAUNT_LINES).fill(0);
 let twice = 0, runs = 0;
 const first = new Set<number>();
 for (let id = 0; id < 32; id++) {
-  first.add(tauntLine(id, 1));
+  first.add(tauntLine(id, 1, ALL_TAUNT_LINES));
   for (let n = 1; n <= 255; n++) {
-    const l = tauntLine(id, n);
+    const l = tauntLine(id, n, ALL_TAUNT_LINES);
     want(`line in range: ${l}`, l >= 0 && l < TAUNT_LINES);
     count[l]++;
-    if (n > 1) { runs++; if (l === tauntLine(id, n - 1)) twice++; }
+    if (n > 1) { runs++; if (l === tauntLine(id, n - 1, ALL_TAUNT_LINES)) twice++; }
   }
 }
 const total = count.reduce((s, c) => s + c, 0);
 want(`each line about 1 in ${TAUNT_LINES}: ${count.join(' ')}`, count.every((c) => Math.abs(c / total - 1 / TAUNT_LINES) < 0.03));
 want(`never the same line twice running: ${twice} of ${runs}`, twice === 0);
 want(`survivors start on different lines: ${[...first].join(' ')}`, first.size === TAUNT_LINES);
+
+// Every line on is the walk as it was before there was a choice, for every id and count.
+function oldWalk(id: number, n: number): number {
+  const mix = (x: number) => {
+    x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+    x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+    return (x ^ (x >>> 16)) >>> 0;
+  };
+  let line = mix(id + 0x51ed27) % 8;
+  for (let k = 1; k <= (n & 255); k++) line = (line + 1 + (mix((id << 8) | k) & 1)) % 8;
+  return line;
+}
+let moved = 0;
+for (let id = 0; id < 256; id++) for (let n = 0; n < 256; n++) if (tauntLine(id, n, ALL_TAUNT_LINES) !== oldWalk(id, n)) moved++;
+want(`every line on walks as before: ${moved} of 65536 differ`, moved === 0);
+
+// Under any mask: only lines on come up; three or more on, never twice running; two take
+// turns; one is always that one; none is no line.
+const ones = (m: number) => { let c = 0; for (let i = 0; i < 8; i++) if (m & (1 << i)) c++; return c; };
+let offLine = 0, repeat = 0, stuck = 0;
+for (let m = 0; m < 256; m++) {
+  for (let id = 0; id < 12; id++) {
+    let prev = -2;
+    for (let n = 1; n <= 255; n++) {
+      const l = tauntLine(id, n, m);
+      if (m === 0) { if (l !== -1) offLine++; continue; }
+      if (l < 0 || !(m & (1 << l))) offLine++;
+      if (ones(m) >= 2 && l === prev) { if (ones(m) >= 3) repeat++; else stuck++; }
+      prev = l;
+    }
+  }
+}
+want(`only lines on are shouted, none with none on: ${offLine} off`, offLine === 0);
+want(`three or more on, never the same twice running: ${repeat}`, repeat === 0);
+want(`two on take turns: ${stuck} repeats`, stuck === 0);
+
+// The default: the six lines, about evenly, never "Fuck you!" (0) or "Star Warz is overrated!"
+// (4), never twice running.
+const dcount = new Array(TAUNT_LINES).fill(0);
+let dtwice = 0;
+for (let id = 0; id < 32; id++) {
+  for (let n = 1; n <= 255; n++) {
+    const l = tauntLine(id, n, DEFAULT_TAUNT_LINES);
+    dcount[l]++;
+    if (n > 1 && l === tauntLine(id, n - 1, DEFAULT_TAUNT_LINES)) dtwice++;
+  }
+}
+const dtotal = dcount.reduce((s, c) => s + c, 0);
+want(`the default never shouts lines 0 and 4: ${dcount.join(' ')}`, dcount[0] === 0 && dcount[4] === 0);
+want(`the default's six come up about 1 in 6: ${dcount.join(' ')}`, [1, 2, 3, 5, 6, 7].every((i) => Math.abs(dcount[i] / dtotal - 1 / 6) < 0.03));
+want(`the default never shouts a line twice running: ${dtwice}`, dtwice === 0);
+
+// Every line off: the taunter's key shouts nothing, nor does the frame on any page; the emote
+// is still in the frame (the host still pulls the creeps), only silent.
+const mute = survivor(4, 0, 50, 50), other = survivor(5, 1 << 7, 52, 50);
+mute.tauntLines = 0;
+const both = [mute, other];
+const muteEar = new TauntEar(), otherEar = new TauntEar();
+muteEar.remember(both, 2); otherEar.remember(both, 2);
+now += 13000;
+want('the own key with every line off shouts nothing', muteEar.local(mute, now) === null);
+taunt(mute);
+want('nor does the frame on the taunter\'s page', muteEar.read(both, 2, 4, now + 50).length === 0);
+want('nor on another page', otherEar.read(both, 2, 5, now + 50).length === 0);
+calm(mute);
+// One line on: that line, on the key and on the other page alike.
+mute.tauntLines = 1 << 6;
+now += 13000;
+const one = muteEar.local(mute, now);
+taunt(mute);
+const heardOne = otherEar.read(both, 2, 5, now + 50);
+want(`one line on is that line: ${one?.line} and ${heardOne[0]?.line}`, one?.line === 6 && heardOne.length === 1 && heardOne[0].line === 6);
+calm(mute);
 
 if (bad) process.exit(1);
 console.log(`taunt: every page the same line, the taunter's once, none out of earshot; lines ${count.join('/')} of ${total}, none twice running`);

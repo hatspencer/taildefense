@@ -37,7 +37,8 @@ func TestReadMsgMaxRefusesOnTheHeader(t *testing.T) {
 // What an honest client sends fits its cap with room to spare: a hello with a long name, the
 // largest command and the page's echo.
 func TestHonestMessagesFitTheirCaps(t *testing.T) {
-	h, _ := json.Marshal(Hello{Proto: Proto, Version: "v1.2.3-45-gabcdef1-dirty", Name: strings.Repeat("ü", 64), UDP: true})
+	lines := uint8(0xFF)
+	h, _ := json.Marshal(Hello{Proto: Proto, Version: "v1.2.3-45-gabcdef1-dirty", Name: strings.Repeat("ü", 64), UDP: true, TauntLines: &lines})
 	if len(h) > maxHello/4 {
 		t.Errorf("a hello is %d bytes, the cap %d", len(h), maxHello)
 	}

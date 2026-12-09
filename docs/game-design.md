@@ -1864,8 +1864,16 @@ about -29, ambience -32 to -42, footsteps under -45.
   eww!", "Stop right there, criminal scum!" or "I declare bankruptcy!", heard by everyone in earshot of the taunter, placed and fading with distance like
   their gunfire, and the same line in the same voice on every page as on the taunter's own:
   the host only counts each survivor's taunts (a byte of the frame) and every page picks the
-  line from the survivor's id and that count, by a walk that moves one or two lines on at each
-  taunt, so it is never the same twice running and no page has to be told what was said. The
+  line from the survivor's id, that count and the lines the survivor has on (a mask byte beside
+  the count), by a walk over the lines that are on that moves one or two on at each taunt, so
+  with three or more on it is never the same twice running, two take turns, one is that line,
+  and none is silent, the taunter's own key too, while the emote, the cooldown and the creeps'
+  pull stay. No page has to be told what was said. Each player chooses their own survivor's
+  lines (the `TAUNTS` setting, sent in the join), and everyone hears that choice: a local mute
+  would leave the taunter's line heard by some and not others, and a host setting would take
+  the choice from the player whose voice it is. "Fuck you!" and "Star Warz is overrated!" are
+  off by default, the owner's choice; `td config taunts all` turns them on. A change applies
+  from the next join. The mask is cosmetic: the sim never reads it and `World.Hash` leaves it out. The
   taunter's page shouts on the key with the line the next count will bring and stands down
   for the frame that shows it; a taunt is shouted only when the count moves while the shout is
   fresh, never on first seeing a survivor (a join, a rejoin) or after a stall. Each page used

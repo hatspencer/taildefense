@@ -305,7 +305,7 @@ export class Sound {
       case 'medkit': this.synth.play('medkit', this.flat(0.55)); break;
       case 'taunt': {
         const s = this.taunts.local(me, now);
-        this.synth.play(s.name, this.flat(TAUNT_LOUD), 0, 1, Prio.Own, 'auto', s.line);
+        if (s) this.synth.play(s.name, this.flat(TAUNT_LOUD), 0, 1, Prio.Own, 'auto', s.line);
         break;
       }
     }

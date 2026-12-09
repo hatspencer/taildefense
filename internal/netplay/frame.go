@@ -546,7 +546,7 @@ const (
 	pgKit            // most hit points, medkits, ability levels
 	pgTally          // the game's statistics
 	pgName           // the name
-	pgLook           // the look
+	pgLook           // the look and the taunt lines
 	pgArsenal        // weapons owned, their levels and evolutions
 	pgGear           // gear levels
 	numGroups
@@ -742,6 +742,9 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 		b.str(p.Name)
 	case pgLook:
 		b.u32(p.Look)
+		// Sent with the look, as it changes only when someone joins: a frame carries it again
+		// only then and in a keyframe.
+		b.u8(p.TauntLines)
 	case pgArsenal:
 		var owned uint16
 		for k := range p.Weapons {

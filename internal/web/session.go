@@ -52,6 +52,9 @@ type Options struct {
 	Host    string // what to call the host in the page
 	Hosting bool   // this td is the host: leaving ends the game for everyone
 	Hint    string // how friends join, for the page
+	// TauntLines is the player's TAUNTS, sent in the hello: the lines their survivor shouts,
+	// heard by everyone. nil sends none, which the host takes as game.DefaultTauntLines.
+	TauntLines *uint8
 	// Status is an optional line for the page, such as who is connected, asked every 2 s.
 	Status func() string
 	// Browser is the BROWSER setting to open the page with; "" opens nothing.
@@ -185,7 +188,7 @@ type inbound struct {
 // away, or ctx ends.
 func Run(ctx context.Context, o Options) (Result, error) {
 	dctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	cl, wel, err := netplay.Dial(dctx, o.Addr, netplay.Hello{Name: o.Name, Version: o.Version, UDP: true})
+	cl, wel, err := netplay.Dial(dctx, o.Addr, netplay.Hello{Name: o.Name, Version: o.Version, UDP: true, TauntLines: o.TauntLines})
 	cancel()
 	if err != nil {
 		return Result{}, err

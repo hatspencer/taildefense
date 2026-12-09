@@ -42,7 +42,7 @@ func fixtureReplica() *netplay.Replica {
 		Reloading: false, Hurt: true, AtArmory: false, Moving: true,
 		X: 12.5, Y: 200.125, Aim: 1.5, HP: 345, MaxHP: 600,
 		Order: game.OrderKind(7), Channel: 0.25, Revived: 0.75, Emote: 1, EmoteLeft: 2.5, TauntCool: 30.5,
-		Taunts: 201, Stamina: 0.5, SlowLeft: 0.25, Medkits: 4, Heal: 3.5, ReloadMask: 0x0105,
+		Taunts: 201, TauntLines: 0xA5, Stamina: 0.5, SlowLeft: 0.25, Medkits: 4, Heal: 3.5, ReloadMask: 0x0105,
 		Swings: 250, Art: game.ArtSplit, ArtFrac: 1, ArtCool: 6.5, Look: 0xDEADBEEF,
 		Sprinting: true, Winded: false, Goggles: true, Shielded: false, Aboard: true, Picking: true,
 		Stunned: false, Held: true, Airborne: false,
@@ -69,7 +69,7 @@ func fixtureReplica() *netplay.Replica {
 		DualKatana: true, Look: 7, Swings: 1}
 	p1.Owned[game.WKatana] = true
 	p2 := netplay.PlayerView{ID: 7, Name: "bot", Alive: true, X: 1, Y: 2, Cur: game.WPistol, Art: game.ArtNone,
-		Look: 0xFFFFFFFF, Taunts: 255}
+		Look: 0xFFFFFFFF, Taunts: 255, TauntLines: 0xFF}
 	p2.Owned[game.WPistol] = true
 	r.Players = []netplay.PlayerView{p0, p1, p2}
 
@@ -195,7 +195,7 @@ func frameWant(r *netplay.Replica) fixtureMap {
 			"look": p.Look, "buff": p.Buff, "buffLeft": f64(p.BuffLeft), "ult": f64(p.Ult),
 			"abLevel": abLevel, "abCool": abCool, "medkits": p.Medkits, "heal": f64(p.Heal), "reloading": p.ReloadMask,
 			"swings": p.Swings, "art": p.Art, "artFrac": f64(p.ArtFrac), "artCool": f64(p.ArtCool), "slow": f64(p.SlowLeft),
-			"taunts": p.Taunts, "downs": p.Stats.Downs, "revives": p.Stats.Revives, "built": p.Stats.Built,
+			"taunts": p.Taunts, "tauntLines": p.TauntLines, "downs": p.Stats.Downs, "revives": p.Stats.Revives, "built": p.Stats.Built,
 			"searched": p.Stats.Searched, "bosses": min(p.Stats.Bosses, math.MaxUint16), "taken": p.Stats.Taken,
 			"turret": p.Stats.Turret, "name": p.Name,
 		})

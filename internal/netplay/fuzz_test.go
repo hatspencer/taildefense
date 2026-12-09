@@ -77,6 +77,7 @@ func FuzzReadMsg(f *testing.F) {
 // Whatever a host sends, a client reads it as a welcome, a frame or a toast, or an error.
 func FuzzClientDecoders(f *testing.F) {
 	w := newWorldWithCreeps(40)
+	w.Players[0].TauntLines = 1 << 3 // a frame's taunt lines, one on
 	s := &Server{world: w}
 	p := &peer{player: w.Players[0]}
 	f.Add(s.welcome(p).payload)

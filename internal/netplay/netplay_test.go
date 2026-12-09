@@ -128,6 +128,8 @@ func TestPlayerRecordsSurviveTheirDeltas(t *testing.T) {
 			p.Name = "ana banana"
 		case 20:
 			p.Look ^= 0xdeadbeef
+		case 25:
+			p.TauntLines = 1 << 5
 		case 30:
 			p.Weapons[game.WShotgun].Owned = true
 			p.Weapons[game.WShotgun].Lv[1] = 3
@@ -155,7 +157,7 @@ func TestPlayerRecordsSurviveTheirDeltas(t *testing.T) {
 		if got, want := strip(r.Players), strip(fresh.Players); !reflect.DeepEqual(got, want) {
 			t.Fatalf("tick %d: the deltas say\n%+v\na keyframe\n%+v", tick, got, want)
 		}
-		if v := &r.Players[0]; v.Name != p.Name || v.Look != p.Look || v.Owned[game.WShotgun] != p.Weapons[game.WShotgun].Owned || v.Gear != p.Gear || v.Gold != uint64(p.Gold) || v.Stats.Built != uint64(p.Tally.Built) {
+		if v := &r.Players[0]; v.Name != p.Name || v.Look != p.Look || v.TauntLines != p.TauntLines || v.Owned[game.WShotgun] != p.Weapons[game.WShotgun].Owned || v.Gear != p.Gear || v.Gold != uint64(p.Gold) || v.Stats.Built != uint64(p.Tally.Built) {
 			t.Fatalf("tick %d: player %+v, world %+v", tick, *v, *p)
 		}
 		if len(w.Players) > 1 && r.Players[1].Name != w.Players[1].Name {

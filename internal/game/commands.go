@@ -141,7 +141,7 @@ func (w *World) Join(name, login string) (*Player, error) {
 			return nil, fmt.Errorf("the game is full (%d players)", MaxPlayers)
 		}
 	}
-	p := &Player{ID: uint8(id), Name: name, Login: login, Connected: true, lastAct: w.Tick, Look: w.dealLook(id)}
+	p := &Player{ID: uint8(id), Name: name, Login: login, Connected: true, lastAct: w.Tick, Look: w.dealLook(id), TauntLines: DefaultTauntLines}
 	w.resetPlayer(p)
 	if id < len(w.Players) {
 		w.Players[id] = p
@@ -693,7 +693,7 @@ func (w *World) Restart(seed uint64) *World {
 		if !p.Connected {
 			continue
 		}
-		np := &Player{ID: uint8(len(nw.Players)), Name: p.Name, Login: p.Login, Connected: true, Bot: p.Bot, Look: p.Look}
+		np := &Player{ID: uint8(len(nw.Players)), Name: p.Name, Login: p.Login, Connected: true, Bot: p.Bot, Look: p.Look, TauntLines: p.TauntLines}
 		nw.resetPlayer(np)
 		nw.Players = append(nw.Players, np)
 	}

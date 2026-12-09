@@ -16,6 +16,7 @@ import { type Blocker, type Fence, Wrecks, canStand, fenceStep, move, stamina, s
 import { type DemoMap, generateMap, rng } from './map';
 import { BASE_PLAN } from '../scene/places';
 import { placesMap } from './places';
+import { DEFAULT_TAUNT_LINES } from '../sound/taunt';
 import { type Ground, Reach, REFUSED, mapWalk } from '../mapwalk';
 
 // An evolved gun's tracer kind, by weapon * 2 + branch - 1; none where it fires its gun's own
@@ -1808,7 +1809,7 @@ export class DemoHost implements Transport {
       w.u16(p.reloadLeft > 0 ? 1 << p.cur : 0);
       w.u8(0); w.u8(0); w.u16(0); // no legendary swings, art or its cooldown
       w.u8(0); // never slowed
-      w.u8(p.taunts);
+      w.u8(p.taunts); w.u8(DEFAULT_TAUNT_LINES); // every survivor on the default lines
       for (let k = 0; k < 5; k++) w.u16(p.st[k]);
       w.u32(p.st[5]); w.u32(0);
       w.str8(p.name);

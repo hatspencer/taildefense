@@ -65,7 +65,7 @@ the same one. The page resets everything it knows, and a terrain message follows
 ```jsonc
 {
   "t": "welcome",
-  "proto": 37,
+  "proto": 38,
   "version": "a1b2c3d",
   "you": 0,                    // your player id; a restart's welcome may say another (below)
   "w": 480, "h": 300,          // map size in tiles
@@ -559,6 +559,10 @@ u8   nPlayers
   u8   taunts         the survivor's taunts so far, counting up and wrapping: each change is a
                       taunt, and every page picks the line shouted and its voice from the id
                       and this count, so all of them hear the same one
+  u8   tauntLines     the lines the survivor's taunts may shout, one bit a line: bit i is line i,
+                      from 0 "Fuck you!" to 7 "I declare bankruptcy!". It is the player's TAUNTS
+                      setting, given when they joined. With no bit set, the taunt is silent.
+                      Every page walks only the lines that are set. 0xEE is the default
   u16  downs, revives, built, searched, bosses    this game's tallies, capped at 65535
   u32  taken          damage taken
   u32  turret         damage their turrets dealt, part of damage

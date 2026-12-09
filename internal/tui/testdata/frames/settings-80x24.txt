@@ -1,9 +1,4 @@
-
-  ▄▄▄▄▄▄  ▄▄▄▄  ▄▄ ▄▄     ▄▄▄▄▄  ▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄  ▄▄  ▄▄▄▄▄ ▄▄▄▄▄▄
-  ▀▀▀▀▀▀ ▀█  ▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀     ▀▀     ▀▀     ▀▀▀▄▀▀ ▀▀     ▀▀
-    ▀▀   ▀▀▀▀▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀▀▀▀  ▀▀▀▀▀  ▀▀▀▀▀  ▀▀ ▀▀▀  ▀▀▀▀▄ ▀▀▀▀▀
-    ▀▀   ▀▀  ▀▀ ▀▀ ▀▀▀▀▀▀ ▀▀▄▄▀▀ ▀▀▄▄▄▄ ▀▀     ▀▀▄▄▄▄ ▀▀  ▀▀ ▄▄▄▄▀▀ ▀▀▄▄▄▄
-  co-op wave defense over your tailnet
+  TAIL DEFENSE  co-op wave defense over your tailnet
 
   td abc1234  ✔ updated abc1234 → def5678 · R restart now
   ● box  100.64.0.7
@@ -20,5 +15,10 @@
     end_sound      —  (default)
     reticle        ━━● on  (default)
     reticle_size   ████░░░░░░░░░░░░░░░░ 100%  (default)
+    taunts         6 of 8 on ▸  (default)
     browser        ◂ auto ▸  (default)
+
+
+
+
   ↑↓ move · enter edit · esc back · ? help

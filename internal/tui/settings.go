@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"math/bits"
 	"strconv"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"taildefense/internal/config"
+	"taildefense/internal/game"
 	"taildefense/internal/ui"
 )
 
@@ -25,6 +27,8 @@ import (
 //	BROWSER                                            a picker that also takes a command,
 //	                                                   typed after enter
 //	anything else (NAME, PORT, END_SOUND, Slack)       text, typed after enter
+//	TAUNTS                                             a row that opens the Taunts screen, a
+//	                                                   switch a line (taunts.go)
 //
 // Every change is saved at once through save, as typing one and pressing enter always was.
 
@@ -75,10 +79,13 @@ const (
 	controlSwitch
 	controlSlider
 	controlPicker
+	controlLines // TAUNTS: a screen of switches of its own
 )
 
 func controlOf(k config.Key) control {
 	switch {
+	case k.Lines:
+		return controlLines
 	case k.Bool:
 		return controlSwitch
 	case k.Ranged():
@@ -121,6 +128,13 @@ func (m *Model) settingsKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	c := controlOf(key)
+	if c == controlLines {
+		switch keyName(k) {
+		case "right", "l", "enter", "space":
+			m.screen, m.tcursor, m.notice = screenTaunts, 0, ""
+		}
+		return m, nil
+	}
 	switch keyName(k) {
 	case "left", "h":
 		m.adjust(key, -1)
@@ -317,6 +331,16 @@ func (m *Model) settingValue(k config.Key, v config.Value, picked bool) string {
 			progress.WithFillCharacters('█', '░'), progress.WithColors(ui.StyleAccent.GetForeground()))
 		bar.EmptyColor = ui.StyleDim.GetForeground()
 		return bar.ViewAs(float64(n-k.Min)/float64(k.Max-k.Min)) + " " + ui.StyleCyan.Render(fmt.Sprintf("%3d%%", n))
+	case controlLines:
+		mask, err := config.ParseTaunts(v.Value)
+		if err != nil {
+			return ui.StyleCyan.Render(v.Value)
+		}
+		arrow := ui.StyleDim
+		if picked {
+			arrow = ui.StyleAccent
+		}
+		return ui.StyleCyan.Render(fmt.Sprintf("%d of %d on", bits.OnesCount8(mask), game.NumTauntLines)) + " " + arrow.Render("▸")
 	case controlPicker:
 		arrow := ui.StyleDim
 		if picked {
@@ -340,6 +364,8 @@ func (m *Model) settingsHint() string {
 		return "enter host · ↑↓ move · esc back · ? help"
 	}
 	switch controlOf(key) {
+	case controlLines:
+		return "↑↓ move · → enter open · esc back · ? help"
 	case controlSwitch:
 		return "↑↓ move · ←→ enter flip · esc back · ? help"
 	case controlSlider:
