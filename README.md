@@ -142,6 +142,9 @@ The four small Go libraries are `charmbracelet/colorprofile`, `charmbracelet/x/a
 `golang.org/x/term` and `lucasb-eyer/go-colorful` (the colour picks). The standard library does
 the rest, the WebSocket included.
 
+Dependabot checks the Go module and the client once a week and opens pull requests for their
+updates. The build images stay pinned by hand.
+
 **To run:** `td` is one static binary with the client embedded, its font and sounds included.
 It needs no Go, Node or container at run time, and the page fetches nothing from the internet.
 
