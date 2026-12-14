@@ -310,21 +310,22 @@ default, by the owner's decision (it was 40).
   scattered when the map is dealt keep four tiles off it; the pad is placed first, so the map
   is laid round it. An endless game's drops go anywhere, as it has no pad.
 - **Lift-off is a scene.** The camera rides the Huey for everyone, black bars slide in, it
-  banks round for home and climbs away off the edge of the map; only then does the field
-  report come up. The Huey is the middle of the picture all the way: the camera looks at the
-  ground behind it that it is seen against, not the ground under it, which left a climbing Huey
-  at the top of the screen and soon off it; it keeps up with it exactly rather than trailing it
-  as it speeds up, and follows it past the edge of the map until the report comes up
-  (`CameraRig.ride`). Every player's view glides to the same framing, wide of the middle of the
-  wheel's range (`RIDE_DIST`), so the Huey reads clearly with the pad or the land it flies over
-  round it: a player zoomed in goes out to it, one zoomed out comes in, and the wheel leaves it
-  alone until the report gives back the player's own zoom. The camera stands back as far as the
-  Huey climbs towards it, so it keeps one size. The weather's haze clears round the middle of the
-  picture and out past the Huey, so neither it nor the trees under its rotor are fogged. The HUD
-  is put away for the scene, all of it but the chat, which stays to be read and typed in, as do
-  the menu and the help when opened on purpose; the cursor and every mark that follows the
-  pointer go with it. It is stamped Extracted, or Left behind if the Huey left empty, and every
-  survivor's card says whether they got out.
+  climbs off the pad, banks round for home once its skids are clear (easing into the turn and
+  out of it, as it eases down onto the pad on landing) and flies away off the edge of the map;
+  only then does the field report come up. The Huey is the middle of the picture all the way:
+  the camera looks at the ground behind it that it is seen against, not the ground under it,
+  which left a climbing Huey at the top of the screen and soon off it; it keeps up with it
+  exactly rather than trailing it as it speeds up, and follows it past the edge of the map
+  until the report comes up (`CameraRig.ride`). Every player's view glides to the same framing,
+  wide of the middle of the wheel's range (`RIDE_DIST`), so the Huey reads clearly with the pad
+  or the land it flies over round it: a player zoomed in goes out to it, one zoomed out comes
+  in, and the wheel leaves it alone until the report gives back the player's own zoom. The
+  camera stands back as far as the Huey climbs towards it, so it keeps one size. The weather's
+  haze clears round the middle of the picture and out past the Huey, so neither it nor the
+  trees under its rotor are fogged. The HUD is put away for the scene, all of it but the chat,
+  which stays to be read and typed in, as do the menu and the help when opened on purpose; the
+  cursor and every mark that follows the pointer go with it. It is stamped Extracted, or Left
+  behind if the Huey left empty, and every survivor's card says whether they got out.
 
 ### The radio evac
 

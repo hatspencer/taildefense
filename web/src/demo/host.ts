@@ -94,6 +94,9 @@ const EVAC = { half: 3, reach: 4, board: 1, inbound: 60, flight: 16, settle: 3, 
 // over RADIO_INBOUND, shortened as the pad's 22 s is: its notes and frames say so, not the
 // welcome's inbound.
 const RADIO_EVAC = { call: 139, inbound: 75, wait: 120 }, RADIO_INBOUND = 22;
+// Seconds into the lift-off before the Huey turns for home (evac.go evacTurnAt).
+const EVAC_TURN_AT = 0.4;
+const smoothstep = (k: number): number => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 // Seconds picking up a dropped weapon takes: the host's gunPickup.
 const GUN_PICKUP = 0.2;
 
@@ -1794,11 +1797,12 @@ export class DemoHost implements Transport {
   private stepEvac(): void {
     const e = this.evac, ev = this.welcome.evac!, pad = ev.pad;
     e.left = Math.max(0, e.left - DT);
+    // As evac.go's stepEvac: in to the pad and slowing into the hover, eased down onto it; up
+    // off it, turning for home once off its skids; away, faster and faster.
     if (e.stage === EvacStage.Inbound) {
-      const k0 = Math.min(1, Math.max(0, 1 - e.left / ev.flight)), k = 1 - (1 - k0) * (1 - k0);
+      const k0 = Math.min(1, Math.max(0, (ev.flight - e.left) / (ev.flight - ev.settle))), k = 1 - (1 - k0) * (1 - k0);
       e.x = e.fx + (pad.x - e.fx) * k; e.y = e.fy + (pad.y - e.fy) * k;
-      const s = Math.min(1, e.left / ev.settle);
-      e.alt = s * s * (3 - 2 * s);
+      e.alt = smoothstep(e.left / ev.settle);
       if (e.left <= 0) {
         // A radio game waits this game's wait, cut to last once someone is aboard (stepBoard).
         e.stage = EvacStage.Landed; e.left = this.opt.radio ? ev.wait : 30; e.alt = 0;
@@ -1809,16 +1813,18 @@ export class DemoHost implements Transport {
       const all = this.players.every((p) => p.aboard);
       if (all || e.left <= 0) { e.stage = EvacStage.Departing; e.left = ev.depart; this.notes.push({ level: 2, text: 'the Huey lifts off' }); }
     } else if (e.stage === EvacStage.Departing) {
-      const s = ev.depart - e.left;
-      if (s <= ev.climb) e.alt = s / ev.climb;
-      else {
+      const s = ev.depart - e.left, home = Math.atan2(e.fy - pad.y, e.fx - pad.x);
+      if (s < ev.climb) {
+        e.alt = smoothstep(s / ev.climb);
+        const inbound = Math.atan2(pad.y - e.fy, pad.x - e.fx);
+        let d = home - inbound;
+        d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
+        e.yaw = inbound + d * smoothstep((s - EVAC_TURN_AT) / (ev.climb - EVAC_TURN_AT));
+      } else {
         const k = (s - ev.climb) / (ev.depart - ev.climb);
         e.x = pad.x + (e.fx - pad.x) * k * k; e.y = pad.y + (e.fy - pad.y) * k * k;
-        e.alt = 1;
+        e.alt = 1; e.yaw = home;
       }
-      let d = Math.atan2(e.fy - pad.y, e.fx - pad.x) - e.yaw;
-      d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
-      e.yaw += Math.max(-2 * DT, Math.min(2 * DT, d));
       if (e.left <= 0) {
         e.stage = EvacStage.Gone; this.phase = Phase.Over; this.best = this.wave;
         this.notes.push({ level: 2, text: 'the Huey is gone over the trees · the field report is in' });

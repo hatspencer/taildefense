@@ -79,6 +79,7 @@ const (
 	evacLast    = 30  // seconds it waits at most once someone is aboard
 	evacDepart  = 10  // seconds from lifting off to off the map
 	evacClimb   = 2.5 // of those, the first, climbing over the pad and turning for home
+	evacTurnAt  = 0.4 // of those, the first, before it turns: its skids are off the pad
 	boardReach  = 4   // tiles from the pad's centre a survivor boards from
 	boardTime   = 1   // seconds of climbing in, unhurt
 	padHalf     = 3   // the pad is 2*padHalf tiles square, centred on PadX, PadY
@@ -271,7 +272,7 @@ func (w *World) stepEvac() {
 		k := min(max((evacFlight-e.Left)/(evacFlight-evacSettle), 0), 1)
 		k = 1 - (1-k)*(1-k) // slows into the hover
 		e.X, e.Y = e.FromX+(w.PadX-e.FromX)*k, e.FromY+(w.PadY-e.FromY)*k
-		e.Alt = min(max(e.Left/evacSettle, 0), 1)
+		e.Alt = smoothstep(e.Left / evacSettle) // eases down onto the pad, no jolt at either end
 		if e.Left <= evacFlight {
 			w.doorGunner(e)
 		}
@@ -297,9 +298,12 @@ func (w *World) stepEvac() {
 		s := evacDepart - e.Left
 		home := float32(math.Atan2(float64(e.FromY-w.PadY), float64(e.FromX-w.PadX)))
 		if s < evacClimb {
-			k := s / evacClimb
-			e.Alt = k * k * (3 - 2*k)
-			e.Heading = turnTo(e.Heading, home, 2*Dt)
+			e.Alt = smoothstep(s / evacClimb)
+			// It came in facing the pad and turns round for home, once off its skids, easing
+			// into the turn and out of it by the end of the climb.
+			in := float32(math.Atan2(float64(w.PadY-e.FromY), float64(w.PadX-e.FromX)))
+			turn := float32(math.Remainder(float64(home-in), 2*math.Pi))
+			e.Heading = in + turn*smoothstep((s-evacTurnAt)/(evacClimb-evacTurnAt))
 		} else {
 			k := (s - evacClimb) / (evacDepart - evacClimb)
 			k *= k
@@ -331,10 +335,10 @@ func (w *World) stepEvac() {
 	}
 }
 
-// turnTo turns angle a towards b by at most step radians.
-func turnTo(a, b, step float32) float32 {
-	d := float32(math.Remainder(float64(b-a), 2*math.Pi))
-	return a + min(max(d, -step), step)
+// smoothstep eases k, clamped to 0..1, in and out: 0 and 1 at the ends, still at both.
+func smoothstep(k float32) float32 {
+	k = min(max(k, 0), 1)
+	return k * k * (3 - 2*k)
 }
 
 // aboard counts the survivors aboard, and those the Huey still waits for: everyone connected

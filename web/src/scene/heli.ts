@@ -8,6 +8,7 @@ import { ik2 } from './rig';
 import { litMaterial } from './structs';
 import { onBasePad } from './places';
 import { box, cyl, merge, part, type Part } from './util';
+import { dropClock, HueyFlight } from './hueyflight';
 
 // Supply drops: the Huey gunship that flies the crate in on a sling, with a surfboard
 // strapped to each skid (a nod to Kilgore in Apocalypse Now), the crate coming down under a
@@ -38,7 +39,6 @@ const LIFT = 1.1; // a flight's height is taken this far above the skids
 // it looks at: forward of the root, as the boom runs out behind, and up at the cabin's middle.
 const BODY_MID = new THREE.Vector3(0.7, 1.4, 0);
 const SLING = 3; // the crate hangs this far under the skids on its sling
-const OUTRO = 3.5; // seconds the evac Huey flies on, climbing away, once the host has it gone
 const ROTOR_Y = 3.95, ROTOR_R = 7.3; // the main rotor's hub height and radius
 const TAIL_AT = new THREE.Vector3(-8.32, 3.12, 0.22), TAIL_R = 1.3; // the tail rotor's hub, on the fin's right
 
@@ -47,6 +47,7 @@ interface Flight {
   gun: Gun;
   x0: number; y0: number; x: number; y: number;
   heading: number; seen: number; landedAt: number; // landedAt: seconds, 0 while still in flight
+  left: number; // a drop's own clock: seconds until its crate is down, NaN before its first frame
 }
 
 // The door gunner and his minigun: the gun turns on its pintle (yaw) and tips in its cradle
@@ -623,16 +624,14 @@ export class Helis {
   private grounded: THREE.Group[] = [];
   private serial = 0;
   private lastPuff = 0;
-  // The evac Huey, made when it first shows; its pose in the frame before and the current one,
-  // to ease between them; and the helipad, made for the pad it is on.
+  // The evac Huey, made when it first shows, and how it flies (hueyflight.ts); and the
+  // helipad, made for the pad it is on.
   private evac: Flight | null = null;
-  private evacFrame = 0;
-  private ev0 = { x: 0, y: 0, alt: 0, yaw: 0 }; private ev1 = { x: 0, y: 0, alt: 0, yaw: 0 };
+  private evacFlight = new HueyFlight();
   private pad: THREE.Mesh | null = null;
   private padAt = '';
-  // The evac Huey's speed and turn rate between the last two frames, carried on into the outro;
-  // when the outro began (0 before), and whether it has played out.
-  private evacSpeed = 0; private evacTurn = 0; private outroAt = 0; private outroDone = false;
+  // Whether the evac Huey's outro, flying on once the host has it gone, has played out.
+  private outroDone = false;
 
   constructor(scene: THREE.Scene, private fx: Effects) {
     scene.add(this.group);
@@ -676,7 +675,7 @@ export class Helis {
     sling.scale.y = SLING + 0.56 - 0.86;
     crate.add(cm, chute, sling);
     this.group.add(root, crate);
-    return { root, body, rotor, tail, crate, chute, sling, gun, x0, y0, x, y, heading: -Math.atan2(y - y0, x - x0), seen: 0, landedAt: 0 };
+    return { root, body, rotor, tail, crate, chute, sling, gun, x0, y0, x, y, heading: -Math.atan2(y - y0, x - x0), seen: 0, landedAt: 0, left: NaN };
   }
 
   private makeGun(body: THREE.Object3D): Gun {
@@ -786,7 +785,7 @@ export class Helis {
       let fl = this.flights.get(key);
       if (!fl) { fl = this.make(x0, y0, x, y); this.flights.set(key, fl); }
       fl.seen = serial;
-      const left = Math.max(0, f.eLeft[i] / 10 - sinceFrame), total = Math.max(HOVER_TIME + 1, f.eTotal[i] / 10);
+      const left = fl.left = dropClock(fl.left, f.eLeft[i] / 10, sinceFrame, dt), total = Math.max(HOVER_TIME + 1, f.eTotal[i] / 10);
       const k0 = Math.min(1, Math.max(0, (total - left) / (total - HOVER_TIME)));
       const k = 1 - (1 - k0) * (1 - k0);
       const hx = x0 + (x - x0) * k, hy = y0 + (y - y0) * k;
@@ -815,11 +814,11 @@ export class Helis {
       if (s > DEPART) { this.group.remove(fl.root); this.flights.delete(key); continue; }
       const dx = Math.cos(-fl.heading), dz = Math.sin(-fl.heading);
       const d = s * s * 1.6;
-      this.pose(fl, fl.x + dx * d, HOVER + s * s * 0.35, fl.y + dz * d, Math.min(0.3, s * 0.15), t);
+      this.pose(fl, fl.x + dx * d, HOVER + s * s * 0.35 + Math.sin(t * 2.1) * 0.12, fl.y + dz * d, Math.min(0.3, s * 0.15), t);
       // The wash follows it off, thinning as it climbs and pulls away.
       this.fx.rotorWash(game, fl.x + dx * d, fl.y + dz * d, Math.max(0, 1 - s / 2.5), dt);
     }
-    this.updateEvac(game, now, t, dt);
+    this.updateEvac(game, t, dt);
     this.aim(f, t, dt);
     // Crates on the ground, their chutes slumped beside them, with green marker smoke.
     while (this.grounded.length < f.crates.length) {
@@ -859,9 +858,9 @@ export class Helis {
     return st === EvacStage.Departing || (st === EvacStage.Gone && !!this.evac && !this.outroDone);
   }
 
-  // The helipad, and the evac Huey over it: hidden until its last flight in, eased between
-  // frames, its skids on the pad while it is down.
-  private updateEvac(game: Game, now: number, t: number, dt: number): void {
+  // The helipad, and the evac Huey over it: hidden until its last flight in, drawn where the
+  // snapshot timeline has it, its skids on the pad while it is down.
+  private updateEvac(game: Game, t: number, dt: number): void {
     const f = game.cur, ev = game.welcome?.evac;
     const at = ev ? `${ev.pad.x},${ev.pad.y},${ev.mode ?? ''}` : '';
     if (at !== this.padAt) {
@@ -876,56 +875,41 @@ export class Helis {
       this.padAt = at;
     }
     if (this.pad) this.pad.visible = game.padKnown();
-    // Gone: on past the edge of the map, climbing away, until it is out of sight.
-    if (f.evac === EvacStage.Gone && this.evac && !this.outroDone) { this.outro(t, dt); return; }
+    const e = game.evac, hf = this.evacFlight;
+    // Gone, and drawn past the last frame it flew in: on past the edge of the map, climbing
+    // away, until it is out of sight.
+    if (f.evac === EvacStage.Gone && this.evac && !this.outroDone && e.done) {
+      if (hf.outro(t, dt)) this.place(this.evac, t);
+      else { this.drop(); this.outroDone = true; }
+      return;
+    }
     const flying = f.evac === EvacStage.Landed || f.evac === EvacStage.Departing ||
-      (f.evac === EvacStage.Inbound && !!ev && f.evacLeft <= ev.flight);
-    if (!flying) {
+      (f.evac === EvacStage.Inbound && !!ev && f.evacLeft <= ev.flight) ||
+      (f.evac === EvacStage.Gone && !!this.evac && !this.outroDone);
+    if (!flying || !e.on) {
       this.drop();
       // A game joined after the Huey left has no outro to wait for.
       this.outroDone = f.evac === EvacStage.Gone;
       return;
     }
     if (!this.evac) {
-      this.evac = this.make(f.evacX, f.evacY, f.evacX, f.evacY);
+      this.evac = this.make(e.x, e.y, e.x, e.y);
       this.group.remove(this.evac.crate);
-      this.evacFrame = 0; this.outroAt = 0; this.outroDone = false;
+      hf.reset(); this.outroDone = false;
     }
-    if (this.evacFrame !== game.frames) {
-      const fresh = this.evacFrame === 0;
-      this.evacFrame = game.frames;
-      Object.assign(this.ev0, fresh ? { x: f.evacX, y: f.evacY, alt: f.evacAlt, yaw: f.evacYaw } : this.ev1);
-      Object.assign(this.ev1, { x: f.evacX, y: f.evacY, alt: f.evacAlt, yaw: f.evacYaw });
-      const iv = game.interval / 1000, e0 = this.ev0, e1 = this.ev1;
-      let turn = e1.yaw - e0.yaw;
-      turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2;
-      this.evacSpeed = Math.hypot(e1.x - e0.x, e1.y - e0.y) / iv;
-      this.evacTurn += (turn / iv - this.evacTurn) * 0.3;
-    }
-    const a = game.alpha(now), e0 = this.ev0, e1 = this.ev1;
-    const x = e0.x + (e1.x - e0.x) * a, y = e0.y + (e1.y - e0.y) * a, alt = e0.alt + (e1.alt - e0.alt) * a;
-    let dy = e1.yaw - e0.yaw;
-    dy -= Math.round(dy / (Math.PI * 2)) * Math.PI * 2;
-    const fl = this.evac, h = alt * CRUISE;
-    fl.heading = -(e0.yaw + dy * a);
-    // Nose down while it flies, the more the faster; banked into a turn; level as it settles
-    // onto the pad.
-    const pitch = Math.min(0.32, h * 0.025 + this.evacSpeed * 0.012);
-    this.pose(fl, x, h + LIFT + (h > 0.05 ? Math.sin(t * 2.1) * 0.12 * Math.min(1, h) : 0), y, pitch, t, Math.max(-0.45, Math.min(0.45, this.evacTurn * 0.5)));
-    this.fx.rotorWash(game, x, y, Math.max(0, 1 - h / 8) ** 1.5, dt);
+    hf.fly(e, t, dt);
+    this.place(this.evac, t);
+    this.fx.rotorWash(game, hf.x, hf.y, Math.max(0, 1 - hf.h / 8) ** 1.5, dt);
   }
 
-  // The Huey flies on along its heading at its last speed, climbing and levelling out.
-  private outro(t: number, dt: number): void {
-    const fl = this.evac!;
-    if (!this.outroAt) this.outroAt = t;
-    const s = t - this.outroAt, p = fl.root.position;
-    if (s > OUTRO) { this.drop(); this.outroDone = true; return; }
-    const sp = Math.max(this.evacSpeed, 12) * (1 + s * 0.4), yaw = -fl.heading;
-    p.x += Math.cos(yaw) * sp * dt; p.z += Math.sin(yaw) * sp * dt; p.y += (2 + s * 3) * dt;
-    this.evacTurn *= 1 - Math.min(1, dt * 2);
-    fl.body.rotation.z = -Math.min(0.32, 0.12 + sp * 0.01);
-    fl.body.rotation.x = this.evacTurn * 0.5;
+  // Puts the evac Huey where its flight has it.
+  private place(fl: Flight, t: number): void {
+    const hf = this.evacFlight;
+    fl.heading = hf.heading;
+    fl.root.position.set(hf.x, hf.h, hf.y);
+    fl.root.rotation.y = hf.heading;
+    fl.body.rotation.z = -hf.pitch;
+    fl.body.rotation.x = hf.roll;
     this.spin(fl, t);
   }
 
@@ -940,11 +924,11 @@ export class Helis {
     fl.tail.rotation.z = t * 40;
   }
 
-  private pose(fl: Flight, x: number, alt: number, z: number, pitch: number, t: number, roll = 0): void {
+  private pose(fl: Flight, x: number, alt: number, z: number, pitch: number, t: number): void {
     fl.root.position.set(x, alt - LIFT, z);
     fl.root.rotation.y = fl.heading;
     fl.body.rotation.z = -pitch;
-    fl.body.rotation.x = Math.sin(t * 1.3) * 0.03 + roll;
+    fl.body.rotation.x = Math.sin(t * 1.3) * 0.03;
     this.spin(fl, t);
   }
 }

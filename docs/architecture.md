@@ -122,7 +122,14 @@ Browser                   local td (web.Session)               host td (netplay.
   tick and sends it to the page over a localhost WebSocket, so the page keeps no delta state. The page
   draws motion a little in the past (the mean frame interval plus twice the arrival jitter,
   a tick to 150 ms) from a buffer of the last six frames, so late or bunched frames don't stutter;
-  past the newest it extrapolates up to 100 ms, then waits. The player's own acts (a cast, a
+  past the newest it extrapolates up to 100 ms, then waits. The evac Huey is drawn from the same
+  buffer, through a critically damped spring (`web/src/scene/hueyflight.ts`): its position comes
+  in eighths of a tile, so a slow Huey would move in jerks, and the camera that rides it would
+  shake the whole picture. Its pitch and bank come off the spring's speed and turn, its hover's
+  bob and sway ease out with its height, so it sits still on the pad; when the host
+  has it gone it flies on from that speed. `web/test/huey.mts` flies one through uneven frames.
+  A supply drop's Huey runs on its own clock, eased only when it falls outside what the frames'
+  tenths allow. The player's own acts (a cast, a
   build, a reload) get their ring, sound and pending ghost at once; the host still decides.
   The WebSocket is a small stdlib implementation, so the Go side adds no modules for it.
 - **Your own WASD walk is predicted.** `web/src/predict.ts` is a float32 port of the host's
