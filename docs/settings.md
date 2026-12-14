@@ -13,7 +13,7 @@ Host a game, on the menu, opens the host screen:
 
 - Start hosting is first and picked out, so enter, enter hosts.
 - Below it are the settings only a hosted game reads (`DIFFICULTY`, `FOG`, `WAVES`, `MODE`,
-  `WIPE`, `SLACK_TOKEN`, `SLACK_CHANNEL`). They change there and nowhere else in the launcher.
+  `WIPE`, `EVAC`, `SLACK_TOKEN`, `SLACK_CHANNEL`). They change there and nowhere else in the launcher.
 - y copies the command the others join with.
 - esc goes back.
 
@@ -28,7 +28,7 @@ in.
 - Sliders: `VOLUME`, `MUSIC` and `RETICLE_SIZE`. ←/→ (or h/l) move one by 5 (the reticle's size
   by 10) to the next step, no further than its range. Press enter to type an exact number.
 - Switches: `FOG` and `RETICLE`. ←/→, enter or space flip them.
-- Pickers: `DIFFICULTY`, `WAVES`, `MODE` and `WIPE`. ←/→ step through their values, round the
+- Pickers: `DIFFICULTY`, `WAVES`, `MODE`, `WIPE` and `EVAC`. ←/→ step through their values, round the
   end, and enter or space goes to the next.
 - `BROWSER` is a picker too, through `auto`, `default`, each browser installed and `none`. Press
   enter on it to type a command instead.
@@ -90,6 +90,19 @@ A restart keeps it.
 
 `--wipe` sets it for one run. A rule other than the default shows on the launcher's host line and
 in the Slack announcement. A restart and a change of difficulty keep it.
+
+`EVAC` is how the games you host end with the evac Huey, after the last wave:
+
+- `pad` (the default): clearing the last wave calls the Huey to a helipad near the generator.
+- `radio`: clearing the last wave opens the radio. Someone must throw the radio mast's switch
+  before a deadline, or the game is over and nobody gets out.
+
+In a `radio` game the Huey lands on the military base's helipad. The deadline depends on the
+walk from the generator to the mast, and it is shorter on harder difficulties. The waves go on
+while the radio is open. An endless game has no evac, so `EVAC` changes nothing there.
+
+`--evac` sets it for one run. A value other than the default shows in the Slack announcement.
+A restart and a change of difficulty keep it.
 
 `FOG` is `off` by default. On, the games you host hide whatever the team cannot see, on any
 difficulty. At night (hard and brutal) they always do.
@@ -209,7 +222,7 @@ With `SLACK_TOKEN` and `SLACK_CHANNEL` both set, td announces a game you host (`
 
 The announcement always carries the join command and the td version the host runs, since the host
 refuses a player on another version. The difficulty and the number of waves always show. The mode,
-the wipe rule, fog of war and bots follow, each only when it is not the default.
+the wipe rule, the evac, fog of war and bots follow, each only when it is not the default.
 
 When a game ends, td posts the final scoreboard picture as a reply in the announcement's thread.
 The host's page draws that picture and keeps it in the screenshots folder. Every game of the same

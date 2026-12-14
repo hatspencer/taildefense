@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Art, BlastKind, CF_ASLEEP, CF_WINDUP, MAX_CREEPS, CF_STRIKE, EffectKind, Phase, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING, PF_HURT,
+  Art, BlastKind, CF_ASLEEP, CF_WINDUP, MAX_CREEPS, CF_STRIKE, EffectKind, EvacStage, Phase, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING, PF_HURT,
   PF_RELOADING, PingKind, TRACER_ARC, TRACER_FOLLOW, TRACER_HELI, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, TRACER_KATANA, TRACER_MOON, TRACER_NAPALM, TRACER_SHARD, TRACER_SPLIT, TRACER_ULT, type Player, TURRET_TRACKS, WET, Weather, tracerBase,
   TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER,
 } from '../protocol';
@@ -29,6 +29,8 @@ const ULT: Record<number, string> = { 3: 'railgun' };
 // art and the evolutions'.
 const LEGEND = ['katana', 'greatsword', 'katana', 'greatsword', 'flashDraw', 'moonCut', 'followThrough'];
 const TURRET: Record<number, string> = { [K_GUN]: 'turretGun', [K_CANNON]: 'cannon', [K_TESLA]: 'tesla', [K_SNIPER]: 'sniper', [K_MISSILE]: 'pod' };
+// A radio game's call deadline: the klaxon sounds at this many seconds left (the HUD turns urgent).
+const RADIO_URGENT = 30;
 // How loud each is at the listener, and how many of it one tick may play.
 const LOUD: Record<string, number> = {
   pistol: 0.9, shotgun: 0.87, smg: 0.6, rifle: 1.15, railgun: 1.15, minigun: 0.7, rocket: 0.8, missile: 0.65, crowbar: 0.7,
@@ -114,6 +116,8 @@ export class Sound {
   private primed = false;
   // The last frame's state that changes are read against.
   private phase = -1; private secs = -1; private coreHp = -1;
+  // A radio game's radio: whether it was open last frame, and the deadline's whole seconds left.
+  private radioOpen = false; private callSecs = -1;
   private pFlags = new Uint8Array(256); private pCur = new Uint8Array(256); private pHeal = new Float32Array(256);
   private pStun = new Uint8Array(256); private pArt = new Uint8Array(256); private pBuys = new Int32Array(256); private pUps = new Int32Array(256);
   // Each structure slot, as the last frame had it (slots.ts); coverage.ts reads it too.
@@ -757,6 +761,19 @@ export class Sound {
       if (secs !== this.secs && secs >= 1 && secs <= 3) this.synth.play(secs === 1 ? 'beepGo' : 'beep', this.flat(0.4), 0, 1, Prio.Cue);
       this.secs = secs;
     } else this.secs = -1;
+    // A radio game's radio opening squawks the danger call; the call deadline sounds the
+    // klaxon at RADIO_URGENT seconds left and the countdown's beeps over its last five.
+    const radio = f.evac === EvacStage.Radio && f.phase !== Phase.Over;
+    if (radio && !this.radioOpen && this.phase >= 0) this.ui('radio_danger', 0.55, 0.3);
+    if (radio && f.pausedBy < 0) {
+      const secs = Math.ceil(f.evacLeft);
+      if (secs !== this.callSecs && this.callSecs >= 0) {
+        if (secs === RADIO_URGENT) { this.synth.play('klaxon', this.flat(0.35), 0, 1, Prio.Cue); this.synth.duckWorld(4, 0.8); }
+        if (secs >= 1 && secs <= 5) this.synth.play('beep', this.flat(0.4), 0, 1, Prio.Cue);
+      }
+      this.callSecs = secs;
+    } else if (!radio) this.callSecs = -1;
+    this.radioOpen = radio;
     for (const n of f.notes) {
       if (n.level === 3) this.ui('radio_chat', 0.45, 0.3);
       else if (!sirens && n.level === 1) this.ui('radio_good', 0.4, 0.6);

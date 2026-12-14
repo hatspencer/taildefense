@@ -250,6 +250,9 @@ func AnnounceText(plan HostPlan) string {
 	if l := c.Wipe.Label(); l != "" {
 		kind = append(kind, l)
 	}
+	if l := c.Evac.Label(); l != "" && c.LastWave > 0 {
+		kind = append(kind, l)
+	}
 	if c.FogOfWar {
 		kind = append(kind, "fog of war")
 	}
@@ -269,6 +272,8 @@ func AnnounceText(plan HostPlan) string {
 func GameOverText(e netplay.GameEnd) string {
 	var how string
 	switch {
+	case e.Uncalled:
+		how = fmt.Sprintf("Game over: all %d waves held, but nobody radioed the evac in time", e.Wave)
 	case e.Evac && e.Aboard == 0:
 		how = fmt.Sprintf("Game over: all %d waves held, but the Huey left with nobody aboard", e.Wave)
 	case e.Evac:

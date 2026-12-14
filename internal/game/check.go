@@ -91,6 +91,9 @@ func (w *World) Check() error {
 	if w.Phase != PhaseOver && !w.Structs[w.Core].Alive {
 		return fmt.Errorf("the generator is gone in phase %s", w.Phase)
 	}
+	if err := w.checkRadio(); err != nil {
+		return err
+	}
 
 	for _, p := range w.Players {
 		if !w.inside(p.X, p.Y) {

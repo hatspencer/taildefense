@@ -6,6 +6,7 @@ import type { Effects } from './effects';
 import { blend, darker, lighter, mute, PAL } from './palette';
 import { ik2 } from './rig';
 import { litMaterial } from './structs';
+import { onBasePad } from './places';
 import { box, cyl, merge, part, type Part } from './util';
 
 // Supply drops: the Huey gunship that flies the crate in on a sling, with a surfboard
@@ -854,10 +855,11 @@ export class Helis {
   // frames, its skids on the pad while it is down.
   private updateEvac(game: Game, now: number, t: number, dt: number): void {
     const f = game.cur, ev = game.welcome?.evac;
-    const at = ev ? `${ev.pad.x},${ev.pad.y}` : '';
+    const at = ev ? `${ev.pad.x},${ev.pad.y},${ev.mode ?? ''}` : '';
     if (at !== this.padAt) {
       if (this.pad) { this.group.remove(this.pad); this.pad.geometry.dispose(); this.pad = null; }
-      if (ev) {
+      // A radio game's pad on the military base is the base's own helipad, drawn with its yard.
+      if (ev && !onBasePad(game.welcome!.sites, ev.pad.x, ev.pad.y)) {
         this.pad = new THREE.Mesh(padGeo(ev.half), this.mat);
         this.pad.receiveShadow = true;
         this.pad.position.set(ev.pad.x, 0, ev.pad.y);

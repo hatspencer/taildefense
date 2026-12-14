@@ -572,6 +572,10 @@ canvas, .hud img, .hud svg { image-rendering: pixelated; }
 .top .kills .lbl { margin-left: 5px; }
 .top .wave .bosstag { font: 700 14px/1 var(--font); color: #1a0c08; background: var(--rust); padding: 3px 6px 2px; letter-spacing: 0.06em; text-shadow: none; }
 .top .wave.boss { box-shadow: 0 0 0 2px var(--rust); }
+/* A radio game's call deadline in its last seconds: the clock in rust, the box blinking as the base's does when low. */
+.top .wave.urgent .phase { color: #f08a64; }
+.top .wave.urgent { animation: radiopulse 0.8s steps(2) infinite; }
+@keyframes radiopulse { 50% { box-shadow: 0 0 0 2px var(--rust); } }
 
 /* Weapons not yet owned: a dashed outline as well as dimmer, so the state reads without colour. */
 .wslot:not(.owned) { color: #968c6c; border-style: dashed; border-color: #6a5e38; }

@@ -380,6 +380,14 @@ type World struct {
 	// PadFound: at night, someone has seen the helipad, or the Huey has come down on it.
 	PadFound bool
 	Evac     Evac
+	// EvacMode is how the evac is had (evacmode.go): the Huey to the pad by the generator, or
+	// radioed for from the mast to the military base's helipad. Chosen by the host and kept,
+	// like Wipe; the map is dealt for it (NewGameEvac).
+	EvacMode EvacMode
+	// Times is the evac's clock, worked out for a radio game's map when it is dealt.
+	Times     EvacTimes
+	radioMast int // a radio game's mast's site, -1 for none
+	evacHeld  int // the waves cleared when a radio game's evac was called
 	// Seen is the ground the team has found, at night only (discover.go); Found the tiles
 	// first seen this tick.
 	Seen  Seen
@@ -548,12 +556,21 @@ func New(seed uint64) *World { return NewGame(seed, DefaultDifficulty) }
 
 // NewGame builds a world from a seed: terrain, the base with its starting turrets and (but on brutal)
 // its walls and gates, the spawn points on the map edge, and the loot sites with their guards.
-func NewGame(seed uint64, diff Difficulty) *World {
+// Its evac is the pad's.
+func NewGame(seed uint64, diff Difficulty) *World { return NewGameEvac(seed, diff, EvacModePad) }
+
+// NewGameEvac is NewGame for the evac mode evac. A pad game is dealt round the helipad by the
+// generator; a radio game has none there, its pad the military base's, and its evac's clock
+// worked out from the map's walks (evacmode.go). The rest of the map is the seed's either way.
+func NewGameEvac(seed uint64, diff Difficulty, evac EvacMode) *World {
 	const w, h = MapW, MapH
 	if diff >= NumDifficulties {
 		diff = DefaultDifficulty
 	}
-	wd := &World{W: w, H: h, Seed: seed, Diff: diff, LastWave: DefaultLastWave, shooter: -1, Paused: -1, rng: rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))}
+	if evac >= NumEvacModes {
+		evac = EvacModePad
+	}
+	wd := &World{W: w, H: h, Seed: seed, Diff: diff, LastWave: DefaultLastWave, EvacMode: evac, radioMast: -1, shooter: -1, Paused: -1, rng: rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))}
 	var ruins []ruin
 	wd.Terrain, ruins, wd.Rails = generate(seed, w, h)
 	wd.keep = keepAreas(ruins)
@@ -589,7 +606,11 @@ func NewGame(seed uint64, diff Difficulty) *World {
 	}
 	wd.SpawnPts = pts
 	wd.edgePts = wd.edgePoints()
-	wd.placePad(seed, ruins)
+	if evac == EvacModeRadio {
+		wd.padFromRuins(ruins)
+	} else {
+		wd.placePad(seed, ruins)
+	}
 	wd.Sites = wd.placeSites(ruins)
 	for i := range wd.Sites {
 		if s := &wd.Sites[i]; s.Kind.Wreck() {
@@ -597,6 +618,10 @@ func NewGame(seed uint64, diff Difficulty) *World {
 		}
 	}
 	wd.Sites = wd.placeExpanse(wd.Sites, ruins)
+	if evac == EvacModeRadio {
+		wd.placeRadioPad(seed, ruins)
+		wd.timeRadio()
+	}
 	for i := range wd.Sites {
 		wd.spawnGuards(i)
 	}

@@ -148,6 +148,10 @@ const BlastMast = 24
 // throwSwitch is p's hand on the mast's switch, site si: a crate is called down on the
 // military base's helipad (beside the mast, on a map without a base), and the dead come.
 func (w *World) throwSwitch(p *Player, si int) {
+	if w.RadioOpen() && si == w.radioMast {
+		w.callEvac(p, si)
+		return
+	}
 	s := &w.Sites[si]
 	s.Searched = true
 	m := &w.mast
@@ -184,17 +188,10 @@ func (w *World) throwSwitch(p *Player, si int) {
 // or on a map without one, open ground a few tiles from the mast.
 func (w *World) radioDrop(m *Site) (float32, float32, string) {
 	for i := range w.Sites {
-		b := &w.Sites[i]
-		if b.Kind != SiteBase {
-			continue
+		if b := &w.Sites[i]; b.Kind == SiteBase {
+			x, y := basePad(b)
+			return x, y, "the base"
 		}
-		var x, y float32
-		pad := baseCells['p']
-		for _, c := range pad {
-			px, py := baseAt(b, c)
-			x, y = x+px, y+py
-		}
-		return x / float32(len(pad)), y / float32(len(pad)), "the base"
 	}
 	for r := float32(4); r < 12; r++ {
 		for k := 0; k < 16; k++ {

@@ -699,7 +699,7 @@ func (w *World) Give(p *Player, to int, g int32) error {
 // their slots are free; the rest are numbered again from 0 in the order they were, and the
 // host finds each of its players in the new game by login.
 func (w *World) Restart(seed uint64) *World {
-	nw := NewGame(seed, w.Diff)
+	nw := NewGameEvac(seed, w.Diff, w.EvacMode)
 	nw.FogOfWar = w.FogOfWar
 	nw.Mode = w.Mode
 	nw.Wipe = w.Wipe

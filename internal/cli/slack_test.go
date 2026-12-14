@@ -223,6 +223,9 @@ func TestAGameOverRepliesInText(t *testing.T) {
 	if got := GameOverText(netplay.GameEnd{Wave: 40, LastWave: 40, Evac: true, Aboard: 2, Kills: 1}); !strings.HasPrefix(got, "The Huey is away with 2 aboard: all 40 waves held · 1 kill") {
 		t.Errorf("evac %q", got)
 	}
+	if got := GameOverText(netplay.GameEnd{Wave: 20, LastWave: 20, Evac: true, Uncalled: true, Kills: 3}); !strings.HasPrefix(got, "Game over: all 20 waves held, but nobody radioed the evac in time · 3 kills") {
+		t.Errorf("a radio evac never called: %q", got)
+	}
 }
 
 func TestNoHintMeansNoPost(t *testing.T) {

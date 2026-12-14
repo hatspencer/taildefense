@@ -271,7 +271,8 @@ default, by the owner's decision (it was 40).
 - **The last wave is the same on every difficulty.** Difficulty already scales what each wave
   is; how many there are is the host's choice of evening. 40 is where the waves meet the creep
   cap with a full team, so past it the game stops getting harder anyway.
-- **Clearing the last wave calls the evac Huey.** It lands on the helipad 60 s later, and the
+- **Clearing the last wave calls the evac Huey** (the host's `EVAC pad`, the default; `radio` is
+  below). It lands on the helipad 60 s later, and the
   last of the dead, one more wave's worth, come for the pad rather than the generator. The
   defence has to move out of the walls for the finale.
 - **The generator can't fall during the evac.** The game is decided at the pad, not by a
@@ -302,6 +303,36 @@ default, by the owner's decision (it was 40).
   banks round for home and climbs away off the edge of the map; only then does the field
   report come up. It is stamped Extracted, or Left behind if the Huey left empty, and every
   survivor's card says whether they got out.
+
+### The radio evac
+
+The host's `EVAC radio` (`internal/game/evacmode.go`) makes the team call the Huey. The owner's
+decisions, and why:
+
+- **The call is possible only after the last wave.** Before it the mast is the supply-drop
+  switch as ever. A call mid-game would end the game early on a choice, not on holding out.
+- **The pad is the military base's helipad.** There is no helipad by the generator. The
+  team must cross the map to the one place that already has a pad. A map without a base puts
+  the pad on open ground beside the mast.
+- **The last wave's end opens the radio, not the Huey.** The mast shows on the map, the waves go
+  on, and the generator can still fall. ExtendWaves is refused from then, as it is once the
+  Huey is called.
+- **The generator stays at risk until the call, so the team has to split.** Someone walks to
+  the mast while the rest hold the base. If it were safe at once, the call would be a walk with
+  nothing to lose.
+- **The deadline is hard, and missing it loses the game.** The army gives up: Left behind,
+  "nobody radioed the evac in time". A deadline that only costs something would be ignored.
+- **The timers scale with the walk and are shorter on harder difficulties.** The deadline is
+  the walk from generator to mast (at 6 tiles a second) times a factor (2 on Easy, 1.75
+  Normal, 1.5 Hard, 1.25 Brutal), plus 60 s. On Normal maps that came to 130 to 161 s. The
+  Huey's flight in is two thirds of the walk from the mast to the pad, never under 60 s. It
+  waits 120, 90, 75 or 60 s on the pad by difficulty, and 30 s once someone is aboard, as
+  before. The same numbers on every map would make a far mast impossible and a near one free.
+- **The call is not a supply drop.** Throwing the switch while the radio is open calls the evac:
+  no crate, no pack of the dead. A cooling set is made throwable when the radio opens.
+- **From the call, the pad rules hold:** the generator is safe, and one more wave's worth of
+  the dead come for the pad.
+- **The bots:** one bot makes the call, then all make for the pad.
 
 ## Difficulty
 
@@ -904,7 +935,7 @@ fence (wall tiles) with a stretch on one side torn down to walk through, a guard
 snapped barrier at the gate, the armoury (a concrete blockhouse 7 by 5, walls a tile thick, its
 doorway in the middle of a long side) searched from inside, a hangar 8 by 6 and two
 watchtowers, all solid; sandbag runs covering the gate and the armoury's door, a 6 by 6
-helipad of concrete walked over, and two or three of the army's carriers and tanks parked in
+helipad of concrete walked over (a radio evac's pad), and two or three of the army's carriers and tanks parked in
 the yard as ordinary sites (the first a tank; each where it shuts no way).
 
 It pays the best of any place on the map, because it is the furthest and the hardest: 7 s in
@@ -937,8 +968,9 @@ medkits for everyone, a rare find for the opener) with 60% of its gold. But the 
 (times difficulty's count, at most 48) comes in out of sight in three groups 30 to 42 tiles off
 and walks to the mast, and every wanderer within 60 tiles comes with it. They come for 45 s and
 then stay where they stand as wanderers; the set cools 6 minutes before the switch can be
-thrown again (refused with a toast till then; the mast's beacons burn while it cools). Bots
-never throw it. So the switch is worth throwing by a team that holds the mast or has already
+thrown again (refused with a toast till then; the mast's beacons burn while it cools). Outside
+a radio evac the bots never throw it. With the radio open the switch calls the evac instead (see
+"The radio evac"). So the switch is worth throwing by a team that holds the mast or has already
 cleared the base: the drop lands where the garrison was, and the pack comes to where they are
 not.
 

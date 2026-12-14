@@ -17,7 +17,8 @@ export function nextLastWave(n: number): number {
 }
 
 // What the button shows: whether it is there at all, its label and its tooltip. open is
-// whether the game is in a build phase or a wave, so before the evac is called.
+// whether the game is in a build phase or a wave before the evac is called, or in a radio
+// game before the radio opens.
 export function extendLook(hosting: boolean, lastWave: number | undefined, open: boolean, armed: boolean): { on: boolean; label: string; title: string } {
   const last = lastWave ?? 0, next = nextLastWave(last);
   const on = hosting && last > 0 && open;

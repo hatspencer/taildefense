@@ -50,12 +50,97 @@ func armForFuzz(t *testing.T, s *Session, seed uint64) {
 	}
 }
 
+// toRadio makes the wave under way a radio game's last and ends it, its queue spent and its
+// creeps dead, so the radio opens.
+func toRadio(t *testing.T, s *Session) {
+	t.Helper()
+	w := s.W
+	if !w.RadioEvac() {
+		t.Fatal("not a radio game")
+	}
+	w.LastWave, w.QueueHead = w.Wave, len(w.Queue)
+	for i := range w.Creeps {
+		if w.Creeps[i].Home == 0 {
+			w.Creeps[i].HP = 0
+		}
+	}
+	for i := 0; i < 10*game.TickRate && !w.RadioOpen(); i++ {
+		if err := s.Step(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !w.RadioOpen() {
+		t.Fatalf("the radio did not open: phase %d, evac stage %d", w.Phase, w.Evac.Stage)
+	}
+}
+
+// radioHuey sets a standing survivor at the foot of the mast, the creeps about it dead, and
+// has them throw its switch with the radio open: the Huey is radioed and inbound.
+func radioHuey(t *testing.T, s *Session) {
+	t.Helper()
+	w := s.W
+	mi, _ := w.RadioMast()
+	if w.Paused >= 0 {
+		_ = s.Do(uint8(w.Paused), netplay.Cmd{Op: netplay.OpPause})
+	}
+	pl := -1
+	for i, o := range w.Players {
+		if o.Alive && !o.Connected {
+			_ = s.Do(uint8(i), netplay.Cmd{Op: OpAway}) // back
+		}
+		if o.Alive && o.Connected && pl < 0 {
+			pl = i
+		}
+	}
+	if pl < 0 || w.Paused >= 0 {
+		t.Fatalf("nobody standing to throw the switch (%d), the game paused by %d", pl, w.Paused)
+	}
+	m, p := &w.Sites[mi], w.Players[pl]
+	x, y := m.SX, m.SY+1.5
+	for r := float32(1.5); r <= 4; r += .5 {
+		if game.CanStand(w, m.SX, m.SY+r) {
+			x, y = m.SX, m.SY+r
+			break
+		}
+	}
+	// Set down there, the survivor stays: a leap or a dash under way lands where it was going.
+	for i := 0; i < 5*game.TickRate && d2(p.X, p.Y, x, y) > 1; i++ {
+		p.X, p.Y = x, y
+		if err := s.Step(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for try := 0; try < 4 && w.Phase != game.PhaseEvac; try++ {
+		// A hit starts the throw over: the creeps are put down, the mast's guards, an ambush
+		// the throw springs and the wave under way.
+		for i := range w.Creeps {
+			w.Creeps[i].HP = 0
+		}
+		if err := s.Do(uint8(pl), netplay.Cmd{Op: netplay.OpLoot, T: uint16(mi)}); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < 8*game.TickRate && w.Phase != game.PhaseEvac; i++ {
+			if err := s.Step(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if w.Phase != game.PhaseEvac || w.Evac.Stage != game.EvacInbound {
+		t.Fatalf("the mast's switch radioed no Huey: phase %d, evac stage %d", w.Phase, w.Evac.Stage)
+	}
+}
+
 // mess plays a wave on a world while players give the commands in data between its ticks,
 // and fails on the first panic or broken invariant. The seed picks the map, the difficulty
-// (Hard and Brutal are played at night) and the kit the survivors are armed with.
+// (Hard and Brutal are played at night), the kit the survivors are armed with and, one time
+// in four, a radio game: its radio open, or (half of those) its Huey radioed and inbound.
 func mess(t *testing.T, seed uint64, data []byte) {
 	nd := uint64(game.NumDifficulties)
-	s := New(seed/nd%64, game.Difficulty(seed%nd), 3)
+	evac := game.EvacModePad
+	if seed/nd/64%4 == 1 {
+		evac = game.EvacModeRadio
+	}
+	s := NewEvac(seed/nd%64, game.Difficulty(seed%nd), 3, evac)
 	w := s.W
 	armForFuzz(t, s, seed)
 	// The third survivor is down, to be revived; the wave is under way, with creeps about.
@@ -64,6 +149,12 @@ func mess(t *testing.T, seed uint64, data []byte) {
 	for i := 0; i < 3*game.TickRate; i++ {
 		if err := s.Step(); err != nil {
 			t.Fatal(err)
+		}
+	}
+	if w.RadioEvac() {
+		toRadio(t, s)
+		if seed/nd/256%2 == 1 {
+			radioHuey(t, s)
 		}
 	}
 	for _, p := range w.Players {
@@ -99,11 +190,16 @@ func FuzzCommands(f *testing.F) {
 	r := rand.New(rand.NewPCG(1, 2))
 	for n := 0; n < 8; n++ {
 		b := make([]byte, commandSize*40)
+
 		for i := range b {
 			b[i] = byte(r.Uint32())
 		}
 		f.Add(uint64(n), b)
 	}
+	// Radio games (mess): one with the radio open, one with the Huey radioed.
+	nd := uint64(game.NumDifficulties)
+	f.Add(nd*64+1, make([]byte, commandSize*8))
+	f.Add(nd*320+1, make([]byte, commandSize*8))
 	f.Fuzz(func(t *testing.T, seed uint64, data []byte) {
 		// A long input is many short ones played end to end; the fuzzer learns faster from these.
 		if len(data) > maxCommands*commandSize {
@@ -129,10 +225,23 @@ func TestRandomCommandsBreakNothing(t *testing.T) {
 
 func randomCommands(t *testing.T, seed uint64) {
 	r := rand.New(rand.NewPCG(seed, 3))
-	s := New(seed, game.Difficulty(seed%uint64(game.NumDifficulties)), 3)
+	// Seed 4 is a radio game: its radio open from the start, its Huey radioed halfway.
+	evac := game.EvacModePad
+	if seed == 4 {
+		evac = game.EvacModeRadio
+	}
+	s := NewEvac(seed, game.Difficulty(seed%uint64(game.NumDifficulties)), 3, evac)
 	w := s.W
 	armForFuzz(t, s, seed)
 	w.PhaseLeft = game.Dt
+	if evac == game.EvacModeRadio {
+		for i := 0; i < 3*game.TickRate; i++ {
+			if err := s.Step(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		toRadio(t, s)
+	}
 	for _, p := range w.Players {
 		p.Gold = 1 << 20
 	}
@@ -144,6 +253,9 @@ func randomCommands(t *testing.T, seed uint64) {
 		}
 	}()
 	for i := 0; i < 2000; i++ {
+		if i == 1000 && w.RadioOpen() {
+			radioHuey(t, s)
+		}
 		pl := uint8(r.IntN(len(w.Players)))
 		p := w.Players[pl]
 		if r.IntN(40) == 0 {

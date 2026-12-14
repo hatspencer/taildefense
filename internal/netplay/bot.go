@@ -121,6 +121,11 @@ func (b *Bot) Act(w *game.World, do func(Cmd)) {
 		return
 	}
 
+	// A radio game's evac is the bots' to call and get to (radioEvac).
+	if b.radioEvac(w, p, do) {
+		return
+	}
+
 	// A weapon lying about is the bot's if nothing is about to bite, and it sees the pickup
 	// through rather than let shopping, building or fighting call it off.
 	if b.pickup(w, p, do) {
@@ -191,8 +196,9 @@ func (b *Bot) between(w *game.World, p *game.Player, do func(Cmd)) {
 		return
 	}
 	// Free time: out exploring while the break has time in it, back to the generator before
-	// the wave comes; not before wave 1, which keeps everyone at the base (World.Opening).
-	if w.FirstBreak() > exploreUntil && !w.Opening() {
+	// the wave comes; not before wave 1, which keeps everyone at the base (World.Opening), nor
+	// with the radio open, when the generator is held while someone makes the call.
+	if w.FirstBreak() > exploreUntil && !w.Opening() && !w.RadioOpen() {
 		if b.explore(w, p, do) {
 			return
 		}
@@ -204,6 +210,72 @@ func (b *Bot) between(w *game.World, p *game.Player, do func(Cmd)) {
 	if !p.Ready && (b.eager || w.FirstBreak() < 8) {
 		do(Cmd{Op: OpReady, A: 1})
 	}
+}
+
+// radioEvac is a bot's part in a radio game's evac (game.EvacModeRadio), and reports whether
+// it took charge of the bot. With the radio open one survivor, the caller, walks to the mast
+// and throws its switch while the rest hold the generator; once the Huey is called, everyone
+// makes for the pad without stopping, to be there to board when it is down.
+func (b *Bot) radioEvac(w *game.World, p *game.Player, do func(Cmd)) bool {
+	mi, ok := w.RadioMast()
+	switch {
+	case !ok:
+		return false
+	case w.RadioOpen():
+		if caller(w) != p {
+			return false
+		}
+		m := &w.Sites[mi]
+		if m.Searched {
+			return false // someone else threw it
+		}
+		b.exploring = false
+		// A hit starts the throw over, so what is awake at the mast's foot, or on the caller's
+		// heels on the way, is put down first; otherwise the caller walks to the switch and
+		// throws it, shooting what comes in range without stopping.
+		ci := b.nearest(w, p, 7)
+		if ci < 0 && d2(p.X, p.Y, m.SX, m.SY) <= mastNear*mastNear {
+			ci = b.nearestTo(w, m.SX, m.SY, 11)
+		}
+		if ci >= 0 {
+			if c := &w.Creeps[ci]; p.Order.Kind != game.OrderAttack || p.Order.Target != c.ID || b.rng.IntN(6) == 0 {
+				do(Cmd{Op: OpAttack, T: c.ID})
+			}
+			return true
+		}
+		if p.Order.Kind != game.OrderLoot || p.Order.Site != mi {
+			do(Cmd{Op: OpLoot, T: uint16(mi)})
+		}
+		return true
+	case w.Phase == game.PhaseEvac && w.Evac.Stage == game.EvacInbound:
+		if d2(p.X, p.Y, w.PadX, w.PadY) <= padNear*padNear {
+			return false
+		}
+		if p.Order.Kind != game.OrderMove || b.rng.IntN(40) == 0 {
+			do(Cmd{Op: OpMove, X: w.PadX + b.jitter(2), Y: w.PadY + 2 + b.jitter(2)})
+		}
+		return true
+	}
+	return false
+}
+
+// padNear is how near the pad a bot waits for a radioed Huey, fighting; within mastNear of the
+// mast the caller clears its foot before it throws the switch.
+const padNear, mastNear = 8, 6
+
+// caller is the survivor who makes a radio game's call: the first standing bot in the game,
+// or with no player marked a bot (a playtest, all bots), the first standing survivor.
+func caller(w *game.World) *game.Player {
+	bots := false
+	for _, o := range w.Players {
+		bots = bots || o.Bot
+	}
+	for _, o := range w.Players {
+		if o.Connected && o.Alive && (o.Bot || !bots) {
+			return o
+		}
+	}
+	return nil
 }
 
 // othersReady reports whether every other survivor in the game is ready, and there is one.
@@ -491,7 +563,7 @@ func evolveInto(k game.StructKind) uint8 {
 // hold the ground round the generator.
 func (b *Bot) fight(w *game.World, p *game.Player, do func(Cmd)) {
 	ci := b.nearest(w, p, 22)
-	if ci < 0 && w.Phase == game.PhaseWave && w.CreepsLeft < exploreFew && p.HP > p.MaxHP*.5 {
+	if ci < 0 && w.Phase == game.PhaseWave && w.CreepsLeft < exploreFew && p.HP > p.MaxHP*.5 && !w.RadioOpen() {
 		// The wave is down to its last few and none is near: the turrets have them, and the
 		// bot goes exploring rather than stand about.
 		if b.explore(w, p, do) {

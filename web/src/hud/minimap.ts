@@ -179,13 +179,31 @@ export class Minimap {
     this.drawFog();
     // The helipad, once found: a white H on a grey rounded square, over the fog, so it stays
     // marked once the ground round it has gone dark again.
-    if (wd.evac && g.padKnown()) {
+    // A radio game marks it only once the Huey is called there.
+    if (wd.evac && g.padMarked()) {
       const px = Math.round(wd.evac.pad.x * sx), py = Math.round(wd.evac.pad.y * sy), h = Math.max(4 * dpr, wd.evac.half * sx);
       c.fillStyle = '#000'; c.beginPath(); c.roundRect(px - h - dpr, py - h - dpr, 2 * h + 2 * dpr, 2 * h + 2 * dpr, h * 0.45); c.fill();
       c.fillStyle = '#6e6d68'; c.beginPath(); c.roundRect(px - h, py - h, 2 * h, 2 * h, h * 0.4); c.fill();
       c.fillStyle = '#eeeae0';
       c.fillRect(px - h * 0.6, py - h * 0.6, h * 0.3, h * 1.2); c.fillRect(px + h * 0.3, py - h * 0.6, h * 0.3, h * 1.2);
       c.fillRect(px - h * 0.6, py - h * 0.15, h * 1.2, h * 0.3);
+    }
+    // While a radio game's radio is open, the mast the evac is called from: an amber mast on
+    // black, its beacon blinking and a ring going out from it.
+    const mast = g.mastMarked();
+    if (mast) {
+      const mx = Math.round(mast.x * sx), my = Math.round(mast.y * sy), h = Math.max(5 * dpr, 3.5 * sx);
+      const ring = (now % 1600) / 1600;
+      c.strokeStyle = `rgba(240,184,72,${(1 - ring).toFixed(2)})`; c.lineWidth = 1.5 * dpr;
+      c.beginPath(); c.arc(mx, my, h * (1 + ring * 1.6), 0, Math.PI * 2); c.stroke();
+      const tower = (grow: number) => {
+        c.beginPath(); c.moveTo(mx, my - h - grow); c.lineTo(mx + h * 0.6 + grow, my + h + grow); c.lineTo(mx - h * 0.6 - grow, my + h + grow); c.closePath(); c.fill();
+      };
+      c.fillStyle = '#000'; tower(1.5 * dpr);
+      c.fillStyle = '#e0a63a'; tower(0);
+      c.fillStyle = '#000'; c.fillRect(mx - h * 0.25, my - h * 0.1, h * 0.5, h * 0.25); c.fillRect(mx - h * 0.4, my + h * 0.45, h * 0.8, h * 0.25);
+      c.fillStyle = Math.floor(now / 500) % 2 === 0 ? '#ff5a3a' : '#7a2418';
+      c.fillRect(mx - 1.5 * dpr, my - h - 2.5 * dpr, 3 * dpr, 3 * dpr);
     }
     // Supply crates: a blinking green box; a Huey on its way: a green cross where it is.
     const cb = Math.floor(now / 500) % 2 === 0, cr = 3 * dpr;

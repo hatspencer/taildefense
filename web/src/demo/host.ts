@@ -14,7 +14,7 @@ import { Writer } from './encode';
 import { nextLastWave } from '../hud/extend';
 import { type Blocker, type Fence, Wrecks, canStand, fenceStep, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
 import { type DemoMap, generateMap, rng } from './map';
-import { BASE_PLAN } from '../scene/places';
+import { BASE_PLAN, basePadAt } from '../scene/places';
 import { placesMap } from './places';
 import { DEFAULT_TAUNT_LINES } from '../sound/taunt';
 import { type Ground, Reach, REFUSED, mapWalk } from '../mapwalk';
@@ -39,6 +39,9 @@ const DEMO_EVO_TRACER: Record<number, number> = {
 // a late joiner's map.
 export interface DemoOptions {
   creeps: number; phase: 'wave' | 'build' | 'over'; wave: number; gold: number; weather?: number; down?: boolean; coreHp?: number; drop?: boolean; fog?: boolean; evac?: boolean; lag?: number;
+  // A radio evac (#demo&evac=radio): the radio open with deadline seconds to call the Huey from
+  // the mast (#demo&evac=radio&deadline=25), or already called (&called).
+  radio?: boolean; deadline?: number; called?: boolean;
   evo?: string; dark?: number; cone?: number; found?: string; blades?: boolean; breaker?: boolean;
   // Every place out there searched already (#demo&searched): the props open, the mast on.
   searched?: boolean;
@@ -86,6 +89,11 @@ const FIX_WAIT = [30, 60, 120, 180];
 const W = 640, H = 400, DT = 1 / DEMO_TICK_RATE, TICK_MS = 1000 / DEMO_TICK_RATE, DTF = Math.fround(DT);
 // The helipad and the evac Huey's timing, as internal/game/evac.go has them.
 const EVAC = { half: 3, reach: 4, board: 1, inbound: 60, flight: 16, settle: 3, wait: 90, last: 30, depart: 10, climb: 2.5 };
+// A radio game's own timings, as evacmode.go timeRadio works them out from a map: other than a
+// pad game's, so the page is seen to read them from the welcome. The demo flies the Huey in
+// over RADIO_INBOUND, shortened as the pad's 22 s is: its notes and frames say so, not the
+// welcome's inbound.
+const RADIO_EVAC = { call: 139, inbound: 75, wait: 120 }, RADIO_INBOUND = 22;
 // Seconds picking up a dropped weapon takes: the host's gunPickup.
 const GUN_PICKUP = 0.2;
 
@@ -366,7 +374,10 @@ export class DemoHost implements Transport {
     }
     if (this.opt.phase === 'over') { this.phase = Phase.Over; this.best = this.wave - 1; }
     if (this.opt.waiting) { this.phase = Phase.Build; this.wave = 0; this.phaseLeft = 200; this.pending = 0; this.totalKills = 0; }
-    if (this.opt.evac) this.callEvac();
+    if (this.opt.evac && this.opt.radio) {
+      this.openRadio();
+      if (this.opt.called) { this.searched[this.sites.findIndex((s) => s.kind === SiteKind.Mast)] = 1; this.radioCall(this.players[0]); }
+    } else if (this.opt.evac) this.callEvac();
   }
 
   private addStruct(kind: number, x: number, y: number, owner: number, facing = 0): DStruct {
@@ -694,6 +705,7 @@ export class DemoHost implements Transport {
     p.searchT += DT;
     if (p.searchT < kind.search) return true;
     this.searched[p.site] = 1; p.st[3]++;
+    if (this.evac.stage === EvacStage.Radio && s.kind === SiteKind.Mast && s.sx === this.welcome.evac?.mast?.x && s.sy === this.welcome.evac.mast.y) { this.radioCall(p); return false; }
     const x = s.x + s.w / 2, y = s.y + s.h / 2, name = kind.name.toLowerCase();
     if (s.kind === SiteKind.House && this.rnd() < 0.2) {
       this.bl.push(x, y, 2, 6);
@@ -1593,18 +1605,57 @@ export class DemoHost implements Transport {
 
   // The helipad below the base's south wall, on cleared ground.
   private placePad(): void {
+    if (this.opt.radio) { this.placeRadio(); return; }
     const ev = EVAC, x = Math.round(this.welcome.core.x), y = this.ring.y1 + 7;
     for (let ty = y - ev.half - 1; ty < y + ev.half + 1; ty++) for (let tx = x - ev.half - 1; tx < x + ev.half + 1; tx++) this.tiles[ty * W + tx] = Tile.Grass;
     this.welcome.lastWave = this.wave;
     this.welcome.evac = { pad: { x, y }, ...ev };
   }
 
-  private callEvac(): void {
+  // A radio game's helipad is the military base's own; the evac is called from the mast. The
+  // radio opens at the last wave's end, so the demo's wave is the one after it.
+  private placeRadio(): void {
+    const base = this.sites.find((s) => s.kind === SiteKind.Base), mast = this.sites.find((s) => s.kind === SiteKind.Mast)!;
+    const [x, y] = base ? basePadAt(base) : [mast.sx + 8, mast.sy];
+    this.welcome.lastWave = Math.max(1, this.wave - 1);
+    this.welcome.evac = { mode: 'radio', mast: { x: mast.sx, y: mast.sy }, call: this.opt.deadline || RADIO_EVAC.call, pad: { x, y }, ...EVAC, inbound: RADIO_EVAC.inbound, wait: RADIO_EVAC.wait };
+  }
+
+  // The radio open (evacmode.go openRadio): the deadline running, the mast's set cooled.
+  private openRadio(): void {
+    const ev = this.welcome.evac!, m = ev.mast!, e = this.evac;
+    const i = this.sites.findIndex((s) => s.kind === SiteKind.Mast && s.sx === m.x && s.sy === m.y);
+    if (i >= 0) this.searched[i] = 0;
+    e.stage = EvacStage.Radio; e.left = ev.call!; e.x = m.x; e.y = m.y; e.alt = 0; e.yaw = 0;
+    this.notes.push({ level: 1, text: `the radio is open  ·  throw the radio mast's switch to call the evac Huey  ·  ${ev.call}s before the army gives up on you` });
+  }
+
+  // The deadline counted down; run out, the game is over with nobody out (evacmode.go stepRadio).
+  // True once it has ended the game.
+  private stepRadio(): boolean {
+    const e = this.evac;
+    if (e.stage !== EvacStage.Radio || this.phase === Phase.Over) return false;
+    if ((e.left -= DT) > 0) return false;
+    this.best = this.phase === Phase.Wave ? this.wave - 1 : this.wave;
+    e.stage = EvacStage.Gone; e.left = 0; this.phase = Phase.Over;
+    this.notes.push({ level: 2, text: `nobody radioed in time and the army gave up on you  ·  you held out ${this.best} waves, and nobody got out` });
+    return true;
+  }
+
+  // p throws the mast's switch while the radio is open: the Huey is called to the base's pad.
+  private radioCall(p: DPlayer): void {
+    this.callEvac(RADIO_INBOUND);
+    const m = this.welcome.evac!.mast!;
+    this.bl.push(m.x, m.y, 24, BlastKind.Mast);
+    this.notes.push({ level: 1, text: `${p.name} radioed for the evac  ·  the Huey is on its way to the helipad at the military base  ·  it lands in ${RADIO_INBOUND}s` });
+  }
+
+  private callEvac(inbound = 22): void {
     const pad = this.welcome.evac!.pad, e = this.evac;
     this.phase = Phase.Evac;
-    e.stage = EvacStage.Inbound; e.left = 22; e.fx = pad.x - 70; e.fy = pad.y + 40;
+    e.stage = EvacStage.Inbound; e.left = inbound; e.fx = pad.x - 70; e.fy = pad.y + 40;
     e.x = e.fx; e.y = e.fy; e.alt = 1; e.yaw = Math.atan2(pad.y - e.fy, pad.x - e.fx);
-    this.notes.push({ level: 2, text: `wave ${this.wave} cleared · the evac Huey is on its way to the helipad · it lands in 22s` });
+    if (!this.opt.radio) this.notes.push({ level: 2, text: `wave ${this.wave} cleared · the evac Huey is on its way to the helipad · it lands in 22s` });
   }
 
   private stepEvac(): void {
@@ -1616,9 +1667,10 @@ export class DemoHost implements Transport {
       const s = Math.min(1, e.left / ev.settle);
       e.alt = s * s * (3 - 2 * s);
       if (e.left <= 0) {
-        e.stage = EvacStage.Landed; e.left = 30; e.alt = 0;
+        // A radio game waits this game's wait, cut to last once someone is aboard (stepBoard).
+        e.stage = EvacStage.Landed; e.left = this.opt.radio ? ev.wait : 30; e.alt = 0;
         this.blast(pad.x, pad.y, 3, BlastKind.Landed, 0, null);
-        this.notes.push({ level: 2, text: 'GET TO THE CHOPPA! · the Huey is down on the pad: press E by it to get aboard · it leaves in 30s' });
+        this.notes.push({ level: 2, text: `GET TO THE CHOPPA! · the Huey is down on the pad: press E by it to get aboard · it leaves in ${Math.round(e.left)}s` });
       }
     } else if (e.stage === EvacStage.Landed) {
       const all = this.players.every((p) => p.aboard);
@@ -1650,6 +1702,7 @@ export class DemoHost implements Transport {
     p.channel = Math.min(1, p.boardT / ev.board);
     if (p.boardT >= ev.board) {
       p.aboard = true; p.order = Order.Idle; p.channel = 0;
+      if (this.opt.radio) this.evac.left = Math.min(this.evac.left, ev.last);
       this.notes.push({ level: 1, text: `${p.name} is aboard` });
     }
   }
@@ -1678,6 +1731,7 @@ export class DemoHost implements Transport {
   private stepPhase(): void {
     if (this.phase === Phase.Over) return;
     if (this.phase === Phase.Evac) { this.stepEvac(); return; }
+    if (this.stepRadio()) return;
     if (this.phase === Phase.Build) {
       const humans = this.players.filter((p) => !p.bot);
       if (this.waitingOn()) return;
@@ -2074,7 +2128,7 @@ export class DemoHost implements Transport {
       }
       case 'extendWaves': {
         const last = this.welcome.lastWave ?? 0;
-        if (!last || this.evac.stage !== EvacStage.None) { this.toast(last ? 'too late: the evac Huey is already called' : 'the game is already endless'); break; }
+        if (!last || this.evac.stage !== EvacStage.None) { this.toast(!last ? 'the game is already endless' : this.evac.stage === EvacStage.Radio ? 'too late: the radio is open' : 'too late: the evac Huey is already called'); break; }
         this.welcome.lastWave = nextLastWave(last);
         dispatch(this.h, JSON.stringify({ t: 'lastWave', lastWave: this.welcome.lastWave }));
         this.notes.push({ level: 1, text: this.welcome.lastWave ? `${p.name} extended the night  ·  the evac Huey now comes after wave ${this.welcome.lastWave}` : `${p.name} called off the evac  ·  the night goes on, with no last wave` });

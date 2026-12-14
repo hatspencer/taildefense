@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { CameraRig } from './camera';
-import { artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_GATE, K_SNIPER } from './protocol';
+import { artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, radioEvac, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_GATE, K_SNIPER } from './protocol';
 import type { Effects } from './scene/effects';
 import { keyboard } from './keys';
 import { fixRefusal } from './hud/fixwait';
@@ -204,7 +204,15 @@ export class Controller {
     const f = this.game.cur;
     if (s.kind === SiteKind.Church) return `${name} · ${f.siteSearched(i) ? 'the bell is still swinging' : 'ring the bell: every creep on the map comes'}`;
     if (s.kind === SiteKind.Cemetery && !f.siteSearched(i)) return `${name} · rob the crypt, and the graves open`;
-    if (s.kind === SiteKind.Mast) return `${name} · ${f.siteSearched(i) ? 'the set is still cooling' : 'throw the switch: a supply drop to the base, and the dead come to the mast'}`;
+    if (s.kind === SiteKind.Mast) {
+      // A radio game's mast, once the last wave is cleared, is where the evac is called from.
+      const m = radioEvac(wd) ? wd.evac!.mast! : null;
+      if (m && Math.abs(s.sx - m.x) < 1 && Math.abs(s.sy - m.y) < 1) {
+        if (f.evac === EvacStage.Radio && f.phase !== Phase.Over) return `${name} · throw the switch: call the evac Huey to the helipad`;
+        if (f.evac !== EvacStage.None) return `${name} · the evac is called`;
+      }
+      return `${name} · ${f.siteSearched(i) ? 'the set is still cooling' : 'throw the switch: a supply drop to the base, and the dead come to the mast'}`;
+    }
     const wary = this.game.guardsLeft(i) === -2 ? (s.guard ?? 0) > 0 : f.siteGuards(i) > 0;
     return `${name} · ${f.siteSearched(i) ? 'searched' : wary ? 'search, if you dare' : 'search'}`;
   }

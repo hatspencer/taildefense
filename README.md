@@ -64,10 +64,10 @@ The flags:
 
 ```
 td host      [--port N] [--seed S] [--name NAME] [--difficulty D]
-             [--waves W] [--mode M] [--wipe R] [--bots N]
+             [--waves W] [--mode M] [--wipe R] [--evac E] [--bots N]
 td join      HOST[:PORT] [--name NAME]
 td serve     [--port N] [--seed S] [--difficulty D]
-             [--waves W] [--mode M] [--wipe R] [--bots N]
+             [--waves W] [--mode M] [--wipe R] [--evac E] [--bots N]
 td ls        [--json] [--port N]
 td bench     [--wave N] [--players P] [--seconds S] [--seed S]
 td frame     [--width W] [--height H] [--at S]
@@ -81,7 +81,7 @@ td version   [--offline] [--json]
 
 - `--bots N` brings up to 3 bots to play beside you, also for `td` and `td serve`.
 - `td frame` renders 160×48 unless told otherwise. `--at` is seconds into the splash.
-- `td config` knows NAME, PORT, DIFFICULTY, FOG, WAVES, MODE, WIPE, VOLUME, MUSIC, END_SOUND,
+- `td config` knows NAME, PORT, DIFFICULTY, FOG, WAVES, MODE, WIPE, EVAC, VOLUME, MUSIC, END_SOUND,
   RETICLE, RETICLE_SIZE, TAUNTS, BROWSER, SLACK_TOKEN and SLACK_CHANNEL. `td config KEY --reset` returns one to
   its default.
 - `td update` rebuilds from the repo's main and reinstalls. `-b` takes a branch instead, and
@@ -113,7 +113,7 @@ td version   [--offline] [--json]
 
 Every setting can also come from the environment. The variables are `TAILDEFENSE_NAME`,
 `TAILDEFENSE_PORT`, `TAILDEFENSE_DIFFICULTY`, `TAILDEFENSE_FOG`, `TAILDEFENSE_WAVES`,
-`TAILDEFENSE_MODE`, `TAILDEFENSE_WIPE`, `TAILDEFENSE_VOLUME`, `TAILDEFENSE_MUSIC`,
+`TAILDEFENSE_MODE`, `TAILDEFENSE_WIPE`, `TAILDEFENSE_EVAC`, `TAILDEFENSE_VOLUME`, `TAILDEFENSE_MUSIC`,
 `TAILDEFENSE_END_SOUND`, `TAILDEFENSE_RETICLE`, `TAILDEFENSE_RETICLE_SIZE`, `TAILDEFENSE_TAUNTS`,
 `TAILDEFENSE_BROWSER`,
 `TAILDEFENSE_SLACK_TOKEN` and `TAILDEFENSE_SLACK_CHANNEL`. `td config` says where each value in
