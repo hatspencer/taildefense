@@ -7,6 +7,9 @@ import (
 
 func TestThePlaneCrashIsOutInTheWildsAndHeldHard(t *testing.T) {
 	for seed := uint64(1); seed <= 30; seed++ {
+		if !DrawDeck(seed).Big[CardPlane] {
+			continue
+		}
 		w := New(seed)
 		si := w.plane()
 		if si < 0 {
@@ -16,9 +19,11 @@ func TestThePlaneCrashIsOutInTheWildsAndHeldHard(t *testing.T) {
 		if s.Tier == 0 || s.Guard != 4 || s.Guards < 8 {
 			t.Errorf("seed %d: plane tier %d, guard %d with %d guards", seed, s.Tier, s.Guard, s.Guards)
 		}
-		st := &w.Sites[w.station()]
-		if dx, dy := st.SX-s.SX, st.SY-s.SY; dx*dx+dy*dy < 30*30 {
-			t.Errorf("seed %d: the plane came down on the gas station", seed)
+		if si := w.station(); si >= 0 {
+			st := &w.Sites[si]
+			if dx, dy := st.SX-s.SX, st.SY-s.SY; dx*dx+dy*dy < 30*30 {
+				t.Errorf("seed %d: the plane came down on the gas station", seed)
+			}
 		}
 		// The hull and the tail are solid; the engines too, until they blow.
 		tx, ty := planeFrame(s.SX, s.SY, s.Yaw, tailX, tailY)
@@ -39,7 +44,7 @@ func TestThePlaneCrashIsOutInTheWildsAndHeldHard(t *testing.T) {
 }
 
 func TestRaidingThePlane(t *testing.T) {
-	w := newBare(4)
+	w := newBare(seedHolding(4, SitePlane))
 	p, _ := w.Join("ana", "ana@example")
 	p.HP, p.MaxHP = 1e6, 1e6
 	si := w.plane()

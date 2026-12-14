@@ -13,7 +13,7 @@ import (
 // stalled on two abominations cracked out of the ground at the map's far edge four minutes
 // into wave 22, which walked for minutes and held the wave past Play's clock.
 func TestTheKitSetsHeaviesDownOnlyAsAWaveWould(t *testing.T) {
-	s := New(31, game.DiffNormal, 1)
+	s := New(34, game.DiffNormal, 1)
 	s.Hold = true
 	if err := s.Arm(7); err != nil {
 		t.Fatal(err)
@@ -77,8 +77,14 @@ func TestTheKitSetsHeaviesDownOnlyAsAWaveWould(t *testing.T) {
 		}
 	}
 
-	// Wave 2: by the generator, heavies while the queue comes in, and none after it.
-	for w.Phase == game.PhaseWave {
+	// Wave 2: by the generator, heavies while the queue comes in, and none after it. The
+	// survivor ends wave 1 from the generator first: on some maps more than ten of it wait
+	// there, and with nobody to fight them the wave never ends.
+	for i := 0; w.Phase == game.PhaseWave; i++ {
+		if i > 6*60*game.TickRate {
+			t.Fatalf("wave 1 never ended: %d of it left", w.CreepsLeft)
+		}
+		p.X, p.Y = cx, cy
 		step()
 	}
 	for w.Phase != game.PhaseWave {

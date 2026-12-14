@@ -1,6 +1,6 @@
 import {
   Art, ART_TIME, BlastKind, CROWBAR, EffectKind, FISSURE_EVERY, GREAT, OWNED_BREAKER, OWNED_TEMPERED, TRACER_HELI, TRACER_SPLIT, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, K_TESLA, KATANA, OWNED_DUAL, OWNED_DUAL_KATANA, OWNED_DUAL_SMG, SMG, TRACER_FLASH, TRACER_FOLLOW, TRACER_GREAT,
-  TRACER_KATANA, TRACER_MOON, THROW_FLIGHT, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, K_SNIPER, TURRET_TRACKS, TRACER_ARC, TRACER_NAPALM, CX_AIR, CX_HELD, K_BAIT, K_CATAPULT, K_ARMORY, K_CANNON, K_CORE, K_FROST, K_GATE, K_GUN, K_MISSILE, K_PYLON, K_WALL, CF_ASLEEP, CF_BURNING, CF_GUARD, CF_STRIKE, CF_WINDUP, Emote, EvacStage, Order, PF_ALIVE, PF_CONNECTED, PF_FIRING, PF_HURT, PF_MOVING, PF_RELOADING, Player, RIFLE, SiteKind, type SiteDef, Tile,
+  TRACER_KATANA, TRACER_MOON, THROW_FLIGHT, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, K_SNIPER, TURRET_TRACKS, TRACER_ARC, TRACER_NAPALM, CX_AIR, CX_HELD, K_BAIT, K_CATAPULT, K_ARMORY, K_CANNON, K_CORE, K_FROST, K_GATE, K_GUN, K_MISSILE, K_PYLON, K_WALL, CF_ASLEEP, CF_BURNING, CF_GUARD, CF_STRIKE, CF_WINDUP, Emote, EvacStage, Order, PF_ALIVE, PF_CONNECTED, PF_FIRING, PF_HURT, PF_MOVING, PF_RELOADING, Player, RIFLE, SiteKind, type SiteDef, Tile, yard,
 } from './protocol';
 import type { Game } from './state';
 import { BASE_LAB_ROW } from './scene/base';
@@ -76,8 +76,24 @@ const LOOT_ROW: [number, number, number?][] = [[SiteKind.Crate, 2.6], [SiteKind.
   [SiteKind.Barn, 6.5, 50], [SiteKind.Silo, 3.6, 51], [SiteKind.Tractor, 3.2, 52],
   // The wilds' (scene/wilds.ts): &fig=60 the hunter's cabin, 61 the fire lookout, 62 the
   // quarry's digger.
-  [SiteKind.Cabin, 7, 60], [SiteKind.Lookout, 6, 61], [SiteKind.Digger, 9, 62]];
+  [SiteKind.Cabin, 7, 60], [SiteKind.Lookout, 6, 61], [SiteKind.Digger, 9, 62],
+  // The deck's small places (scene/smallplaces.ts): &fig=70 the boathouse, 71 the survivors'
+  // camp's tent, 72 the water tower, 73 its pump hut.
+  [SiteKind.Boathouse, 7, 70], [SiteKind.SurvivorCamp, 4, 71], [SiteKind.WaterTower, 4, 72], [SiteKind.PumpHut, 3, 73],
+  // The deck's later big places (scene/bigplaces.ts): &fig=80 the scrapyard's fence, 81 its
+  // crane, 82 a car stack, 83 the yard office; 84 the fairground's fence, 85 the Ferris wheel,
+  // 86 the carousel, 87 a booth, 88 the generator; 89 the sawmill's fence, 90 the mill shed, 91
+  // the tool shed, 92 the log pile.
+  [SiteKind.Scrapyard, 15, 80], [SiteKind.Crane, 8, 81], [SiteKind.CarStack, 5, 82], [SiteKind.YardOffice, 4, 83],
+  [SiteKind.Fairground, 16, 84], [SiteKind.FerrisWheel, 7, 85], [SiteKind.Carousel, 5, 86], [SiteKind.Booth, 4, 87], [SiteKind.FairGen, 3, 88],
+  [SiteKind.Sawmill, 15, 89], [SiteKind.MillShed, 6, 90], [SiteKind.ToolShed, 3, 91], [SiteKind.LogPile, 6, 92]];
 const BASE_AT = 20, BASE_END = BASE_AT + BASE_LAB_ROW.length;
+// How far behind a kind's fresh one its searched one stands: a big place's yard is 9 to 11
+// tiles deep, so its two stand further apart than the rest.
+const rowGap = (k: number): number => yard(k) ? 13 : 5;
+// The deck's places (&fig=70 on) start a second line WRAP_DY tiles north of the first, past
+// the railway's line-up: on one line the yards ran off the map's east edge.
+const WRAP_AT = SiteKind.Boathouse, WRAP_DY = 80;
 // The railway's figures, laid by railLab.
 const RAIL_FIG = 30, RAIL_END = 40;
 // Where in the row figure n stands.
@@ -113,24 +129,27 @@ export class Lab {
   private artAt(): [number, number] { return [this.x0 + 3 * DX, this.y0 + 4]; }
 
   // The loot line-up's props, as sites added to the welcome's (scene/loot.ts lays them anew).
-  private loot: { at: number[]; first: number } | null = null;
+  private loot: { at: number[]; ys: number[]; first: number } | null = null;
   private rail: RailLab | null = null;
-  private lootRow(): { at: number[]; first: number } {
+  private lootRow(): { at: number[]; ys: number[]; first: number } {
     if (this.loot) return this.loot;
-    const wd = this.game.welcome!, sites: SiteDef[] = [], at: number[] = [], y = this.y0 - 14;
-    let x = this.x0;
+    const wd = this.game.welcome!, sites: SiteDef[] = [], at: number[] = [], ys: number[] = [], y0 = this.y0 - 14;
+    let x = this.x0, y = y0;
     for (const [kind, len] of LOOT_ROW) {
-      x += len / 2; at.push(x);
-      for (const dy of [0, 5]) {
+      // The deck's places start a line of their own, north of the railway's line-up, so the
+      // yards stand on the map.
+      if (kind === WRAP_AT) { x = this.x0; y = y0 - WRAP_DY; }
+      x += len / 2; at.push(x); ys.push(y);
+      for (const dy of [0, rowGap(kind)]) {
         const sx = x + (kind === SiteKind.Shrine ? 8 : 0), sy = y + dy;
         sites.push({ kind, x: Math.floor(sx) - (kind === SiteKind.Station || kind === SiteKind.House ? 3 : 0), y: Math.floor(sy) - (kind === SiteKind.Station || kind === SiteKind.House ? 3 : 0), w: kind === SiteKind.Station || kind === SiteKind.House ? 7 : 1, h: kind === SiteKind.Station || kind === SiteKind.House ? 7 : 1, sx, sy, tier: 0, guard: 0, yaw: kind === SiteKind.Shrine ? Math.PI : 0 });
       }
       x += len / 2;
     }
     // The railway's line-up (&fig=30..39), north of the row (scene/railplan.ts).
-    this.rail = railLab(this.x0, y - 20);
+    this.rail = railLab(this.x0, y0 - 20);
     wd.rail = this.rail.plan;
-    this.loot = { at, first: wd.sites.length };
+    this.loot = { at, ys, first: wd.sites.length };
     wd.sites = [...wd.sites, ...sites, ...this.rail.sites];
     return this.loot;
   }
@@ -196,7 +215,7 @@ export class Lab {
     if (at === 'places') return this.placesAt();
     if (this.art) return this.fig >= 0 ? this.artSpot(this.fig) : this.artAt();
     if (at === 'loot' && railFig(this.fig)) { this.lootRow(); return this.rail!.center(this.fig); }
-    if (at === 'loot') { const { at: xs } = this.lootRow(), i = rowOf(this.fig); return [this.fig >= 0 ? xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0) : (xs[0] + xs[SHRINE_AT - 1]) / 2, this.y0 - 14 + 2.5]; }
+    if (at === 'loot') { const { at: xs, ys } = this.lootRow(), i = rowOf(this.fig); return this.fig >= 0 ? [xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0), ys[i] + rowGap(LOOT_ROW[i][0]) / 2] : [(xs[0] + xs[SHRINE_AT - 1]) / 2, ys[0] + 2.5]; }
     // One kind at rest: its idle column, and that kind's row alone, so no bigger kind's row
     // stands in front of it; &with=M stands kind M's row in the next one, to tell the two apart.
     if (/^k\d+$/.test(at)) {

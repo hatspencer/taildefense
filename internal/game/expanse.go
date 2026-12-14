@@ -650,6 +650,8 @@ func expanseLook(k SiteKind) (float32, float32) {
 		return .8, .8
 	case SiteLookout:
 		return .6, .6
+	case SiteBoathouse:
+		return 0, .3 // its front on the shore line: the jetty past it runs over the water
 	}
 	return .3, .2
 }

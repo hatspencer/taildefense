@@ -67,7 +67,11 @@ export const enum BlastKind { Explosion = 0, Frost, Tesla, Concussion, Airstrike
   // A Tank Buster rocket's burst, and a creep dying under a Hellfire minigun's burn flaring up.
   Buster, Hell,
   // The radio mast's switch thrown (internal/game/radio.go): the set's squawk, a ring of static.
-  Mast }
+  Mast,
+  // The deck's later big places (internal/game/bigsites.go): the crane's hulk landing (r how far
+  // it crushes), the sawmill's logs let go (at the pile, r the lane's length along its yaw), the
+  // fair's generator thrown on or its lit midway drawing the dead (r how far it is heard).
+  Hulk, Logs, Fair }
 export const enum Weather { Clear = 0, Fog, Rain, Storm, Snow, Drizzle, Thunder, HeavySnow }
 // How much each weather counts as rain (internal/game/weather.go wetness).
 export const WET = [0, 0, 1, 1, 0, 0.3, 0.5, 0];
@@ -102,17 +106,42 @@ export const enum PingKind { Here = 0, Danger, Loot, Defend }
 // lookout, scenery (0.7 x 0.7); Digger: the quarry's excavator, scenery (1.3 x 0.6)
 // (scene/wilds.ts). Pylon (0.8 x 0.8) and Substation (1.6 x 1.2): the power line, scenery, its
 // wires strung from each pylon to the next (scene/radio.ts).
+// The deck's small places (internal/game/smallsites.go), each one tile, solid as a box like the
+// expanse's (scene/smallplaces.ts): Boathouse (1.5 x 1.1), searched, its front on a lake's
+// shore and yaw straight out over the water, where its jetty runs. SurvivorCamp: the supply
+// tent (1.3 x 1.0), searched; its barricades, tents, fire and pickup are dressing within 6 tiles
+// of it, ground kept clear. WaterTower (1.0 x 1.0), scenery; PumpHut (0.7 x 0.6), searched, 1
+// to 2 tiles from its tower's box, yaw away from the tower.
 export const enum SiteKind {
   House = 0, Car, Crate, Outpost, Pickup, Police, Ambulance, Bus, Army, Station, Pump, Fire, Armored, Camper, Moto, Plane, Tank, Church, Shrine, Checkpoint, Cemetery, Camp, APC, BattleTank, Heli, Windmill,
   Base, Wagon, Loco, Bunker, Mast, Barn, Silo, Tractor, Cabin, Lookout, Digger, Pylon, Substation,
+  Boathouse, SurvivorCamp, WaterTower, PumpHut,
+  Scrapyard, Crane, CarStack, YardOffice, Fairground, FerrisWheel, Carousel, Booth, FairGen, Sawmill, MillShed, ToolShed, LogPile,
 }
+// The deck's later big places (internal/game/bigsites.go, scene/bigplaces.ts). Scrapyard,
+// Fairground and Sawmill are yards: x, y, w, h the ground the page fences, sx, sy its middle,
+// yaw the way its gate faces; not solid, never searched. The rest stand in their yard, each
+// one tile, solid as a box: Crane (1.2 x 1.2, scenery; its hulk hangs 3 tiles out along yaw,
+// searched means dropped), CarStack (1.6 x 0.9) and YardOffice (1.4 x 1.0), searched;
+// FerrisWheel (2.4 x 0.8) and Carousel (1.6 x 1.6), scenery; Booth (1.0 x 0.7), searched;
+// FairGen (0.6 x 0.5), a switch: searched means running, the midway lit; MillShed (2.0 x 1.2)
+// and ToolShed (0.8 x 0.7), searched; LogPile (1.6 x 0.8), scenery: searched means let go, the
+// logs spread down its lane, LOG_LANE long and 1.6 wide from its front along yaw.
+export const LOG_LANE = 8;
+// A big place's yard, whose parts are the sites standing in its x, y, w, h.
+export function yard(k: number): boolean { return k === SiteKind.Scrapyard || k === SiteKind.Fairground || k === SiteKind.Sawmill; }
+// The ground round a survivors' camp's tent the page dresses, tiles (smallsites.go campRing).
+export const CAMP_RING = 6;
 // A building searched from inside, rather than a thing in the open.
 export function walled(k: number): boolean { return k === SiteKind.House || k === SiteKind.Outpost || k === SiteKind.Station || k === SiteKind.Church || k === SiteKind.Shrine || k >= SiteKind.Checkpoint && k <= SiteKind.Camp || k === SiteKind.Base; }
 // Which prop a site shows (scene/loot.ts PROPS): an outpost's stash looks like a house's; the
 // base's is its armoury's insides (the rest of it is laid from the plan, places.ts); a wagon's
 // slot is its first look, loot.ts picks the others.
 const PROP = [0, 1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  37, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36];
+  37, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 40, 41,
+  42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54];
+// The prop slots the site kinds take; a wagon's other looks come after them.
+export const PROP_SLOTS = Math.max(...PROP) + 1;
 export function propKind(k: number): number { return PROP[k] ?? -1; }
 // A vehicle on the road: a car, pickup, cruiser, ambulance, bus, army truck, fire engine, cash
 // van, camper or motorbike.
@@ -120,17 +149,19 @@ export function wreck(k: number): boolean {
   return k === SiteKind.Car || (k >= SiteKind.Pickup && k <= SiteKind.Army) || (k >= SiteKind.Fire && k <= SiteKind.Moto);
 }
 // Scenery: a battle tank, a windmill, the locomotive, a silo, a tractor, the lookout, the
-// digger, a pylon or the substation, there to be looked at and walked round, never searched,
-// guarded or picked (game.SiteKind.Scenery).
+// digger, a pylon, the substation or a water tower, there to be looked at and walked round,
+// never searched, guarded or picked (game.SiteKind.Scenery).
 export function scenery(k: number): boolean {
   return k === SiteKind.BattleTank || k === SiteKind.Windmill || k === SiteKind.Loco || k === SiteKind.Silo || k === SiteKind.Tractor ||
-    k === SiteKind.Lookout || k === SiteKind.Digger || k === SiteKind.Pylon || k === SiteKind.Substation;
+    k === SiteKind.Lookout || k === SiteKind.Digger || k === SiteKind.Pylon || k === SiteKind.Substation || k === SiteKind.WaterTower ||
+    k === SiteKind.Crane || k === SiteKind.FerrisWheel || k === SiteKind.Carousel || k === SiteKind.LogPile;
 }
 // Whether a site can be searched: a fuel pump or a plane's engine is only there to be shot.
-export function lootable(k: number): boolean { return k !== SiteKind.Pump && k !== SiteKind.Tank && !scenery(k); }
+export function lootable(k: number): boolean { return k !== SiteKind.Pump && k !== SiteKind.Tank && !scenery(k) && !yard(k); }
 // What a survivor walks round (wreck.go solidSite): a wreck, the plane, the army's wrecks out
-// in the wilds, the windmills, and every one of the expanse's sites but the base.
-export function solid(k: number): boolean { return wreck(k) || k === SiteKind.Plane || k >= SiteKind.APC && k <= SiteKind.Windmill || k >= SiteKind.Wagon && k <= SiteKind.Substation; }
+// in the wilds, the windmills, every one of the expanse's sites but the base, and the deck's
+// small places.
+export function solid(k: number): boolean { return wreck(k) || k === SiteKind.Plane || k >= SiteKind.APC && k <= SiteKind.Windmill || k >= SiteKind.Wagon && k <= SiteKind.LogPile && !yard(k); }
 // Drop: a Huey flying in from (x0, y0); its crate lands on (x, y) when left runs out.
 // Slam: a warlord's fists coming down on everything within r of (x, y) when left runs out.
 // Bile: a broodmother's sac, rearing back from (x0, y0) for LOB_WINDUP seconds, then in the

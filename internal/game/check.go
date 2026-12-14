@@ -94,6 +94,9 @@ func (w *World) Check() error {
 	if err := w.checkRadio(); err != nil {
 		return err
 	}
+	if err := w.checkDeck(); err != nil {
+		return err
+	}
 
 	for _, p := range w.Players {
 		if !w.inside(p.X, p.Y) {
@@ -156,6 +159,44 @@ func (w *World) Check() error {
 		}
 	}
 	return nil
+}
+
+// checkDeck reports a site of a kind no site is, or the map's places breaking its deck
+// (deck.go): a place of a card the map did not draw, more big places than it draws, a big
+// place twice, more small places of a kind than are laid, a pump without its station, an
+// engine without its plane, or a water tower without its pump hut.
+func (w *World) checkDeck() error {
+	var n [NumSiteKinds]int
+	for i := range w.Sites {
+		k := w.Sites[i].Kind
+		if k >= NumSiteKinds {
+			return fmt.Errorf("site %d of kind %d", i, k)
+		}
+		n[k]++
+	}
+	d := DrawDeck(w.Seed)
+	for k := SiteKind(0); k < NumSiteKinds; k++ {
+		if n[k] > 0 && !d.Holds(k) {
+			return fmt.Errorf("%d %s sites on a map that did not draw them", n[k], SiteDefs[k].lower())
+		}
+	}
+	big := 0
+	for _, k := range bigSites {
+		if n[k] > 1 {
+			return fmt.Errorf("%d %s sites, one at the most", n[k], SiteDefs[k].lower())
+		}
+		big += n[k]
+	}
+	if big > bigDraw {
+		return fmt.Errorf("%d of the big places, %d at the most", big, bigDraw)
+	}
+	if n[SitePump] > 0 && n[SiteStation] == 0 || n[SiteTank] > 0 && n[SitePlane] == 0 {
+		return fmt.Errorf("%d pumps for %d stations, %d engines for %d planes", n[SitePump], n[SiteStation], n[SiteTank], n[SitePlane])
+	}
+	if n[SiteBoathouse] > boathouseMost || n[SiteSurvivorCamp] > campMost || n[SiteWaterTower] > towerMost || n[SitePumpHut] != n[SiteWaterTower] {
+		return fmt.Errorf("%d boathouses, %d survivors' camps, %d water towers with %d pump huts", n[SiteBoathouse], n[SiteSurvivorCamp], n[SiteWaterTower], n[SitePumpHut])
+	}
+	return w.checkBig()
 }
 
 // maxFix is the longest wait for Rebuild all on any difficulty.

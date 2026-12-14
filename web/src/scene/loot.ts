@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { color, positionWorld, sin, time } from 'three/tsl';
-import { lootable, propKind, type SiteDef, SiteKind, siteX, siteY, solid, walled } from '../protocol';
+import { lootable, propKind, type SiteDef, SiteKind, siteX, siteY, solid, walled, yard as isYard } from '../protocol';
 import { apcProp, battleTankProp } from './armor';
 import { armouryProp, BASE_LAB, baseLab } from './base';
 import { heliCrashProp } from './helicrash';
@@ -10,6 +10,13 @@ import { locoProp, RailView, WAGON_LOOKS } from './rail';
 import { wagonLook } from './railplan';
 import { baseYard, campProp, cemeteryProp, checkpointProp, placeProp } from './places';
 import { bunkerProp, mastProp, pylonProp, RadioLayer, substationProp } from './radio';
+import { boathouseProp, pumpHutProp, survivorCampProp, waterTowerProp } from './smallplaces';
+import {
+  boothProp, carouselProp, carStackProp, craneProp, fairGenProp, fairgroundProp, ferrisWheelProp, logPileProp, millShedProp, sawmillProp,
+  scrapyardProp, toolShedProp, yardOfficeProp,
+} from './bigplaces';
+import { CARSTACK_LOOKS, carStackLook } from './scrapyard';
+import { BOOTH_GLINT, fairKind, FairSites } from './fairground';
 import { blend, darker, lighter, PAL } from './palette';
 import { box, concat, cyl, lin, merge, octa, part, writeMatrix, type Part } from './util';
 import { WINDMILL_HUB, windmillProp, windmillSails } from './windmill';
@@ -1122,19 +1129,31 @@ const PROPS: [(open: boolean) => Part[], number][] = [[houseProp, MAN], [carProp
   [cabinProp, MAN], [lookoutProp, 1], [diggerProp, VEH], [pylonProp, 1], [substationProp, 1],
   // The military base's armoury, its insides (base.ts); its walls are terrain.ts's.
   [armouryProp, 1],
+  // The deck's small places (smallplaces.ts): the boathouse, the survivors' camp's tent, the
+  // water tower and its pump hut.
+  [boathouseProp, 1], [survivorCampProp, 1], [waterTowerProp, 1], [pumpHutProp, 1],
+  // The deck's later big places (bigplaces.ts, placeholders): each yard's fence, then its parts.
+  [scrapyardProp, 1], [craneProp, 1], [carStackProp, 1], [yardOfficeProp, 1],
+  [fairgroundProp, 1], [ferrisWheelProp, 1], [carouselProp, 1], [boothProp, 1], [fairGenProp, 1],
+  [sawmillProp, 1], [millShedProp, 1], [toolShedProp, 1], [logPileProp, 1],
   // A wagon's other looks, after the table (propOf).
-  ...WAGON_LOOKS.slice(1).map((mk): [(open: boolean) => Part[], number] => [mk, VEH])];
-const WAGON_MORE = PROPS.length - (WAGON_LOOKS.length - 1);
+  ...WAGON_LOOKS.slice(1).map((mk): [(open: boolean) => Part[], number] => [mk, VEH]),
+  // A car stack's other looks, after the wagon's (scrapyard.ts carStackLook).
+  ...CARSTACK_LOOKS.slice(1).map((mk): [(open: boolean) => Part[], number] => [mk, 1])];
+const STACK_MORE = PROPS.length - (CARSTACK_LOOKS.length - 1), WAGON_MORE = STACK_MORE - (WAGON_LOOKS.length - 1);
 // Which prop a site shows: its kind's (protocol.ts propKind), but a wagon takes one of its looks
 // by a hash of where it stands (railplan.ts wagonLook), so every player sees the same train.
 function propOf(s: SiteDef): number {
   const look = s.kind === SiteKind.Wagon ? wagonLook(s) : 0;
-  return look > 0 ? WAGON_MORE + look - 1 : propKind(s.kind);
+  const stack = s.kind === SiteKind.CarStack ? carStackLook(s.sx, s.sy) : 0;
+  return look > 0 ? WAGON_MORE + look - 1 : stack > 0 ? STACK_MORE + stack - 1 : propKind(s.kind);
 }
 // Wrecks that take a coat of faded paint.
 const PAINTED = new Set<number>([SiteKind.Car, SiteKind.Pickup, SiteKind.Moto]);
 // The glint over the plane is over its hold, not its tail.
 const PLANE_GLINT = 3.4;
+// The glint over the survivors' camp is over its tent, not the top of its flag pole.
+const CAMP_GLINT = 2.4; // the tent's ridge is about 1.9, the pole about 3.1
 
 // The side of a square of the map the props are culled by (Loot.setup).
 const REGION = 32;
@@ -1169,6 +1188,8 @@ export class Loot {
   private rail = new RailView(this.group, this.mat);
   // The radio sites' glows and the power line's wires (radio.ts).
   private radio = new RadioLayer(this.group, this.mat);
+  // The fairgrounds, lit by their generators (fairground.ts).
+  private fair = new FairSites(this.group);
 
   // Prop k's model ([kind * 2 + opened]), built the first time a map has one.
   private geo(k: number): THREE.BufferGeometry {
@@ -1178,7 +1199,7 @@ export class Loot {
     g = merge(mk((k & 1) === 1));
     if (s !== 1) g.scale(s, s, s);
     g.computeBoundingBox(); g.computeBoundingSphere();
-    if (!(k & 1)) this.glintY[k >> 1] = mk === planeProp ? PLANE_GLINT : g.boundingBox!.max.y + 0.4;
+    if (!(k & 1)) this.glintY[k >> 1] = mk === planeProp ? PLANE_GLINT : mk === survivorCampProp ? CAMP_GLINT : g.boundingBox!.max.y + 0.4;
     else {
       // Many props look the same searched (a tank, a windmill, the loco): one model for both.
       const shut = this.geo(k - 1), a = g.getAttribute('position').array, b = shut.getAttribute('position').array;
@@ -1258,7 +1279,7 @@ export class Loot {
       }
       if (!walled(s.kind)) {
         this.px[i] = siteX(s); this.pz[i] = siteY(s);
-        this.yaw[i] = solid(s.kind) ? s.yaw ?? hash(i, 1) * 6.28 : (Math.floor(hash(i, 1) * 4) + (hash(i, 2) - 0.5) * 0.4) * Math.PI / 2;
+        this.yaw[i] = solid(s.kind) || isYard(s.kind) ? s.yaw ?? hash(i, 1) * 6.28 : (Math.floor(hash(i, 1) * 4) + (hash(i, 2) - 0.5) * 0.4) * Math.PI / 2;
         return;
       }
       // Beside the searcher, towards the roomiest side of the house, facing back at the spot.
@@ -1277,7 +1298,7 @@ export class Loot {
     this.cell = new Int32Array(n).fill(-1);
     sites.forEach((s, i) => {
       const pk = propOf(s);
-      if (pk < 0 || pk >= PROPS.length) return;
+      if (pk < 0 || pk >= PROPS.length || fairKind(s.kind)) return;
       const r = (Math.floor(this.px[i] / REGION) + 64) * 128 + Math.floor(this.pz[i] / REGION) + 64;
       const c = r * PROPS.length + pk;
       this.cell[i] = c; caps.set(c, (caps.get(c) ?? 0) + 1);
@@ -1294,6 +1315,7 @@ export class Loot {
     }
     this.mills = sites.flatMap((s, i) => (s.kind === SiteKind.Windmill ? [i] : []));
     this.radio.setup(sites, this.px, this.pz, this.yaw);
+    this.fair.setup(sites, this.px, this.pz, this.yaw); this.glintY[propKind(SiteKind.Booth)] = BOOTH_GLINT;
     if (this.sails.instanceMatrix.count < this.mills.length) {
       this.group.remove(this.sails); this.sails.dispose();
       this.sails = new THREE.InstancedMesh(this.sails.geometry, this.mat, this.mills.length);
@@ -1329,6 +1351,7 @@ export class Loot {
       (m.instanceColor!.array as Float32Array).set([c.r * b, c.g * b, c.b * b], j * 3);
     }
     this.radio.lay((i) => f.siteSearched(i));
+    this.fair.lay((i) => f.siteSearched(i));
     for (const [k, m] of this.meshes) {
       m.count = fill.get(k) ?? 0;
       m.instanceMatrix.needsUpdate = true;
@@ -1371,5 +1394,6 @@ export class Loot {
       this.sails.setMatrixAt(j, _sail);
     });
     this.sails.instanceMatrix.needsUpdate = true;
+    this.fair.update(t);
   }
 }

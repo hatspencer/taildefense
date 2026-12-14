@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mix, normalWorld, smoothstep, vec3, vertexColor } from 'three/tsl';
-import { PF_ALIVE, SiteKind, solid, Tile, walled, wreck, type SiteDef, type Welcome } from '../protocol';
+import { CAMP_RING, PF_ALIVE, SiteKind, solid, Tile, walled, wreck, type SiteDef, type Welcome } from '../protocol';
 import { Wrecks } from '../predict';
 import type { Game } from '../state';
 import { FARM, FARM_DRESSING } from './farm';
@@ -12,6 +12,7 @@ import { blend, darker, lighter, mute, PAL } from './palette';
 import { box, cyl, dodeca, merge, part, torus, type Part } from './util';
 import { uSnow, uWet } from './weather';
 import { quarryPit, wildKinds, wildSite } from './wilds';
+import { sawmillKinds, sawmillSite } from './sawmill';
 import { RADIO_PICK, radioDressing } from './radio';
 
 // ---- The wasteland's set dressing ----
@@ -913,7 +914,13 @@ const ARMY_REACH: Partial<Record<number, number>> = { [SiteKind.APC]: 1.6, [Site
   [SiteKind.Barn]: 2.6, [SiteKind.Silo]: 1.2, [SiteKind.Tractor]: 1.2,
   // The wilds' (wilds.ts): the cabin's hide frame and step stand a little past its box; the
   // digger's boom, rock pile and thrown track reach past its front and side.
-  [SiteKind.Cabin]: 1.8, [SiteKind.Lookout]: 1.2, [SiteKind.Digger]: 2.6 };
+  [SiteKind.Cabin]: 1.8, [SiteKind.Lookout]: 1.2, [SiteKind.Digger]: 2.6,
+  // The deck's small places (smallplaces.ts): the survivors' camp keeps its whole ring for the
+  // dressing round its tent (internal/game/smallsites.go campRing).
+  [SiteKind.Boathouse]: 2.2, [SiteKind.SurvivorCamp]: CAMP_RING, [SiteKind.WaterTower]: 1.7, [SiteKind.PumpHut]: 1.1,
+  // The deck's later big places (bigplaces.ts): each yard keeps its whole ground, a tile past its
+  // fence, by its middle and half its diagonal (internal/game/bigsites.go).
+  [SiteKind.Scrapyard]: 9.5, [SiteKind.Fairground]: 9.6, [SiteKind.Sawmill]: 8.9 };
 // From this level on, the props that only throw a shadow at full detail throw none.
 const NO_SHADOW_FROM = 3;
 const BLOCK = 16;
@@ -1438,6 +1445,8 @@ export class Wasteland {
     add('crop', crop(), 0, CROP_L * M / 2);
     // The wilds' forest and quarry (wilds.ts).
     for (const [name, geo, shadow, r, tall] of wildKinds()) add(name, geo, shadow, r, tall);
+    // The sawmill's yard (sawmill.ts).
+    for (const [name, geo, shadow, r, tall] of sawmillKinds()) add(name, geo, shadow, r, tall);
     Object.entries(WRITINGS).forEach(([name, lines]) => add(name, writing(lines), 0, Math.min(2.4, writingHalf(lines) * 0.75)));
     // The railway's dressing (rail.ts), for a line's sides; laid by the wiring step.
     for (const k of RAIL_KINDS) add(k.name, k.geo(), k.shadow, k.r, k.tall);
@@ -1890,6 +1899,7 @@ export class Wasteland {
     if (kind === SiteKind.Windmill) { this.millSite(s); return; }
     // The hunter's cabin, the fire lookout and the quarry's digger (wilds.ts).
     if (wildSite(this, s)) return;
+    if (kind === SiteKind.Sawmill) { sawmillSite(this, s, sites); return; }
     // Round the radio station's bunker and mast and the substation: cable, drums, a generator.
     if (kind === SiteKind.Bunker || kind === SiteKind.Mast || kind === SiteKind.Substation) {
       const rr = Math.max(s.w, s.h) / 2;

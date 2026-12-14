@@ -53,6 +53,27 @@ const (
 	SiteDigger     // the quarry's excavator on the pit's floor: scenery
 	SitePylon      // a pylon of the power line: scenery; searched means snapped
 	SiteSubstation // the power line's substation: scenery
+	// The deck's small places (smallsites.go), each one tile and solid as a box like the
+	// expanse's, laid after every other site.
+	SiteBoathouse    // a boathouse on a lake's shore, facing the water: a quick look, gear mostly
+	SiteSurvivorCamp // the supply tent of someone else's last stand in open country, rounds in it
+	SiteWaterTower   // a steel water tower on legs: scenery
+	SitePumpHut      // the pump hut at a water tower's foot: a quick look, a little of anything
+	// The deck's later big places (bigsites.go). Each has a yard site, not solid and never
+	// searched, whose x, y, w, h is the ground the page fences and dresses.
+	SiteScrapyard  // the scrapyard's yard
+	SiteCrane      // its crane, a car hulk held on the magnet: scenery; shot, the hulk drops
+	SiteCarStack   // a stack of crushed cars: a quick look, gear or gold
+	SiteYardOffice // the yard's office: the better find
+	SiteFairground // the fairground's midway
+	SiteFerrisWheel
+	SiteCarousel
+	SiteBooth   // a booth on the midway: better while the fair is lit
+	SiteFairGen // the fair's generator: a switch that lights the midway
+	SiteSawmill // the sawmill's yard
+	SiteMillShed
+	SiteToolShed
+	SiteLogPile // a chocked pile of logs: scenery; shot, they roll out down its lane
 	NumSiteKinds
 )
 
@@ -64,7 +85,8 @@ const (
 	FavorWeapons
 	FavorGear
 	FavorGold
-	FavorHunt // weapons, a rifle first: the hunter's cabin
+	FavorHunt  // weapons, a rifle first: the hunter's cabin
+	FavorTools // upgrades and gear only, never a weapon: the sawmill
 )
 
 // SiteDef is a kind of loot site.
@@ -79,6 +101,7 @@ type SiteDef struct {
 	Kit    bool    // the search turns up a medkit, if there is room for it
 	Guard  uint8   // the least guard level it is ever placed with
 	Least  Rarity  // the least a find is, whatever its guard: the far-out places pay for the walk
+	Rounds uint8   // a crate of rounds besides: levels on the gun in hand, as the base's armoury gives
 }
 
 // SiteDefs is indexed by SiteKind.
@@ -132,6 +155,31 @@ var SiteDefs = [NumSiteKinds]SiteDef{
 	SiteDigger:     {Name: "Excavator"},
 	SitePylon:      {Name: "Pylon"},
 	SiteSubstation: {Name: "Substation"},
+	// The deck's small places (smallsites.go): plain searches inside what the like of them
+	// give. The boathouse a pickup's gear a little quicker; the survivors' camp a barn's good
+	// find with a radio bunker's crate of rounds, behind a guard of its own ring; the pump hut
+	// a crate's quick look.
+	SiteBoathouse:    {Name: "Boathouse", Search: 2, Luck: .5, Favor: FavorGear},
+	SiteSurvivorCamp: {Name: "Survivors' camp", Search: 3, Luck: .75, Favor: FavorGear, Least: Good, Rounds: 1, Guard: 1},
+	SiteWaterTower:   {Name: "Water tower"},
+	SitePumpHut:      {Name: "Pump hut", Search: 1.5},
+	// The deck's later big places (bigsites.go): a handful of quick searches round one better
+	// one, and a rule of their own each. The car stacks a pickup's quick look, the office a
+	// barn's good find; the booths a crate's, a step better while the fair is lit; the sheds
+	// the sawmill's tools and gear, never a weapon.
+	SiteScrapyard:   {Name: "Scrapyard"},
+	SiteCrane:       {Name: "Crane"},
+	SiteCarStack:    {Name: "Car stack", Search: 1.5, Luck: .25, Favor: FavorGear},
+	SiteYardOffice:  {Name: "Yard office", Search: 3, Luck: .75, Least: Good, Guard: 1},
+	SiteFairground:  {Name: "Fairground"},
+	SiteFerrisWheel: {Name: "Ferris wheel"},
+	SiteCarousel:    {Name: "Carousel"},
+	SiteBooth:       {Name: "Booth", Search: 1.5, Luck: .25, Guard: 1},
+	SiteFairGen:     {Name: "Fair generator", Search: 2},
+	SiteSawmill:     {Name: "Sawmill"},
+	SiteMillShed:    {Name: "Mill shed", Search: 3, Luck: .75, Favor: FavorTools, Least: Good, Guard: 1},
+	SiteToolShed:    {Name: "Tool shed", Search: 1.5, Luck: .25, Favor: FavorTools},
+	SiteLogPile:     {Name: "Log pile"},
 }
 
 // Wreck reports whether a site is a vehicle on a road.
@@ -141,14 +189,24 @@ func (k SiteKind) Wreck() bool {
 
 // Lootable reports whether a site can be searched; a fuel pump or a plane's engine is only
 // there to blow up, and the scenery only to be looked at.
-func (k SiteKind) Lootable() bool { return k != SitePump && k != SiteTank && !k.Scenery() }
+func (k SiteKind) Lootable() bool { return k != SitePump && k != SiteTank && !k.Scenery() && !k.Yard() }
+
+// Yard reports whether a site is a big place's yard (bigsites.go): only the ground it covers,
+// neither solid nor searched.
+func (k SiteKind) Yard() bool { return k == SiteScrapyard || k == SiteFairground || k == SiteSawmill }
+
+// YardPart reports whether a site is one of a yard's parts: the crane to the log pile, the
+// yards themselves left out.
+func (k SiteKind) YardPart() bool { return k >= SiteCrane && k <= SiteLogPile && !k.Yard() }
 
 // Scenery reports whether a site is only part of the map's look: a battle tank, a windmill,
-// the locomotive, a silo, a tractor, a lookout, the digger, a pylon or the substation, solid to
+// the locomotive, a silo, a tractor, a lookout, the digger, a pylon, the substation or a water
+// tower, solid to
 // survivors but never searched, guarded or counted as loot.
 func (k SiteKind) Scenery() bool {
 	switch k {
-	case SiteBattleTank, SiteWindmill, SiteLoco, SiteSilo, SiteTractor, SiteLookout, SiteDigger, SitePylon, SiteSubstation:
+	case SiteBattleTank, SiteWindmill, SiteLoco, SiteSilo, SiteTractor, SiteLookout, SiteDigger, SitePylon, SiteSubstation, SiteWaterTower,
+		SiteCrane, SiteFerrisWheel, SiteCarousel, SiteLogPile:
 		return true
 	}
 	return false
@@ -156,6 +214,10 @@ func (k SiteKind) Scenery() bool {
 
 // Explosive reports whether a site goes up when shot.
 func (k SiteKind) Explosive() bool { return k == SitePump || k == SiteTank }
+
+// Shootable reports whether a shot or a blast sets a site off: what explodes, the crane's
+// hulk and the chocked log pile (bigsites.go).
+func (k SiteKind) Shootable() bool { return k.Explosive() || k == SiteCrane || k == SiteLogPile }
 
 // wreckOdds is how often each kind of wreck turns up on the roads, by tier: plain cars and
 // pickups everywhere, the bus nearer town, the police and the army further out.
@@ -198,6 +260,7 @@ type Site struct {
 	fuse   float32 // a fuel pump hit: seconds until it goes up, 0 while it stands (station.go)
 	refill int     // a looted shrine: the wave at whose start its altar and its dead come back (legend.go)
 	by     int8    // who set the pump off, -1 nobody
+	pulse  float32 // a lit fair's generator: seconds until the midway's next draw (bigsites.go)
 }
 
 // lootReach is how close to a site's spot a survivor must be to search it.
@@ -274,7 +337,7 @@ func (w *World) OrderLoot(p *Player, si int) error {
 	if s.Searched && s.Kind == SiteMast {
 		return errMastResting
 	}
-	if s.Searched {
+	if s.Searched && s.Kind != SiteFairGen {
 		return fmt.Errorf("the %s has been searched already", SiteDefs[s.Kind].lower())
 	}
 	w.order(p, Order{Kind: OrderLoot, Site: si, X: s.SX, Y: s.SY})
@@ -291,6 +354,10 @@ func (w *World) search(p *Player, si int) {
 	}
 	if s.Kind == SiteMast {
 		w.throwSwitch(p, si)
+		return
+	}
+	if s.Kind == SiteFairGen {
+		w.switchFair(p, si)
 		return
 	}
 	s.Searched = true
@@ -328,8 +395,16 @@ func (w *World) search(p *Player, si int) {
 	var got []string
 	for i := 0; i < max(d.Finds, 1); i++ {
 		ri := max(w.ceil(s, RollRarity(w.rng.Float64(), w.Luck(p, s))), d.Least)
+		if s.Kind == SiteBooth && w.fairLit(si) {
+			ri = min(ri+1, max(ri, Rare)) // the midway lit: a step better, up to rare
+		}
 		r = max(r, ri)
 		got = append(got, w.grant(p, ri, d.Favor))
+	}
+	if d.Rounds > 0 {
+		if g, ok := w.giveUpgrade(p, p.Cur, d.Rounds); ok {
+			got = append(got, g)
+		}
 	}
 	what := strings.Join(got, " and ")
 	if d.Heal && p.HP < p.MaxHP {
@@ -435,7 +510,7 @@ func (w *World) restock() int {
 	}
 	n := 0
 	for i := range w.Sites {
-		if k := w.Sites[i].Kind; w.Sites[i].Searched && k.Lootable() && k != SiteChurch && k != SiteShrine && k != SiteMast && w.rng.IntN(3) == 0 {
+		if k := w.Sites[i].Kind; w.Sites[i].Searched && k.Lootable() && k != SiteChurch && k != SiteShrine && k != SiteMast && k != SiteFairGen && w.rng.IntN(3) == 0 {
 			w.Sites[i].Searched, w.Sites[i].Sprung = false, 0
 			if w.Sites[i].Guards == 0 {
 				w.spawnGuards(i)
@@ -468,6 +543,8 @@ func (w *World) grant(p *Player, r Rarity, f Favor) string {
 		good, rare = 0, 1
 	case FavorGear:
 		good, rare = 1, 2
+	case FavorTools:
+		return w.grantTools(p, r)
 	}
 	gold := func(g int32) string {
 		p.Gold += g
@@ -967,4 +1044,43 @@ func (w *World) springAmbush(si int, p *Player) {
 		return
 	}
 	w.note(2, "ambush! %d creeps burst out on %s at the %s", got, p.Name, SiteDefs[s.Kind].lower())
+}
+
+// grantTools is a find of rarity r from the sawmill's sheds: parts for the gun in hand or a
+// piece of kit, a field manual among the rare ones, never a weapon, so the shrine stays the
+// only place a blade is found.
+func (w *World) grantTools(p *Player, r Rarity) string {
+	gold := func(g int32) string {
+		p.Gold += g
+		return fmt.Sprintf("%d gold", g)
+	}
+	switch r {
+	case Junk:
+		return gold(w.lootGold(5, 25))
+	case Common:
+		if s, ok := w.giveUpgrade(p, p.Cur, 1); ok {
+			return s
+		}
+		return gold(w.lootGold(30, 120))
+	case Good:
+		if w.rng.IntN(2) == 0 {
+			if s, ok := w.giveGear(p); ok {
+				return s
+			}
+		}
+		if s, ok := w.giveUpgrade(p, p.Cur, 1); ok {
+			return s
+		}
+		return gold(w.lootGold(150, 300))
+	}
+	// Rare and better.
+	if w.rng.IntN(2) == 0 {
+		if s, ok := w.giveAbility(p); ok {
+			return s
+		}
+	}
+	if s, ok := w.giveUpgrade(p, p.Cur, 2); ok {
+		return s
+	}
+	return gold(w.lootGold(300, 500))
 }

@@ -7,11 +7,18 @@ import { type RailLine, type SiteDef, SiteKind, siteX, siteY, Tile, walled } fro
 // (SiteKind.Tank); the battle tank is 'battletank', or 'tank'.
 export const SITE_NAMES = ['house', 'car', 'crate', 'outpost', 'pickup', 'police', 'ambulance', 'bus', 'army', 'station', 'pump', 'fire',
   'armored', 'camper', 'moto', 'plane', 'engine', 'church', 'shrine', 'checkpoint', 'cemetery', 'camp', 'apc', 'battletank', 'heli',
-  'windmill', 'base', 'wagon', 'loco', 'bunker', 'mast', 'barn', 'silo', 'tractor', 'cabin', 'lookout', 'digger', 'pylon', 'substation'];
+  'windmill', 'base', 'wagon', 'loco', 'bunker', 'mast', 'barn', 'silo', 'tractor', 'cabin', 'lookout', 'digger', 'pylon', 'substation',
+  'boathouse', 'survivorcamp', 'watertower', 'pumphut',
+  'scrapyard', 'crane', 'carstack', 'yardoffice', 'fairground', 'ferriswheel', 'carousel', 'booth', 'fairgen', 'sawmill', 'millshed',
+  'toolshed', 'logpile'];
 const ALIAS: Record<string, number> = {
   tank: SiteKind.BattleTank, quarry: SiteKind.Digger, excavator: SiteKind.Digger, train: SiteKind.Loco, locomotive: SiteKind.Loco,
   rail: SiteKind.Loco, railway: SiteKind.Loco, radio: SiteKind.Mast, farm: SiteKind.Barn, armoury: SiteKind.Base, armory: SiteKind.Base,
   helicopter: SiteKind.Heli, power: SiteKind.Substation, truck: SiteKind.Army,
+  jetty: SiteKind.Boathouse, survivors: SiteKind.SurvivorCamp, laststand: SiteKind.SurvivorCamp, tower: SiteKind.WaterTower, water: SiteKind.WaterTower,
+  pump_hut: SiteKind.PumpHut, quarantine: SiteKind.Camp,
+  junkyard: SiteKind.Scrapyard, scrap: SiteKind.Scrapyard, fair: SiteKind.Fairground, midway: SiteKind.Fairground, wheel: SiteKind.FerrisWheel,
+  generator: SiteKind.FairGen, mill: SiteKind.Sawmill, logs: SiteKind.LogPile,
 };
 
 // The kind a &site= names: a kind number or a name; -1 for none.
@@ -28,6 +35,9 @@ const REACH: Partial<Record<number, number>> = {
   [SiteKind.Loco]: 3, [SiteKind.Substation]: 4, [SiteKind.Digger]: 9, [SiteKind.Mast]: 3, [SiteKind.Bunker]: 2.5, [SiteKind.Barn]: 3,
   [SiteKind.Cabin]: 3, [SiteKind.Lookout]: 2, [SiteKind.Windmill]: 2.5, [SiteKind.Heli]: 3, [SiteKind.Silo]: 1.5, [SiteKind.Pylon]: 2.5,
   [SiteKind.House]: 4, [SiteKind.Station]: 4, [SiteKind.Shrine]: 6,
+  [SiteKind.Boathouse]: 4, [SiteKind.SurvivorCamp]: 6, [SiteKind.WaterTower]: 3, [SiteKind.PumpHut]: 1.5,
+  [SiteKind.Scrapyard]: 10, [SiteKind.Fairground]: 10, [SiteKind.Sawmill]: 11, [SiteKind.Crane]: 5, [SiteKind.FerrisWheel]: 4,
+  [SiteKind.Carousel]: 3, [SiteKind.MillShed]: 3, [SiteKind.LogPile]: 3, [SiteKind.YardOffice]: 2.5, [SiteKind.CarStack]: 2.5, [SiteKind.Booth]: 2,
 };
 const reach = (k: number) => REACH[k] ?? 1.5;
 
@@ -60,6 +70,9 @@ export function standBy(s: SiteDef): [number, number] {
 interface Cut { kind: number; r?: number; box?: (s: SiteDef) => [number, number, number, number]; keep?: boolean }
 const CUTS: Cut[] = [
   { kind: SiteKind.Base, box: (s) => [s.x - 3, s.y - 3, s.x + s.w + 2, s.y + s.h + 2], keep: true },
+  // The water tower before the farm and the power line: their boxes are big, and would take its
+  // pump hut, which stands near the edge of the tower's, into their own cut.
+  { kind: SiteKind.WaterTower, r: 6 },
   { kind: SiteKind.Plane, box: (s) => [s.x, s.y, s.x + s.w - 1, s.y + s.h - 1] },
   { kind: SiteKind.Substation, box: (s) => [s.x - 34, s.y - 6, s.x + 34, s.y + 16] },
   { kind: SiteKind.Loco, box: (s) => [s.x - 25, s.y - 5, s.x + 6, s.y + 5] },
@@ -69,6 +82,14 @@ const CUTS: Cut[] = [
   { kind: SiteKind.Mast, r: 11 },
   { kind: SiteKind.Church, box: (s) => [s.x - 3, s.y - 3, s.x + s.w + 2, s.y + s.h + 5], keep: true },
   { kind: SiteKind.Lookout, r: 6, keep: true },
+  // The deck's small places: the boathouse with its lake shore and water, the survivors' camp
+  // with its ring (the water tower with its pump hut is cut above).
+  { kind: SiteKind.Boathouse, r: 7, keep: true },
+  { kind: SiteKind.SurvivorCamp, r: 8 },
+  // The deck's later big places: each yard with its parts (the sawmill with its logs' lane).
+  { kind: SiteKind.Scrapyard, r: 10 },
+  { kind: SiteKind.Fairground, r: 10 },
+  { kind: SiteKind.Sawmill, r: 12 },
   ...[SiteKind.APC, SiteKind.BattleTank, SiteKind.Heli, SiteKind.Windmill].map((kind) => ({ kind, r: 4 })),
   ...[SiteKind.Car, SiteKind.Pickup, SiteKind.Police, SiteKind.Ambulance, SiteKind.Bus, SiteKind.Army, SiteKind.Fire, SiteKind.Armored,
     SiteKind.Camper, SiteKind.Moto].map((kind) => ({ kind, r: 3 })),

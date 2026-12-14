@@ -5,7 +5,7 @@ import "testing"
 // A blades game has no guns anywhere: a survivor starts with the crowbar and a choice, picks
 // once, and neither the armory, the loot nor the gas station hands over a gun.
 func TestABladesGameHasNoGuns(t *testing.T) {
-	w := newBare(3)
+	w := newBare(seedHolding(3, SiteStation))
 	w.Mode = ModeBlades
 	p := mustJoin(t, w, "ana")
 	if p.Cur != WCrowbar || !p.Picking || p.Weapons[WPistol].Owned {
@@ -81,7 +81,7 @@ func TestParseMode(t *testing.T) {
 // Only a shrine's altar gives a legendary blade: the gas station and the plane's hold, searched
 // again and again, never do.
 func TestOnlyAShrineGivesALegendary(t *testing.T) {
-	w := newBare(5)
+	w := newBare(seedHolding(5, SiteStation, SitePlane))
 	p := mustJoin(t, w, "ana")
 	for i := range w.Sites {
 		k := w.Sites[i].Kind
