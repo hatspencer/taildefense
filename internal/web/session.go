@@ -54,7 +54,7 @@ type Options struct {
 	Hint    string // how friends join, for the page
 	// TauntLines is the player's TAUNTS, sent in the hello: the lines their survivor shouts,
 	// heard by everyone. nil sends none, which the host takes as game.DefaultTauntLines.
-	TauntLines *uint8
+	TauntLines *uint16
 	// Status is an optional line for the page, such as who is connected, asked every 2 s.
 	Status func() string
 	// Browser is the BROWSER setting to open the page with; "" opens nothing.

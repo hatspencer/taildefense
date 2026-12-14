@@ -746,7 +746,7 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 		b.u32(p.Look)
 		// Sent with the look, as it changes only when someone joins: a frame carries it again
 		// only then and in a keyframe.
-		b.u8(p.TauntLines)
+		b.u16(p.TauntLines)
 	case pgArsenal:
 		var owned uint16
 		for k := range p.Weapons {

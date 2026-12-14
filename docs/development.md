@@ -63,7 +63,8 @@ Node container gets a home of its own, `.gocache/node`, for npm's cache.
 same ones `--bots` puts in a hosted game. They shop, build, loot, fight, rebuild what falls in a
 wave (H), revive and taunt. They do it all through the host's own command path (`netplay.Exec`).
 Each bot and playtest survivor joins with a different taunt setting in turn: the default, every
-line, one line and none. So the replica check covers each.
+line, one line and none. The one line is `christmas`, so a bit past the first byte crosses the
+wire. So the replica check covers each.
 After every tick the playtest:
 
 - checks the world's invariants (`game.World.Check`);

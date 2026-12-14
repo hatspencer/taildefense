@@ -19,13 +19,13 @@
     brother     ━━● on   Brother, eww!
     scum        ━━● on   Stop right there, criminal scum!
     bankruptcy  ━━● on   I declare bankruptcy!
+    cookie      ━━● on   Put that cookie down!
+    britney     ━━● on   It's Britney, bitch!
+    christmas   ━━● on   Merry Christmas, you filthy animal!
+    english     ━━● on   English, motherfucker, do you speak it?
 
-  taunts = turtles,name,creep,brother,scum,bankruptcy  (default)
+  taunts = turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english  (default)
   a change is heard from your next join
-
-
-
-
 
 
 

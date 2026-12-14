@@ -123,10 +123,10 @@ func (m *Model) render(live bool) (string, *tea.Cursor) {
 	case m.screen == screenUninstall:
 		body = m.uninstallView()
 	case m.screen == screenTaunts:
-		body = m.tauntsView()
-		if len(head)+len(body)+len(foot) > h {
+		if len(head)+len(m.tauntsView(h))+len(foot) > h {
 			head = m.header(w, 0)
 		}
+		body = m.tauntsView(h - len(head) - len(foot))
 	case m.screen == screenLinks:
 		body = m.linksView()
 		// Every link in view: a short header when a notice makes the list too long, as the menu.

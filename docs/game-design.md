@@ -1172,7 +1172,9 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
 - **The taunt is rude.** The survivor turns to the camera, flips the horde off and shouts at
   it ("Fuck you!", "I like turtles!", "What is your name?", a sung "'Cause I'm a creep, I'm a
   weirdo...", "Star Warz is overrated!", "Brother, eww!", "Stop right there, criminal
-  scum!" or "I declare bankruptcy!"). It's the funniest thing in the
+  scum!", "I declare bankruptcy!", "Put that cookie down!", "It's Britney, bitch!", "Merry
+  Christmas, you filthy animal!" or "English, motherfucker, do you speak it?"). It's the
+  funniest thing in the
   game to do to a brute, and it reads at a glance.
 - **The browser stays out of the game.** A Ctrl+S meant for a slip of the hand, a print dialog,
   find bar, page zoom, reload, DevTools or a mouse's back button tears you out of a wave. On a
@@ -1968,12 +1970,14 @@ about -29, ambience -32 to -42, footsteps under -45.
   second, rising a little with each in quick succession), a Zippo flicked open and struck when
   your ultimate is full, your heart once your health is under a quarter, and the countdown's
   last blow on the alarm iron a full swing that rings on after two firm ones. A survivor's
-  taunt is one of eight lines shouted at the dead, "Fuck you!", "I like turtles!", "What is
+  taunt is one of twelve lines shouted at the dead, "Fuck you!", "I like turtles!", "What is
   your name?", "'Cause I'm a creep, I'm a weirdo...", "Star Warz is overrated!", "Brother,
-  eww!", "Stop right there, criminal scum!" or "I declare bankruptcy!", heard by everyone in earshot of the taunter, placed and fading with distance like
+  eww!", "Stop right there, criminal scum!", "I declare bankruptcy!", "Put that cookie
+  down!", "It's Britney, bitch!", "Merry Christmas, you filthy animal!" or "English,
+  motherfucker, do you speak it?", heard by everyone in earshot of the taunter, placed and fading with distance like
   their gunfire, and the same line in the same voice on every page as on the taunter's own:
   the host only counts each survivor's taunts (a byte of the frame) and every page picks the
-  line from the survivor's id, that count and the lines the survivor has on (a mask byte beside
+  line from the survivor's id, that count and the lines the survivor has on (a 16-bit mask beside
   the count), by a walk over the lines that are on that moves one or two on at each taunt, so
   with three or more on it is never the same twice running, two take turns, one is that line,
   and none is silent, the taunter's own key too, while the emote, the cooldown and the creeps'
@@ -2027,6 +2031,17 @@ about -29, ambience -32 to -42, footsteps under -45.
   dropped; the clip's long pauses are cut short, the rest is on its clock. All five sit at the
   others' level (their loudest 400 ms at -12 LUFS); the sung line and "bankruptcy" are the
   longest, 6.7 s and 3.9 s, where the others run 0.9 to 2.1 s.
+  Four more follow clips the owner chose, each on its clip's own clock, pitch line and stress,
+  with the clip's pauses as they are: "Put that cookie down!" barked, each word a punch and
+  "down" rising then falling away an octave (the clip's "now!" after it is left out); "It's
+  Britney, bitch!" drawled low and lazy rather than shouted, a long "It's", "bitch" turning up
+  at the end, on a lighter chain; "Merry Christmas, you filthy animal!" with all its weight on
+  "Chris" and "you" thrown away as "ya", only that phrase of a clip that goes on; and "English,
+  motherfucker, do you speak it?" screamed, high and fast with barely a breath at the commas.
+  The two shouts sit a few semitones over the others' level; the clips' numbers were measured,
+  the levels and the chain were guessed. Piper says some words respelt ("Merree", "Britt-nee",
+  "yoo"), where its own reading left a vowel too short to stretch or was heard as another
+  word. They run 1.3 to 2.5 s at the others' level.
   One revived gasps for air, recorded. Both are a man's or a woman's voice.
 - **The launcher plays a line before you switch it on.** The Taunts screen plays the line under
   the cursor on p, so nobody turns on words they have never heard. td has no audio library: sound

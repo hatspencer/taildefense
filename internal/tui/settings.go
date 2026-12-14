@@ -340,7 +340,7 @@ func (m *Model) settingValue(k config.Key, v config.Value, picked bool) string {
 		if picked {
 			arrow = ui.StyleAccent
 		}
-		return ui.StyleCyan.Render(fmt.Sprintf("%d of %d on", bits.OnesCount8(mask), game.NumTauntLines)) + " " + arrow.Render("▸")
+		return ui.StyleCyan.Render(fmt.Sprintf("%d of %d on", bits.OnesCount16(mask), game.NumTauntLines)) + " " + arrow.Render("▸")
 	case controlPicker:
 		arrow := ui.StyleDim
 		if picked {

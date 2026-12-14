@@ -10,7 +10,7 @@
 // everywhere, the taunter's own page included, though the emote still plays.
 // Nothing here touches the audio: sound.ts plays what it says. Checked by test/taunt.mts.
 
-// The lines, eight, one take of shout_m / shout_f each (samples/impacts.ts), in file order, as
+// The lines, twelve, one take of shout_m / shout_f each (samples/impacts.ts), in file order, as
 // internal/game/taunts.go has them (internal/web/taunts_test.go holds the two the same):
 //   0 "Fuck you!"
 //   1 "I like turtles!"
@@ -20,11 +20,15 @@
 //   5 "Brother, eww!"
 //   6 "Stop right there, criminal scum!"
 //   7 "I declare bankruptcy!"
-export const TAUNT_LINES = 8;
+//   8 "Put that cookie down!"
+//   9 "It's Britney, bitch!"
+//   10 "Merry Christmas, you filthy animal!"
+//   11 "English, motherfucker, do you speak it?"
+export const TAUNT_LINES = 12;
 // A mask of lines, bit i for line i: every line, and the lines of a survivor whose player chose
 // none (all but "Fuck you!" and "Star Warz is overrated!"), game.DefaultTauntLines.
-export const ALL_TAUNT_LINES = 0xff;
-export const DEFAULT_TAUNT_LINES = 0xee;
+export const ALL_TAUNT_LINES = 0xfff;
+export const DEFAULT_TAUNT_LINES = 0xfee;
 // The seconds left of the taunt's emote (1.6 at the start) below which it is too old to shout.
 export const TAUNT_FRESH = 1;
 // How long a shout played on the key stands in for the frame's, in ms: past it the host most
@@ -57,7 +61,7 @@ const on = new Uint8Array(TAUNT_LINES);
 // own, one or two lines on at each taunt by a hash of the id and the count, so with three or
 // more on a survivor never shouts the same line twice running (but across the wrap from 255 to
 // 0) and the order is no plain round. Two lines on take turns, one is always that one. With
-// every line on, the walk is the one pages took before there was a choice.
+// the first eight lines on, the walk is the one pages took before there was a choice.
 export function tauntLine(id: number, n: number, lines: number): number {
   let m = 0;
   for (let i = 0; i < TAUNT_LINES; i++) if (lines & (1 << i)) on[m++] = i;

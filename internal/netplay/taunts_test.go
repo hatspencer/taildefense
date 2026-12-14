@@ -11,7 +11,7 @@ import (
 
 // tauntLinesSeen joins with h and returns every survivor's taunt lines as a replica built
 // from the frames reads them, once it holds want players.
-func tauntLinesSeen(t *testing.T, s *Server, h Hello, want int) map[string]uint8 {
+func tauntLinesSeen(t *testing.T, s *Server, h Hello, want int) map[string]uint16 {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -37,7 +37,7 @@ func tauntLinesSeen(t *testing.T, s *Server, h Hello, want int) map[string]uint8
 			if !r.Synced || len(r.Players) < want {
 				continue
 			}
-			out := map[string]uint8{}
+			out := map[string]uint16{}
 			for _, p := range r.Players {
 				if p.Connected {
 					out[p.Name] = p.TauntLines
@@ -61,31 +61,42 @@ func TestTauntLinesTravelFromTheJoin(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	one := uint8(1 << 6)
+	one := uint16(1<<6 | 1<<11) // a line in each byte
 	got := tauntLinesSeen(t, s, Hello{Name: "tester", Version: "test", TauntLines: &one}, 4)
-	want := map[string]uint8{"tester": one, "bot-1": BotTauntLines(0), "bot-2": BotTauntLines(1), "bot-3": BotTauntLines(2)}
+	want := map[string]uint16{"tester": one, "bot-1": BotTauntLines(0), "bot-2": BotTauntLines(1), "bot-3": BotTauntLines(2)}
 	for name, w := range want {
 		if got[name] != w {
-			t.Errorf("%s's taunt lines on the replica: %08b, want %08b", name, got[name], w)
+			t.Errorf("%s's taunt lines on the replica: %012b, want %012b", name, got[name], w)
 		}
 	}
 	if BotTauntLines(0) != game.DefaultTauntLines || BotTauntLines(1) != game.AllTauntLines || BotTauntLines(3) != 0 {
-		t.Errorf("the bots' masks are not the default, all, one and none: %08b", botTauntLines)
+		t.Errorf("the bots' masks are not the default, all, one and none: %012b", botTauntLines)
+	}
+	if l := BotTauntLines(2); l <= 0xFF || l&(l-1) != 0 {
+		t.Errorf("the one-line bot's mask %012b is not one line past the first byte", l)
 	}
 	waitLeft(t, s, "tester")
 
 	// Back without a mask: the default.
 	got = tauntLinesSeen(t, s, Hello{Name: "tester", Version: "test"}, 4)
 	if got["tester"] != game.DefaultTauntLines {
-		t.Errorf("a hello without taunt lines: %08b, want the default %08b", got["tester"], game.DefaultTauntLines)
+		t.Errorf("a hello without taunt lines: %012b, want the default %012b", got["tester"], game.DefaultTauntLines)
 	}
 	waitLeft(t, s, "tester")
 
 	// Back with none on.
-	none := uint8(0)
+	none := uint16(0)
 	got = tauntLinesSeen(t, s, Hello{Name: "tester", Version: "test", TauntLines: &none}, 4)
 	if got["tester"] != 0 {
-		t.Errorf("a hello with no taunt lines: %08b", got["tester"])
+		t.Errorf("a hello with no taunt lines: %012b", got["tester"])
+	}
+	waitLeft(t, s, "tester")
+
+	// Back with bits past the last line: the host keeps only the lines.
+	odd := uint16(0xF000 | 1<<9)
+	got = tauntLinesSeen(t, s, Hello{Name: "tester", Version: "test", TauntLines: &odd}, 4)
+	if got["tester"] != 1<<9 {
+		t.Errorf("a hello with bits past the lines: %016b", got["tester"])
 	}
 }
 
@@ -117,7 +128,7 @@ func TestTheHelloCarriesTauntLinesOnlyWhenSet(t *testing.T) {
 	if _, ok := m["tauntLines"]; ok {
 		t.Errorf("an unset mask is sent: %s", b)
 	}
-	none := uint8(0)
+	none := uint16(0)
 	b, _ = json.Marshal(Hello{Name: "x", TauntLines: &none})
 	var h Hello
 	if err := json.Unmarshal(b, &h); err != nil || h.TauntLines == nil || *h.TauntLines != 0 {

@@ -24,7 +24,7 @@ func TestEveryTauntLineIsRecordedInBothVoices(t *testing.T) {
 			n++
 		}
 	}
-	if n != 16 {
+	if n != 2*game.NumTauntLines {
 		t.Errorf("%d recordings", n)
 	}
 	if _, err := Shout('m', game.NumTauntLines); err == nil {
