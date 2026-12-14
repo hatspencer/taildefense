@@ -679,6 +679,8 @@ export class Lab {
     const g = this.game, f = g.cur, [x, y] = this.heliAt(), p = f.players[0];
     g.welcome!.evac ??= { pad: { x, y }, half: 3, reach: 3, board: 1, inbound: 60, flight: 20, settle: 4, wait: 90, last: 30, depart: 4, climb: 6 };
     f.evac = EvacStage.Landed; f.evacLeft = 60; f.evacX = x; f.evacY = y; f.evacAlt = 0; f.evacYaw = 0.3;
+    // Where the page draws it from, as the timeline would have it (Game.interpolate).
+    Object.assign(g.evac, { on: true, done: false, x, y, alt: 0, yaw: 0.3 });
     p.x = g.prx[0] = x + 2.4; p.y = g.pry[0] = y + 2.6; p.aim = g.paim[0] = 1.2;
   }
 

@@ -120,6 +120,60 @@ func TestTheHueyLeavesEmptyWhenNobodyComes(t *testing.T) {
 	}
 }
 
+// The Huey's height and heading change smoothly, tick by tick, as the page draws them: it comes
+// down onto the pad and lifts off without a jolt, and turns for home only once off its skids,
+// easing into the turn and out of it. When it lands and leaves stays as it was.
+func TestTheHueyComesDownAndLiftsOffSmoothly(t *testing.T) {
+	w := newBare(8)
+	w.LastWave = 20
+	a := mustJoin(t, w, "ana")
+	clearLastWave(w)
+	type at struct {
+		stage        EvacStage
+		alt, heading float64
+	}
+	var log []at
+	call := w.Tick
+	landed, left, gone := 0, 0, 0
+	for i := 0; i < (evacInbound+evacDepart+10)*TickRate && w.Phase == PhaseEvac; i++ {
+		keepSafe(w)
+		w.Touch(a)
+		w.Step()
+		e := &w.Evac
+		switch {
+		case e.Stage == EvacLanded && landed == 0:
+			landed = int(w.Tick - call)
+			e.Left = 1 // no need to wait it out
+		case e.Stage == EvacDeparting && left == 0:
+			left = int(w.Tick - call)
+		case e.Stage == EvacGone && gone == 0:
+			gone = int(w.Tick - call)
+		}
+		log = append(log, at{stage: e.Stage, alt: float64(e.Alt), heading: float64(e.Heading)})
+	}
+	if landed != evacInbound*TickRate || gone-left != evacDepart*TickRate {
+		t.Fatalf("landed %d ticks after the call, gone %d after lifting off; want %d and %d", landed, gone-left, evacInbound*TickRate, evacDepart*TickRate)
+	}
+	// Height: per tick, how fast it changes and how fast that changes, all the way.
+	for i := 2; i < len(log); i++ {
+		d1, d0 := log[i].alt-log[i-1].alt, log[i-1].alt-log[i-2].alt
+		if math.Abs(d1-d0) > 0.002 {
+			t.Errorf("tick %d (stage %d): the height's rate jumps from %.4f to %.4f a tick", i, log[i].stage, d0, d1)
+		}
+	}
+	// Heading: still while the skids are within half a metre of the pad, then turning without a
+	// jolt.
+	for i := 2; i < len(log); i++ {
+		turn := func(j int) float64 { return math.Remainder(log[j].heading-log[j-1].heading, 2*math.Pi) }
+		if log[i].stage == EvacDeparting && log[i].alt < 0.05 && turn(i) != 0 {
+			t.Errorf("tick %d: turns %.3f on its skids at height %.3f", i, turn(i), log[i].alt)
+		}
+		if d := math.Abs(turn(i) - turn(i-1)); d > 0.01 {
+			t.Errorf("tick %d (stage %d): the turn jumps by %.3f rad a tick", i, log[i].stage, d)
+		}
+	}
+}
+
 func TestTheGeneratorHoldsWhileTheHueyIsComing(t *testing.T) {
 	w := newBare(9)
 	w.LastWave = 20

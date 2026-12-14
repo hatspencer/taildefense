@@ -36,6 +36,13 @@ const MEAN_GAIN = 0.05, PLL_GAIN = 0.1, JIT_GAIN = 0.1, RESYNC_MS = 250;
 // the newest (top); inv is 1 / the newest pair's spacing, for the velocity.
 class Bracket { lo = 0; top = 0; frac = 0; ext = 0; inv = 0 }
 
+// The evac Huey where the timeline has it: on once there is any, done once renderTime is past
+// the last frame it flew in; x, y on the map, alt 0 on the pad to 1 at cruise, yaw as the frame's
+// (+x towards +y), unwrapped.
+export interface EvacPose { on: boolean; done: boolean; x: number; y: number; alt: number; yaw: number }
+// A jump of more than this many tiles between two frames starts the Huey's history over.
+const EVAC_JUMP = 8;
+
 export class Game {
   welcome: Welcome | null = null;
   tiles = new Uint8Array(0);
@@ -49,7 +56,7 @@ export class Game {
   private back = new Frame();
   // Starts at 1 so a never-seen id (seen 0) is never taken for one seen last frame.
   frames = 1;
-  // When the newest frame came, and the mean time between frames (clamped for alpha's users).
+  // When the newest frame came, and the mean time between frames (clamped, for the debug line).
   frameAt = 0;
   interval = 50;
   // How far in the past motion is drawn, in ms, and what it is moving toward.
@@ -99,6 +106,14 @@ export class Game {
   private pSince = new Uint32Array(256); private pSeen = new Uint32Array(256);
   private pex = new Float32Array(256); private pey = new Float32Array(256); private pea = new Float32Array(256);
   prx = new Float32Array(256); pry = new Float32Array(256); paim = new Float32Array(256);
+
+  // The evac Huey on the same timeline: x, y, alt and its yaw (unwrapped, so it turns the short
+  // way) by serial % HIST * 4, kept for the snapshots from evSince to evTop it was flying in.
+  // evac is where interpolate() draws it: done once renderTime is past the last snapshot it
+  // flew in, as it is once the host has it gone.
+  private evh = new Float32Array(HIST * 4);
+  private evSince = 0; private evTop = 0;
+  evac: EvacPose = { on: false, done: false, x: 0, y: 0, alt: 0, yaw: 0 };
 
   private structSig = '';
 
@@ -212,6 +227,8 @@ export class Game {
     this.frames++;
     this.seen.fill(0);
     this.pSeen.fill(0);
+    this.evSince = this.evTop = 0;
+    this.evac.on = this.evac.done = false;
     this.resync = true;
     this.tickMs = 1000 / (w.tickRate > 0 ? w.tickRate : 20);
     // A new session's timeline starts from its host's tick, not the last one's.
@@ -250,8 +267,16 @@ export class Game {
 
   // Decodes a frame and advances the interpolation state. now is performance.now().
   applyFrame(buf: ArrayBuffer, now: number): Frame {
-    const prevTick = this.cur.tick;
     decodeFrame(buf, this.back);
+    return this.advance(now);
+  }
+
+  // The frame the next applyFrame decodes into. A test fills it and calls advance.
+  get pending(): Frame { return this.back; }
+
+  // Takes the frame in pending as the current one, arrived at now.
+  advance(now: number): Frame {
+    const prevTick = this.cur.tick;
     const f = this.back;
     this.back = this.cur;
     this.cur = f;
@@ -321,6 +346,18 @@ export class Game {
         this.pex[id] = 0; this.pey[id] = 0; this.pea[id] = 0;
       }
       this.pSeen[id] = next;
+    }
+
+    // The evac Huey while it flies or stands on the pad. Its path is the host's smooth curve,
+    // so a tick missed is no reason to start it over; a new evac or a jump is.
+    if (f.evac === EvacStage.Inbound || f.evac === EvacStage.Landed || f.evac === EvacStage.Departing) {
+      const eh = this.evh, o = slot * 4, p = prev * 4;
+      const known = top > 0 && this.evTop === top && Math.abs(f.evacX - eh[p]) + Math.abs(f.evacY - eh[p + 1]) < EVAC_JUMP;
+      let yaw = f.evacYaw;
+      if (known) { const d = yaw - eh[p + 3]; yaw = eh[p + 3] + Math.atan2(Math.sin(d), Math.cos(d)); }
+      eh[o] = f.evacX; eh[o + 1] = f.evacY; eh[o + 2] = f.evacAlt; eh[o + 3] = yaw;
+      if (!known) this.evSince = next;
+      this.evTop = next;
     }
 
     this.updateStructGrid();
@@ -558,12 +595,6 @@ export class Game {
     }
   }
 
-  // Progress since the newest frame came: 0 on its arrival, 1 one mean interval later. For
-  // what is still drawn from the last two frames alone (the evac Huey) and the countdowns.
-  alpha(now: number): number {
-    return Math.min(1, Math.max(0, (now - this.frameAt) / this.interval));
-  }
-
   // Draws the creeps and players at renderTime, now - delay, into rx/ry and prx/pry/paim.
   interpolate(now: number): void {
     const dt = this.drawnAt > 0 ? Math.min(100, Math.max(0, now - this.drawnAt)) : 0;
@@ -589,7 +620,27 @@ export class Game {
       this.pry[id] = this.sy + this.pey[id];
       this.paim[id] = this.sampleAim(id * H, this.pSince[id], b) + this.pea[id];
     }
+    this.sampleEvac(b);
     this.drawMe(now);
+  }
+
+  // The evac Huey at bracket b, into evac. Past its newest snapshot it goes on along its last
+  // step as the rest do while the frames still have it flying, and stands once they have not.
+  private sampleEvac(b: Bracket): void {
+    const top = this.evTop, r = this.evac, eh = this.evh, H = HIST;
+    r.on = top > 0;
+    if (!r.on) return;
+    let lo = b.lo, frac = b.frac, ext = top === b.top ? b.ext : 0;
+    r.done = lo >= top && top < b.top;
+    if (lo >= top) { lo = top; frac = 0; }
+    if (lo < this.evSince) { lo = this.evSince; frac = 0; ext = 0; }
+    const a = (lo % H) * 4, n = ((lo + 1) % H) * 4, p = ((lo - 1) % H) * 4;
+    const k = frac > 0 ? frac : lo === top && lo > this.evSince ? -ext * b.inv : 0;
+    const other = frac > 0 ? n : p;
+    r.x = eh[a] + (eh[other] - eh[a]) * k;
+    r.y = eh[a + 1] + (eh[other + 1] - eh[a + 1]) * k;
+    r.alt = Math.max(0, eh[a + 2] + (eh[other + 2] - eh[a + 2]) * k);
+    r.yaw = eh[a + 3] + (eh[other + 3] - eh[a + 3]) * k;
   }
 
   // Puts the page's own survivor where prediction has them, easing over from the interpolated
