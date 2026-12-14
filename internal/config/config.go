@@ -479,7 +479,7 @@ func (p *Prefs) ReticleSize() int {
 
 // Taunts is the taunt lines this player's survivor shouts, a bit a line (game.TauntLines).
 // The host takes it when they join, so a change applies from their next join.
-func (p *Prefs) Taunts() uint8 {
+func (p *Prefs) Taunts() uint16 {
 	m, err := ParseTaunts(p.Get(KeyTaunts).Value)
 	if err != nil {
 		return game.DefaultTauntLines
@@ -894,7 +894,7 @@ func TauntNames() []string {
 
 // ParseTaunts reads TAUNTS as a mask, bit i for line i: all, none, default, or the names of
 // the lines on, separated by commas or spaces, in any case and order, a name twice as once.
-func ParseTaunts(s string) (uint8, error) {
+func ParseTaunts(s string) (uint16, error) {
 	words := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
 	if len(words) == 1 {
 		switch words[0] {
@@ -909,7 +909,7 @@ func ParseTaunts(s string) (uint8, error) {
 	if len(words) == 0 {
 		return 0, fmt.Errorf("no taunt lines named: all, none, or some of %s", strings.Join(TauntNames(), ", "))
 	}
-	var m uint8
+	var m uint16
 	for _, w := range words {
 		i := -1
 		for k, l := range game.TauntLines {
@@ -927,7 +927,7 @@ func ParseTaunts(s string) (uint8, error) {
 
 // FormatTaunts writes a mask the way ParseTaunts reads it: all, none, or the names of the
 // lines on, in line order.
-func FormatTaunts(m uint8) string {
+func FormatTaunts(m uint16) string {
 	switch m {
 	case game.AllTauntLines:
 		return "all"

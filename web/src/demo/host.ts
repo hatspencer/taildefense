@@ -2005,7 +2005,7 @@ export class DemoHost implements Transport {
       w.u16(p.reloadLeft > 0 ? 1 << p.cur : 0);
       w.u8(0); w.u8(0); w.u16(0); // no legendary swings, art or its cooldown
       w.u8(0); // never slowed
-      w.u8(p.taunts); w.u8(DEFAULT_TAUNT_LINES); // every survivor on the default lines
+      w.u8(p.taunts); w.u16(DEFAULT_TAUNT_LINES); // every survivor on the default lines
       for (let k = 0; k < 5; k++) w.u16(p.st[k]);
       w.u32(p.st[5]); w.u32(0);
       w.str8(p.name);

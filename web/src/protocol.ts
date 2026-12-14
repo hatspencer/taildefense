@@ -706,7 +706,7 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
       p.abLevel[a] = d.getUint8(o); p.abCool[a] = d.getUint16(o + 1, true) / 10; o += 3;
     }
     p.medkits = d.getUint8(o); p.heal = d.getUint8(o + 1) / 10; p.reloading = d.getUint16(o + 2, true);
-    p.swings = bytes[o + 4]; const art = bytes[o + 5]; p.art = art >> 5; p.artFrac = (art & 31) / 31; p.artCool = d.getUint16(o + 6, true) / 10; p.slow = bytes[o + 8] / 100; p.taunts = bytes[o + 9]; p.tauntLines = bytes[o + 10]; o += 11;
+    p.swings = bytes[o + 4]; const art = bytes[o + 5]; p.art = art >> 5; p.artFrac = (art & 31) / 31; p.artCool = d.getUint16(o + 6, true) / 10; p.slow = bytes[o + 8] / 100; p.taunts = bytes[o + 9]; p.tauntLines = d.getUint16(o + 10, true); o += 12;
     p.downs = d.getUint16(o, true); p.revives = d.getUint16(o + 2, true); p.built = d.getUint16(o + 4, true);
     p.searched = d.getUint16(o + 6, true); p.bosses = d.getUint16(o + 8, true);
     p.taken = d.getUint32(o + 10, true); p.turret = d.getUint32(o + 14, true); o += 18;

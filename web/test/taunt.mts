@@ -87,7 +87,7 @@ want(`a listener 5 tiles off does: ${near?.vol}`, near !== null && near.vol > 0.
 want(`one 60 tiles off hears it fainter: ${mid?.vol}`, mid !== null && near !== null && mid.vol < near.vol / 3);
 
 // The lines: over 32 survivors and 255 taunts each, every line comes up about as often as the
-// others, never twice running, and the first taunts differ from survivor to survivor.
+// others, never twice running; over 64, the first taunts start on every line.
 const count = new Array(TAUNT_LINES).fill(0);
 let twice = 0, runs = 0;
 const first = new Set<number>();
@@ -100,12 +100,15 @@ for (let id = 0; id < 32; id++) {
     if (n > 1) { runs++; if (l === tauntLine(id, n - 1, ALL_TAUNT_LINES)) twice++; }
   }
 }
+// Twelve lines take more than 32 survivors to show every start: 64 do.
+for (let id = 32; id < 64; id++) first.add(tauntLine(id, 1, ALL_TAUNT_LINES));
 const total = count.reduce((s, c) => s + c, 0);
 want(`each line about 1 in ${TAUNT_LINES}: ${count.join(' ')}`, count.every((c) => Math.abs(c / total - 1 / TAUNT_LINES) < 0.03));
 want(`never the same line twice running: ${twice} of ${runs}`, twice === 0);
 want(`survivors start on different lines: ${[...first].join(' ')}`, first.size === TAUNT_LINES);
 
-// Every line on is the walk as it was before there was a choice, for every id and count.
+// The first eight lines on (every line there was then) is the walk as it was before there was a
+// choice, for every id and count.
 function oldWalk(id: number, n: number): number {
   const mix = (x: number) => {
     x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
@@ -117,14 +120,15 @@ function oldWalk(id: number, n: number): number {
   return line;
 }
 let moved = 0;
-for (let id = 0; id < 256; id++) for (let n = 0; n < 256; n++) if (tauntLine(id, n, ALL_TAUNT_LINES) !== oldWalk(id, n)) moved++;
-want(`every line on walks as before: ${moved} of 65536 differ`, moved === 0);
+for (let id = 0; id < 256; id++) for (let n = 0; n < 256; n++) if (tauntLine(id, n, 0xff) !== oldWalk(id, n)) moved++;
+want(`the first eight lines on walk as before: ${moved} of 65536 differ`, moved === 0);
 
 // Under any mask: only lines on come up; three or more on, never twice running; two take
-// turns; one is always that one; none is no line.
-const ones = (m: number) => { let c = 0; for (let i = 0; i < 8; i++) if (m & (1 << i)) c++; return c; };
+// turns; one is always that one; none is no line. Every mask of the first eight lines, and
+// one in seven of the rest.
+const ones = (m: number) => { let c = 0; for (let i = 0; i < TAUNT_LINES; i++) if (m & (1 << i)) c++; return c; };
 let offLine = 0, repeat = 0, stuck = 0;
-for (let m = 0; m < 256; m++) {
+for (let m = 0; m <= ALL_TAUNT_LINES; m += m < 256 ? 1 : 7) {
   for (let id = 0; id < 12; id++) {
     let prev = -2;
     for (let n = 1; n <= 255; n++) {
@@ -140,7 +144,7 @@ want(`only lines on are shouted, none with none on: ${offLine} off`, offLine ===
 want(`three or more on, never the same twice running: ${repeat}`, repeat === 0);
 want(`two on take turns: ${stuck} repeats`, stuck === 0);
 
-// The default: the six lines, about evenly, never "Fuck you!" (0) or "Star Warz is overrated!"
+// The default: the ten lines, about evenly, never "Fuck you!" (0) or "Star Warz is overrated!"
 // (4), never twice running.
 const dcount = new Array(TAUNT_LINES).fill(0);
 let dtwice = 0;
@@ -153,7 +157,7 @@ for (let id = 0; id < 32; id++) {
 }
 const dtotal = dcount.reduce((s, c) => s + c, 0);
 want(`the default never shouts lines 0 and 4: ${dcount.join(' ')}`, dcount[0] === 0 && dcount[4] === 0);
-want(`the default's six come up about 1 in 6: ${dcount.join(' ')}`, [1, 2, 3, 5, 6, 7].every((i) => Math.abs(dcount[i] / dtotal - 1 / 6) < 0.03));
+want(`the default's ten come up about 1 in 10: ${dcount.join(' ')}`, [1, 2, 3, 5, 6, 7, 8, 9, 10, 11].every((i) => Math.abs(dcount[i] / dtotal - 1 / 10) < 0.03));
 want(`the default never shouts a line twice running: ${dtwice}`, dtwice === 0);
 
 // Every line off: the taunter's key shouts nothing, nor does the frame on any page; the emote
@@ -170,12 +174,12 @@ want('nor does the frame on the taunter\'s page', muteEar.read(both, 2, 4, now +
 want('nor on another page', otherEar.read(both, 2, 5, now + 50).length === 0);
 calm(mute);
 // One line on: that line, on the key and on the other page alike.
-mute.tauntLines = 1 << 6;
+mute.tauntLines = 1 << 9;
 now += 13000;
 const one = muteEar.local(mute, now);
 taunt(mute);
 const heardOne = otherEar.read(both, 2, 5, now + 50);
-want(`one line on is that line: ${one?.line} and ${heardOne[0]?.line}`, one?.line === 6 && heardOne.length === 1 && heardOne[0].line === 6);
+want(`one line on is that line: ${one?.line} and ${heardOne[0]?.line}`, one?.line === 9 && heardOne.length === 1 && heardOne[0].line === 9);
 calm(mute);
 
 if (bad) process.exit(1);

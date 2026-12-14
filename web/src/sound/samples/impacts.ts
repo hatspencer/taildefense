@@ -27,6 +27,10 @@ import shoutM4 from './impacts/shout_m_4.mp3';
 import shoutM5 from './impacts/shout_m_5.mp3';
 import shoutM6 from './impacts/shout_m_6.mp3';
 import shoutM7 from './impacts/shout_m_7.mp3';
+import shoutM8 from './impacts/shout_m_8.mp3';
+import shoutM9 from './impacts/shout_m_9.mp3';
+import shoutM10 from './impacts/shout_m_10.mp3';
+import shoutM11 from './impacts/shout_m_11.mp3';
 import shoutF0 from './impacts/shout_f_0.mp3';
 import shoutF1 from './impacts/shout_f_1.mp3';
 import shoutF2 from './impacts/shout_f_2.mp3';
@@ -35,6 +39,10 @@ import shoutF4 from './impacts/shout_f_4.mp3';
 import shoutF5 from './impacts/shout_f_5.mp3';
 import shoutF6 from './impacts/shout_f_6.mp3';
 import shoutF7 from './impacts/shout_f_7.mp3';
+import shoutF8 from './impacts/shout_f_8.mp3';
+import shoutF9 from './impacts/shout_f_9.mp3';
+import shoutF10 from './impacts/shout_f_10.mp3';
+import shoutF11 from './impacts/shout_f_11.mp3';
 import revivedM0 from './impacts/revived_m_0.mp3';
 import revivedM1 from './impacts/revived_m_1.mp3';
 import revivedM2 from './impacts/revived_m_2.mp3';
@@ -63,9 +71,11 @@ registerSamples('kill', { files: [kill0, kill1, kill2, kill3], gain: 0.6, mode: 
 // A survivor's taunt, spoken (Piper TTS, see CREDITS-sfx.md), a man's or a woman's: take 0
 // "Fuck you!", 1 "I like turtles!", 2 "What is your name?", 3 "'Cause I'm a creep, I'm a
 // weirdo..." (sung), 4 "Star Warz is overrated!", 5 "Brother, eww!", 6 "Stop right there, criminal
-// scum!", 7 "I declare bankruptcy!"; taunt.ts says which (TAUNT_LINES counts them).
-registerSamples('shout_m', { files: [shoutM0, shoutM1, shoutM2, shoutM3, shoutM4, shoutM5, shoutM6, shoutM7], gain: 1, mode: 'replace', jitter: 0.04 });
-registerSamples('shout_f', { files: [shoutF0, shoutF1, shoutF2, shoutF3, shoutF4, shoutF5, shoutF6, shoutF7], gain: 1, mode: 'replace', jitter: 0.04 });
+// scum!", 7 "I declare bankruptcy!", 8 "Put that cookie down!", 9 "It's Britney, bitch!",
+// 10 "Merry Christmas, you filthy animal!", 11 "English, motherfucker, do you speak it?";
+// taunt.ts says which (TAUNT_LINES counts them).
+registerSamples('shout_m', { files: [shoutM0, shoutM1, shoutM2, shoutM3, shoutM4, shoutM5, shoutM6, shoutM7, shoutM8, shoutM9, shoutM10, shoutM11], gain: 1, mode: 'replace', jitter: 0.04 });
+registerSamples('shout_f', { files: [shoutF0, shoutF1, shoutF2, shoutF3, shoutF4, shoutF5, shoutF6, shoutF7, shoutF8, shoutF9, shoutF10, shoutF11], gain: 1, mode: 'replace', jitter: 0.04 });
 // A survivor back up: a gasp for air.
 registerSamples('revived_m', { files: [revivedM0, revivedM1, revivedM2], gain: 1, mode: 'replace', jitter: 0.03 });
 registerSamples('revived_f', { files: [revivedF0, revivedF1], gain: 1, mode: 'replace', jitter: 0.03 });

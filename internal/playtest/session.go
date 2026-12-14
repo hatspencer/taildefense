@@ -210,7 +210,7 @@ func far(a, b float32) bool { return math.Abs(float64(a-b)) > .1 }
 // they change.
 func agreeKit(p *game.Player, v *netplay.PlayerView) error {
 	if v.Name != p.Name || v.Look != p.Look || v.TauntLines != p.TauntLines {
-		return fmt.Errorf("name %q look %x taunt lines %08b, world %q %x %08b", v.Name, v.Look, v.TauntLines, p.Name, p.Look, p.TauntLines)
+		return fmt.Errorf("name %q look %x taunt lines %012b, world %q %x %012b", v.Name, v.Look, v.TauntLines, p.Name, p.Look, p.TauntLines)
 	}
 	if v.Cur != p.Cur || int(v.Ammo) != int(max(p.Weapons[p.Cur].Ammo, 0)) || v.MaxHP != uint16(p.MaxHP) || v.Medkits != p.Medkits || v.Gear != p.Gear {
 		return fmt.Errorf("weapon %d ammo %d max hp %d medkits %d gear %v, world %d %d %.0f %d %v",

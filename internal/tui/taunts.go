@@ -38,8 +38,10 @@ func (m *Model) tauntsKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 // tauntsView is the Taunts screen: a switch and the words for each line, where the setting
-// comes from under them, the line playing, and what the last flip or play said.
-func (m *Model) tauntsView() []string {
+// comes from under them, the line playing, and what the last flip or play said. In fewer than
+// room rows (80x24 holds twelve lines under a short header), the hint that a change waits for
+// the next join goes first, then the blank rows under the lines, so the notice stays in view.
+func (m *Model) tauntsView(room int) []string {
 	out := []string{gutter + ui.StyleBold.Render("Taunts") + "  " + ui.StyleDim.Render("the lines your survivor shouts on J; everyone hears them"), ""}
 	mask := m.prefs.Taunts()
 	width := 0
@@ -66,10 +68,21 @@ func (m *Model) tauntsView() []string {
 	if v.Source == config.SourceEnv {
 		src = v.Key.Env + " overrides"
 	}
-	out = append(out, "", gutter+ui.StyleDim.Render(fmt.Sprintf("taunts = %s  (%s)", v.Value, src)),
-		gutter+ui.StyleDim.Render("a change is heard from your next join"))
+	hint := gutter + ui.StyleDim.Render("a change is heard from your next join")
+	tail := []string{"", gutter + ui.StyleDim.Render(fmt.Sprintf("taunts = %s  (%s)", v.Value, src)), hint}
 	if m.notice != "" {
-		out = append(out, "", gutter+m.noticeText())
+		tail = append(tail, "", gutter+m.noticeText())
 	}
-	return out
+	for _, drop := range []string{hint, "", ""} {
+		if len(out)+len(tail) <= room {
+			break
+		}
+		for i := len(tail) - 1; i >= 0; i-- {
+			if tail[i] == drop {
+				tail = append(tail[:i], tail[i+1:]...)
+				break
+			}
+		}
+	}
+	return append(out, tail...)
 }

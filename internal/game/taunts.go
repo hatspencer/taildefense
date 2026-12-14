@@ -14,10 +14,14 @@ var TauntLines = [NumTauntLines]struct{ Name, Text string }{
 	{"brother", "Brother, eww!"},
 	{"scum", "Stop right there, criminal scum!"},
 	{"bankruptcy", "I declare bankruptcy!"},
+	{"cookie", "Put that cookie down!"},
+	{"britney", "It's Britney, bitch!"},
+	{"christmas", "Merry Christmas, you filthy animal!"},
+	{"english", "English, motherfucker, do you speak it?"},
 }
 
-// NumTauntLines is how many lines there are: one bit each in a mask of them.
-const NumTauntLines = 8
+// NumTauntLines is how many lines there are: one bit each in a mask of them, a uint16.
+const NumTauntLines = 12
 
 // AllTauntLines is the mask with every line on. DefaultTauntLines is what a survivor shouts
 // whose player chose nothing, or whose td said nothing (a join, a record or a welcome without
@@ -25,6 +29,6 @@ const NumTauntLines = 8
 // page has the same mask as DEFAULT_TAUNT_LINES (internal/web/taunts_test.go holds the two
 // equal).
 const (
-	AllTauntLines     uint8 = 1<<NumTauntLines - 1
-	DefaultTauntLines uint8 = AllTauntLines &^ (1<<0 | 1<<4)
+	AllTauntLines     uint16 = 1<<NumTauntLines - 1
+	DefaultTauntLines uint16 = AllTauntLines &^ (1<<0 | 1<<4)
 )

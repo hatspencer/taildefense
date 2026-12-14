@@ -37,11 +37,12 @@ type Bot struct {
 
 // botTauntLines are the TAUNTS bots join with, in turn: the default, every line, one line and
 // none, so the soak, the fuzzers and the netsim carry each kind of mask to the replica and the
-// page as a person's join does.
-var botTauntLines = [...]uint8{game.DefaultTauntLines, game.AllTauntLines, 1 << 3, 0}
+// page as a person's join does. The one line is above bit 7, so a mask that does not fit a
+// byte crosses the wire.
+var botTauntLines = [...]uint16{game.DefaultTauntLines, game.AllTauntLines, 1 << 10, 0}
 
 // BotTauntLines is the taunt lines the i-th bot (from 0) joins with.
-func BotTauntLines(i int) uint8 { return botTauntLines[i%len(botTauntLines)] }
+func BotTauntLines(i int) uint16 { return botTauntLines[i%len(botTauntLines)] }
 
 // NewBot is a bot for player id.
 func NewBot(id uint8, seed uint64) *Bot {

@@ -31,7 +31,7 @@ type Hello struct {
 	Probe   bool   `json:"probe,omitempty"`
 	// TauntLines is the lines the player's survivor shouts on a taunt, a bit a line
 	// (game.TauntLines): their TAUNTS. Absent is game.DefaultTauntLines, as from a td before it.
-	TauntLines *uint8 `json:"tauntLines,omitempty"`
+	TauntLines *uint16 `json:"tauntLines,omitempty"`
 	// UDP asks for frames over UDP when the host offers it (see udp.go).
 	UDP bool `json:"udp,omitempty"`
 	// UDPVia sends the client's datagrams here instead of the host's UDP port, for tests
@@ -172,7 +172,7 @@ type peer struct {
 	conn    net.Conn
 	id      tailnet.Identity
 	name    string
-	lines   uint8 // the hello's TauntLines, given to the survivor on joining
+	lines   uint16 // the hello's TauntLines, given to the survivor on joining
 	player  *game.Player
 	out     chan outMsg
 	needKey bool
@@ -573,7 +573,7 @@ func (s *Server) handshake(c net.Conn, ln int) {
 	}
 	lines := game.DefaultTauntLines
 	if h.TauntLines != nil {
-		lines = *h.TauntLines
+		lines = *h.TauntLines & game.AllTauntLines // bits past the last line mean nothing
 	}
 	pr := &peer{conn: c, id: id, name: name, lines: lines, out: make(chan outMsg, outCap), result: make(chan error, 1), ln: ln, wantUDP: h.UDP, applied: noSeq}
 	select {

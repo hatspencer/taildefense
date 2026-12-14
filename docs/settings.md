@@ -165,10 +165,10 @@ the game hears your choice. A change applies from your next join. The values:
 - `none` turns every line off: your taunt is silent but still pulls the creeps.
 - `default` turns on every line but `fuck-you` and `starwarz`. This is the default.
 - A comma list names the lines that are on: `fuck-you`, `turtles`, `name`, `creep`, `starwarz`,
-  `brother`, `scum` and `bankruptcy`.
+  `brother`, `scum`, `bankruptcy`, `cookie`, `britney`, `christmas` and `english`.
 
 An empty value is refused. `td config taunts all` turns them back on, and `--reset` restores the
-default. The Settings row reads like `6 of 8 on`.
+default. The Settings row reads like `10 of 12 on`.
 
 The Taunts screen plays a line in the man's voice, because the host picks your survivor's look
 when you join. It plays as loud as `VOLUME`, and not at all at `0`. td has no sound of its own. It
