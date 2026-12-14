@@ -15,9 +15,9 @@
     waves          ◂ 30 ▸  (default)
     mode           ◂ standard ▸  (default)
     wipe           ◂ difficulty ▸  (default)
+    evac           ◂ pad ▸  (default)
     slack_token    —  (default)
     slack_channel  —  (default)
-
 
 
 

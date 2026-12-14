@@ -1,6 +1,6 @@
 import { Vector3 } from 'three/webgpu';
 import type { ConnState } from '../net';
-import { CROWBAR, KATANA, dualIn, legendary, weaponKey, EvacStage, K_ARMORY, K_CORE, stickyKind, Emote, Order, PF_ALIVE, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, type Frame, type Player, TTrack, TURRET_TRACKS, type Welcome, repairCost, sellValue, turretRange, WEAPON_SLOTS, K_GATE, COMPASS, CX_ARMOURED, CX_FRENZY, CX_HASTY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, GREAT, OWNED_BREAKER, tempered } from '../protocol';
+import { CROWBAR, KATANA, dualIn, legendary, weaponKey, EvacStage, evacUncalled, radioEvac, SiteKind, K_ARMORY, K_CORE, stickyKind, Emote, Order, PF_ALIVE, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, type Frame, type Player, TTrack, TURRET_TRACKS, type Welcome, repairCost, sellValue, turretRange, WEAPON_SLOTS, K_GATE, COMPASS, CX_ARMOURED, CX_FRENZY, CX_HASTY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, GREAT, OWNED_BREAKER, tempered } from '../protocol';
 import { type Controller, KEYS } from '../controller';
 import { kbd, keyboard } from '../keys';
 import { cssHex, playerColor } from '../scene/util';
@@ -34,6 +34,11 @@ const HURT_V = new Vector3();
 // Every tenth wave brings a boss, as the host has it; the top bar says so before it arrives.
 const isBoss = (w: number) => w > 0 && w % 10 === 0;
 const BOSS_TAG = '<span class="bosstag" title="A boss wave: bosses lead it, every tenth wave">BOSS</span>';
+// The evac's clocks: whole seconds up to a pad game's longest (90), minutes and seconds past
+// it, as a radio game's call deadline runs.
+const clock = (s: number) => { const n = Math.ceil(Math.max(0, s)); return n <= 90 ? `${n}s` : `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
+// The call deadline's last seconds, when the top bar turns urgent.
+const RADIO_URGENT = 30;
 
 // A teammate's frame: their name in their colour, health, what they are doing and, while down,
 // the seconds to their respawn.
@@ -804,7 +809,14 @@ export class Hud {
     const ctl = this.ctl, f = ctl.game.cur, me = ctl.me();
     const of = wd.lastWave ? ` of ${wd.lastWave}` : ''; // the game's length, which the host may extend
     let wave: string;
-    if (f.phase === Phase.Build && f.waitingOn) {
+    // A radio game's radio open: the call deadline, with the waves that go on after it.
+    const radio = f.evac === EvacStage.Radio && f.phase !== Phase.Over;
+    const callLeft = radio ? Math.max(0, f.evacLeft - (now - ctl.game.frameAt) / 1000) : 0;
+    if (radio) {
+      const then = f.phase === Phase.Build ? `wave ${f.wave + 1} in ${Math.ceil(Math.max(0, f.phaseLeft / 10 - (now - ctl.game.frameAt) / 1000))}s`
+        : `wave ${f.wave} · ${fmtGold(f.left)} left`;
+      wave = `<span class="lbl">radio open · call the evac at the mast</span><span class="phase">${clock(callLeft)}</span><span class="lbl">· ${then}</span>${isBoss(f.phase === Phase.Build ? f.wave + 1 : f.wave) ? BOSS_TAG : ''}`;
+    } else if (f.phase === Phase.Build && f.waitingOn) {
       // The opening has no clock: wave 1 comes once everyone has pressed Ready.
       wave = `<span class="lbl">wave 1${of} waits for</span><span class="phase">${esc(this.waitingFor(f, me?.id))}</span>${forecast(wd, f.nextAffix, f.nextFrom)}`;
     } else if (f.phase === Phase.Build) {
@@ -813,13 +825,21 @@ export class Hud {
     } else if (f.phase === Phase.Wave) wave = `<span class="lbl">wave</span>${f.wave}${of && `<span class="lbl">${of}</span>`}<span class="lbl">·</span><span class="phase">${fmtGold(f.left)}</span><span class="lbl">creeps left</span>${isBoss(f.wave) ? BOSS_TAG : ''}${forecast(wd, f.affix, 0)}`;
     else if (f.phase === Phase.Evac) {
       const left = Math.ceil(Math.max(0, f.evacLeft - (now - ctl.game.frameAt) / 1000));
-      wave = f.evac === EvacStage.Inbound ? `<span class="lbl">evac · Huey lands in</span><span class="phase">${left}s</span><span class="lbl">· hold the helipad</span>`
-        : f.evac === EvacStage.Landed ? `<span class="lbl">get to the choppa ·</span><span class="phase">${left}s</span><span class="lbl">to lift-off</span>`
+      // A radio game's Huey comes to the military base's helipad, not one by the generator.
+      const pad = radioEvac(wd) && wd.sites.some((s) => s.kind === SiteKind.Base) ? 'get to the base\'s helipad' : 'hold the helipad';
+      wave = f.evac === EvacStage.Inbound ? `<span class="lbl">evac · Huey lands in</span><span class="phase">${clock(left)}</span><span class="lbl">· ${pad}</span>`
+        : f.evac === EvacStage.Landed ? `<span class="lbl">get to the choppa ·</span><span class="phase">${clock(left)}</span><span class="lbl">to lift-off</span>`
         : `<span class="lbl">the Huey is lifting off</span>`;
-    } else if (f.evac === EvacStage.Gone) wave = `<span class="lbl">evac · held</span><span class="phase">${f.best}</span><span class="lbl">waves</span>`;
+    } else if (evacUncalled(wd, f)) wave = `<span class="lbl">nobody radioed · held</span><span class="phase">${f.best}</span><span class="lbl">waves</span>`;
+    else if (f.evac === EvacStage.Gone) wave = `<span class="lbl">evac · held</span><span class="phase">${f.best}</span><span class="lbl">waves</span>`;
     else wave = `<span class="lbl">overrun · held</span><span class="phase">${f.best}</span><span class="lbl">waves</span>`;
     if (this.top.wave.innerHTML !== wave) this.top.wave.innerHTML = wave;
-    this.extend.update(now, !!wd.hosting, wd.lastWave, f.phase === Phase.Build || f.phase === Phase.Wave);
+    setClass(this.top.wave, 'urgent', radio && callLeft <= RADIO_URGENT);
+    const mast = wd.evac?.mast;
+    const wt = radio && mast ? `The radio is open: someone has to throw the radio mast's switch (E at the mast) before the deadline, or nobody gets out. The mast: ${where(mast.x, mast.y, wd.core.x, wd.core.y)}.` : '';
+    if (this.top.wave.title !== wt) this.top.wave.title = wt;
+    // Once the radio is open the evac is as good as called: the game's length is settled.
+    this.extend.update(now, !!wd.hosting, wd.lastWave, (f.phase === Phase.Build || f.phase === Phase.Wave) && f.evac === EvacStage.None);
     setClass(this.top.wave, 'boss', (f.phase === Phase.Wave && isBoss(f.wave)) || (f.phase === Phase.Build && isBoss(f.wave + 1)));
 
     this.updateBase(now);
@@ -909,12 +929,14 @@ export class Hud {
     const g = this.ctl.game, f = g.cur;
     const sec = (now - g.frameAt) / 1000;
     const evac = f.phase === Phase.Evac && f.evac === EvacStage.Landed && f.pausedBy < 0;
-    const left = evac ? f.evacLeft - sec : f.phase === Phase.Build && f.pausedBy < 0 && !f.waitingOn ? f.phaseLeft / 10 - sec : 0;
+    // A radio game's call deadline's last ten seconds come before a wave's.
+    const radio = f.evac === EvacStage.Radio && f.phase !== Phase.Over && f.pausedBy < 0 && f.evacLeft - sec <= 10;
+    const left = evac || radio ? f.evacLeft - sec : f.phase === Phase.Build && f.pausedBy < 0 && !f.waitingOn ? f.phaseLeft / 10 - sec : 0;
     // The Huey's last ten seconds on the pad; for one aboard, all of them.
-    const on = left > 0 && left <= (evac ? (this.ctl.me()?.aboard ? 999 : 10) : 5);
+    const on = left > 0 && left <= (evac ? (this.ctl.me()?.aboard ? 999 : 10) : radio ? 10 : 5);
     show(this.countEl.root, on);
     if (!on) return;
-    setText(this.countEl.wave, !evac ? `${isBoss(f.wave + 1) ? 'boss ' : ''}wave ${f.wave + 1} incoming` : this.ctl.me()?.aboard ? 'aboard · lift-off in' : 'get to the choppa!');
+    setText(this.countEl.wave, radio ? 'radio the evac!' : !evac ? `${isBoss(f.wave + 1) ? 'boss ' : ''}wave ${f.wave + 1} incoming` : this.ctl.me()?.aboard ? 'aboard · lift-off in' : 'get to the choppa!');
     const n = String(Math.ceil(left));
     if (this.countEl.n.textContent !== n) {
       this.countEl.n.textContent = n;
@@ -985,7 +1007,7 @@ export class Hud {
     if (!this.over.dataset.shown) {
       this.over.dataset.shown = '1';
       show(this.score, false);
-      const v = verdict(f), n = v.n;
+      const v = verdict(f, wd), n = v.n;
       const cites = awards(scoreRows(wd, f)).map((a) => `<div class="award"><span class="t">${a.title}</span><span class="who" style="color:${a.row.color}">${esc(a.row.p.name)}${a.row.you && a.row.p.name !== 'you' ? ' (you)' : ''}</span><span class="why">${esc(a.why)}</span></div>`).join('');
       this.over.innerHTML = `<div class="sheet panel${v.ok ? ' out' : ''}" role="dialog" aria-labelledby="over-head">
         <span class="tape ${v.ok ? 'green' : 'red'}">Field report</span>

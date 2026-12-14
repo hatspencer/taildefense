@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { load } from './bundle.mts';
 
-const { Frame, decodeFrame } = await load<typeof import('../src/protocol.ts')>('protocol.ts');
+const { Frame, decodeFrame, evacUncalled } = await load<typeof import('../src/protocol.ts')>('protocol.ts');
 
 type Rec = Record<string, unknown>;
 interface Fixture {
@@ -86,6 +86,16 @@ w.pings.forEach((g, i) => rec(`pings[${i}]`, g, (f.pings[i] ?? {}) as Rec));
 let short = false;
 try { decodeFrame(buf.slice(0, buf.byteLength - 1), new Frame()); } catch { short = true; }
 same('frame', 'a byte short throws', short, true);
+
+// A radio game lost to the call deadline: gone, the mast still at evacX, evacY (evacmode.go
+// stepRadio). A Huey that came and went is off the map; a pad game is never uncalled.
+{
+  const radio = { evac: { mode: 'radio', mast: { x: 61.5, y: 232.5 } } }, pad = { evac: { mode: 'pad' } };
+  same('evac', 'uncalled at the mast', evacUncalled(radio, { evac: 4, evacX: 61.5, evacY: 232.5 }), true);
+  same('evac', 'gone off the map', evacUncalled(radio, { evac: 4, evacX: -20, evacY: 232.5 }), false);
+  same('evac', 'radio open', evacUncalled(radio, { evac: 5, evacX: 61.5, evacY: 232.5 }), false);
+  same('evac', 'a pad game', evacUncalled(pad, { evac: 4, evacX: 61.5, evacY: 232.5 }), false);
+}
 
 if (failed > 0) {
   console.error(`frame: ${failed} of ${checked} fields differ from what td encoded`);

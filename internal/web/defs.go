@@ -199,8 +199,12 @@ type crossingDef struct {
 	Width float32 `json:"width"`
 }
 
-// evacDef is the helipad and the evac Huey's timing, in seconds.
+// evacDef is the helipad and the evac Huey's timing, in seconds: how the evac is had, pad or
+// radio, and on a radio game the mast it is called from and the call deadline.
 type evacDef struct {
+	Mode    string  `json:"mode"`
+	Mast    *point  `json:"mast,omitempty"`
+	Call    float32 `json:"call,omitempty"`
 	Pad     point   `json:"pad"`
 	Half    float32 `json:"half"`
 	Reach   float32 `json:"reach"`
@@ -408,9 +412,12 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 	}
 	m.LastWave = wel.LastWave
 	if wel.LastWave > 0 {
-		inbound, flight, settle, wait, last, depart, climb, reach, board, half := game.EvacInfo()
-		m.Evac = &evacDef{Pad: point{wel.PadX, wel.PadY}, Half: half, Reach: reach, Board: board,
-			Inbound: inbound, Flight: flight, Settle: settle, Wait: wait, Last: last, Depart: depart, Climb: climb}
+		_, flight, settle, _, last, depart, climb, reach, board, half := game.EvacInfo()
+		m.Evac = &evacDef{Mode: wel.Evac.String(), Pad: point{wel.PadX, wel.PadY}, Half: half, Reach: reach, Board: board,
+			Inbound: wel.Inbound, Flight: flight, Settle: settle, Wait: wel.Wait, Last: last, Depart: depart, Climb: climb}
+		if wel.Evac == game.EvacModeRadio {
+			m.Evac.Mast, m.Evac.Call = &point{wel.MastX, wel.MastY}, wel.Call
+		}
 	}
 	if wel.Diff < game.NumDifficulties {
 		m.Dark = game.Difficulties[wel.Diff].Dark

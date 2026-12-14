@@ -71,6 +71,7 @@ After every tick the playtest:
 - fails a wave that won't end.
 
 A game is its seed and its command log, so it replays tick for tick.
+The fuzzers play radio games too: the radio open, or the Huey already called.
 
 `internal/playtest/testdata/golden.txt` keeps the golden game's world hash. Any change to how the
 game plays fails it until `./build.sh golden` rewrites it, so the diff shows the change was
@@ -92,10 +93,13 @@ say so.
 
 A soak failure, a stuck wave included, prints a `TD_SOAK_ONE=seed,diff,players,waves,kit` line
 that plays that game again. A game played with a WIPE rule of the host's gets a sixth number, the
-rule: 0 by difficulty, 1 over, 2 respawn. The soak also plays:
+rule: 0 by difficulty, 1 over, 2 respawn. A radio game gets a seventh, the evac: 0 pad, 1 radio.
+A radio game needs all seven. The soak also plays:
 
 - Brutal with `respawn`;
 - the armed Normal game with `over`;
+- an armed Normal game with `EVAC radio`, and every fourth random game: the bots must open the
+  radio, call the Huey from the mast, reach the pad and get out;
 - a 15-wave game to the evac (`TestSoakAFifteenWaveGameToTheChoppa`, soak only).
 
 The bots alone never get far enough to hold the late game's weapons, so some games are armed
@@ -209,6 +213,12 @@ host. The hash takes more:
 - `#demo&creeps=8000` stresses it.
 - `#demo&evac` plays the end: the evac Huey flying in to the helipad, boarding (E), lift-off and
   the field report.
+- `#demo&evac=radio` plays a radio evac. The radio is open and the waves go on. Press E at the
+  mast to call the Huey to the military base's helipad.
+- `#demo&evac=radio&deadline=25` gives the radio 25 seconds. The top bar turns urgent in the
+  last 30. The end is the report of a game nobody radioed out of.
+- `#demo&evac=radio&called` starts with the Huey called. It lands 22 seconds later and waits
+  120 seconds on the pad.
 - `#demo&lag=120` delays commands, frames and acks by half that each way. Use it to watch
   the survivor's WASD prediction at work (F3's `pred` line). The demo walks a steered survivor with
   the same `predict.ts` code and acks numbered commands as the host does.

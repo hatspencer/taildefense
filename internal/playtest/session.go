@@ -47,7 +47,13 @@ type Session struct {
 
 // New starts a game on a seed and difficulty with players survivors joined.
 func New(seed uint64, diff game.Difficulty, players int) *Session {
-	w := game.NewGame(seed, diff)
+	return NewEvac(seed, diff, players, game.EvacModePad)
+}
+
+// NewEvac is New for a game whose evac is had as evac says (game.EvacMode): its map is dealt
+// for it, as a host deals one.
+func NewEvac(seed uint64, diff game.Difficulty, players int, evac game.EvacMode) *Session {
+	w := game.NewGameEvac(seed, diff, evac)
 	for i := 0; i < players; i++ {
 		name := string(rune('a' + i))
 		p, err := w.Join(name, name+"@playtest")

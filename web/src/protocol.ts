@@ -27,7 +27,22 @@ export const enum Tile { Grass = 0, Dirt = 1, Floor = 2, Sand = 3, Water = 4, Tr
 // Evac: the last wave is over and the Huey is coming for the survivors at the helipad.
 export const enum Phase { Build = 0, Wave = 1, Over = 2, Evac = 3 }
 // Where the evac Huey is: on its way in, down on the pad, lifting off, or gone off the map.
-export const enum EvacStage { None = 0, Inbound, Landed, Departing, Gone }
+// Radio: a radio game's last wave is cleared and the radio is open, the Huey not yet called
+// (evacLeft is the call deadline, evacX, evacY the mast); last, so the rest keep their numbers.
+export const enum EvacStage { None = 0, Inbound, Landed, Departing, Gone, Radio }
+
+// radioEvac reports whether a game's evac is called on the radio from the mast.
+export function radioEvac(wd: { evac?: { mode?: string; mast?: unknown } } | null | undefined): boolean {
+  return wd?.evac?.mode === 'radio' && !!wd.evac.mast;
+}
+
+// evacUncalled reports whether a game ended with nobody on the radio: a radio game's call
+// deadline ran out. The frame then says gone with the mast still at evacX, evacY; a Huey that
+// came and went is off the map.
+export function evacUncalled(wd: { evac?: { mode?: string; mast?: { x: number; y: number } } } | null | undefined, f: { evac: number; evacX: number; evacY: number }): boolean {
+  const m = wd?.evac?.mast;
+  return f.evac === EvacStage.Gone && radioEvac(wd) && !!m && Math.abs(f.evacX - m.x) < 0.5 && Math.abs(f.evacY - m.y) < 0.5;
+}
 
 // opening reports whether a frame is before wave 1 (internal/game World.Opening): survivors are
 // held at the base, inside welcome.openingReach of core, and nothing is searched.
@@ -327,6 +342,9 @@ export type RailProp = [string, number, number, number];
 // last settle coming down; wait: how long it stays down, or last once someone is aboard;
 // depart: from lift-off to off the map, the first climb of it rising.
 interface EvacDef {
+  // How the evac is had: 'pad' (the Huey comes on its own), or 'radio' (someone calls it from
+  // the mast before the call deadline, call seconds). inbound and wait are this game's.
+  mode?: 'pad' | 'radio'; mast?: { x: number; y: number }; call?: number;
   pad: { x: number; y: number }; half: number; reach: number; board: number;
   inbound: number; flight: number; settle: number; wait: number; last: number; depart: number; climb: number;
 }

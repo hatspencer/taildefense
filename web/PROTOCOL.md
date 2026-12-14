@@ -65,7 +65,7 @@ the same one. The page resets everything it knows, and a terrain message follows
 ```jsonc
 {
   "t": "welcome",
-  "proto": 38,
+  "proto": 39,
   "version": "a1b2c3d",
   "you": 0,                    // your player id; a restart's welcome may say another (below)
   "w": 480, "h": 300,          // map size in tiles
@@ -110,12 +110,16 @@ the same one. The page resets everything it knows, and a terrain message follows
     "evolveAt": 12,                 // turret's tracks add up to evolveAt), and the Overload
     "overload": 3, "overloadReach": 18},
   "evac": {                    // absent in an endless game. The helipad and the Huey's timing, seconds:
+    "mode": "pad",             // the host's EVAC: "pad" or "radio" (below)
+    "mast": {"x": 61, "y": 232},  // radio only: the radio mast the evac is called from, its tile's middle
+    "call": 139,               // radio only: the call deadline, from the last wave's end
     "pad": {"x": 182, "y": 138},  // the pad's middle, on a tile corner; it is 2*half tiles square.
     "half": 3,                 // With dark it shows once any of its tiles has been seen, or
     "reach": 4,                // once the Huey is down on it. A survivor boards within reach of
     "board": 1,                // the middle, taking board seconds unhurt.
     "inbound": 60, "flight": 16, "settle": 3,  // call to touchdown; the last flight of it in sight, the last settle coming down
-    "wait": 90, "last": 30,    // on the pad at most wait, at most last once someone is aboard
+    "wait": 90, "last": 30,    // on the pad at most wait, at most last once someone is aboard;
+                               // inbound and wait are this game's (radio: from the map and difficulty)
     "depart": 10, "climb": 2.5 // lift-off to off the map; the first climb of it rising over the pad
   },
   "volume": 70,                // this machine's VOLUME setting, 0 (no sound) to 100; not the host's
@@ -276,10 +280,23 @@ The welcome's weapon prices, track and evolution costs, gear and ability costs a
 difficulty's (the host's own, `game.Difficulty.Price`). The `difficulty` message carries the
 new ones in `prices`, for the page to put in place of the welcome's.
 
+The evac's `mode` is the host's `EVAC` setting. A restart and a change of difficulty keep it.
+
+- `pad`: the last wave's end calls the Huey to a pad somewhere on the map. The team finds the pad.
+- `radio`: the pad is the military base's helipad. A map without a base has it on open ground near the mast.
+- In a radio game, the last wave's end opens the radio. The waves go on, and the generator can still fall.
+- While the radio is open, a survivor throws the mast's switch to call the Huey. The call is not a supply drop.
+- The Huey then takes `inbound` seconds, and it waits `wait` seconds on the pad.
+- After `call` seconds with no call, the game is over and nobody gets out.
+- The mast shows on the map from the radio's opening. The pad shows once the Huey is called.
+- A missed deadline ends the game at stage 4 with the Huey at the mast's `x, y`. The page reads that as nobody called.
+- The mast's searched bit stays set after the call, and the mast never cools.
+
 The game's length (`lastWave`) is the host's choice too. The host can raise the length with the
 `extendWaves` op, but never lower it. Each op raises it one step (15, 20, 30, 40, then
-endless), in a build phase or a wave. Once the last wave is cleared and the evac called, the
-host refuses the op. After a raise, every page gets a `lastWave` message. The host sends its
+endless), in a build phase or a wave. Once the last wave is cleared, the host refuses the op.
+In a radio game it refuses from the moment the radio opens.
+After a raise, every page gets a `lastWave` message. The host sends its
 players a one-byte message, as for the difficulty. The news line says who extended the game.
 A page loaded later, or a player who joins or comes back, gets the new value in its welcome.
 At 0 (endless) the welcome has no `evac`, and the page forgets the one it had. A restart keeps
@@ -586,9 +603,12 @@ u8   nGuns            weapons survivors dropped, lying on the ground (at most 32
   u8   by             the player id who dropped it
 
 u8   evac             the evac Huey: 0 not called, 1 inbound, 2 down on the pad, 3 lifting off,
-                      4 gone (the game is over); when not 0:
-  u16  left           deciseconds until this stage ends (inbound: touchdown; down: lift-off)
-  u16  x, y q8        where it is over the ground; out of sight while inbound with left > flight
+                      4 gone (the game is over), 5 the radio open (a radio game: not called yet);
+                      when not 0:
+  u16  left           deciseconds until this stage ends (inbound: touchdown; down: lift-off;
+                      the radio open: the call deadline)
+  u16  x, y q8        where it is over the ground; out of sight while inbound with left > flight;
+                      the radio open: the mast; gone with the deadline run out: still the mast
   u8   alt            0 on the pad .. 255 at cruising height
   u16  heading        angle in turns * 65536, as aim
 

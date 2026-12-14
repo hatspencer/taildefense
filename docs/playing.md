@@ -220,7 +220,8 @@ to search.
   church. Pull a wave off the base, or empty the sites for a raid, and don't be there when they
   arrive. Rings again after a couple of minutes.
 - **Radio mast:** E at the mast. A supply crate lands on the base's helipad 30 s later, and a
-  pack of the dead walks to the mast. Works again after six minutes.
+  pack of the dead walks to the mast. Works again after six minutes. With the radio open (below),
+  it calls the evac Huey instead.
 - **Shrine altar:** a new blade stands on it ten waves after the last was taken, with the
   guards back. From wave 20 its champion is a goliath, also one still asleep at its post.
 - **Supply crate:** after every tenth wave one comes down outside the walls under green smoke.
@@ -305,6 +306,22 @@ during the break.
 4. It waits up to 90 s. Once someone is aboard it leaves when everyone is, or 30 s later
    without the rest.
 
+When the host plays with `EVAC radio`, the Huey comes only if someone calls it:
+
+- There is no helipad by the generator. The Huey lands on the military base's helipad. A map
+  without a base has it on open ground beside the radio mast.
+- Clearing the last wave opens the radio instead of calling the Huey. The top bar counts down
+  the call deadline, and the map marks the radio mast. The deadline is 2 to 3 minutes on
+  Normal, and shorter on harder difficulties.
+- The waves go on, and the generator can still fall. Part of the team has to hold it while
+  someone walks to the mast.
+- Throw the mast's switch (E at the mast) to call the Huey. No crate comes and no pack of the
+  dead. The map marks the helipad, and the top bar counts down the Huey's flight and its wait.
+- The same rules hold from the call: the generator is safe, and the last of the dead come
+  for the pad. The Huey waits 120 s on easy, 90 on normal, 75 on hard and 60 on brutal.
+- If nobody calls before the deadline, the game is over and nobody gets out.
+- The `+` button by the wave counter does nothing once the radio is open.
+
 ## Screen and sound
 
 **Top bar**
@@ -349,5 +366,5 @@ music; see [settings.md](settings.md).
   crowbar, the katana or the greatsword when you join. The shrine is still the only place to
   find another.
 - **Bots** (`td host --bots 2`, up to three): they shop, build turrets, fight, loot, revive and
-  board the Huey. They count as players, so the waves grow with them and they take their share
+  board the Huey. In a radio game one bot makes the call, and then they all make for the pad. They count as players, so the waves grow with them and they take their share
   of the gold.

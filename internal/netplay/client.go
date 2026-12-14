@@ -44,9 +44,15 @@ type Welcome struct {
 	// PadY the helipad's middle.
 	LastWave   int
 	PadX, PadY float32
-	Terrain    []game.Tile
-	Sites      []game.Site
-	Rails      []game.RailLine // the railway, for the page to lay its track (expanse.go)
+	// Evac is how the evac is had: the pad's, or radioed for from the mast at MastX, MastY
+	// (0, 0 on a pad game). Call is the radio's call deadline in seconds (0 on a pad game),
+	// Inbound the Huey's flight in and Wait its wait on the pad, this game's.
+	Evac                game.EvacMode
+	MastX, MastY        float32
+	Call, Inbound, Wait float32
+	Terrain             []game.Tile
+	Sites               []game.Site
+	Rails               []game.RailLine // the railway, for the page to lay its track (expanse.go)
 }
 
 // DecodeWelcome reads a welcome payload.
@@ -61,6 +67,9 @@ func DecodeWelcome(p []byte) (Welcome, error) {
 	w.Mode = game.Mode(d.u8())
 	w.LastWave = int(d.u8())
 	w.PadX, w.PadY = unq(d.u16()), unq(d.u16())
+	w.Evac = game.EvacMode(d.u8())
+	w.MastX, w.MastY = unq(d.u16()), unq(d.u16())
+	w.Call, w.Inbound, w.Wait = float32(d.u16())/10, float32(d.u16())/10, float32(d.u16())/10
 	t := d.bytes()
 	if d.err != nil {
 		return w, d.err

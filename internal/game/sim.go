@@ -91,6 +91,7 @@ func (w *World) Step() {
 	w.stepPumps()
 	w.stepBell()
 	w.stepMast()
+	w.stepRadio()
 	w.stepCrates()
 	w.stepEvac()
 	w.stepCreeps()
@@ -198,7 +199,11 @@ func (w *World) startWave() {
 	}
 	w.note(2, "wave %d: %d creeps incoming%s%s", w.Wave, len(w.Queue), from, label)
 	if w.Wave == 1 && !w.PadKnown() && !w.Endless() {
-		w.note(1, "somewhere out in the dark is a helipad  ·  the evac Huey lands there after wave %d: find it", w.LastWave)
+		if w.RadioEvac() {
+			w.note(1, "the evac Huey lands on the helipad at %s, out in the dark, once someone radios for it from the mast after wave %d: find them", w.padPlace(), w.LastWave)
+		} else {
+			w.note(1, "somewhere out in the dark is a helipad  ·  the evac Huey lands there after wave %d: find it", w.LastWave)
+		}
 	}
 }
 
@@ -239,7 +244,7 @@ func (w *World) endWave() {
 			p.Respawn = 0
 		}
 	}
-	if w.lastWave() {
+	if w.lastWave() && !w.RadioEvac() {
 		w.startEvac()
 		return
 	}
@@ -253,6 +258,9 @@ func (w *World) endWave() {
 	w.note(1, "wave %d cleared  ·  +%d gold each  ·  wave %d in %.0fs", w.Wave, bonus, w.Wave+1, w.PhaseLeft)
 	if w.longBreak() {
 		w.note(1, "long break: %.0fs to explore and loot before wave %d", w.PhaseLeft, w.Wave+1)
+	}
+	if w.lastWave() && w.Evac.Stage == EvacNone {
+		w.openRadio()
 	}
 	if w.Wave%dropEvery == 0 {
 		w.callDrop()

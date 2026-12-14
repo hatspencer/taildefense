@@ -268,6 +268,9 @@ func (w *World) OrderLoot(p *Player, si int) error {
 	if s.Searched && s.Kind == SiteChurch {
 		return errBellRinging
 	}
+	if s.Kind == SiteMast && w.RadioEvac() && w.Phase == PhaseEvac {
+		return errors.New("the evac Huey is already called")
+	}
 	if s.Searched && s.Kind == SiteMast {
 		return errMastResting
 	}

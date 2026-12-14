@@ -1,4 +1,4 @@
-import { type AckMsg, EvacStage, Frame, opening, K_GATE, MAX_CREEPS, type NetStatsMsg, PF_ALIVE, PF_FIRING, Phase, type Player, type Prices, RIFLE, Tile, type Welcome, Weather, decodeFrame } from './protocol';
+import { type AckMsg, EvacStage, evacUncalled, radioEvac, Frame, opening, K_GATE, MAX_CREEPS, type NetStatsMsg, PF_ALIVE, PF_FIRING, Phase, type Player, type Prices, RIFLE, Tile, type Welcome, Weather, decodeFrame } from './protocol';
 import { type Me, Predictor, type World, Wrecks, canStand, tileBlocked } from './predict';
 import { type Ground, Reach } from './mapwalk';
 import { Vision } from './vision';
@@ -443,10 +443,25 @@ export class Game {
   padKnown(): boolean {
     const w = this.welcome, ev = w?.evac, v = this.vision;
     if (!ev) return false;
-    if (!w!.dark || !v || this.padSeen || this.cur.evac >= EvacStage.Landed) return true;
+    const st = this.cur.evac;
+    // A radio game's call says where the pad is (the host's PadFound).
+    const known = radioEvac(w) ? EvacStage.Inbound : EvacStage.Landed;
+    if (!w!.dark || !v || this.padSeen || st >= known && st <= EvacStage.Gone) return true;
     const x0 = Math.floor(ev.pad.x - ev.half), y0 = Math.floor(ev.pad.y - ev.half), n = ev.half * 2;
     for (let y = y0; y < y0 + n; y++) for (let x = x0; x < x0 + n; x++) if (v.seen[y * v.w + x]) return (this.padSeen = true);
     return false;
+  }
+
+  // Whether the map marks the helipad: once it is known, and in a radio game only once the
+  // Huey is called to it. Until then the radio mast is the objective (mastMarked).
+  padMarked(): boolean {
+    const st = this.cur.evac;
+    return this.padKnown() && (!radioEvac(this.welcome) || st >= EvacStage.Inbound && st <= EvacStage.Gone && !evacUncalled(this.welcome, this.cur));
+  }
+
+  // The radio mast the map marks while a radio game's radio is open, or null.
+  mastMarked(): { x: number; y: number } | null {
+    return this.cur.evac === EvacStage.Radio && this.cur.phase !== Phase.Over ? this.welcome?.evac?.mast ?? null : null;
   }
 
   unfound(i: number): boolean {

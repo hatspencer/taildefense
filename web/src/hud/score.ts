@@ -1,4 +1,4 @@
-import { EvacStage, PF_ALIVE, PF_CONNECTED, Phase, type Frame, type Player, type Welcome } from '../protocol';
+import { EvacStage, evacUncalled, PF_ALIVE, PF_CONNECTED, Phase, type Frame, type Player, type Welcome } from '../protocol';
 import { cssHex, playerColor } from '../scene/util';
 import { readLook } from '../scene/look';
 import { bestOf, byStanding, heldOrder, mvpScore } from './mvp';
@@ -25,7 +25,7 @@ export interface ScoreRow {
 // with out of the n survivors still in the game aboard.
 interface Verdict { evac: boolean; ok: boolean; stamp: string; head: string; out: number; n: number }
 
-export function verdict(f: Frame): Verdict {
+export function verdict(f: Frame, wd?: Welcome | null): Verdict {
   let n = 0, out = 0;
   for (let i = 0; i < f.nPlayers; i++) {
     const p = f.players[i];
@@ -34,6 +34,7 @@ export function verdict(f: Frame): Verdict {
   }
   const evac = f.evac === EvacStage.Gone, ok = evac && out > 0;
   const head = !evac ? 'The generator has fallen'
+    : evacUncalled(wd, f) ? 'Nobody called the evac'
     : !out ? 'The Huey left without anyone'
     : out === n ? `Out on the Huey after ${f.best} waves` : `${out} of ${n} got out after ${f.best} waves`;
   return { evac, ok, stamp: !evac ? 'Overrun' : ok ? 'Extracted' : 'Left behind', head, out, n };
@@ -46,7 +47,8 @@ const AT_CORE = 7;
 // fell, or when the Huey left and who was left behind. Read off the last frame the page has,
 // so the creeps are the ones it saw there.
 export function ending(wd: Welcome, f: Frame): string {
-  const v = verdict(f);
+  const v = verdict(f, wd);
+  if (v.evac && evacUncalled(wd, f)) return `Nobody radioed the evac in time after wave ${f.best}: the army gave up, and nobody got out.`;
   if (v.evac) {
     const left: string[] = [];
     for (let i = 0; i < f.nPlayers; i++) {

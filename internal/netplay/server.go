@@ -64,9 +64,10 @@ type ServerConfig struct {
 	Seed       uint64
 	Difficulty game.Difficulty
 	FogOfWar   bool
-	Mode       game.Mode // standard, or blades: no guns
-	Wipe       game.Wipe // what every survivor down at once does: the difficulty's rule, over or respawn
-	LastWave   int       // the wave that ends the game with the evac; 0 endless
+	Mode       game.Mode     // standard, or blades: no guns
+	Wipe       game.Wipe     // what every survivor down at once does: the difficulty's rule, over or respawn
+	Evac       game.EvacMode // how the game is got out of: the Huey to the pad by the generator, or radioed for from the mast
+	LastWave   int           // the wave that ends the game with the evac; 0 endless
 	Version    string
 	Host       string // this machine's name, for the join list
 	Owner      string // the hosting login
@@ -97,6 +98,7 @@ type GameEnd struct {
 	Players  []string // everyone who played it, bots included, in the order they joined
 	Bots     int      // how many of Players are bots
 	Evac     bool     // it ended with the Huey leaving, not with the generator falling
+	Uncalled bool     // with Evac: a radio game's call deadline ran out, and the Huey never came
 	Aboard   int      // how many rode out with the Huey
 }
 
@@ -232,7 +234,7 @@ func Listen(cfg ServerConfig) (*Server, error) {
 	}
 	s := &Server{
 		cfg:     cfg,
-		world:   game.NewGame(cfg.Seed, cfg.Difficulty),
+		world:   game.NewGameEvac(cfg.Seed, cfg.Difficulty, cfg.Evac),
 		joinCh:  make(chan *peer),
 		leaveCh: make(chan *peer, 16),
 		cmdCh:   make(chan cmdMsg, 256),
@@ -774,6 +776,19 @@ func (s *Server) welcome(p *peer) outMsg {
 	b.u8(uint8(w.LastWave))
 	b.u16(qpos(w.PadX))
 	b.u16(qpos(w.PadY))
+	// How the evac is had, and its clock for this game: on a radio game the mast it is
+	// called from and the deadline.
+	b.u8(uint8(w.EvacMode))
+	var mx, my float32
+	if mi, ok := w.RadioMast(); ok {
+		mx, my = w.Sites[mi].SX, w.Sites[mi].SY
+	}
+	b.u16(qpos(mx))
+	b.u16(qpos(my))
+	call, inbound, wait := w.EvacClock()
+	for _, t := range [...]float32{call, inbound, wait} {
+		b.u16(uint16(min(max(math.Round(float64(t)*10), 0), 65535)))
+	}
 	t := make([]byte, len(w.Terrain))
 	for i, v := range w.Terrain {
 		t[i] = byte(v)
@@ -1323,7 +1338,7 @@ func (s *Server) sendFrame(p *peer, tf *tickFrames, now time.Time) {
 
 // gameEnd reads how the game in w ended. It only reads the world, so the game plays the same.
 func (s *Server) gameEnd(w *game.World) GameEnd {
-	e := GameEnd{Wave: w.Best, LastWave: w.LastWave, Kills: w.TotalKills, Evac: w.Evac.Stage == game.EvacGone}
+	e := GameEnd{Wave: w.Best, LastWave: w.LastWave, Kills: w.TotalKills, Evac: w.Evac.Stage == game.EvacGone, Uncalled: w.Evac.Uncalled}
 	bot := map[uint8]bool{}
 	for _, b := range s.bots {
 		bot[b.ID] = true

@@ -187,6 +187,16 @@ func TestAPickerStepsThroughItsChoices(t *testing.T) {
 	if k, _ := m.pickedKey(); controlOf(k) != controlPicker {
 		t.Error("WIPE is not a picker")
 	}
+	m = settingsModel(t, config.KeyEvac)
+	for _, want := range []string{"radio", "pad"} {
+		send(m, keyRight)
+		if got := saved(t, config.KeyEvac); got != want {
+			t.Errorf("evac →: %q, want %q", got, want)
+		}
+	}
+	if k, _ := m.pickedKey(); controlOf(k) != controlPicker {
+		t.Error("EVAC is not a picker")
+	}
 }
 
 // BROWSER steps through its choices, and takes a command typed after enter.

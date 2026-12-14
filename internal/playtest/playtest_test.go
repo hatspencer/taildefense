@@ -27,6 +27,9 @@ type setup struct {
 	waves   int
 	kit     Kit       // 0: as the bots arm themselves
 	wipe    game.Wipe // what everyone down does; 0: as the difficulty says
+	// evac radio: the game's last wave is waves, and it is played to its end, the bots
+	// radioing for the Huey from the mast and getting out on it at the military base.
+	evac game.EvacMode
 }
 
 func (g setup) String() string {
@@ -37,11 +40,17 @@ func (g setup) String() string {
 	if g.wipe != game.WipeDifficulty {
 		s += ", all down: " + g.wipe.String()
 	}
+	if g.evac != game.EvacModePad {
+		s += ", evac: " + g.evac.String()
+	}
 	return s
 }
 
 // replay is the line that plays g again.
 func (g setup) replay() string {
+	if g.evac != game.EvacModePad {
+		return fmt.Sprintf("TD_SOAK_ONE=%d,%d,%d,%d,%d,%d,%d go test ./internal/playtest -run Soak -v", g.seed, g.diff, g.players, g.waves, g.kit, g.wipe, g.evac)
+	}
 	if g.wipe != game.WipeDifficulty {
 		return fmt.Sprintf("TD_SOAK_ONE=%d,%d,%d,%d,%d,%d go test ./internal/playtest -run Soak -v", g.seed, g.diff, g.players, g.waves, g.kit, g.wipe)
 	}
@@ -63,7 +72,7 @@ func play(t *testing.T, g setup) (Result, *Session) {
 			t.Fatalf("%v: panic: %v\n%s\n  replay: %s", g, r, debug.Stack(), g.replay())
 		}
 	}()
-	s := New(g.seed, g.diff, g.players)
+	s := NewEvac(g.seed, g.diff, g.players, g.evac)
 	s.Hold = true
 	s.W.Wipe = g.wipe
 	if err := s.Arm(g.kit); err != nil {
@@ -73,7 +82,11 @@ func play(t *testing.T, g setup) (Result, *Session) {
 	for i := range bots {
 		bots[i] = NewBot(uint8(i), g.seed)
 	}
-	res, err := Play(s, bots, g.waves, g.waves*8*60*game.TickRate)
+	maxWave, limit := g.waves, g.waves*8*60*game.TickRate
+	if g.evac == game.EvacModeRadio {
+		s.W.LastWave, maxWave, limit = g.waves, 99, (g.waves+6)*8*60*game.TickRate
+	}
+	res, err := Play(s, bots, maxWave, limit)
 	if err != nil {
 		t.Fatalf("%v: %v\n  replay: %s", g, err, g.replay())
 	}
@@ -93,13 +106,14 @@ var armed = []setup{
 // Bots play whole games on a spread of maps, difficulties and team sizes, and nothing they
 // do breaks the world, the wire or the wave clock; armed games (Kit) do the same with the
 // late game's weapons in hand. TD_SOAK=n plays n more games, longer, half of them armed;
-// TD_SOAK_ONE=seed,diff,players,waves[,kit[,wipe]] plays one again.
+// TD_SOAK_ONE=seed,diff,players,waves[,kit[,wipe[,evac]]] plays one again.
 func TestSoak(t *testing.T) {
 	games := []setup{
 		{seed: 1, diff: game.DiffNormal, players: 1, waves: 4},
 		{seed: 2, diff: game.DiffEasy, players: 4, waves: 4},
 		{seed: 3, diff: game.DiffHard, players: 2, waves: 4},
-		{seed: 5, diff: game.DiffBrutal, players: 3, waves: 3, wipe: game.WipeRespawn}, // the host's WIPE respawn: everyone down waits out the revive
+		{seed: 5, diff: game.DiffBrutal, players: 3, waves: 3, wipe: game.WipeRespawn},           // the host's WIPE respawn: everyone down waits out the revive
+		{seed: 6, diff: game.DiffNormal, players: 3, waves: 3, kit: 3, evac: game.EvacModeRadio}, // the host's EVAC radio: called from the mast, out from the base
 	}
 	games = append(games, armed...)
 	if testing.Short() {
@@ -111,11 +125,19 @@ func TestSoak(t *testing.T) {
 		if i%2 == 1 {
 			g.kit = Kit(1 + r.Uint64()>>40)
 		}
+		if i%4 == 3 {
+			// Armed, as a radio game's last wave finds a team: a lone survivor with the
+			// first waves' guns does not get through guarded country to the mast.
+			g.evac = game.EvacModeRadio
+		}
 		games = append(games, g)
 	}
 	one := os.Getenv("TD_SOAK_ONE")
 	if one != "" {
 		var g setup
+		if _, err := fmt.Sscanf(one, "%d,%d,%d,%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves, &g.kit, &g.wipe, &g.evac); err != nil {
+			g.evac = 0
+		}
 		if _, err := fmt.Sscanf(one, "%d,%d,%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves, &g.kit, &g.wipe); err != nil {
 			g.wipe = 0
 			if _, err := fmt.Sscanf(one, "%d,%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves, &g.kit); err != nil {
@@ -135,7 +157,9 @@ func TestSoak(t *testing.T) {
 				t.Parallel()
 				res, s := play(t, g)
 				t.Logf("%d waves in %ds, %d kills", res.Waves, res.Ticks/game.TickRate, res.Kills)
-				if res.Waves < g.waves && res.Over && res.Out == 0 {
+				if g.evac == game.EvacModeRadio {
+					radioOut(t, g, s, res)
+				} else if res.Waves < g.waves && res.Over && res.Out == 0 {
 					t.Errorf("the generator fell in wave %d of %d: the bots lost, every check held, so look at the balance\n  replay: %s", res.Waves+1, g.waves, g.replay())
 				} else if res.Waves < g.waves {
 					t.Errorf("only %d of %d waves were played through in time", res.Waves, g.waves)
@@ -187,6 +211,31 @@ func TestSoak(t *testing.T) {
 		if k.Sold() && guns[k] == 0 {
 			t.Errorf("the evolved %s was never in hand in a wave", game.Weapons[k].Name)
 		}
+	}
+}
+
+// radioOut fails a radio game that did not end with survivors out on the Huey: the bots
+// opened the radio, called from the mast, got to the base's pad and boarded.
+// The radio games are armed (Kit): a radio game's last wave is the fifteenth or later, and
+// with a short game's guns the caller dies to the guards of the sites on its way (unarmed,
+// 2 of 12 games on seeds 1 to 6 and 21 got anyone out; with kit 3, 11 of 12).
+func radioOut(t *testing.T, g setup, s *Session, res Result) {
+	t.Helper()
+	w := s.W
+	mi, ok := w.RadioMast()
+	switch {
+	case !ok:
+		t.Errorf("%v: no radio evac on this map\n  replay: %s", g, g.replay())
+	case !res.Over:
+		t.Errorf("%v: not over after %d waves, evac stage %d\n  replay: %s", g, res.Waves, w.Evac.Stage, g.replay())
+	case w.Evac.Stage == game.EvacNone:
+		t.Errorf("%v: the generator fell in wave %d of %d, before the radio opened: the bots lost, every check held, so look at the balance\n  replay: %s", g, res.Waves+1, g.waves, g.replay())
+	case w.Evac.Uncalled:
+		t.Errorf("%v: nobody radioed for the evac in time\n  replay: %s", g, g.replay())
+	case !w.Sites[mi].Searched || w.Evac.Stage != game.EvacGone || res.Out == 0:
+		t.Errorf("%v: over with the Huey at stage %d, %d aboard, the mast thrown %v\n  replay: %s", g, w.Evac.Stage, res.Out, w.Sites[mi].Searched, g.replay())
+	default:
+		t.Logf("%v: %d out on the radioed Huey after wave %d", g, res.Out, w.Best)
 	}
 }
 
@@ -293,12 +342,18 @@ func lines(s string) []string {
 // A short game is played to its end over the wire: the last wave cleared, the evac Huey in,
 // the bots aboard and away, with every check holding on the way.
 func TestBotsGetToTheChoppa(t *testing.T) {
-	for _, g := range []setup{{seed: 21, diff: game.DiffEasy, players: 2, waves: 3}, {seed: 3, diff: game.DiffHard, players: 2, waves: 3}} {
+	for _, g := range []setup{{seed: 21, diff: game.DiffEasy, players: 2, waves: 3}, {seed: 3, diff: game.DiffHard, players: 2, waves: 3},
+		{seed: 21, diff: game.DiffNormal, players: 2, waves: 3, kit: 3, evac: game.EvacModeRadio}} {
 		t.Run(g.String(), func(t *testing.T) {
 			t.Parallel()
-			s := New(g.seed, g.diff, g.players)
+			s := NewEvac(g.seed, g.diff, g.players, g.evac)
 			s.Hold = true
 			s.W.LastWave = g.waves
+			// A radio game is armed: its caller crosses guarded country alone, which the
+			// first waves' guns do not get it through (see radioOut).
+			if err := s.Arm(g.kit); err != nil {
+				t.Fatal(err)
+			}
 			bots := make([]*Bot, g.players)
 			for i := range bots {
 				bots[i] = NewBot(uint8(i), g.seed)
@@ -307,11 +362,15 @@ func TestBotsGetToTheChoppa(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !res.Over || res.Waves != g.waves || res.Out == 0 {
+			// A radio game's waves go on while the call is made.
+			if !res.Over || res.Waves != g.waves && g.evac == game.EvacModePad || res.Waves < g.waves || res.Out == 0 {
 				t.Fatalf("over %v after %d waves with %d aboard, evac stage %d", res.Over, res.Waves, res.Out, s.W.Evac.Stage)
 			}
 			if s.W.Evac.Stage != game.EvacGone {
 				t.Errorf("the game ended with the Huey at stage %d", s.W.Evac.Stage)
+			}
+			if g.evac == game.EvacModeRadio {
+				radioOut(t, g, s, res)
 			}
 		})
 	}

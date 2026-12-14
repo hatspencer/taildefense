@@ -50,6 +50,7 @@ const (
 	KeyWaves        = "WAVES"
 	KeyMode         = "MODE"
 	KeyWipe         = "WIPE"
+	KeyEvac         = "EVAC"
 	KeyEndSound     = "END_SOUND"
 	KeyVolume       = "VOLUME"
 	KeyMusic        = "MUSIC"
@@ -169,6 +170,8 @@ var Keys = []Key{
 		Parse: parseMode, Choices: modeChoices, Default: func() string { return game.ModeStandard.String() }},
 	{Name: KeyWipe, Host: true, Env: "TAILDEFENSE_WIPE", Help: "what happens in the games you host when every survivor is down at once: difficulty (hard and brutal end the game, easy and normal wait out the revive), over (the game ends), or respawn (they come back at the base)",
 		Parse: parseWipe, Choices: wipeChoices, Default: func() string { return game.WipeDifficulty.String() }},
+	{Name: KeyEvac, Host: true, Env: "TAILDEFENSE_EVAC", Help: "how the games you host are got out of after the last wave: pad (the Huey comes to a helipad by the generator) or radio (someone calls it from the radio mast before a deadline, and it lands at the military base)",
+		Parse: parseEvac, Choices: evacChoices, Default: func() string { return game.EvacModePad.String() }},
 	{Name: KeyVolume, Env: "TAILDEFENSE_VOLUME", Help: "sound in the game, 0 to 100; 0 turns it off",
 		Parse: parseVolume, Default: func() string { return strconv.Itoa(DefaultVolume) }, Min: 0, Max: 100, Step: 5},
 	{Name: KeyMusic, Env: "TAILDEFENSE_MUSIC", Help: "music in the game, 0 to 100 of the volume; 0 turns it off",
@@ -214,6 +217,14 @@ func wipeChoices() []string {
 	var out []string
 	for r := game.Wipe(0); r < game.NumWipes; r++ {
 		out = append(out, r.String())
+	}
+	return out
+}
+
+func evacChoices() []string {
+	var out []string
+	for m := game.EvacMode(0); m < game.NumEvacModes; m++ {
+		out = append(out, m.String())
 	}
 	return out
 }
@@ -415,6 +426,12 @@ func (p *Prefs) Mode() game.Mode {
 func (p *Prefs) Wipe() game.Wipe {
 	r, _ := game.ParseWipe(p.Get(KeyWipe).Value)
 	return r
+}
+
+// Evac is how the games hosted are got out of: the pad by the generator, or radioed for.
+func (p *Prefs) Evac() game.EvacMode {
+	m, _ := game.ParseEvacMode(p.Get(KeyEvac).Value)
+	return m
 }
 
 // Waves is the last wave of the games hosted, the one that ends with the evac; 0 is endless.
@@ -698,6 +715,14 @@ func parseWipe(s string) (string, error) {
 		return "", err
 	}
 	return r.String(), nil
+}
+
+func parseEvac(s string) (string, error) {
+	m, err := game.ParseEvacMode(s)
+	if err != nil {
+		return "", err
+	}
+	return m.String(), nil
 }
 
 // parseEndSound takes a path to an MP3, made absolute so it means the same file whichever

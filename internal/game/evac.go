@@ -57,6 +57,8 @@ func (w *World) ExtendWaves(by *Player) error {
 		return errors.New("the game is already endless")
 	case w.Phase == PhaseEvac:
 		return errors.New("too late: the evac Huey is already called")
+	case w.RadioOpen():
+		return errors.New("too late: the radio is open, and the evac is to be called")
 	case w.Phase == PhaseOver:
 		return errOver
 	}
@@ -101,6 +103,10 @@ const (
 	EvacLanded                     // on the pad: Left seconds until it lifts off, whoever is aboard
 	EvacDeparting                  // lifting off and flying out with whoever is aboard
 	EvacGone                       // off the map: the game is over
+	// EvacRadio is a radio game's last wave cleared and the evac not yet called (evacmode.go):
+	// Left seconds until the call deadline, X, Y the radio mast's foot. The waves go on. Last
+	// of the stages so the others keep the numbers the wire has always given them.
+	EvacRadio
 )
 
 // Evac is the evac Huey: where it is over the ground and how high (0 on the pad, 1 at its
@@ -112,7 +118,10 @@ type Evac struct {
 	X, Y, Alt    float32
 	Heading      float32
 	FromX, FromY float32
-	gun          float32 // the door gunner's cooldown
+	// Uncalled: a radio game's call deadline ran out with nobody calling, and the game is over
+	// with the Huey Gone without ever coming (evacmode.go).
+	Uncalled bool
+	gun      float32 // the door gunner's cooldown
 }
 
 // placePad picks the helipad: open ground the difficulty's Pad distance from the generator,
@@ -166,7 +175,11 @@ func (w *World) findPad() {
 		for tx := int(w.PadX) - padHalf; tx < int(w.PadX)+padHalf; tx++ {
 			if w.Seen.Has(ty*w.W + tx) {
 				w.PadFound = true
-				w.note(1, "the helipad is found, %s  ·  the evac Huey lands there after wave %d", w.where(w.PadX, w.PadY), w.LastWave)
+				if w.RadioEvac() {
+					w.note(1, "the helipad is found, %s  ·  the evac Huey lands there once someone radios for it after wave %d", w.where(w.PadX, w.PadY), w.LastWave)
+				} else {
+					w.note(1, "the helipad is found, %s  ·  the evac Huey lands there after wave %d", w.where(w.PadX, w.PadY), w.LastWave)
+				}
 				return
 			}
 		}
@@ -217,6 +230,14 @@ func (w *World) lastWave() bool { return !w.Endless() && w.Wave >= w.LastWave }
 
 // startEvac calls the Huey in, with the last of the dead after it.
 func (w *World) startEvac() {
+	w.launchEvac(evacInbound)
+	w.note(1, "wave %d cleared  ·  the evac Huey is on its way to the helipad %s  ·  it lands in %ds", w.Wave, w.where(w.PadX, w.PadY), evacInbound)
+	w.note(2, "the last of the dead are coming for the pad  ·  hold it, and get aboard when the Huey is down")
+}
+
+// launchEvac sends the Huey in to land in inbound seconds, and a wave's worth of the dead
+// after it, for the pad as much as the generator.
+func (w *World) launchEvac(inbound float32) {
 	w.Phase = PhaseEvac
 	w.WaveTime = 0
 	w.Queue = w.plan(w.Wave+1, w.active())
@@ -232,11 +253,9 @@ func (w *World) startEvac() {
 	for nx, ny := fx+dx/d, fy+dy/d; nx > 2 && ny > 2 && nx < float32(w.W-2) && ny < float32(w.H-2); nx, ny = fx+dx/d, fy+dy/d {
 		fx, fy = fx+dx/d, fy+dy/d
 	}
-	w.Evac = Evac{Stage: EvacInbound, Left: evacInbound, X: fx, Y: fy, Alt: 1, FromX: fx, FromY: fy,
+	w.Evac = Evac{Stage: EvacInbound, Left: inbound, X: fx, Y: fy, Alt: 1, FromX: fx, FromY: fy,
 		Heading: float32(math.Atan2(float64(w.PadY-fy), float64(w.PadX-fx)))}
 	w.flowDirt = true // the pad is a goal for the dead now
-	w.note(1, "wave %d cleared  ·  the evac Huey is on its way to the helipad %s  ·  it lands in %ds", w.Wave, w.where(w.PadX, w.PadY), evacInbound)
-	w.note(2, "the last of the dead are coming for the pad  ·  hold it, and get aboard when the Huey is down")
 }
 
 // stepEvac flies the Huey for one tick: in to the pad, waiting there while the team boards,
@@ -257,10 +276,11 @@ func (w *World) stepEvac() {
 			w.doorGunner(e)
 		}
 		if e.Left <= 0 {
-			e.Stage, e.Left, e.X, e.Y, e.Alt = EvacLanded, evacWait, w.PadX, w.PadY, 0
+			_, _, wait := w.EvacClock()
+			e.Stage, e.Left, e.X, e.Y, e.Alt = EvacLanded, wait, w.PadX, w.PadY, 0
 			w.PadFound = true // its landing lights show the way
 			w.Blasts = append(w.Blasts, Blast{w.PadX, w.PadY, padHalf + 1, BlastLanded})
-			w.note(1, "GET TO THE CHOPPA!  ·  the Huey is down on the pad: press E by it to get aboard  ·  it leaves in %ds", evacWait)
+			w.note(1, "GET TO THE CHOPPA!  ·  the Huey is down on the pad: press E by it to get aboard  ·  it leaves in %ds", int(wait))
 		}
 	case EvacLanded:
 		w.doorGunner(e)
@@ -293,6 +313,9 @@ func (w *World) stepEvac() {
 			e.Stage = EvacGone
 			w.Phase = PhaseOver
 			w.Best = w.Wave
+			if w.RadioEvac() {
+				w.Best = w.evacHeld
+			}
 			aboard, _ := w.aboard()
 			if aboard == 0 {
 				w.note(2, "the Huey is gone  ·  you held out %d waves, and nobody got out", w.Best)

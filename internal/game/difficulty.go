@@ -43,6 +43,10 @@ type DifficultyDef struct {
 	Wipe   bool    // the game is lost when every survivor is down at once, as if the generator fell, unless the host chose a rule of its own (World.Wipes)
 	Once   bool    // a searched loot site, shrines too, never has anything in it again (restock, refillShrines)
 	Pad    float32 // tiles from the generator to the helipad, give or take padSpread; past BuildRadius, out in the night, it has to be found
+	// CallK and EvacWait are the radio evac's (evacmode.go): the call deadline is the walk from
+	// the generator to the radio mast times CallK, and callSlack over; the Huey waits EvacWait
+	// seconds on the pad at most. A pad game keeps its own (evacWait).
+	CallK, EvacWait float32
 	// Patience is how far a creep walks inside the build ring, as a share of the straight way
 	// in, before it loses patience with a maze and frenzies (maze.go).
 	Patience float32
@@ -54,10 +58,10 @@ type DifficultyDef struct {
 
 // Difficulties is indexed by Difficulty.
 var Difficulties = [NumDifficulties]DifficultyDef{
-	DiffEasy:   {Name: "Easy", HP: .85, Count: .85, Gold: 1.15, Prices: .95, Start: 150, First: 40, Build: 20, Rest: 75, Revive: 28, Fix: 30, Guard: .8, Pad: 22, Patience: 3.5},
-	DiffNormal: {Name: "Normal", HP: 1, Count: 1, Gold: 1, Prices: 1, Start: 150, First: 20, Build: 15, Rest: 60, Revive: 20, Fix: 60, Guard: 1, Pad: 28, Patience: 3},
-	DiffHard:   {Name: "Hard", HP: 1.4, Count: 1.3, Gold: .9, Prices: 1.25, Start: 150, First: 25, Build: 30, Rest: 75, Revive: 16, Fix: 120, Guard: 1.4, Dark: 7, Unsaid: true, Wipe: true, Pad: 48, Patience: 2.6},
-	DiffBrutal: {Name: "Brutal", HP: 1.9, Count: 1.6, Gold: .75, Prices: 1.6, Start: 0, First: 30, Build: 30, Rest: 75, Revive: 12, Fix: 180, Guard: 1.9, Melee: true, Bare: true, Dark: 3, Cone: 11, Unsaid: true, Wipe: true, Once: true, Pad: 64, Patience: 2.2},
+	DiffEasy:   {Name: "Easy", HP: .85, Count: .85, Gold: 1.15, Prices: .95, Start: 150, First: 40, Build: 20, Rest: 75, Revive: 28, Fix: 30, Guard: .8, Pad: 22, Patience: 3.5, CallK: 2, EvacWait: 120},
+	DiffNormal: {Name: "Normal", HP: 1, Count: 1, Gold: 1, Prices: 1, Start: 150, First: 20, Build: 15, Rest: 60, Revive: 20, Fix: 60, Guard: 1, Pad: 28, Patience: 3, CallK: 1.75, EvacWait: 90},
+	DiffHard:   {Name: "Hard", HP: 1.4, Count: 1.3, Gold: .9, Prices: 1.25, Start: 150, First: 25, Build: 30, Rest: 75, Revive: 16, Fix: 120, Guard: 1.4, Dark: 7, Unsaid: true, Wipe: true, Pad: 48, Patience: 2.6, CallK: 1.5, EvacWait: 75},
+	DiffBrutal: {Name: "Brutal", HP: 1.9, Count: 1.6, Gold: .75, Prices: 1.6, Start: 0, First: 30, Build: 30, Rest: 75, Revive: 12, Fix: 180, Guard: 1.9, Melee: true, Bare: true, Dark: 3, Cone: 11, Unsaid: true, Wipe: true, Once: true, Pad: 64, Patience: 2.2, CallK: 1.25, EvacWait: 60},
 }
 
 // String is the difficulty's name.

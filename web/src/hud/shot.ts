@@ -37,7 +37,7 @@ export async function drawReport(wd: Welcome, f: Frame): Promise<Blob | null> {
   for (let y = sy; y < sy + sh; y += 3) { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(sx, y, sw, 1); }
 
   // Tape, stamp, headline.
-  const v = verdict(f), ink = v.ok ? C.moss : C.rust;
+  const v = verdict(f, wd), ink = v.ok ? C.moss : C.rust;
   g.save(); g.translate(PAD + 20, sy + 4); g.rotate(-0.02);
   g.fillStyle = ink; g.fillRect(0, -12, 150, 26);
   g.fillStyle = v.ok ? '#172010' : '#f4e6d4'; g.font = `700 16px ${FONT}`; g.textBaseline = 'middle'; g.fillText('Field report', 14, 1);

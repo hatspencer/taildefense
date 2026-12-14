@@ -120,6 +120,23 @@ export function planTile(plan: string[], s: SiteDef, lx: number, ly: number): [n
   return [Math.floor(s.sx) + ox * fy + oy * fx, Math.floor(s.sy) - ox * fx + oy * fy];
 }
 
+// The middle of military base s's helipad, its 'p' cells' middles averaged (evacmode.go
+// basePad): where a radio game's evac Huey lands.
+export function basePadAt(s: SiteDef): [number, number] {
+  let x = 0, y = 0, n = 0;
+  BASE_PLAN.forEach((row, ly) => [...row].forEach((c, lx) => {
+    if (c !== 'p') return;
+    const [tx, ty] = planTile(BASE_PLAN, s, lx, ly);
+    x += tx + 0.5; y += ty + 0.5; n++;
+  }));
+  return n ? [x / n, y / n] : [s.sx, s.sy];
+}
+
+// Whether a helipad at x, y is a military base's own, which the base's yard draws.
+export function onBasePad(sites: readonly SiteDef[], x: number, y: number): boolean {
+  return sites.some((s) => { if (s.kind !== SiteKind.Base) return false; const [px, py] = basePadAt(s); return Math.abs(px - x) < 1 && Math.abs(py - y) < 1; });
+}
+
 // The wall styles of these places, numbered on from terrain.ts's own (its Wall enum), in the
 // order of PLACE_WALLS. Literal numbers: esbuild counts on from a literal only.
 export const PLACE_WALL0 = 11;
