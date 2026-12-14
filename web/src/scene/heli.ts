@@ -34,6 +34,9 @@ const HOVER_TIME = 3; // the host's dropHover: seconds over the zone before the 
 const RELEASE = 1.6; // seconds before landing that the crate is let go under its chute
 const DEPART = 7; // seconds the Huey takes to fly off after the crate is down
 const LIFT = 1.1; // a flight's height is taken this far above the skids
+// The middle of a Huey's fuselage and tail boom in its body's frame, what a camera riding with
+// it looks at: forward of the root, as the boom runs out behind, and up at the cabin's middle.
+const BODY_MID = new THREE.Vector3(0.7, 1.4, 0);
 const SLING = 3; // the crate hangs this far under the skids on its sling
 const OUTRO = 3.5; // seconds the evac Huey flies on, climbing away, once the host has it gone
 const ROTOR_Y = 3.95, ROTOR_R = 7.3; // the main rotor's hub height and radius
@@ -839,11 +842,16 @@ export class Helis {
     }
   }
 
-  // Where the evac Huey is drawn, on the map, or null while it is not; the camera rides along
-  // until it is gone.
-  evacAt(): { x: number; y: number } | null {
-    return this.evac && !this.outroAt ? { x: this.evac.root.position.x, y: this.evac.root.position.z } : null;
+  // Where the evac Huey's body is drawn, on the map and its height, or null while it is not;
+  // the camera rides along until it is gone. Its fuselage's middle, as it pitches and banks.
+  evacAt(): { x: number; y: number; h: number } | null {
+    if (!this.evac) return null;
+    const b = this.evac.body;
+    b.updateWorldMatrix(true, false);
+    const p = b.localToWorld(this.mid.copy(BODY_MID));
+    return { x: p.x, y: p.z, h: p.y };
   }
+  private mid = new THREE.Vector3();
 
   // Whether the evac Huey is lifting off or still flying away: the field report waits for it.
   leaving(game: Game): boolean {

@@ -315,6 +315,8 @@ during the break.
 3. Press E from anywhere to walk there, and stand by it a second, unhurt, to board.
 4. It waits up to 90 s. Once someone is aboard it leaves when everyone is, or 30 s later
    without the rest.
+5. Aboard, you can still taunt (J). Once the Huey lifts off everyone can, down or not, until
+   the field report comes up. Only a survivor standing on the ground pulls; the rest is a shout.
 
 When the host plays with `EVAC radio`, the Huey comes only if someone calls it:
 

@@ -236,3 +236,126 @@ func TestNoLootIsLaidOnTheHelipad(t *testing.T) {
 		}
 	}
 }
+
+// creepBeside puts a creep of the waves two tiles from p, steps once so the creep grid has it
+// (a game over does not step), and gives back its index, hunting nobody.
+func creepBeside(t *testing.T, w *World, p *Player) int {
+	t.Helper()
+	if !w.SpawnCreep(CWalker, p.X+2, p.Y) {
+		t.Fatalf("no creep beside %s", p.Name)
+	}
+	id := w.Creeps[len(w.Creeps)-1].ID
+	if w.Phase != PhaseOver {
+		keepSafe(w)
+		w.Step()
+	}
+	for i := range w.Creeps {
+		if c := &w.Creeps[i]; c.ID == id {
+			c.Hunt = -1
+			return i
+		}
+	}
+	t.Fatalf("the creep beside %s is gone", p.Name)
+	return -1
+}
+
+// shoutOnly has p taunt with a creep beside them, and fails unless it is the shout only: the
+// cooldown and the count for the pages, no creep pulled, no ring, no toast.
+func shoutOnly(t *testing.T, w *World, p *Player, when string) {
+	t.Helper()
+	ci := creepBeside(t, w, p)
+	p.TauntCool, p.Emote, p.EmoteLeft = 0, 0, 0
+	taunts, blasts, toasts := p.Taunts, len(w.Blasts), len(w.Toasts)
+	if err := w.Taunt(p); err != nil {
+		t.Fatalf("%s: %s: %v", when, p.Name, err)
+	}
+	if p.Taunts != taunts+1 || p.TauntCool != tauntCool {
+		t.Errorf("%s: %s taunts %d→%d, cooldown %v", when, p.Name, taunts, p.Taunts, p.TauntCool)
+	}
+	if emote := p.Aboard && w.Phase != PhaseOver; (p.Emote == 1) != emote {
+		t.Errorf("%s: %s emote %d", when, p.Name, p.Emote)
+	}
+	if c := &w.Creeps[ci]; c.Hunt == int8(p.ID) {
+		t.Errorf("%s: %s pulled a creep with the shout only", when, p.Name)
+	}
+	if len(w.Blasts) != blasts || len(w.Toasts) != toasts {
+		t.Errorf("%s: blasts %d→%d, toasts %d→%d", when, blasts, len(w.Blasts), toasts, len(w.Toasts))
+	}
+	if err := w.Taunt(p); err == nil {
+		t.Errorf("%s: %s taunted again on the cooldown", when, p.Name)
+	}
+	if err := w.Check(); err != nil {
+		t.Errorf("%s: %v", when, err)
+	}
+}
+
+// The evac's end is a last word at the dead. Aboard the Huey a survivor shouts from boarding;
+// once it lifts off the downed left behind shout too, and everyone once it is gone, while the
+// pages fly it off. All of it the shout only, but for one standing on the ground, who still
+// pulls until the game is over. Before lift-off one down on the ground cannot.
+func TestTheEvacsEndIsALastWord(t *testing.T) {
+	w := newBare(9)
+	w.LastWave = 20
+	a, b := mustJoin(t, w, "ana"), mustJoin(t, w, "bo")
+	clearLastWave(w)
+	untilEvac(t, w, EvacLanded, evacInbound+1)
+	w.Queue, w.QueueHead = nil, 0
+	w.Touch(a)
+	w.Touch(b)
+	w.board(a)
+	if !a.Aboard || a.Alive {
+		t.Fatalf("aboard %v alive %v", a.Aboard, a.Alive)
+	}
+	b.Alive, b.HP, b.Respawn = false, 0, 20
+	if err := w.Taunt(b); err == nil || err.Error() != "you are down" {
+		t.Errorf("a survivor down on the ground taunted before lift-off: %v", err)
+	}
+	shoutOnly(t, w, a, "landed")
+
+	untilEvac(t, w, EvacDeparting, evacLast+2)
+	shoutOnly(t, w, a, "departing")
+	b.Alive, b.HP, b.Respawn = false, 0, 20
+	shoutOnly(t, w, b, "departing, left behind down")
+	b.Alive, b.HP, b.Respawn = true, b.MaxHP, 0
+	ci := creepBeside(t, w, b)
+	b.TauntCool = 0
+	blasts := len(w.Blasts)
+	if err := w.Taunt(b); err != nil {
+		t.Fatalf("departing, left behind standing: %v", err)
+	}
+	if w.Creeps[ci].Hunt != int8(b.ID) || len(w.Blasts) != blasts+1 || b.Emote != 1 {
+		t.Errorf("a survivor left standing did not pull: hunt %d, blasts %d→%d, emote %d", w.Creeps[ci].Hunt, blasts, len(w.Blasts), b.Emote)
+	}
+
+	untilEvac(t, w, EvacGone, evacDepart+1)
+	if w.Phase != PhaseOver {
+		t.Fatalf("phase %s with the Huey gone", w.Phase)
+	}
+	shoutOnly(t, w, a, "gone, aboard")
+	shoutOnly(t, w, b, "gone, left behind standing")
+	b.Alive, b.HP = false, 0
+	shoutOnly(t, w, b, "gone, left behind down")
+}
+
+// A game over any other way than by the Huey flying off refuses a taunt, as it always has.
+func TestAGameLostRefusesATaunt(t *testing.T) {
+	w := newBare(9)
+	a, b := mustJoin(t, w, "ana"), mustJoin(t, w, "bo")
+	b.Alive, b.HP = false, 0
+	w.Phase = PhaseOver
+	for _, uncalled := range []bool{false, true} {
+		if uncalled {
+			// A radio game nobody called the Huey in: it is gone without ever coming.
+			w.Evac.Stage, w.Evac.Uncalled = EvacGone, true
+		}
+		if err := w.Taunt(a); err != errOver {
+			t.Errorf("uncalled %v: taunted in a game lost: %v", uncalled, err)
+		}
+		if err := w.Taunt(b); err == nil {
+			t.Errorf("uncalled %v: taunted down in a game lost", uncalled)
+		}
+		if a.Taunts != 0 || b.Taunts != 0 {
+			t.Errorf("uncalled %v: taunts %d %d", uncalled, a.Taunts, b.Taunts)
+		}
+	}
+}

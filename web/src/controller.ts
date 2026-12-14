@@ -75,6 +75,8 @@ export class Controller {
   // The local player's acts are answered on the page at once (a ring, a sound) rather than a
   // round trip later when the frame shows them; the host still decides. onCue plays the sound.
   onCue: (cue: LocalCue, x: number, y: number, key?: string) => void = () => {};
+  // Whether the evac Huey is flying off with the field report still to come (main.ts).
+  leaving: () => boolean = () => false;
   pending: PendingBuild[] = [];
   // Where the hero was last sent from the map, and when: marked on the map while the walk lasts.
   mapDest: { x: number; y: number; at: number } | null = null;
@@ -234,15 +236,29 @@ export class Controller {
     return me.order === Order.Revive || this.nearestUsable(me.x, me.y, true)?.t === 'hero';
   }
 
+  // J: a shout that pulls the creeps around.
   taunt(): void {
     const me = this.me();
-    if (!me || !(me.flags & PF_ALIVE)) return;
+    if (!me) return;
+    // Once the field report is up the host would still take one after an evac: not sent.
+    const shout = this.lastWord(me);
+    if (!shout && (!(me.flags & PF_ALIVE) || this.game.cur.phase === Phase.Over)) return;
     this.send({ op: 'taunt' });
     // Only when it will come off: a taunt still cooling is the host's to refuse, silently.
     if (me.tauntCool <= 0) {
-      this.fx.ping(this.game.prx[me.id], this.game.pry[me.id], 0xff9040);
+      if (!shout) this.fx.ping(this.game.prx[me.id], this.game.pry[me.id], 0xff9040);
       this.onCue('taunt', me.x, me.y);
     }
+  }
+
+  // Whether my taunt now is the shout only, with no pull and no ring (internal/game
+  // World.LastWord): aboard the evac Huey, down once it lifts off, and anyone while it flies
+  // off after the game is over, until the field report comes up.
+  private lastWord(me: { flags: number; aboard: boolean }): boolean {
+    const f = this.game.cur;
+    if (f.phase === Phase.Over) return f.evac === EvacStage.Gone && this.leaving();
+    if (me.aboard) return true;
+    return !(me.flags & PF_ALIVE) && f.phase === Phase.Evac && f.evac === EvacStage.Departing;
   }
 
   // --- clicks ---

@@ -62,11 +62,19 @@ func thinks(tick uint32, id uint8) bool {
 // Act gives this tick's commands, if it is the bot's turn to think. do carries one out at
 // once, as the host would a client's, so what the bot reads next sees it done.
 func (b *Bot) Act(w *game.World, do func(Cmd)) {
-	if !thinks(w.Tick, b.ID) || w.Phase == game.PhaseOver || w.Paused >= 0 {
+	if !thinks(w.Tick, b.ID) || w.Paused >= 0 {
 		return
 	}
 	p := w.Players[b.ID]
-	if !p.Alive {
+	if w.LastWord(p) {
+		// Aboard the Huey, down as it lifts off, or anyone once it is gone: nothing left to do
+		// but shout at the dead now and then (game.World.Taunt).
+		if p.TauntCool <= 0 && b.rng.IntN(8) == 0 {
+			do(Cmd{Op: OpTaunt})
+		}
+		return
+	}
+	if w.Phase == game.PhaseOver || !p.Alive {
 		return
 	}
 	if p.Picking {

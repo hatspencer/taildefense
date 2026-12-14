@@ -280,6 +280,16 @@ default, by the owner's decision (it was 40).
 - **Boarding is a hold.** E by the landed Huey (E anywhere once it is down walks you there),
   then a second unhurt beside it; a hit starts it over, like a revive. Aboard, a survivor
   rides along, out of the fight.
+- **The evac ends on a last word.** Aboard, a survivor can still taunt (J). Once the Huey lifts
+  off everyone can, the downed left behind too, and still while it flies off after the game is
+  over, until the field report comes up. Those taunts are the shout only, heard on every page
+  with the cooldown as ever, but they pull nothing and draw no ring (`World.LastWord`); one
+  left standing on the ground pulls as always until the game is over. The owner's call: a last
+  word at the dead is the point, not a lure. The host takes one after the game is over only
+  from an evac flown, and the page stops sending once the report is up; a game lost refuses as
+  before. A shout is placed where the taunter is, so with the camera riding the Huey a line
+  shouted from far down on the ground is faint or lost, as it would be; the taunter's own is
+  heard flat.
 - **The Huey waits, but not for ever.** It stays down up to 90 s. Once someone is aboard it
   leaves when everyone still playing is aboard, or 30 s later at most, so one player can't
   hold the rest hostage. A player who has given no command for 90 s is not waited for, as the
@@ -301,7 +311,19 @@ default, by the owner's decision (it was 40).
   is laid round it. An endless game's drops go anywhere, as it has no pad.
 - **Lift-off is a scene.** The camera rides the Huey for everyone, black bars slide in, it
   banks round for home and climbs away off the edge of the map; only then does the field
-  report come up. It is stamped Extracted, or Left behind if the Huey left empty, and every
+  report come up. The Huey is the middle of the picture all the way: the camera looks at the
+  ground behind it that it is seen against, not the ground under it, which left a climbing Huey
+  at the top of the screen and soon off it; it keeps up with it exactly rather than trailing it
+  as it speeds up, and follows it past the edge of the map until the report comes up
+  (`CameraRig.ride`). Every player's view glides to the same framing, wide of the middle of the
+  wheel's range (`RIDE_DIST`), so the Huey reads clearly with the pad or the land it flies over
+  round it: a player zoomed in goes out to it, one zoomed out comes in, and the wheel leaves it
+  alone until the report gives back the player's own zoom. The camera stands back as far as the
+  Huey climbs towards it, so it keeps one size. The weather's haze clears round the middle of the
+  picture and out past the Huey, so neither it nor the trees under its rotor are fogged. The HUD
+  is put away for the scene, all of it but the chat, which stays to be read and typed in, as do
+  the menu and the help when opened on purpose; the cursor and every mark that follows the
+  pointer go with it. It is stamped Extracted, or Left behind if the Huey left empty, and every
   survivor's card says whether they got out.
 
 ### The radio evac

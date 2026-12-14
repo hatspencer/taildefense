@@ -180,7 +180,7 @@ export class DemoHost implements Transport {
   // The tick Rebuild all can be used again, by anyone, as on the host (World.FixAt).
   private fixAt = 0;
   // #demo&evac: the last wave over and the Huey coming in to the helipad, as evac.go flies it.
-  private evac = { stage: EvacStage.None, left: 0, x: 0, y: 0, alt: 0, yaw: 0, fx: 0, fy: 0 };
+  private evac = { stage: EvacStage.None, left: 0, x: 0, y: 0, alt: 0, yaw: 0, fx: 0, fy: 0, uncalled: false };
   private weather = 0; private weatherAmt = 0; private nextWeather = 0; private weatherT = 0; private boltT = 2;
 
   // Creeps, by id.
@@ -1292,12 +1292,22 @@ export class DemoHost implements Transport {
   }
 
   private stepPlayer(p: DPlayer): void {
-    if (p.aboard) { p.x = this.evac.x; p.y = this.evac.y; p.moving = false; return; }
+    if (p.aboard) {
+      p.x = this.evac.x; p.y = this.evac.y; p.moving = false;
+      // Aboard, the taunt still cools and shows, and a bot shouts down from the Huey now and then.
+      p.emoteLeft = Math.max(0, p.emoteLeft - DT);
+      p.tauntCool = Math.max(0, p.tauntCool - DT);
+      if (p.bot && p.tauntCool <= 0 && this.rnd() < 0.02) this.taunt(p);
+      return;
+    }
     if (this.evac.stage === EvacStage.Landed && p.bot && p.hp > 0 && p.order !== Order.Board && this.evac.left < 26 - p.id * 3) { p.order = Order.Board; p.boardT = 0; }
     if (p.order === Order.Board && p.hp > 0) { p.shot = 0; this.stepBoard(p); return; }
     if (p.hp <= 0) {
       p.respawn -= DT; p.downT += DT;
       p.emoteLeft = 0; p.channel = 0;
+      // Down as the Huey lifts off, a bot shouts after it now and then (lastWord).
+      p.tauntCool = Math.max(0, p.tauntCool - DT);
+      if (p.bot && this.lastWord(p) && p.tauntCool <= 0 && this.rnd() < 0.02) this.taunt(p);
       if (p.respawn <= 0) { const c = this.structs[0]; p.hp = p.maxHp; p.x = c.x + c.w / 2; p.y = c.y + c.h + 1.5; p.order = Order.Idle; }
       return;
     }
@@ -1430,12 +1440,23 @@ export class DemoHost implements Transport {
     if (p.hurt <= 0 && this.query(p.x, p.y, 0.9, this.q, 1) === 0) p.hp = Math.min(p.maxHp, p.hp + 2 * DT);
   }
 
-  // Pulls every creep within the taunt radius onto p.
+  // Whether p's taunt now is the shout only (internal/game World.LastWord): aboard the Huey,
+  // down once it lifts off, and anyone once it is gone.
+  private lastWord(p: DPlayer): boolean {
+    if (this.phase === Phase.Over) return this.evac.stage === EvacStage.Gone && !this.evac.uncalled;
+    if (p.aboard) return true;
+    return p.hp <= 0 && this.evac.stage === EvacStage.Departing;
+  }
+
+  // Pulls every creep within the taunt radius onto p; the evac's last word is the shout only
+  // (internal/game World.Taunt).
   private taunt(p: DPlayer): void {
-    const tw = this.welcome.taunt;
-    if (p.hp <= 0) return;
+    const tw = this.welcome.taunt, shout = this.lastWord(p);
+    if (!shout && (p.hp <= 0 || this.phase === Phase.Over)) return;
     if (p.tauntCool > 0) { if (!p.bot) this.toast(`taunt not ready: ${p.tauntCool.toFixed(1)}s`); return; }
-    p.tauntCool = tw.cool; p.emoteLeft = 1.6; p.taunts = (p.taunts + 1) & 255;
+    p.tauntCool = tw.cool; p.taunts = (p.taunts + 1) & 255;
+    if (shout) { if (p.aboard && this.phase !== Phase.Over) p.emoteLeft = 1.6; return; }
+    p.emoteLeft = 1.6;
     this.bl.push(p.x, p.y, tw.radius, BlastKind.Taunt);
     const ids = this.q, n = this.query(p.x, p.y, tw.radius, ids, 4000);
     for (let i = 0; i < n; i++) {
@@ -1749,7 +1770,7 @@ export class DemoHost implements Transport {
     if (e.stage !== EvacStage.Radio || this.phase === Phase.Over) return false;
     if ((e.left -= DT) > 0) return false;
     this.best = this.phase === Phase.Wave ? this.wave - 1 : this.wave;
-    e.stage = EvacStage.Gone; e.left = 0; this.phase = Phase.Over;
+    e.stage = EvacStage.Gone; e.left = 0; e.uncalled = true; this.phase = Phase.Over;
     this.notes.push({ level: 2, text: `nobody radioed in time and the army gave up on you  ·  you held out ${this.best} waves, and nobody got out` });
     return true;
   }
@@ -1765,7 +1786,7 @@ export class DemoHost implements Transport {
   private callEvac(inbound = 22): void {
     const pad = this.welcome.evac!.pad, e = this.evac;
     this.phase = Phase.Evac;
-    e.stage = EvacStage.Inbound; e.left = inbound; e.fx = pad.x - 70; e.fy = pad.y + 40;
+    e.stage = EvacStage.Inbound; e.uncalled = false; e.left = inbound; e.fx = pad.x - 70; e.fy = pad.y + 40;
     e.x = e.fx; e.y = e.fy; e.alt = 1; e.yaw = Math.atan2(pad.y - e.fy, pad.x - e.fx);
     if (!this.opt.radio) this.notes.push({ level: 2, text: `wave ${this.wave} cleared · the evac Huey is on its way to the helipad · it lands in 22s` });
   }

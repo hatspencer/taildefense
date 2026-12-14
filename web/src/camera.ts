@@ -19,6 +19,9 @@ const POLAR = (90 - TILT) * Math.PI / 180;
 // times further for it. So zoom levels, the sound's reach and every #cam= keep their meaning.
 export const LENS = Math.tan(21 * Math.PI / 180) / Math.tan(FOV / 2 * Math.PI / 180);
 const MIN_DIST = 12, MAX_DIST = 75;
+// Riding with the evac Huey (ride): every player's view goes to RIDE_DIST from the Huey, the
+// same for all, wide of the middle of the wheel's range, over RIDE_GLIDE seconds.
+const RIDE_DIST = 54, RIDE_GLIDE = 1.2;
 // The closest a lab's close-up goes.
 const CLOSE_DIST = 3;
 // A standing survivor is this many scene pixels tall at the default zoom, and takes this much
@@ -101,6 +104,50 @@ export class CameraRig {
     void this.controls.moveTo(x, 0, z, smooth);
   }
 
+  // Rides with something h tiles up over (x, z), the evac Huey: it stays in the middle of the
+  // picture. The view looks at the ground point behind it that the camera sees it against, not
+  // the ground under it, which a climbing Huey would leave for the top of the screen. Past the
+  // edge of the map too, as it flies off: the bound comes back with endRide. The view cuts to
+  // the Huey as the ride starts and keeps up with it exactly: smoothing would leave it off
+  // centre, and trail it more the faster it goes.
+  // The zoom glides from the player's own to RIDE_DIST from the Huey, the same framing for
+  // every player and window, and the wheel and keys leave it alone (zoom, setDist). The
+  // camera stands back by as much as the Huey climbs towards it, so it keeps its size.
+  ride(x: number, h: number, z: number): void {
+    const tilt = TILT * Math.PI / 180, c = this.controls;
+    if (!this.riding) {
+      this.riding = true; this.rideFrom = c.distance; this.rideAt = performance.now();
+      this.rideStart = c.distance - h / Math.sin(tilt);
+      c.setBoundary();
+      c.maxDistance = Infinity;
+      c.mouseButtons.wheel = CameraControls.ACTION.NONE;
+      c.touches.two = CameraControls.ACTION.TOUCH_ROTATE;
+    }
+    const back = h / Math.tan(tilt), yaw = this.yaw;
+    x -= Math.sin(yaw) * back; z -= Math.cos(yaw) * back;
+    void c.moveTo(x, 0, z, false);
+    const k = Math.min(1, (performance.now() - this.rideAt) / 1000 / RIDE_GLIDE), e = k * k * (3 - 2 * k);
+    const d = this.rideStart + (RIDE_DIST * LENS - this.rideStart) * e;
+    void c.dollyTo(d + h / Math.sin(tilt), false);
+  }
+
+  // The ride is over (the field report is up): the map's bound, the wheel and the player's own
+  // zoom come back.
+  endRide(): void {
+    if (!this.riding) return;
+    const c = this.controls;
+    this.riding = false;
+    this.setMap(this.mapW, this.mapH);
+    c.maxDistance = MAX_DIST * LENS;
+    c.mouseButtons.wheel = CameraControls.ACTION.DOLLY;
+    c.touches.two = CameraControls.ACTION.TOUCH_DOLLY_ROTATE;
+    void c.dollyTo(this.rideFrom, false);
+  }
+  private riding = false;
+  private rideAt = 0;
+  private rideStart = 0;
+  private rideFrom = 0;
+
   // Called every frame with the hero's position while following.
   track(x: number, z: number): void {
     if (this.scan) return;
@@ -116,9 +163,10 @@ export class CameraRig {
   // The hero moved again: the scan is over and the view follows them.
   resume(): void { this.scan = false; this.follow = true; }
 
-  zoom(steps: number): void { void this.controls.dolly(-steps * 3 * LENS, true); }
+  zoom(steps: number): void { if (!this.riding) void this.controls.dolly(-steps * 3 * LENS, true); }
   // close: a lab's close-up, nearer than the game lets the wheel go.
   setDist(d: number, close = false): void {
+    if (this.riding) return;
     if (close) this.controls.minDistance = CLOSE_DIST * LENS;
     void this.controls.dollyTo(Math.min(MAX_DIST, Math.max(close ? CLOSE_DIST : MIN_DIST, d)) * LENS, false);
   }
