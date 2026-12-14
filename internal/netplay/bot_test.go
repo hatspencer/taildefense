@@ -3,6 +3,7 @@ package netplay
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -264,5 +265,113 @@ func TestOneBotRevivesAndTheOthersGuard(t *testing.T) {
 	}
 	if !revived || !me.Alive {
 		t.Fatalf("revive ordered %v, up %v", revived, me.Alive)
+	}
+}
+
+// A radio game's caller walks past what it cannot see: a guard awake in a house it is
+// outside of, at night, is hidden to its shots, so an attack order on it would be dropped
+// every tick and the caller would never get to the mast.
+func TestTheCallerWalksPastAGuardHiddenInAHouse(t *testing.T) {
+	w := game.NewGameEvac(5, game.DiffHard, game.EvacModeRadio)
+	mi, ok := w.RadioMast()
+	if !ok {
+		t.Fatal("no mast")
+	}
+	w.Wave, w.LastWave = 16, 16
+	w.Phase, w.PhaseLeft = game.PhaseWave, 1e6 // night: every break is day
+	w.Weather, w.WeatherAmt = game.WClear, 0
+	w.Creeps = w.Creeps[:0]
+	w.Evac = game.Evac{Stage: game.EvacRadio, Left: 1e6}
+	_, _ = w.Join("me", "me@x") // not the last one standing, who holds out at the generator
+	p, _ := w.Join("bot-1", "bot-1@bots")
+	p.Bot = true // the caller
+	w.Step()     // in at the base, then put where the test wants it
+	hi := -1
+	for i, s := range w.Sites {
+		if s.Kind != game.SiteHouse || s.W < 4 || s.H < 4 {
+			continue
+		}
+		cx, cy := float32(s.X)+float32(s.W)/2, float32(s.Y)+float32(s.H)/2
+		bx, by := cx, float32(s.Y)+float32(s.H)+1.5
+		if game.CanStand(w, bx, by) && game.CanStand(w, cx, cy) && by-cy < 6 {
+			hi, p.X, p.Y = i, bx, by
+			w.SpawnCreep(game.CWalker, cx, cy)
+			break
+		}
+	}
+	if hi < 0 {
+		t.Fatal("no house with open ground below it")
+	}
+	c := &w.Creeps[0]
+	c.HP, c.MaxHP, c.Asleep = 1e6, 1e6, false
+	w.Step()
+	if !w.HiddenTo(0, p.ID) {
+		t.Fatal("the guard in the house should be hidden to the survivor outside it")
+	}
+	b := NewBot(p.ID, 5)
+	var first *Cmd
+	for i := 0; i < game.TickRate && first == nil; i++ {
+		b.Act(w, func(c Cmd) {
+			if first == nil {
+				first = &c
+			}
+			_, _ = Exec(w, p, c)
+		})
+		w.Step()
+	}
+	if first == nil || first.Op != OpLoot || int(first.T) != mi {
+		t.Errorf("the caller's first command is %+v: want the mast's switch, site %d", first, mi)
+	}
+}
+
+// At the mast's foot the caller goes after a guard it cannot see near the mast: a spitter out
+// of a Brutal night's little light hits it from there and starts its throw over, so the
+// caller walks at it until its light shows it.
+func TestTheCallerSeeksAGuardHiddenNearTheMast(t *testing.T) {
+	w := game.NewGameEvac(5, game.DiffBrutal, game.EvacModeRadio)
+	mi, _ := w.RadioMast()
+	m := &w.Sites[mi]
+	w.Wave, w.LastWave = 16, 16
+	w.Phase, w.PhaseLeft = game.PhaseWave, 1e6 // night: every break is day
+	w.Weather, w.WeatherAmt = game.WClear, 0
+	w.Creeps = w.Creeps[:0]
+	w.Evac = game.Evac{Stage: game.EvacRadio, Left: 1e6}
+	_, _ = w.Join("me", "me@x") // not the last one standing, who holds out at the generator
+	p, _ := w.Join("bot-1", "bot-1@bots")
+	p.Bot = true // the caller
+	w.Step()     // in at the base, then put where the test wants it
+	p.X, p.Y = m.SX, m.SY
+	w.Phase, w.PhaseLeft = game.PhaseWave, 1e6 // the join's step ended the empty wave
+	var c *game.Creep
+	for k := 0; k < 16 && c == nil; k++ {
+		a := float64(k) / 16 * 2 * math.Pi
+		x, y := m.SX+5*float32(math.Cos(a)), m.SY+5*float32(math.Sin(a))
+		p.Aim = float32(a + math.Pi) // the flashlight away from it
+		if !game.CanStand(w, x, y) || !w.SpawnCreep(game.CSpitter, x, y) {
+			continue
+		}
+		c = &w.Creeps[0]
+		c.HP, c.MaxHP, c.Asleep = 1e6, 1e6, false
+		w.Step()
+		if !w.HiddenTo(0, p.ID) {
+			w.Creeps, c = w.Creeps[:0], nil
+		}
+	}
+	if c == nil {
+		t.Fatal("no dark ground near the mast for the spitter")
+	}
+	b := NewBot(p.ID, 5)
+	var first *Cmd
+	for i := 0; i < game.TickRate && first == nil; i++ {
+		b.Act(w, func(c Cmd) {
+			if first == nil {
+				first = &c
+			}
+			_, _ = Exec(w, p, c)
+		})
+		w.Step()
+	}
+	if first == nil || first.Op != OpMove || d2(first.X, first.Y, c.X, c.Y) > 1 {
+		t.Errorf("the caller's first command is %+v: want a walk to the hidden spitter at %v,%v", first, c.X, c.Y)
 	}
 }

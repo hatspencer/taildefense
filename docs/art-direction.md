@@ -632,6 +632,12 @@ above and searched below, with survivors among it for scale.
   tiles like the church: a stone tower mill (tower 5.6 tiles, sails' top tip 10.3, under the
   church's 11.4 spire) on a solid circle of radius 1.1, its lattice sails turning. Each is in
   the lab (`#lab=loot&fig=16` to 19). Heights and the windmill's proportions are defaults.
+- **The deck's places** (`watertower.ts`, `boathouse.ts`, `survivorcamp.ts`, `scrapyard.ts`,
+  `fairground.ts`, `sawmill.ts`; the lab's `#lab=places&site=NAME`, with `&searched` for the
+  opened state). Each is built to its sim box and size (`docs/game-design.md`, "Small places" and
+  "Yards"). The fairground is the one lit place: its bulbs glow, additive and with no light of
+  their own, once its generator is thrown. The scrapyard has no lamp, a default. Heights
+  and proportions are defaults.
 - **The military base** (`base.ts`, laid by `places.ts` from `BASE_PLAN`) is built in tiles,
   piece by piece where the plan puts it: the fence a wall per tile (posts, chain-link, one coil
   of razor wire a run and a barbed strand each side, thinned to about 440 triangles a tile, as

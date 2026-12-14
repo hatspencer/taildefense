@@ -200,6 +200,10 @@ func (w *World) hiddenTo(c *Creep, owner int8) bool {
 	return w.hidden(c) && !w.scoped(owner, c)
 }
 
+// HiddenTo reports whether creep ci is hidden to player pl's shots: an attack order on it is
+// dropped, so a bot looks past it.
+func (w *World) HiddenTo(ci int, pl uint8) bool { return w.hiddenTo(&w.Creeps[ci], int8(pl)) }
+
 func (w *World) lightRect(x0, y0, rw, rh int) {
 	for y := max(0, y0); y < min(w.H, y0+rh); y++ {
 		for x := max(0, x0); x < min(w.W, x0+rw); x++ {

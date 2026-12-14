@@ -3,7 +3,7 @@
 // so demo mode exercises the real parsing path.
 import { dispatch, type Handlers, type Transport } from '../net';
 import {
-  type Command, MAX_CREEPS, Tile, Phase, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING,
+  CAMP_RING, type Command, MAX_CREEPS, Tile, Phase, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING,
   PF_HURT, PF_MOVING, PF_READY, PF_RELOADING, CF_BURNING, CF_SLOWED, CF_GUARD, CF_HUNTING, CF_SIEGE, CF_ASLEEP,
   CF_WINDUP, CF_STRIKE, CX_AIR, OWNED_BREAKER, OWNED_PICKING, CX_HELD, K_BAIT, K_CATAPULT, WEAPON_SLOTS, EvacStage,
   BlastKind, EffectKind, Emote, lootable, type RailLine, scenery, type SiteDef, SiteKind, TRACER_HELI, TRACER_ULT, WET, Weather, type Welcome,
@@ -243,7 +243,7 @@ export class DemoHost implements Transport {
     this.tiles = m.tiles; this.spawns = m.spawns; this.ring = m.ring;
     this.welcome.core = { x: W / 2 + 0.5, y: H / 2 + 0.5 };
     const far = this.expanse();
-    this.sites = this.placeSites(m).filter((s) => !far.keep.some((k) => Math.hypot(s.x + s.w / 2 - k.x, s.y + s.h / 2 - k.y) < k.r)).concat(far.sites);
+    this.sites = this.placeSites(m, far).filter((s) => !far.keep.some((k) => Math.hypot(s.x + s.w / 2 - k.x, s.y + s.h / 2 - k.y) < k.r)).concat(far.sites);
     let lines = [far.line];
     if (opt.places) {
       const r = m.ring, p = placesMap(this.tiles, this.sites, lines, W, H, [r.x0 - 4, r.y0 - 4, r.x1 + 4, r.y1 + 4]);
@@ -346,10 +346,14 @@ export class DemoHost implements Transport {
     }
     if (this.opt.breaker) me.owned |= OWNED_BREAKER;
 
-    // A few sites start picked over, to show both states.
+    // A few sites start picked over, to show both states; with &searched the crane dropped and
+    // the log pile let go too, scenery though they are.
     this.searched = new Uint8Array(this.sites.length);
     // (#lab=places: none, unless &searched.)
-    for (let i = 0; i < this.sites.length; i++) this.searched[i] = (this.opt.searched || (i % 4 === 3 && !this.opt.places)) && !scenery(this.sites[i].kind) ? 1 : 0;
+    for (let i = 0; i < this.sites.length; i++) {
+      const k = this.sites[i].kind;
+      this.searched[i] = ((this.opt.searched || (i % 4 === 3 && !this.opt.places)) && !scenery(k)) || (this.opt.searched && (k === SiteKind.Crane || k === SiteKind.LogPile)) ? 1 : 0;
+    }
     // A snapped pylon or two along the line (searched, for a pylon).
     if (!this.opt.places) this.sites.forEach((s, i) => { if (s.kind === SiteKind.Pylon && i % 6 === 2) this.searched[i] = 1; });
 
@@ -528,7 +532,7 @@ export class DemoHost implements Transport {
   }
 
   // Sites the host would make: the map's ruined houses, cars along the roads, crates in the open.
-  private placeSites(m: DemoMap): SiteDef[] {
+  private placeSites(m: DemoMap, far: { sites: SiteDef[]; keep: { x: number; y: number; r: number }[] }): SiteDef[] {
     const cx = W / 2, cy = H / 2, r = rng(99);
     const sites: SiteDef[] = [];
     const tier = (x: number, y: number) => { const d = Math.hypot(x - cx, y - cy); return d < 67 ? 0 : d < 115 ? 1 : 2; };
@@ -634,7 +638,115 @@ export class DemoHost implements Transport {
       near(SiteKind.Tractor, 3.0, 5.6, 0.9);
       near(SiteKind.Windmill, -7.5, -8.5, 0.5);
     }
+    this.smallPlaces(sites, r, farm);
+    this.bigPlaces(sites, far, r);
     return sites;
+  }
+
+  // The deck's later big places (internal/game/bigsites.go), one of each whatever a real map
+  // draws: a scrapyard, a fairground and a sawmill, each a yard on open grass with its gate (+x)
+  // towards the map's middle and its parts where the sim's plan puts them (the yard's frame: x
+  // towards the gate, y across).
+  private bigPlaces(sites: SiteDef[], far: { sites: SiteDef[]; keep: { x: number; y: number; r: number }[] }, r: () => number): void {
+    const cx = W / 2, cy = H / 2, t = this.tiles;
+    const tier = (x: number, y: number) => { const d = Math.hypot(x - cx, y - cy); return d < 67 ? 0 : d < 115 ? 1 : 2; };
+    // Clear of what is laid here and of the far-out places (the base, the power line), and off
+    // the far-out places' own ground, which takes every site laid here that stands on it.
+    const clear = (x: number, y: number, d: number) => sites.concat(far.sites).every((o) => Math.hypot(o.x + o.w / 2 - x, o.y + o.h / 2 - y) > Math.max(o.w, o.h) / 2 + d)
+      && far.keep.every((k) => Math.hypot(k.x - x, k.y - y) > k.r + d);
+    const open = (x: number, y: number) => { const k = t[y * W + x]; return k === Tile.Grass || k === Tile.Sand; };
+    // As the sim's underWires: no wire within r of x, y, each pylon wired to the nearest later one
+    // 6 to 30 tiles off, as the page wires them.
+    const pylons = far.sites.filter((s) => s.kind === SiteKind.Pylon);
+    const underWires = (x: number, y: number, r: number) => pylons.some((a, i) => {
+      let b: SiteDef | undefined, best = 30 * 30;
+      for (const o of pylons.slice(i + 1)) { const d = (o.sx - a.sx) ** 2 + (o.sy - a.sy) ** 2; if (d >= 36 && d <= best) { b = o; best = d; } }
+      if (!b) return false;
+      const dx = b.sx - a.sx, dy = b.sy - a.sy, u = Math.min(Math.max(((x - a.sx) * dx + (y - a.sy) * dy) / (dx * dx + dy * dy), 0), 1);
+      return Math.hypot(x - a.sx - u * dx, y - a.sy - u * dy) < r;
+    });
+    // kind, x, y, turn (quarters; -1 the map's yaw 0, the Ferris wheel's face to the camera), guard
+    type Part = [number, number, number, number, number];
+    const plans: [number, number, number, Part[]][] = [
+      [SiteKind.Scrapyard, 13, 11, [[SiteKind.Crane, -4, -3, 0, 0], [SiteKind.YardOffice, 4, -3, 2, 1], [SiteKind.CarStack, -5, 3, 1, 1],
+        [SiteKind.CarStack, -2, 3, 1, 0], [SiteKind.CarStack, 1, 3, 1, 1], [SiteKind.CarStack, 4, 3, 1, 0]]],
+      [SiteKind.Fairground, 14, 10, [[SiteKind.FerrisWheel, -3.5, -3.5, -1, 0], [SiteKind.Carousel, -4.5, 2.5, 0, 0], [SiteKind.FairGen, 5.5, 3.5, 0, 0],
+        [SiteKind.Booth, -0.5, 3.5, 3, 1], [SiteKind.Booth, 2.5, 3.5, 3, 1], [SiteKind.Booth, 1.5, -3.5, 1, 1]]],
+      [SiteKind.Sawmill, 13, 9, [[SiteKind.MillShed, -2, -2, 0, 1], [SiteKind.ToolShed, 3, -2, 0, 0], [SiteKind.LogPile, -4, 3, 0, 0]]],
+    ];
+    for (const [kind, yw, yh, plan] of plans) {
+      for (let tries = 0; tries < 20000; tries++) {
+        const tx = 16 + Math.floor(r() * (W - 32)), ty = 16 + Math.floor(r() * (H - 32));
+        if (Math.hypot(tx - cx, ty - cy) < 70) continue;
+        const dx = cx - tx, dy = cy - ty;
+        const fair = kind === SiteKind.Fairground;
+        const turn = fair || Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 2) : dy > 0 ? 1 : 3;
+        const [rw, rh] = turn % 2 ? [yh, yw] : [yw, yh];
+        const mx = tx + 0.5 * (rw % 2), my = ty + 0.5 * (rh % 2);
+        if (!clear(mx, my, Math.max(rw, rh) / 2 + 10) || underWires(mx, my, Math.hypot(rw, rh) / 2 + 2)) continue;
+        let ok = true;
+        for (let y = Math.floor(my - rh / 2) - 1; y <= Math.ceil(my + rh / 2) && ok; y++)
+          for (let x = Math.floor(mx - rw / 2) - 1; x <= Math.ceil(mx + rw / 2) && ok; x++) ok = open(x, y);
+        if (kind === SiteKind.Sawmill) for (let k = 1; k <= 9 && ok; k++) ok = open(Math.floor(mx + [1, 0, -1, 0][turn] * k), Math.floor(my + [0, 1, 0, -1][turn] * k));
+        if (!ok) continue;
+        const yaw = turn * Math.PI / 2, c = Math.round(Math.cos(yaw)), s = Math.round(Math.sin(yaw));
+        for (const [pk, px, py0, pt0, guard] of plan) {
+          // A fair with its gate west is the plan mirrored across the gate's axis, as the sim
+          // lays it: the Ferris wheel stays at the map's north.
+          const flip = fair && turn === 2, py = flip ? -py0 : py0, pt = flip && pt0 >= 0 ? (4 - pt0) % 4 : pt0;
+          const x = mx + c * px - s * py, y = my + s * px + c * py;
+          sites.push({ kind: pk, x: Math.floor(x), y: Math.floor(y), w: 1, h: 1, sx: x, sy: y, tier: tier(x, y), guard, yaw: pt < 0 ? 0 : yaw + pt * Math.PI / 2 });
+        }
+        sites.push({ kind, x: Math.floor(mx - rw / 2), y: Math.floor(my - rh / 2), w: rw, h: rh, sx: mx, sy: my, tier: tier(mx, my), guard: 0, yaw });
+        break;
+      }
+    }
+  }
+
+  // The deck's small places (internal/game/smallsites.go), one of each kind whatever a real
+  // map draws: a boathouse on a lake's shore, its front on the shore line and facing the water;
+  // a survivors' camp on open grass, its ring clear; a water tower by the farm, its pump hut by
+  // its legs.
+  private smallPlaces(sites: SiteDef[], r: () => number, farm: SiteDef | undefined): void {
+    const cx = W / 2, cy = H / 2, t = this.tiles;
+    const tier = (x: number, y: number) => { const d = Math.hypot(x - cx, y - cy); return d < 67 ? 0 : d < 115 ? 1 : 2; };
+    const clear = (x: number, y: number, d: number) => sites.every((o) => Math.hypot(o.x + o.w / 2 - x - 0.5, o.y + o.h / 2 - y - 0.5) > Math.max(o.w, o.h) / 2 + d);
+    const open = (x: number, y: number) => { const k = t[y * W + x]; return k === Tile.Grass || k === Tile.Sand; };
+    const add = (kind: number, x: number, y: number, yaw: number, guard: number) =>
+      sites.push({ kind, x, y, w: 1, h: 1, sx: x + 0.5, sy: y + 0.5, tier: tier(x, y), guard, yaw });
+    for (let tries = 0; tries < 40000; tries++) {
+      const x = 12 + Math.floor(r() * (W - 24)), y = 12 + Math.floor(r() * (H - 24));
+      if (Math.hypot(x - cx, y - cy) < 70 || !open(x, y)) continue;
+      const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(r() * 4)];
+      let ok = clear(x, y, 6);
+      for (let k = 1; k <= 4 && ok; k++) ok = t[(y + dy * k) * W + x + dx * k] === Tile.Water;
+      for (let b = 0; b <= 1 && ok; b++) for (let s = -1; s <= 1 && ok; s++) ok = open(x - dx * b - dy * s, y - dy * b + dx * s);
+      if (!ok) continue;
+      add(SiteKind.Boathouse, x - dx, y - dy, Math.atan2(dy, dx), 1);
+      break;
+    }
+    for (let tries = 0; tries < 20000; tries++) {
+      const x = 14 + Math.floor(r() * (W - 28)), y = 14 + Math.floor(r() * (H - 28));
+      if (Math.hypot(x - cx, y - cy) < 80 || !clear(x, y, CAMP_RING + 4)) continue;
+      let ok = true;
+      for (let dy = -CAMP_RING; dy <= CAMP_RING && ok; dy++) for (let dx = -CAMP_RING; dx <= CAMP_RING && ok; dx++) if (dx * dx + dy * dy <= CAMP_RING * CAMP_RING) ok = open(x + dx, y + dy);
+      if (!ok) continue;
+      add(SiteKind.SurvivorCamp, x, y, r() * 6.28, 2);
+      break;
+    }
+    for (let tries = 0; tries < 20000; tries++) {
+      const a = r() * 6.28, d = 16 + r() * 8;
+      const x = farm && tries < 10000 ? Math.floor(farm.sx + Math.cos(a) * d) : 14 + Math.floor(r() * (W - 28));
+      const y = farm && tries < 10000 ? Math.floor(farm.sy + Math.sin(a) * d) : 14 + Math.floor(r() * (H - 28));
+      if (Math.hypot(x - cx, y - cy) < 60 || !clear(x, y, 5)) continue;
+      const hx = Math.floor(x + 0.5 + Math.cos(a + 2) * 3.2), hy = Math.floor(y + 0.5 + Math.sin(a + 2) * 3.2);
+      let ok = true;
+      for (let oy = -2; oy <= 2 && ok; oy++) for (let ox = -2; ox <= 2 && ok; ox++) ok = open(x + ox, y + oy) && open(hx + Math.sign(ox), hy + Math.sign(oy));
+      if (!ok) continue;
+      add(SiteKind.WaterTower, x, y, r() * 6.28, 0);
+      add(SiteKind.PumpHut, hx, hy, Math.atan2(hy - y, hx - x), 0);
+      break;
+    }
   }
 
   // Guards sleep around their sites from the start: more and tougher the higher the site's guard.

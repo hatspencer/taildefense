@@ -13,13 +13,14 @@
 //                           survivor sampled from its drawn legs every frame for s seconds
 //                           (default 2), a creep posed on the CPU over one cycle from the same
 //                           joint tables its shader poses it with.
-import { propKind } from './protocol';
+import { PROP_SLOTS, propKind } from './protocol';
 import {
   ammoStack, armouryProp, armouryWall, barrierArm, fallenFloodlight, fenceTile, fenceTorn, flagPole, fuelDrums, generatorSet, guardHut,
   hangarProp, helipadMarks, sandbagTile, tyreStack, watchtowerProp, windsock, E, W,
 } from './scene/base';
 import type { CreepRig } from './scene/creepModels';
 import { BASE_PLAN } from './scene/places';
+import { WAGON_LOOKS } from './scene/rail';
 import { J } from './scene/rig';
 import { merge, type Part } from './scene/util';
 import { SITE_NAMES } from './demo/places';
@@ -56,7 +57,8 @@ function walk(o: Obj, f: (o: Obj) => boolean | void): void {
 // wagon's other looks.
 function propName(p: number): string {
   for (let k = 0; k < SITE_NAMES.length; k++) if (propKind(k) === p) return SITE_NAMES[k];
-  return `wagon:look${p - propKind(26 /* SiteKind.Base */)}`;
+  const n = p - PROP_SLOTS + 1;
+  return n < WAGON_LOOKS.length ? `wagon:look${n}` : `carstack:look${n - WAGON_LOOKS.length + 1}`;
 }
 
 // The base's pieces, from their builders: the yard (places.ts baseYard) and the terrain's walls
@@ -84,6 +86,7 @@ function tris(filter = ''): Record<string, number> {
     if (o.name === 'loot' && o.geometry) put(`site:${propName(u.prop as number)}${u.open ? ':open' : ''}`, geoTris(o.geometry));
     else if (o.name === 'creep' && o.geometry && u.lod !== 'heat') put(`creep:${wd?.creeps[u.kind as number]?.name ?? u.kind}:${u.lod}`, geoTris(o.geometry));
     else if (o.name === 'baseYard' && o.geometry) put('base:yard', geoTris(o.geometry));
+    else if (o.name === 'fair' && o.geometry) put(`fair:${u.key}`, geoTris(o.geometry));
     else if (o.name === 'hero') { put(`hero:${u.id}`, visibleTris(o)); return false; }
     else if (o.name === 'struct') { put(`struct:${wd?.structs[u.kind as number]?.name ?? u.kind}`, visibleTris(o)); return false; }
   });

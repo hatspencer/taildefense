@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { float, max, min, mix, normalWorld, positionWorld, sin, smoothstep, step, texture, time, vec2, vec3, vertexColor } from 'three/tsl';
-import { Ruin, SiteKind, Tile, type SiteDef } from '../protocol';
+import { Ruin, SiteKind, Tile, yard, type SiteDef } from '../protocol';
 import { indexed } from './rig';
 import { painted } from './paint';
 import { blend, darker, lighter, mute, PAL } from './palette';
@@ -678,7 +678,7 @@ export class Terrain {
     this.buildWater(w, h);
     this.buildTrees(tiles, w, h, mat);
     this.buildRocks(tiles, w, h, sites, mat);
-    this.buildScrub(tiles, w, h, mat);
+    this.buildScrub(tiles, w, h, sites, mat);
   }
 
   // Per frame, before drawing: the props in view, and those that shadow it, only.
@@ -894,8 +894,12 @@ export class Terrain {
   }
 
   // Bushes, tufts, stones, fallen logs and stumps on open ground, purely for looks: none
-  // stands where a tile blocks, and none is tall enough to hide a creep.
-  private buildScrub(tiles: Uint8Array, w: number, h: number, mat: THREE.Material): void {
+  // stands where a tile blocks, and none is tall enough to hide a creep, and none in a big
+  // place's yard or a tile past its fence: that ground is the yard's own (scene/bigplaces.ts).
+  private buildScrub(tiles: Uint8Array, w: number, h: number, sites: SiteDef[], mat: THREE.Material): void {
+    const yards = new Uint8Array(w * h);
+    for (const s of sites) if (yard(s.kind))
+      for (let y = Math.max(0, s.y - 1); y <= Math.min(h - 1, s.y + s.h); y++) yards.fill(1, y * w + Math.max(0, s.x - 1), y * w + Math.min(w, s.x + s.w + 1));
     const nearTree = (x: number, y: number) => {
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
         const tx = x + dx, ty = y + dy;
@@ -917,7 +921,7 @@ export class Terrain {
     const jx = (x: number, y: number, s: number) => x + 0.15 + hash(x, y, s) * 0.7;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const t = tiles[y * w + x];
-      if (t !== Tile.Grass && t !== Tile.Sand && t !== Tile.Dirt && t !== Tile.Floor) continue;
+      if ((t !== Tile.Grass && t !== Tile.Sand && t !== Tile.Dirt && t !== Tile.Floor) || yards[y * w + x]) continue;
       const r = hash(x, y, 31), r2 = hash(x, y, 36), b = 0.88 + hash(x, y, 37) * 0.24, head = hash(x, y, 35) * 6.28;
       const px = jx(x, y, 33), pz = jx(y, x, 34), s = 0.8 + hash(x, y, 32) * 0.5;
       if (t === Tile.Floor) {

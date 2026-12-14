@@ -1098,6 +1098,24 @@ export class Effects {
         this.spheres.add(t, x, 1.0, y, 0, 0, 0, 0.4, 0xd8f0ff, 0.4, 1.8, 0, 0.5, 0.12, 1);
         return;
       }
+      case BlastKind.Hulk:
+      case BlastKind.Logs: {
+        // The hulk landing or the logs going: a thump of dust rolling out low, grit thrown up.
+        // The logs' lane is the pile's (the prop lays them down it); the dust stays at the pile.
+        const d = kind === BlastKind.Hulk ? r : 2;
+        this.rings.add(t, x, 0.15, y, 0, 0, 0, 0.9, 0x9a8a70, d * 0.4, d * 1.6, 0, 0.8, 1, 1);
+        for (let j = 0; j < 8; j++) {
+          const a = Math.random() * 6.28, sp = 1 + Math.random() * 1.5;
+          this.smoke.add(t + j * 0.03, x, 0.4, y, Math.cos(a) * sp, 0.6, Math.sin(a) * sp, 1.6, 0x8a7c66, d * 0.4, d * 0.9, 0, 0.7, 0.5);
+        }
+        return;
+      }
+      case BlastKind.Fair: {
+        // The midway lit or calling: warm rings going out from the generator.
+        for (let j = 0; j < 3; j++) this.rings.add(t + j * 0.5, x, 0.2, y, 0, 0, 0, 2, 0xffd060, 0.4, r * 0.4, 0, 0.7, 1, 1.2);
+        this.spheres.add(t, x, 0.8, y, 0, 0, 0, 0.4, 0xffe8a0, 0.4, 1.6, 0, 0.5, 0.12, 1);
+        return;
+      }
       case BlastKind.Lightning: {
         // A bolt from the sky: a jagged trunk with a branch or two, a white flare, a scorch.
         let px = x + (Math.random() - 0.5) * 6, py = 34, pz = y - 6 + (Math.random() - 0.5) * 4;

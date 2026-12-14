@@ -92,6 +92,7 @@ func (w *World) Step() {
 	w.stepBell()
 	w.stepMast()
 	w.stepRadio()
+	w.stepFairs()
 	w.stepCrates()
 	w.stepEvac()
 	w.stepCreeps()
@@ -1199,9 +1200,12 @@ func (w *World) hitscan(owner int8, x, y, ang, rng, dmg float32, pierce int, bur
 			break
 		}
 	}
-	// A fuel pump in the way stops the shot, and goes up, unless a creep takes it first.
+	// A fuel pump in the way stops the shot, and goes up, unless a creep takes it first. The
+	// crane's hulk hangs over the yard: it stops nothing, and a shot at a creep under it
+	// strikes it.
 	pump, pumpT := w.pumpOnRay(x, y, dx, dy, maxT)
-	if pump >= 0 {
+	over := pump >= 0 && w.Sites[pump].Kind == SiteCrane
+	if pump >= 0 && !over {
 		maxT = pumpT
 	}
 	cands := w.hitBuf[:0]
@@ -1248,7 +1252,7 @@ func (w *World) hitscan(owner int8, x, y, ang, rng, dmg float32, pierce int, bur
 		}
 	}
 	w.hitBuf = cands[:0]
-	if pump >= 0 && endT >= pumpT {
+	if pump >= 0 && (endT >= pumpT || over && endT >= pumpT-hulkBody) {
 		w.lightPump(pump, owner, Dt)
 	}
 	w.tracer(x, y, x+dx*endT, y+dy*endT, kind)

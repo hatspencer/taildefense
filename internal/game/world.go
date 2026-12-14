@@ -499,9 +499,12 @@ type World struct {
 	goals     []int32
 	bell      bell // the church bell (church.go)
 	mast      mast // the radio mast's switch (radio.go)
-	chase     [MaxPlayers]chaseField
-	grid      spatial
-	freeIDs   []uint16
+	// The big places' rules this game (bigsites.go): the crane's hulk dropped, the log pile let
+	// go, the fair lit; each of the first two once a game at the most.
+	hulkDrops, logRuns, fairLights int
+	chase                          [MaxPlayers]chaseField
+	grid                           spatial
+	freeIDs                        []uint16
 	// Ids of creeps gone this tick, free from the next. A client diffs one tick against the
 	// last, so an id dying and spawning again within a tick would look like the old creep
 	// moving: it would keep its kind and slide across the map to the new one.
@@ -618,8 +621,14 @@ func NewGameEvac(seed uint64, diff Difficulty, evac EvacMode) *World {
 		}
 	}
 	wd.Sites = wd.placeExpanse(wd.Sites, ruins)
+	// A radio game's pad is laid before the deck's places, so they keep off it, and its
+	// timers after them, as they change the walk.
 	if evac == EvacModeRadio {
 		wd.placeRadioPad(seed, ruins)
+	}
+	wd.Sites = wd.placeBig(wd.Sites)
+	wd.Sites = wd.placeSmall(wd.Sites)
+	if evac == EvacModeRadio {
 		wd.timeRadio()
 	}
 	for i := range wd.Sites {
@@ -858,13 +867,25 @@ func generate(seed uint64, w, h int) ([]Tile, []ruin, []RailLine) {
 		}
 	}
 	houses, hamletAt := hamlets(t, w, h, rng, roads, road, houses)
-	houses = gasStation(t, w, h, rng, roads, road, houses)
-	houses = planeCrash(t, w, h, rng, road, houses)
+	// The deck's big places each from a generator of its own (deck.go), so what one rolls, or
+	// not drawn does not roll, moves nothing else.
+	deck := DrawDeck(seed)
+	own := func(k uint64) *rand.Rand { return rand.New(rand.NewPCG(seed, k)) }
+	if deck.Big[CardStation] {
+		houses = gasStation(t, w, h, own(0x57a710), roads, road, houses)
+	}
+	if deck.Big[CardPlane] {
+		houses = planeCrash(t, w, h, own(0x91a4e), road, houses)
+	}
 	houses = church(t, w, h, rng, road, houses)
 	houses = shrines(t, w, h, rng, road, houses)
 	houses = checkpoint(t, w, h, rng, roads, road, houses, hamletAt)
-	houses = cemetery(t, w, h, rng, road, houses)
-	houses = camp(t, w, h, rng, road, houses)
+	if deck.Big[CardCemetery] {
+		houses = cemetery(t, w, h, own(0xce3e7), road, houses)
+	}
+	if deck.Big[CardCamp] {
+		houses = camp(t, w, h, own(0xca3b), road, houses)
+	}
 	houses, rails := expanseGround(t, w, h, seed, road, houses)
 	// A solid border, so nothing walks off the edge.
 	for x := 0; x < w; x++ {

@@ -63,6 +63,38 @@ func wreckHalf(k SiteKind) (float32, float32) {
 		return .8, .8
 	case SiteSubstation:
 		return 1.6, 1.2
+	// The deck's small places (smallsites.go), for the page's placeholders and the models
+	// that will take their place.
+	case SiteBoathouse:
+		return boathouseHalfL, boathouseHalfW
+	case SiteSurvivorCamp:
+		return 1.3, 1
+	case SiteWaterTower:
+		return 1, 1
+	case SitePumpHut:
+		return .7, .6
+	// The deck's later big places (bigsites.go): half lengths and half widths, +x the front,
+	// as the models are built.
+	case SiteCrane:
+		return 1.2, 1.2
+	case SiteCarStack:
+		return 1.6, .9
+	case SiteYardOffice:
+		return 1.4, 1
+	case SiteFerrisWheel:
+		return 2.4, .8
+	case SiteCarousel:
+		return 1.6, 1.6
+	case SiteBooth:
+		return .7, 1
+	case SiteFairGen:
+		return .6, .5
+	case SiteMillShed:
+		return 2, 1.2
+	case SiteToolShed:
+		return .8, .7
+	case SiteLogPile:
+		return 1.6, .8
 	}
 	return .82, .44
 }
@@ -108,7 +140,7 @@ func wreckDist(s *Site, x, y float32) float32 {
 	switch s.Kind {
 	case SitePlane:
 		return planeDist(s, x, y)
-	case SiteWindmill, SiteMast, SiteSilo:
+	case SiteWindmill, SiteMast, SiteSilo, SiteCarousel:
 		r, _ := wreckHalf(s.Kind)
 		dx, dy := x-s.SX, y-s.SY
 		return max(sqrt32(dx*dx+dy*dy)-r, 0)
@@ -117,11 +149,28 @@ func wreckDist(s *Site, x, y float32) float32 {
 	return boxDist(s.SX, s.SY, s.Yaw, hl, hw, x, y)
 }
 
+// wreckDistFrom is wreckDist for s, for asking of many points: a box's turn is taken once.
+func wreckDistFrom(s *Site) func(x, y float32) float32 {
+	switch s.Kind {
+	case SitePlane, SiteWindmill, SiteMast, SiteSilo, SiteCarousel:
+		return func(x, y float32) float32 { return wreckDist(s, x, y) }
+	}
+	hl, hw := wreckHalf(s.Kind)
+	c, sn := float32(math.Cos(float64(s.Yaw))), float32(math.Sin(float64(s.Yaw)))
+	return func(x, y float32) float32 {
+		dx, dy := x-s.SX, y-s.SY
+		u, v := abs32(dx*c+dy*sn)-hl, abs32(-dx*sn+dy*c)-hw
+		u, v = max(u, 0), max(v, 0)
+		return sqrt32(u*u + v*v)
+	}
+}
+
 // solidSite reports whether a survivor walks round a site: a wreck, the plane, one of the
 // army's wrecks and the windmills out in the wilds (scenery.go), or one of the expanse's
-// places but the base, whose walls are what stands (expanse.go).
+// places but the base, whose walls are what stands (expanse.go), or one of the deck's small
+// places (smallsites.go).
 func solidSite(k SiteKind) bool {
-	return k.Wreck() || k == SitePlane || k >= SiteAPC && k <= SiteWindmill || k >= SiteWagon && k <= SiteSubstation
+	return k.Wreck() || k == SitePlane || k >= SiteAPC && k <= SiteWindmill || k >= SiteWagon && k <= SiteLogPile && !k.Yard()
 }
 
 // The round ones' radii at the foot: the radio mast's and the grain silo's.
@@ -194,6 +243,9 @@ const tankBody = .55
 func (w *World) wreckAt(x, y float32) bool {
 	for _, i := range w.pumps() {
 		s := &w.Sites[i]
+		if !s.Kind.Explosive() {
+			continue // the crane and the log pile stand in wreckGrid as any solid site
+		}
 		b := float32(pumpBody)
 		if s.Kind == SiteTank {
 			b = tankBody
@@ -242,13 +294,17 @@ func (w *World) wreckCutsWay(s *Site) bool {
 		n     = 2*reach/step + 1
 	)
 	ground := groundOnly{w}
-	var free [n * n]bool
+	// Where a survivor can stand on the ground alone, asked once a point, and where still
+	// with the wreck there.
+	var stand, free [n * n]bool
 	ox, oy := s.SX-reach, s.SY-reach
+	dist := wreckDistFrom(s)
 	for j := 0; j < n; j++ {
 		for i := 0; i < n; i++ {
 			x, y := ox+float32(i)*step, oy+float32(j)*step
+			stand[j*n+i] = CanStand(ground, x, y)
 			// A little margin round the wreck, so a squeeze the grid can't see is closed.
-			free[j*n+i] = wreckDist(s, x, y) >= PlayerRadius+.1 && CanStand(ground, x, y)
+			free[j*n+i] = stand[j*n+i] && dist(x, y) >= PlayerRadius+.1
 		}
 	}
 	// Each part of the ground before the wreck may hold one part that reaches the edge after.
@@ -278,11 +334,9 @@ func (w *World) wreckCutsWay(s *Site) bool {
 	}
 	var id int16
 	for c := range before {
-		if before[c] == 0 && CanStand(ground, ox+float32(c%n)*step, oy+float32(c/n)*step) {
+		if before[c] == 0 && stand[c] {
 			id++
-			flood(&before, func(m int) bool {
-				return CanStand(ground, ox+float32(m%n)*step, oy+float32(m/n)*step)
-			}, c, id)
+			flood(&before, func(m int) bool { return stand[m] }, c, id)
 		}
 	}
 	var ways [n*n + 1]int8

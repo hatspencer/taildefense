@@ -682,12 +682,12 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
   Maulers and goliaths slam too, and stun longer still (3 s and 4.2 s; above).
   Turrets, walls and other buildings caught by the ring are hurt the same (the armory excepted).
   Step out, or eat it. A broodmother warlord lobs bile instead (above).
-- **The gas station.** One per map, beside a road out near the edge. Its shop always gives a
-  gun you don't have yet, so it is heavily held: a garrison round the pumps, and more hiding in
+- **The gas station.** One on a map that drew it (the place deck, below), beside a road out near the edge. Its shop
+  always gives a gun you don't have yet, so it is heavily held: a garrison round the pumps, and more hiding in
   the shop that burst out when you step onto the lot. The pumps blow up when shot, hurting
   everyone close, creeps and survivors alike, and setting off the pumps beside them. Blow them
   from range to thin the guards, or get caught in it.
-- **The plane crash.** One per map, out past the middle ring on open ground, off the roads and
+- **The plane crash.** One on a map that drew it, out past the middle ring on open ground, off the roads and
   well clear of the station and the outposts. Its scar is burnt clear of trees and water. The
   hull and the broken-off tail are solid; its hold is searched from beside the hull and always
   gives a field manual (an ability level), a piece of kit and a find that is rare or better.
@@ -712,13 +712,13 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
   search starts. The tent gives weapons mostly (two finds, better luck) and a medkit. It is the
   weapons run of the middle ring, nearer than an outpost but just as dug in. The chicane
   slows the creeps coming down that road without closing it.
-- **The cemetery.** One per map, far out: a railed yard of graves, its gate towards the
+- **The cemetery.** One on a map that drew it, far out: a railed yard of graves, its gate towards the
   generator, a gap where the railings came down, the family crypt at the back. A few of the
   dead sleep among the stones. Breaking into the crypt raises the rest all over the yard, half
   again as many as an ambush anywhere else and mostly walkers, and they come for the robber.
   The crypt pays gold and a find that is rare or better, so it is the place to go for a
   sure rare: you pay for it in a fight in the open, among headstones that block shots.
-- **The quarantine camp.** One per map, out past the middle ring: a wire fence round a yard of
+- **The quarantine camp.** One on a map that drew it, out past the middle ring: a wire fence round a yard of
   mud, rows of small tents open to the yard, the field hospital's big tent in the middle. The
   search there patches the searcher up and gives kit and a medkit (two finds, leaning to
   gear), but half the time the camp's sick are still in the tents and come out. Lightly
@@ -832,8 +832,8 @@ wanderers (72 at the start and six more each wave, up to 450, from 48, 4 and 300
 counted grew a little under the ground past the middle ring: about six APCs (from four), five
 battle tanks on the roads and three in the fields (from three and two), three or four
 helicopters (from two or three) and one to three windmills (from one or two). The one-off places stay one each: one gas station, plane, church, checkpoint,
-cemetery, quarantine camp and shrine, since each is a known objective and a second would only
-make it less of one. The outposts grew to six with the map, then were capped at four a map:
+cemetery, quarantine camp and shrine where the map has them (the place deck, below), since each
+is a known objective and a second would only make it less of one. The outposts grew to six with the map, then were capped at four a map:
 the first four that fit, in the order the generator tries them and with the spacing it keeps
 between them, and no more are tried, so the ground a fifth or sixth would have cleared keeps
 its houses and its wilds.
@@ -973,6 +973,76 @@ a radio evac the bots never throw it. With the radio open the switch calls the e
 "The radio evac"). So the switch is worth throwing by a team that holds the mast or has already
 cleared the base: the drop lands where the garrison was, and the pack comes to where they are
 not.
+
+### The place deck
+
+No map has every place. Each map is dealt a hand from a deck when it is made (`deck.go`, from
+the map's seed and a generator of its own), and a card not drawn leaves nothing behind: no
+ground cut, no site, no guards, no pumps or engines. The big cards are the gas station, the
+crashed plane, the cemetery, the quarantine camp, the scrapyard, the fairground and the sawmill,
+and a map draws five of the seven; the
+small cards are the boathouse, the survivors' camp and the water tower with its pump hut, and a
+map draws two of the three. The church, the shrine, the checkpoint, the military base, the
+outposts and the expanse are on every map, as before.
+
+The reason is that a team that has played a few maps knows the route: station for the gun,
+plane for the manual, cemetery for the rare, camp to heal. With one big place missing the
+opening has to be read off the map each game, and a missing station or plane is felt and talked
+about without any one map being much poorer: five big places is still a full map. Each big
+card is laid from a generator of its own, so drawing or not drawing one does not move the
+others; the church, the shrines and the checkpoint come out of the map's own generator as they
+did. A card is cheap to add: a kind, a generator, its parts in `bigParts`, one line in the deck.
+
+The gas station's sure weapon stays the station's and does not move to the deck. A Hard game
+lost at wave 5 on a map without the station (seed 31765645347342) was checked with the station
+put back in, with and without its sure weapon: both lasted to wave 7 alike, because the bots
+never search a station that early (its guard is 4). The loss is the map's, not the gun's.
+
+### Yards: the scrapyard, the fairground and the sawmill
+
+Three big cards are yards (`internal/game/bigsites.go`): a rectangle in the middle ring or
+further out, on open grass off the roads, with its parts laid from a fixed plan and its gate
+turned to face the map's middle. The page fences the rest of it; the fence is a look and stops
+nothing. Each yard has one small rule, and each rule is a thing the team does on purpose:
+
+| yard | parts | its rule |
+|---|---|---|
+| scrapyard, 13 x 11 | a crane holding a car hulk 3 tiles out, three or four car stacks (quick, gear first), the yard office (good or better, guarded), its door towards the crane and the yard's middle | a shot or a blast that reaches the hulk drops it, once a game: it crushes the dead within 1.6 tiles (1500, all but the heaviest), hurts a survivor there (80), and the crash wakes the guards and draws the wanderers within 30 tiles |
+| fairground, 14 x 10, its gate east or west so the Ferris wheel shows its face; a west gate mirrors the plan, so the wheel stands at the north side behind the rest | a Ferris wheel and a carousel (scenery), three or four booths (quick, lightly guarded), the generator | the generator is a switch, thrown as the radio mast's is; lit, the booths find a step better (up to rare), switching it on wakes every sleeper at the fair, and while it runs the midway draws the wanderers within 40 tiles every 20 s; it can be switched off and never runs out |
+| sawmill, 13 x 9 | the mill shed (good or better, guarded), the tool shed (quick), the log pile, with wood behind the yard where the map has it | a shot or a blast that reaches the chocked pile lets the logs go, once a game: they roll 8 tiles from its front along its yaw, 1.6 wide, and deal 900 to the dead in the lane and 60 to a survivor in it; the sheds give tools and gear and never a weapon |
+
+The reasons: the scrapyard and the sawmill are traps the team springs, a reason to fight at a
+place rather than just loot it, and the crash or the noise is the price. The hulk's drop and the
+logs' run are instant in the sim, so the netcode has nothing new to carry: the page learns of
+them from the searched bit and a blast. The lane points through the gate, the way the dead come
+at whoever searches the sheds. The fair is a bargain: better finds for a louder yard. Lighting
+it wakes the whole fair at once, so a team that switches it on before it has cleared the booths
+fights them all together. The crane and the spent pile stay solid; the dropped hulk is not,
+and nothing stops a shot. A yard keeps out from under the power line's wires, and the page
+stands none of its stumps, stones or bushes in a yard. A bot springs a trap when two or more of the dead stand in it,
+and throws the generator before it searches a dark fair's booth. Every second bot counts a
+yard's parts two and a half times nearer when it picks where to search: without that the bots
+never got past the houses to the yards.
+
+### Small places
+
+Three small places come from the deck's small cards (`internal/game/smallsites.go`). They are
+laid after every other site, from a generator of their own: each on its tile's middle, solid to
+survivors as a box, off the helipad, at least two tiles clear of every other site, never closing
+a way. They are cheap stops between the big places, so each gives a little and few are guarded:
+
+| site | where | what it gives |
+|---|---|---|
+| boathouse | on the shore of a big lake in the middle ring or further out, its front and jetty facing the water; one or two a map, each on a different lake | 2 s: gear first, a little better luck; unguarded or lightly |
+| survivors' camp | open country off the roads in the middle ring or further out, a clear ring of grass about six tiles round it; one or two a map, sixty tiles apart | 3 s: good or better, gear first, and a crate of rounds (a level on the gun in hand); guarded as its ring's sites are, a third of them one step more |
+| water tower | by a farmstead's barn or a house out of town, off the roads and the railway; one or two a map | nothing: scenery |
+| pump hut | one or two tiles from its water tower's legs | 1.5 s: anything, a little; unguarded |
+
+The survivors' camp is the last stand of the living: their tent, their crate of rounds, the
+dead that got in. It is the middle ring's own small crate of rounds, so a team that drew no
+station still has a reason to go out early. The boathouse rewards the lakes, which were only in
+the way before. The water tower marks a farm or a house from afar, and its pump hut is the
+quickest search on the map off the roads.
 
 ### Shrines
 

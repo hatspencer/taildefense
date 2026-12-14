@@ -244,7 +244,7 @@ func (w *World) pumps() []int {
 	}
 	w.pumpIdx = []int{}
 	for i := range w.Sites {
-		if w.Sites[i].Kind.Explosive() {
+		if w.Sites[i].Kind.Shootable() {
 			w.pumpIdx = append(w.pumpIdx, i)
 		}
 	}
@@ -261,7 +261,8 @@ func (w *World) pumpOnRay(x, y, dx, dy, maxT float32) (int, float32) {
 		if s.Searched {
 			continue
 		}
-		ox, oy := s.SX-x, s.SY-y
+		px, py := shotAt(s)
+		ox, oy := px-x, py-y
 		t := ox*dx + oy*dy
 		if t < .3 || t >= bt {
 			continue
@@ -277,7 +278,8 @@ func (w *World) pumpOnRay(x, y, dx, dy, maxT float32) (int, float32) {
 func (w *World) pumpsIn(x, y, r float32, by int8, delay float32) {
 	for _, i := range w.pumps() {
 		s := &w.Sites[i]
-		if dx, dy, b := s.SX-x, s.SY-y, blastBody(s.Kind); dx*dx+dy*dy <= (r+b)*(r+b) {
+		px, py := shotAt(s)
+		if dx, dy, b := px-x, py-y, blastBody(s.Kind); dx*dx+dy*dy <= (r+b)*(r+b) {
 			w.lightPump(i, by, delay)
 		}
 	}
@@ -309,6 +311,14 @@ func (w *World) stepPumps() {
 // off the pumps beside it, leaves a pool of burning fuel, and wakes the guards for a way round.
 func (w *World) blowPump(i int) {
 	s := &w.Sites[i]
+	switch s.Kind {
+	case SiteCrane:
+		w.dropHulk(i)
+		return
+	case SiteLogPile:
+		w.releaseLogs(i)
+		return
+	}
 	first := true
 	for _, j := range w.pumps() {
 		if w.Sites[j].Searched && w.Sites[j].Kind == s.Kind {
@@ -352,8 +362,13 @@ func (w *World) blowPump(i int) {
 
 // blastBody is how close to an explosive site's middle a shot or a blast has to come.
 func blastBody(k SiteKind) float32 {
-	if k == SiteTank {
+	switch k {
+	case SiteTank:
 		return tankRadius
+	case SiteCrane:
+		return hulkBody
+	case SiteLogPile:
+		return logBody
 	}
 	return pumpRadius
 }

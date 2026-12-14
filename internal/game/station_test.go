@@ -7,6 +7,9 @@ import (
 
 func TestTheGasStationIsOutByTheEdgeAndHeldHard(t *testing.T) {
 	for seed := uint64(1); seed <= 40; seed++ {
+		if !DrawDeck(seed).Big[CardStation] {
+			continue
+		}
 		w := New(seed)
 		si := w.station()
 		if si < 0 {
@@ -32,7 +35,7 @@ func TestTheGasStationIsOutByTheEdgeAndHeldHard(t *testing.T) {
 }
 
 func TestShootingAPumpBlowsItAndTheOnesBesideIt(t *testing.T) {
-	w := newBare(5)
+	w := newBare(seedHolding(5, SiteStation))
 	p, _ := w.Join("ana", "ana@example")
 	var pumps []int
 	for _, i := range w.pumps() {
@@ -78,7 +81,7 @@ func TestShootingAPumpBlowsItAndTheOnesBesideIt(t *testing.T) {
 
 func TestTheStationAlwaysGivesAGun(t *testing.T) {
 	for k := 0; k < 30; k++ {
-		w := newBare(uint64(k + 1))
+		w := newBare(seedHolding(uint64(k+1), SiteStation))
 		p, _ := w.Join("bo", "bo@example")
 		s := &w.Sites[w.station()]
 		owned := 0
@@ -101,7 +104,7 @@ func TestTheStationAlwaysGivesAGun(t *testing.T) {
 }
 
 func TestStepOntoTheForecourtSpringsTheAmbush(t *testing.T) {
-	w := New(7)
+	w := New(seedHolding(7, SiteStation))
 	p, _ := w.Join("cy", "cy@example")
 	p.HP, p.MaxHP = 1e6, 1e6
 	si := w.station()

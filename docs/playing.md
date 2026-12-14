@@ -187,6 +187,12 @@ boss, and the catapult doesn't throw brutes or maulers.
 | Farmstead barn | the rim | gear, a medkit | light guard |
 | Hunter's cabin | deep in the woods | the hunter's rifle | light guard |
 | Freight train | the railway | a find a wagon | a wagon full of the dead |
+| Boathouse | a lake's shore | gear | light guard |
+| Survivors' camp | open country, past town | a good find, rounds | the dead that got in |
+| Pump hut | under a water tower | a quick small find | nothing |
+| Scrapyard | past town | gear from the car stacks, a good find in the office | shoot the hulk off the crane onto the dead |
+| Fairground | past town | small finds, better while the lights are on | the switch wakes the whole fair and calls the dead |
+| Sawmill | past town, by a wood | tools and gear, never a weapon | shoot the log pile to roll the logs down the lane |
 | Hamlets (four) | along the roads | several houses close together | the dead from both ends of the street |
 | Checkpoint | across a road, past the middle | guns, a medkit | the dead in uniform |
 | Quarantine camp | past the middle | healing, kit, a medkit | the sick in the tents |
@@ -197,6 +203,10 @@ boss, and the catapult doesn't throw brutes or maulers.
 | Radio station | far out | something rare, rounds | see below |
 | Shrine | the edge | a legendary blade, always | a champion (a mauler, a goliath from wave 20), two ambushes |
 | Military base | as far as the map goes | the best find on the map | a goliath, a mauler, brutes: go as a team |
+
+No map has every place. Each map has five of the gas station, plane, cemetery, quarantine
+camp, scrapyard, fairground and sawmill. The hulk and the logs fall once a game, and they hurt
+survivors too. It has two of the boathouse, survivors' camp and water tower.
 
 **Wrecks by kind**
 

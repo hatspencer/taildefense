@@ -99,7 +99,8 @@ A radio game needs all seven. The soak also plays:
 - Brutal with `respawn`;
 - the armed Normal game with `over`;
 - an armed Normal game with `EVAC radio`, and every fourth random game: the bots must open the
-  radio, call the Huey from the mast, reach the pad and get out;
+  radio, call the Huey from the mast, reach the pad and get out. On the way the caller walks
+  past a creep it cannot see. At the mast it walks at one until its light shows it;
 - a 15-wave game to the evac (`TestSoakAFifteenWaveGameToTheChoppa`, soak only).
 
 The bots alone never get far enough to hold the late game's weapons, so some games are armed
@@ -128,6 +129,16 @@ late in a wave cannot hold it past the clock.
 
 A wave that does not end in 6 minutes lists what is left and marks the creeps the kit set down.
 It also says when they are all that is left: that stall is the playtest's, not the game's.
+
+The bots seldom reach the yards' rules, so `TestTheYardsRulesArePlayed` (`yards_test.go`) plays
+them over the wire. It runs in `./build.sh check` and adds about 16 s. On a map that drew each
+yard, a survivor does these things:
+
+1. It drops the crane's hulk on three of the dead.
+2. It lets the logs go down a lane holding three of the dead.
+3. It lights the fair, searches a booth and switches the fair off.
+
+`World.Check` holds on every tick. A bot then plays the game on for a wave.
 
 The soak's short set has three armed games: on Hard and Brutal at night, and on Normal. It
 asserts that:
@@ -267,8 +278,8 @@ More of the demo's hash:
 
 - `#demo&reticle=off` hides the ground reticle, and `#demo&reticlesize=200` sizes it (100 by
   default).
-- `#demo&searched` starts with every place out there searched (the props open, the radio mast's
-  beacons on).
+- `#demo&searched` starts with every place out there searched. The props stand open and the
+  radio mast's beacons are on. The crane's hulk lies dropped and the log pile is let go.
 - `#demo&route` holds L until a real L comes up: the creeps' way in drawn on the ground, and its
   line over the action bar.
 - `#demo&gateopen` opens the base's east gates in the frames, so the route has a way in: orange
@@ -396,7 +407,15 @@ survivor N. The expanse's sites follow:
 - 40 to 44: the radio station and the power line (bunker, mast, pylon, substation, three pylons
   wired);
 - 50 to 52: the farmstead (barn, silo, tractor);
-- 60 to 62: the wilds (cabin, lookout, digger).
+- 60 to 62: the wilds (cabin, lookout, digger);
+- 70 to 73: the small places (boathouse, survivors' camp, water tower, pump hut);
+- 80 to 83: the scrapyard (fence, crane, car stack, yard office);
+- 84 to 88: the fairground (fence, Ferris wheel, carousel, booth, generator);
+- 89 to 92: the sawmill (fence, mill shed, tool shed, log pile).
+
+The deck's places, from 70 on, stand on a second line north of the railway, so the yards stay on
+the map. A yard's searched copy stands 13 tiles behind its fresh one, because a yard is up to 11
+tiles deep.
 
 `#lab=places` shows the map's places themselves, as the demo lays them. It cuts each out with the
 ground round it and lays them in rows on plain grass. A survivor stands in front of each for
@@ -406,7 +425,9 @@ the cabin, the farm, the church, the lookout. The places are:
 - the military base, the crashed plane, the substation and its pylons;
 - the train on its stretch of track, the quarry, the cabin, the farm;
 - the radio mast, the church, the lookout;
-- the APC, the crashed helicopter and the bus.
+- the APC, the crashed helicopter and the bus;
+- the boathouse on its lake, the survivors' camp and the water tower with its pump hut;
+- the scrapyard, the fairground and the sawmill, each yard with its parts.
 
 The battle tank and the windmill come inside the base and the farm. The demo lays no other wreck
 far enough out to cut. With no `&site` the view looks at all of them.
@@ -414,8 +435,10 @@ far enough out to cut. With no `&site` the view looks at all of them.
 `&site=NAME` (in a lab view or on `#demo`) points the camera at the first site of that kind. It
 looks from `&yaw` and `&dist` (by default about the place's size). NAME is a kind's number or its
 name in `SITE_NAMES` (`web/src/demo/places.ts`: `base`, `plane`, `substation`, `loco`, `digger`,
-`cabin`, `barn`, `mast`, `church`, `lookout`, `apc`, `heli`, `bus`, ...). It can also be one of
-`train`, `quarry`, `farm`, `radio`, `tank`, `armoury`. On `#demo` the haze then centres on the
+`cabin`, `barn`, `mast`, `church`, `lookout`, `apc`, `heli`, `bus`, `boathouse`,
+`survivorcamp`, `watertower`, `pumphut`, `scrapyard`, `crane`, `carstack`, `yardoffice`,
+`fairground`, `ferriswheel`, `carousel`, `booth`, `fairgen`, `sawmill`, `millshed`, `toolshed`,
+`logpile`, ...). It can also be one of `train`, `quarry`, `farm`, `radio`, `tank`, `armoury`. On `#demo` the haze then centres on the
 view, not on the survivor back at the base.
 
 `&night` lights any lab view (places too) and the demo at dusk from the first frame, as in a wave.

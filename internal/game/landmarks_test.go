@@ -31,7 +31,8 @@ func TestThePageHasThePlansAsLaid(t *testing.T) {
 	}
 }
 
-// Every map has one checkpoint, one cemetery and one quarantine camp, each searched from a spot
+// Every map has one checkpoint, and one cemetery and one quarantine camp when its deck drew
+// them (deck.go), each searched from a spot
 // a survivor can reach, and nothing inside the cemetery's railings or the camp's wire is sealed
 // off: a grave the dead climb out of, or a tent, can be walked to.
 func TestEveryMapHasItsLandmarks(t *testing.T) {
@@ -61,7 +62,8 @@ func TestEveryMapHasItsLandmarks(t *testing.T) {
 				}
 			}
 		}
-		if n[SiteCheckpoint] != 1 || n[SiteCemetery] != 1 || n[SiteCamp] != 1 {
+		d := DrawDeck(seed)
+		if n[SiteCheckpoint] != 1 || n[SiteCemetery] != btoi(d.Big[CardCemetery]) || n[SiteCamp] != btoi(d.Big[CardCamp]) {
 			t.Errorf("seed %d: %d checkpoints, %d cemeteries, %d camps", seed, n[SiteCheckpoint], n[SiteCemetery], n[SiteCamp])
 		}
 	}
@@ -95,7 +97,7 @@ func TestTheRoadsStillLeadIn(t *testing.T) {
 
 // Robbing the crypt pays gold and a rare find, and raises the dead all over the yard, once.
 func TestRobbingTheCryptRaisesTheDead(t *testing.T) {
-	w := newBare(4)
+	w := newBare(seedHolding(4, SiteCemetery))
 	p := mustJoin(t, w, "ana")
 	p.HP, p.MaxHP = 1e6, 1e6
 	si := -1

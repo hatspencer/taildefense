@@ -65,7 +65,7 @@ the same one. The page resets everything it knows, and a terrain message follows
 ```jsonc
 {
   "t": "welcome",
-  "proto": 39,
+  "proto": 40,
   "version": "a1b2c3d",
   "you": 0,                    // your player id; a restart's welcome may say another (below)
   "w": 480, "h": 300,          // map size in tiles
@@ -233,7 +233,24 @@ the same one. The page resets everything it knows, and a terrain message follows
     {"name": "Lookout tower", "search": 0},
     {"name": "Excavator", "search": 0},
     {"name": "Pylon", "search": 0},
-    {"name": "Substation", "search": 0}
+    {"name": "Substation", "search": 0},
+    {"name": "Boathouse", "search": 2},      // 39..42: the small places, see below
+    {"name": "Survivors' camp", "search": 3},
+    {"name": "Water tower", "search": 0},
+    {"name": "Pump hut", "search": 1.5},
+    {"name": "Scrapyard", "search": 0},      // 43..55: the later big places, see below
+    {"name": "Crane", "search": 0},
+    {"name": "Car stack", "search": 1.5},
+    {"name": "Yard office", "search": 3},
+    {"name": "Fairground", "search": 0},
+    {"name": "Ferris wheel", "search": 0},
+    {"name": "Carousel", "search": 0},
+    {"name": "Booth", "search": 1.5},
+    {"name": "Fair generator", "search": 2},
+    {"name": "Sawmill", "search": 0},
+    {"name": "Mill shed", "search": 3},
+    {"name": "Tool shed", "search": 1.5},
+    {"name": "Log pile", "search": 0}
   ],
   "sites": [                   // index = site id, used in the loot command
     {"kind": 0, "x": 40, "y": 30, "w": 8, "h": 6,  // tiles covered: the house with its walls
@@ -318,8 +335,15 @@ and is not solid. Pickups, ambulances and fire engines lean towards gear. Cruise
 trucks lean towards weapons, and the armoured van towards gold. An ambulance's kit heals the
 searcher, and a fire engine always holds a medkit. A bus gives two finds and often hides a
 nest. A camper van may hide one. Army trucks and armoured vans are always guarded.
-Every map has one gas station (kind 9), beside a road out near the edge. Its `x, y, w, h` is
-its shop, a walled room searched at its counter. Its search always gives a weapon the searcher
+Not every map has every place. The host deals each map a hand from a deck.
+The deck's big cards are the gas station, the crashed plane, the cemetery, the quarantine camp,
+the scrapyard, the fairground and the sawmill. A map draws five of the seven.
+The deck's small cards are the boathouse, the survivors' camp and the water tower with its
+pump hut. A map draws two of the three.
+A card not drawn leaves nothing on the map: no site, no tiles, no guards.
+The page draws only the sites the welcome lists.
+A map that drew it has one gas station (kind 9), beside a road out near the edge.
+Its `x, y, w, h` is its shop, a walled room searched at its counter. Its search always gives a weapon the searcher
 does not have yet. Its fuel pumps (kind 10, one tile each) stand on the concrete lot in front.
 The page draws a canopy over them. They are sites only to share the list and the searched
 bit. For a pump the searched bit means blown up: pumps cannot be searched. A shot, a rocket or
@@ -328,7 +352,7 @@ that hurts survivors as well as creeps. The fireball sets off the pumps beside i
 burning fuel (effect kind 2). A standing pump blocks survivors like a wreck. The station's
 garrison sleeps round the pumps, and more creeps hide in the shop. They burst out at the first
 survivor on the lot, and again when someone starts on the counter.
-Every map has one crashed plane (kind 15) out in the wilds. Its `sx, sy` is beside the hull,
+A map that drew it has one crashed plane (kind 15) out in the wilds. Its `sx, sy` is beside the hull,
 where its hold is searched, and `yaw` is its heading. The hull and the broken-off tail are
 solid. Its two engines (kind 16) are like the pumps. They are sites only to share the list and
 the searched bit (blown up). A shot or blast that reaches one sets it off. A garrison sleeps in
@@ -347,12 +371,12 @@ right angle). So the page finds every cell from those two:
 - **Checkpoint (kind 19)**, one per map, across a road: `x, y, w, h` is its command tent. Its
   barriers, sandbags and the tent's canvas are rock tiles. Its trucks are separate army truck
   wrecks (kind 8). Weapons mostly, two finds, a medkit; a lair's garrison round the barriers.
-- **Cemetery (kind 20)**, one per map, far out: `x, y, w, h` is the whole railed yard. The
-  railings, the gravestones (lone rock tiles) and the crypt are rock tiles. Searched in the crypt:
+- **Cemetery (kind 20)**, one on a map that drew it, far out: `x, y, w, h` is the whole railed
+  yard. The railings, the gravestones (lone rock tiles) and the crypt are rock tiles. Searched in the crypt:
   gold and a find that is rare or better. The first search to start raises its dead all over the
   yard (blast kind 6 at the searcher, as any ambush).
-- **Quarantine camp (kind 21)**, one per map: `x, y, w, h` is the whole fenced yard. The wire and
-  the tents' canvas are rock tiles. Searched in the hospital tent: it heals the searcher, two
+- **Quarantine camp (kind 21)**, one on a map that drew it: `x, y, w, h` is the whole fenced
+  yard. The wire and the tents' canvas are rock tiles. Searched in the hospital tent: it heals the searcher, two
   finds leaning to gear and a medkit, and half the time a nest.
 The army's wrecks and the windmills out in the wilds (`internal/game/scenery.go`) each cover one
 tile, with `sx, sy` its middle. They are solid to survivors (creeps climb over) and lie at `yaw`:
@@ -404,6 +428,54 @@ better whatever its guard:
   30 tiles off. Searched means snapped (about one in six, from the start). **Substation (38)**,
   1.6 x 1.2, by the line: the page runs three wires to it from the nearest pylon within 30
   tiles. Scenery.
+
+The small places (`internal/game/smallsites.go`) are laid after all the others, each from a
+card the map drew. Each covers one tile, with `sx, sy` its middle and `yaw` a whole 256th of a
+turn. Each is solid to survivors as a box of half length by half width at `yaw`:
+- **Boathouse (39)**, 1.5 x 1.1, on the shore of a big lake, the middle ring or further out.
+  One or two, each on a different lake. Its front, at its +x, faces the water along a right angle.
+  The page draws a jetty from there four tiles out over the water. Gear first; unguarded or
+  lightly.
+- **Survivors' camp (40)**, 1.3 x 1, in open country off the roads, the middle ring or further
+  out. One or two, 60 tiles apart. The ground within 6 tiles of its middle (`CAMP_RING` in
+  `protocol.ts`) is grass or sand, with no other site in it. The page dresses that ring.
+  Good or better, and a crate of rounds for the gun in hand; guarded.
+- **Water tower (41)**, 1 x 1, scenery by a farmstead's barn or a house. One or two. Its
+  **Pump hut (42)**, 0.7 x 0.6, stands one or two tiles from its legs, its door at its +x away
+  from the tower. A hut is searched in 1.5 s for anything, a little; unguarded.
+
+The later big places (`internal/game/bigsites.go`) are laid after the expanse and before the
+small places, each from a card the map drew. Each is a yard with its parts:
+- The yard keeps out from under the power line's wires, and its tiles are grass or sand.
+- The yard is a site of its own, listed after its parts. Its `x, y, w, h` is the yard's rectangle.
+  Its `sx, sy` is the middle, and `yaw` a quarter turn.
+- The gate is at the yard's +x along `yaw`, towards the map's middle. The page fences the rest.
+  The fence stops nothing; the yard site is not searched and not solid.
+- A part covers one tile, with `sx, sy` its middle and `yaw` a quarter turn. It is solid to
+  survivors as a box of the half sizes below, at `yaw`.
+
+The parts:
+- **Scrapyard (43)**, 13 x 11, the middle ring or further out.
+  - **Crane (44)**, 1.2 x 1.2, scenery. It holds a car hulk 3 tiles out along its +x.
+    Searched means dropped. The dropped hulk is not solid: survivors and creeps walk over it.
+  - **Car stack (45)**, 1.6 x 0.9: three or four, searched in 1.5 s, gear first.
+  - **Yard office (46)**, 1.4 x 1, searched in 3 s: good or better; guarded.
+- **Fairground (47)**, 14 x 10. Its gate faces east or west only.
+  With the gate west, the plan is mirrored north to south. The Ferris wheel then stands at the
+  north side.
+  - **Ferris wheel (48)**, 2.4 x 0.8, scenery. Its `yaw` is always 0, its face to the camera.
+  - **Carousel (49)**, round, 1.6 from its middle: scenery.
+  - **Booth (50)**, 0.7 x 1, its counter at +x: three or four, searched in 1.5 s, lightly guarded.
+  - **Fair generator (51)**, 0.6 x 0.5: a switch, thrown with the loot command as the mast's
+    is. Searched means lit. A lit generator can be switched off again.
+- **Sawmill (52)**, 13 x 9, with wood behind it at its -x where the map allows.
+  - **Mill shed (53)**, 2 x 1.2, and **Tool shed (54)**, 0.8 x 0.7: tools and gear, never
+    a weapon.
+  - **Log pile (55)**, 1.6 x 0.8, scenery. Searched means let go. The logs roll from its
+    front along its +x, `LOG_LANE` (8) tiles in `protocol.ts`.
+
+A shot or a blast that reaches the hulk or the pile sets it off, once a game. The hulk lands
+as blast kind 25 and the logs go as blast kind 26.
 
 `rail` is the railway: one line across one side of the map, edge to edge, outside the middle
 ring all along. Its bed is three tiles wide, of floor tiles (2). Everything walks over it and
@@ -678,7 +750,11 @@ u16  nBlasts          explosions and pulses this tick
                       blade, r its reach; its charges leap as tracers 37), 22 a Tank Buster
                       rocket bursting (as 0, smaller), 23 a creep dying in Hellfire's burn
                       flaring up (as 16, r its reach: the ground burns a moment round it),
-                      24 the radio mast's switch thrown (at the mast, r how far it calls)
+                      24 the radio mast's switch thrown (at the mast, r how far it calls),
+                      25 the crane's hulk landing (r how far it crushes), 26 the sawmill's
+                      logs let go (at the pile, r the lane's length along the pile's yaw),
+                      27 the fair's generator thrown on or its lit midway calling (r how far
+                      it is heard)
 u16  nDeaths          creeps that died this tick
   u16  x, y q8
   u8   kind

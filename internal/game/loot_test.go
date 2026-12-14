@@ -34,10 +34,12 @@ func TestSitesAreReachableAndFixedBySeed(t *testing.T) {
 				kinds++
 			}
 		}
-		if n[SiteStation] != 1 || n[SitePump] != len(pumpSpots) {
+		// One each, on a map whose deck drew them (deck.go).
+		d := DrawDeck(seed)
+		if st := btoi(d.Big[CardStation]); n[SiteStation] != st || n[SitePump] != st*len(pumpSpots) {
 			t.Errorf("seed %d: %d gas stations, %d pumps", seed, n[SiteStation], n[SitePump])
 		}
-		if n[SitePlane] != 1 || n[SiteTank] != planeEngineCount {
+		if pl := btoi(d.Big[CardPlane]); n[SitePlane] != pl || n[SiteTank] != pl*planeEngineCount {
 			t.Errorf("seed %d: %d crashed planes, %d engines", seed, n[SitePlane], n[SiteTank])
 		}
 		if n[SiteHouse] < 25 || wrecks < 15 || kinds < 4 || n[SiteCrate] < 10 {

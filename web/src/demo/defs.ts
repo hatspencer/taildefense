@@ -226,7 +226,15 @@ export function demoWelcome(w: number, h: number): Welcome {
       { name: 'Military base', search: 7 }, { name: 'Freight wagon', search: 2.5 }, { name: 'Locomotive', search: 0 }, { name: 'Radio bunker', search: 5 },
       { name: 'Radio mast', search: 2.5 }, { name: 'Barn', search: 2 }, { name: 'Grain silo', search: 0 }, { name: 'Tractor', search: 0 },
       { name: "Hunter's cabin", search: 2 }, { name: 'Lookout tower', search: 0 }, { name: 'Excavator', search: 0 }, { name: 'Pylon', search: 0 },
-      { name: 'Substation', search: 0 }],
+      { name: 'Substation', search: 0 },
+      // The deck's small places (protocol.ts SiteKind 39 to 42).
+      { name: 'Boathouse', search: 2 }, { name: "Survivors' camp", search: 3 }, { name: 'Water tower', search: 0 }, { name: 'Pump hut', search: 1.5 },
+      // The deck's later big places (protocol.ts SiteKind 43 to 55); the fair's generator is
+      // switched on, not searched.
+      { name: 'Scrapyard', search: 0 }, { name: 'Crane', search: 0 }, { name: 'Car stack', search: 1.5 }, { name: 'Yard office', search: 3 },
+      { name: 'Fairground', search: 0 }, { name: 'Ferris wheel', search: 0 }, { name: 'Carousel', search: 0 }, { name: 'Booth', search: 1.5 },
+      { name: 'Fair generator', search: 2 }, { name: 'Sawmill', search: 0 }, { name: 'Mill shed', search: 3 }, { name: 'Tool shed', search: 1.5 },
+      { name: 'Log pile', search: 0 }],
     sites: [],
     difficulty: { id: 1, name: 'Normal' }, difficulties: ['Easy', 'Normal', 'Hard', 'Brutal'],
     weathers: WEATHERS,

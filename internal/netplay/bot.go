@@ -132,6 +132,12 @@ func (b *Bot) Act(w *game.World, do func(Cmd)) {
 		return
 	}
 
+	// The dead bunched under a crane's hulk or in a log pile's lane are worth the shot that
+	// brings it down on them (game.World.TrapShot).
+	if b.trap(w, p, do) {
+		return
+	}
+
 	switch w.Phase {
 	case game.PhaseBuild:
 		b.between(w, p, do)
@@ -232,10 +238,20 @@ func (b *Bot) radioEvac(w *game.World, p *game.Player, do func(Cmd)) bool {
 		b.exploring = false
 		// A hit starts the throw over, so what is awake at the mast's foot, or on the caller's
 		// heels on the way, is put down first; otherwise the caller walks to the switch and
-		// throws it, shooting what comes in range without stopping.
-		ci := b.nearest(w, p, 7)
+		// throws it, shooting what comes in range without stopping. What the caller cannot
+		// see, a guard in a house at night, it walks past: an attack order on it is dropped.
+		ci := b.nearestShown(w, p, p.X, p.Y, 7)
 		if ci < 0 && d2(p.X, p.Y, m.SX, m.SY) <= mastNear*mastNear {
-			ci = b.nearestTo(w, m.SX, m.SY, 11)
+			ci = b.nearestShown(w, p, m.SX, m.SY, 11)
+			// At the switch, what is awake but unseen near it would spit from the dark and
+			// start the throw over: the caller walks at it until its light shows it.
+			if hi := b.nearestTo(w, m.SX, m.SY, 11); ci < 0 && hi >= 0 {
+				c := &w.Creeps[hi]
+				if p.Order.Kind != game.OrderMove || d2(p.Order.X, p.Order.Y, c.X, c.Y) > 1 {
+					do(Cmd{Op: OpMove, X: c.X, Y: c.Y})
+				}
+				return true
+			}
 		}
 		if ci >= 0 {
 			if c := &w.Creeps[ci]; p.Order.Kind != game.OrderAttack || p.Order.Target != c.ID || b.rng.IntN(6) == 0 {
@@ -873,6 +889,21 @@ func (b *Bot) nearestTo(w *game.World, x, y, r float32) int {
 	return bi
 }
 
+// nearestShown is the nearest creep awake within r of x, y that p can shoot at, or -1.
+func (b *Bot) nearestShown(w *game.World, p *game.Player, x, y, r float32) int {
+	best, bi := r*r, -1
+	for i := range w.Creeps {
+		c := &w.Creeps[i]
+		if c.Asleep {
+			continue
+		}
+		if d := d2(x, y, c.X, c.Y); d < best && !w.HiddenTo(i, p.ID) {
+			best, bi = d, i
+		}
+	}
+	return bi
+}
+
 // damaged is a structure below two thirds, or -1.
 func (b *Bot) damaged(w *game.World) int {
 	for i := range w.Structs {
@@ -913,6 +944,9 @@ func (b *Bot) site(w *game.World, p *game.Player) int {
 			continue
 		}
 		d := math.Sqrt(float64(d2(p.X, p.Y, st.SX, st.SY)))
+		if b.ID%2 == 1 && st.Kind.YardPart() {
+			d /= yardPull
+		}
 		if d >= 70 {
 			continue
 		}
@@ -923,7 +957,42 @@ func (b *Bot) site(w *game.World, p *game.Player) int {
 			best, bi = d, i
 		}
 	}
+	// A booth at a dark fair waits for its generator: the midway lit pays better.
+	if g := w.FairSwitch(bi); g >= 0 {
+		return g
+	}
 	return bi
+}
+
+// yardPull is how much nearer an odd-numbered bot counts a yard's part: the yards are out past
+// town, and without it the bots never got past the houses to them, nor to their rules.
+const yardPull = 2.5
+
+// trapReach is how far a bot looks for a hulk or a log pile to bring down on the dead.
+const trapReach = 18
+
+// trap brings a crane's hulk or a log pile down on the dead under it when two or more stand
+// there: it walks to where the shot strikes it on the way, then shoots at the creep there. A
+// blade can't shoot, so a bot with one in hand leaves it be. It reports whether that is what
+// the bot is doing.
+func (b *Bot) trap(w *game.World, p *game.Player, do func(Cmd)) bool {
+	if game.Weapons[p.Cur].Fire == game.FireMelee {
+		return false
+	}
+	id, sx, sy, ok := w.TrapShot(p.X, p.Y, trapReach)
+	if !ok {
+		return false
+	}
+	if d2(p.X, p.Y, sx, sy) > 1.5*1.5 {
+		if p.Order.Kind != game.OrderMove || b.rng.IntN(8) == 0 {
+			do(Cmd{Op: OpMove, X: sx, Y: sy})
+		}
+		return true
+	}
+	if p.Order.Kind != game.OrderAttack || p.Order.Target != id {
+		do(Cmd{Op: OpAttack, T: id})
+	}
+	return true
 }
 
 func (b *Bot) jitter(r float32) float32 { return (b.rng.Float32()*2 - 1) * r }
