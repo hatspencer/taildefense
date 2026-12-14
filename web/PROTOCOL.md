@@ -905,7 +905,8 @@ The demo host acks numbered commands too. The page cannot send a command while i
 {"op": "buyAbility", "slot": 2}              // at the armory
 {"op": "select",  "w": 2}                    // equip an owned weapon
 {"op": "reload"}                             // reload the equipped weapon now
-{"op": "taunt"}                              // pull every creep within taunt.radius onto you
+{"op": "taunt"}                              // pull every creep within taunt.radius onto you;
+                                             // at the evac's end the shout only (see below)
 {"op": "revive",  "p": 2}                    // walk to downed player 2 and revive them
 {"op": "drop",    "w": 3}                    // put owned weapon 3 on the ground, upgrades and all
                                              // (refused for the last weapon carried)
@@ -932,3 +933,14 @@ The demo host acks numbered commands too. The page cannot send a command while i
 {"op": "reticle", "on": false}               // this td only, never relayed: save RETICLE
 {"op": "reticleSize", "v": 150}              // this td only, never relayed: save RETICLE_SIZE (50..300)
 ```
+
+The taunt at the evac's end is the shout only: the host sets the cooldown and counts it in
+`taunts`, but pulls no creep and adds no blast. The host takes it in these cases:
+
+- from a survivor aboard the Huey, from boarding until the game is over;
+- from a downed survivor while `evac` is 3, lifting off;
+- from anyone while `evac` is 4 after the Huey flew off, not after a missed radio deadline.
+
+A survivor standing on the ground before the game is over gets the full taunt. The host
+refuses every other taunt in a game that is over. The page stops sending once it shows the
+field report.

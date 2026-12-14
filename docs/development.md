@@ -61,7 +61,7 @@ Node container gets a home of its own, `.gocache/node`, for npm's cache.
 
 `internal/playtest` plays whole games with nobody at the keys. Its bots are `netplay.Bot`, the
 same ones `--bots` puts in a hosted game. They shop, build, loot, fight, rebuild what falls in a
-wave (H), revive and taunt. They do it all through the host's own command path (`netplay.Exec`).
+wave (H), revive and taunt, also aboard the evac Huey and left behind as it flies off. They do it all through the host's own command path (`netplay.Exec`).
 Each bot and playtest survivor joins with a different taunt setting in turn: the default, every
 line, one line and none. So the replica check covers each.
 After every tick the playtest:

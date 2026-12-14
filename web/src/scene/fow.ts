@@ -112,8 +112,10 @@ export class FogOfWar {
 
   // Eases the texture towards the team's sight, and the haze towards the weather's; call once
   // a rendered frame. tx, tz: the view target, where the haze centres with no survivor of yours up.
-  update(game: Game, dt: number, tx: number, tz: number): void {
-    this.haze(game, dt, tx, tz);
+  // eye: where the haze closes in round instead of the survivor, and r further out than their
+  // sight (riding with the evac Huey).
+  update(game: Game, dt: number, tx: number, tz: number, eye: { x: number; y: number; r: number } | null = null): void {
+    this.haze(game, dt, tx, tz, eye);
     for (let i = this.retired.length - 1; i >= 0; i--) {
       if (--this.retired[i].frames > 0) continue;
       this.retired[i].tex.dispose();
@@ -188,18 +190,19 @@ export class FogOfWar {
   atView = false;
 
   // The haze follows your survivor, or the view with none up, and reaches as far as you see.
-  private haze(game: Game, dt: number, tx: number, tz: number): void {
+  private haze(game: Game, dt: number, tx: number, tz: number, eye: { x: number; y: number; r: number } | null): void {
     const f = game.cur, me = game.me(), k = Math.min(1, dt * 1.5);
     const see = game.welcome ? sightMul(f.weather, f.weatherAmt) : 1;
     const up = me && me.flags & PF_ALIVE;
-    if (up && !this.atView) this.uEye.value.set(game.prx[me.id], game.pry[me.id]);
+    if (eye) this.uEye.value.set(eye.x, eye.y);
+    else if (up && !this.atView) this.uEye.value.set(game.prx[me.id], game.pry[me.id]);
     else this.uEye.value.set(tx, tz);
     // With a flashlight the haze sits out at the end of its beam; goggles see as by day, and
     // by day (every break, on hard and brutal too) a survivor sees DAY_SIGHT.
     const s = survivorSight(game.welcome?.dark ?? 0, game.welcome?.cone ?? 0, game.night(), !!(up && me.goggles), !!(up && me.cur === RIFLE));
-    const r = (s.beam || s.all) * see;
-    this.uNear.value += (r * 0.55 - this.uNear.value) * k;
-    this.uFar.value += (r * 1.15 - this.uFar.value) * k;
+    const r = (s.beam || s.all) * see, out = eye?.r ?? 0;
+    this.uNear.value += (r * 0.55 + out - this.uNear.value) * k;
+    this.uFar.value += (r * 1.15 + out - this.uFar.value) * k;
     this.uHaze.value += (Math.min(1, (1 - see) / 0.6) * 0.9 - this.uHaze.value) * k;
   }
 }

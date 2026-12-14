@@ -183,7 +183,9 @@ async function main(): Promise<void> {
   const hud = new Hud(app, ctl);
   // How packets reach the host, for F3 and the link badge; null until td has asked tailscale.
   let path: PathMsg | null = null;
-  hud.leaving = () => helis.leaving(game);
+  // The evac Huey flying off before the field report: the HUD's cinematic, and the window for
+  // a last taunt (Controller.taunt).
+  hud.leaving = ctl.leaving = () => helis.leaving(game);
   // Reloading from the cover is the player's choice: no leave prompt for it.
   hud.cover.onReload = () => { if (kiosk) kiosk.armed = false; location.reload(); };
   // Silent until the welcome says this machine's VOLUME; the demo takes #vol=N, else 70.
@@ -441,6 +443,7 @@ async function main(): Promise<void> {
     if (demoHost && !lab) demoHost.pump();
     const W = window.innerWidth, H = window.innerHeight;
     const wd = game.welcome;
+    let ride: { x: number; y: number; h: number } | null = null;
     if (wd && game.frames > 1) {
       if (!hooksApplied && game.cur.nPlayers > 0) applyHooks();
       if (labMode && !lab) {
@@ -474,14 +477,15 @@ async function main(): Promise<void> {
       } else game.interpolate(now);
       const me = game.me();
       if (me && (me.flags & PF_ALIVE) && !lab) rig.track(game.prx[me.id], game.pry[me.id]);
-      // Aboard the evac Huey, and for everyone as it lifts off, the camera rides with it, panned
-      // away or not.
-      const ride = me?.aboard || game.cur.evac === EvacStage.Departing ? helis.evacAt() : null;
-      if (ride) rig.center(ride.x, ride.y, true);
+      // Aboard the evac Huey, and for everyone as it lifts off and flies out of sight, the
+      // camera rides with it in the middle of the picture, panned away or not.
+      ride = me?.aboard || game.cur.evac === EvacStage.Departing || hud.leaving() ? helis.evacAt() : null;
+      if (ride) rig.ride(ride.x, ride.h, ride.y); else rig.endRide();
     }
     input.update(viewDt);
     rig.update(viewDt);
-    sound.listen(game, world.camera, rig.tx, rig.tz, rig.dist);
+    // Riding, the ears are under the Huey, not on the ground behind it the camera looks at.
+    sound.listen(game, world.camera, ride ? ride.x : rig.tx, ride ? ride.y : rig.tz, rig.dist);
     world.followSun(rig.tx, rig.tz, rig.span(), rig.yaw);
     // Not while the shaders warm: every prop has to be drawn once for that.
     if (warm === 2) { terrain.cull(world.camera); wasteland.update(world.camera, detail.level, game, dt, rig.tx, rig.tz); }
@@ -521,7 +525,18 @@ async function main(): Promise<void> {
       guns.update(game, now);
       effects.update(game, world.camera, dt);
       helis.update(game, now, dt);
-      fow.update(game, dt, rig.tx, rig.tz);
+      // The Huey has moved on this frame: the ride catches up with it before the frame is
+      // drawn, or it trails a frame behind, the further the faster it flies.
+      if (ride) {
+        ride = helis.evacAt() ?? ride;
+        rig.ride(ride.x, ride.h, ride.y);
+        rig.update(0);
+      }
+      // Riding with the Huey, the weather's haze closes in round the middle of the picture, the
+      // ground the camera sees the Huey against, and out past the Huey itself, not round a
+      // survivor left behind. Hazed, the trees under its rotor drew as lines through the disc.
+      const eye = ride ? { x: rig.tx, y: rig.tz, r: Math.hypot(ride.x - rig.tx, ride.y - rig.tz) } : null;
+      fow.update(game, dt, rig.tx, rig.tz, eye);
     }
     // The shaders are built behind the splash once the first frame has filled the scene, and
     // nothing is drawn until they are: drawing would build what is left all at once.
@@ -592,6 +607,17 @@ async function main(): Promise<void> {
     const wd = game.welcome!, f = game.cur, me = game.me();
     const m = ctl.mode;
     const hx = me ? game.prx[me.id] : 0, hy = me ? game.pry[me.id] : 0;
+    // The evac Huey flying off is a scene: nothing that follows the pointer or marks a choice
+    // is drawn over it, only what stands on the ground.
+    if (hud.leaving()) {
+      overlays.buildGhost(-1); overlays.route(null); ctl.routeNote = '';
+      overlays.cursor(false); overlays.areaPreview(false); overlays.fence(false);
+      for (const r of ['build', 'range', 'sel', 'hover', 'turret', 'shop'] as const) overlays.ring(r, false);
+      overlays.ruins(f);
+      ctl.prunePending(performance.now());
+      overlays.pending(ctl.pending);
+      return;
+    }
     // Build mode: radius and ghost.
     // The creeps' way in through the maze, while building, with a gate picked out or with L
     // held: with the ghost standing, and how much longer or shorter it makes their walk.

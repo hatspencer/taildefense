@@ -44,19 +44,35 @@ var (
 )
 
 // Taunt pulls every creep within reach onto the player, sleeping guards too.
+//
+// The evac's end is a last word at the dead, the owner's call. A survivor aboard the Huey may
+// shout from the moment they board; once it lifts off, everyone may, the downed left behind
+// too, and still once it is gone, while the pages fly it off before the field report. Those
+// taunts are the shout only, heard on every page: no creep is pulled and no ring drawn. Only
+// a survivor standing on the ground before the game is over pulls, as ever. A game over any
+// other way refuses.
 func (w *World) Taunt(p *Player) error {
-	if !p.Alive {
+	over, shout := w.Phase == PhaseOver, w.LastWord(p)
+	if !p.Alive && !shout {
 		return errors.New("you are down")
 	}
-	if w.Phase == PhaseOver {
+	if over && !shout {
 		return errOver
 	}
 	if p.TauntCool > 0 {
 		return fmt.Errorf("taunt is ready in %.0fs", math.Ceil(float64(p.TauntCool)))
 	}
 	p.TauntCool = tauntCool
-	p.Emote, p.EmoteLeft = 1, 1.6
 	p.Taunts++
+	if shout {
+		// The shout only. A survivor aboard shows it in the HUD while the Huey is still about;
+		// the downed keep lying still, and once the game is over nothing ticks an emote down.
+		if p.Aboard && !over {
+			p.Emote, p.EmoteLeft = 1, 1.6
+		}
+		return nil
+	}
+	p.Emote, p.EmoteLeft = 1, 1.6
 	n := 0
 	w.grid.each(p.X, p.Y, tauntRadius, func(i int32) bool {
 		c := &w.Creeps[i]
@@ -75,6 +91,20 @@ func (w *World) Taunt(p *Player) error {
 		w.toast(p, 0, "nothing heard you")
 	}
 	return nil
+}
+
+// LastWord reports whether p's taunt now is the shout only (Taunt): aboard the Huey, downed
+// once it lifts off, and anyone once it is gone.
+func (w *World) LastWord(p *Player) bool {
+	switch {
+	case w.Phase == PhaseOver:
+		return w.Evac.Stage == EvacGone && !w.Evac.Uncalled
+	case p.Aboard:
+		return true
+	case !p.Alive:
+		return w.Phase == PhaseEvac && w.Evac.Stage == EvacDeparting
+	}
+	return false
 }
 
 // OrderRevive sends the player to revive a downed teammate where they fell.

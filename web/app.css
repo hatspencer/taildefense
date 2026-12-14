@@ -490,6 +490,14 @@ body.cine::before, body.cine::after { content: ""; position: fixed; left: 0; rig
 body.cine::before { top: 0; } body.cine::after { bottom: 0; }
 @keyframes cine { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 body.cine::before { transform-origin: top; } body.cine::after { transform-origin: bottom; }
+/* The scene alone under the bars: the HUD and the labels over figures go, but for the chat (to
+   read and type in), the menu and help when opened, the cover when the line drops, and the pause
+   banner, which says why the scene stands still. Hidden, not undisplayed, so nothing loses its
+   size meanwhile. The chat sits just over the bottom bar. */
+body.cine canvas.labels,
+body.cine .hud > :not(.chat, .menu, .help, .cover, .paused, .over) { visibility: hidden; }
+body.cine .chat { bottom: calc(11vh + 12px); }
+body.cine canvas.view { cursor: default !important; }
 
 .over { position: absolute; inset: 0; z-index: var(--z-over); display: flex; align-items: center; justify-content: center; padding: 16px;
   background: rgba(24, 16, 8, 0.8); }
