@@ -1,77 +1,173 @@
-# tools/voice: the sung taunt line
+# tools/voice: the taunt lines
 
-Builds `web/src/sound/samples/impacts/shout_m_3.mp3` and `shout_f_3.mp3`, "'Cause I'm a creep,
-I'm a weirdo...". No recording goes into them: Piper speaks, Praat PSOLA moves timing and pitch,
-a light shout chain and levelling finish, and a speech recognizer has to hear every word before
-a take is kept. `web/src/sound/samples/CREDITS-sfx.md` says what was measured and what Piper was
-given to say.
+The taunt lines `web/src/sound/samples/impacts/shout_{m,f}_N.mp3` are not recordings. Piper
+speaks, Praat PSOLA moves timing and pitch, a light shout chain and levelling finish, and a
+speech recognizer has to hear every word before a take is kept.
+`web/src/sound/samples/CREDITS-sfx.md` says what was measured for each line and what Piper was
+given to say. A reference clip is used as numbers only: it is never sampled, cloned or
+committed.
 
-- `voice.py`: Piper with phoneme timings, PSOLA onto a time map and a pitch line, the chain,
-  levelling to -12 LUFS on the loudest 400 ms, MP3 (mono 32 kHz 64 kbps), faster-whisper.
-- `creep.py`: the score (measured numbers: vowel onsets, pitch line, loudness shape, vibrato)
-  and the build: every candidate of what Piper says x noise scale, or one take with `--take`.
-- `plot.py`: the score's pitch line against what each take sings, and its loudness.
-- `measure.py`: how the numbers were read off a reference (optional, below).
+| File | What it does |
+| --- | --- |
+| `voice.py` | The building blocks: Piper, PSOLA, the chain, levelling, MP3, faster-whisper, and the analysis the others share. |
+| `measure.py` | Measures a reference clip as numbers, printed and as JSON. |
+| `plot.py` | Draws a built line's pitch and intensity over a measured JSON. |
+| `lines/<line>.py` | Builds one line, with its measured numbers as data. |
+| `lines/<line>.json` | A line's measured numbers, where they are not in its script. |
+| `Containerfile`, `enter.sh` | The image and the entry `./build.sh voice` runs. |
+| `requirements.txt` | The packages the tools need, pinned. |
+| `requirements.lock` | Every package, resolved, with hashes. The container installs exactly these. |
+| `lock.py` | Adds the hashes to `requirements.lock`. |
+| `requirements-measure.txt` | Optional: yt-dlp and demucs, to fetch a song and separate its vocal. |
 
-## Set-up
+## Run the tools
 
-Nothing here lives in the repository but the scripts: keep the venv, the voices and every
-render in a scratch folder outside it. `ffmpeg` must be on the PATH.
+Every tool runs in a container through `./build.sh voice`, from the checkout's root.
+`<scratchpad>` stands for your scratchpad's path, or any folder outside the checkout:
 
 ```sh
-W=/some/scratch/folder
-uv venv -p 3.12 $W/venv
-VIRTUAL_ENV=$W/venv uv pip install -r tools/voice/requirements.txt
-mkdir -p $W/voices && cd $W/voices
-for v in en/en_US/joe/medium/en_US-joe-medium en/en_US/ljspeech/high/en_US-ljspeech-high; do
-  curl -sSLO https://huggingface.co/rhasspy/piper-voices/resolve/main/$v.onnx
-  curl -sSLO https://huggingface.co/rhasspy/piper-voices/resolve/main/$v.onnx.json
-done
+./build.sh voice measure <scratchpad>/clip.wav --json <scratchpad>/clip.json
+./build.sh voice plot <scratchpad>/overlay.png --ref <scratchpad>/clip.json <scratchpad>/take.wav
+./build.sh voice lines/turtles
+./build.sh voice python -c 'import voice'
 ```
+
+- The first word names the tool: `measure` is `tools/voice/measure.py`, `lines/turtles` is
+  `tools/voice/lines/turtles.py`.
+- A relative path is read from the checkout's root. An absolute path in the checkout is
+  rewritten to its place in the container.
+- An absolute path outside the checkout is mounted into the container at the same path, also
+  after an option's `=`. A path with a space in it does not work.
+- `build.sh` refuses to mount `/`, your home, its parent and the dot-folders in your home.
+- Run the command in the bare form `./build.sh voice ...`, with no variable before it.
+- A line script run with no arguments writes into `web/src/sound/samples/impacts/`. Use
+  `--out` to write somewhere else first.
+
+The first run builds the image and fills `.voicecache` in the main checkout. A git worktree
+uses the main checkout's `.voicecache` by itself. `.voicecache` holds:
+
+- `venv-<stamp>`: the packages of `requirements.lock`, one folder for each `requirements.lock`
+  and image. A run removes the others after three days unused;
+- `voices`: the two Piper voices, fetched once and checked against `VOICE_SHA256` in `voice.py`;
+- `hf`: the whisper models `base` and `small`, fetched once;
+- `pip`: pip's download cache.
+
+The image holds Fedora's Python 3.12 and ffmpeg 9.0.3 with LAME 4.0, pinned in `Containerfile`.
+The shipped MP3s name the ffmpeg and LAME versions in their header, so another ffmpeg changes
+the bytes. To add a package:
+
+1. Add it to `requirements.txt`, pinned.
+2. Run `./build.sh voice relock` to rewrite `requirements.lock`, with hashes.
+
+A changed `Containerfile` builds a new image. A successful run removes a voice image of another
+`Containerfile` after three days unused.
 
 The voices: `en_US-joe-medium` (the man) and `en_US-ljspeech-high` (the woman) from
 rhasspy/piper-voices (MIT; their model cards name only CC0 or public-domain training speech).
-faster-whisper fetches its `base` and `small` models from Hugging Face on first use.
 
-## Rebuild both takes
+## Measure a reference clip
 
-From the repository root, with `W` the scratch folder above. A take is `i,j,k,s`: the index of
-what Piper says for each half (`SAY` in `creep.py`), of the noise scale (`NOISE`) and of the
-noise seed (`SEEDS`). Piper runs on one thread with its noise seeded, so a take rebuilds
-sample for sample; `--take` refuses to write a take the recognizers do not both hear right.
+Run `measure.py` on the whole clip before the first render of a line after it:
 
 ```sh
-P=$W/venv/bin/python
-# the takes kept: the man 0,1,0,1, the woman 0,1,0,2
-$P tools/voice/creep.py --models $W/voices --work $W/takes --voice m --take 0,1,0,1 \
-  --mp3 web/src/sound/samples/impacts/shout_m_3.mp3 --wav $W/shout_m_3.wav
-$P tools/voice/creep.py --models $W/voices --work $W/takes --voice f --take 0,1,0,2 \
-  --mp3 web/src/sound/samples/impacts/shout_f_3.mp3 --wav $W/shout_f_3.wav
-# listening copies with the song's whole rest (3.85 s), not shipped
-$P tools/voice/creep.py --models $W/voices --work $W/takes --voice m --take 0,1,0,1 --gap 3.85 \
-  --wav $W/fullgap_m.wav
-$P tools/voice/creep.py --models $W/voices --work $W/takes --voice f --take 0,1,0,2 --gap 3.85 \
-  --wav $W/fullgap_f.wav
-# the score against what each take sings (each WAV needs its .json from the work folder)
-$P tools/voice/plot.py $W/overlay.png $W/takes/creep_m_0101_gap1.wav $W/takes/creep_f_0102_gap1.wav
-# every candidate, with what the recognizers heard (slow: whisper runs on each);
-# --only limits the grid, e.g. '0,1,*,*'
-$P tools/voice/creep.py --models $W/voices --work $W/takes --voice f --only '0,1,*,*'
+./build.sh voice measure <scratchpad>/clip.wav --json <scratchpad>/clip.json --plot <scratchpad>/clip.png
 ```
+
+One run prints, and writes as JSON:
+
+- the noise floor, and where the voice starts and stops over it, from Praat's intensity;
+- what faster-whisper `base` and `small` hear, with each word's times as heard and clamped to
+  the voice;
+- the pitch track over the voice, its median and range;
+- an octave check of every voiced frame against its harmonics, and the harmonics at three
+  times to read by eye;
+- each syllable nucleus's level, each word's level, and the level of any window named with
+  `--syl 'I:0.46-0.60,like:0.62-0.75'`;
+- the intensity contour, for `plot.py`.
+
+The recognizer's word times are not the voice's times. On the turtles clip, whisper put "I" at
+0.00 s, and the voice started at 0.46 s over 0.45 s of room noise. The voice onset in the
+output comes from the intensity.
+
+Options:
+
+- `--floor` and `--ceiling` set the pitch range in Hz. A child or a high voice needs a floor
+  of 150 or so.
+- `--t0` and `--t1` measure part of a long clip. The times stay on the clip's clock.
+- `--threshold` changes the voicing threshold (default 0.45, `VOICING` in `voice.py`). The
+  plot and the pitch error read it back from the JSON, so they agree.
+- `--no-asr` skips the recognizer.
+
+When the measurement and a brief's description of the clip disagree, the measurement wins.
+
+## Plot a line against its reference
+
+```sh
+./build.sh voice plot <scratchpad>/overlay.png --ref tools/voice/lines/turtles.json \
+  <scratchpad>/takes/shout_m_1.wav <scratchpad>/takes/shout_f_1.wav
+```
+
+- Each take's JSON beside its WAV places it: `zero` is the reference's 0 s on the take's clock,
+  and `base` is the take's semitone 0 in Hz. Without `zero`, the take's voice onset goes on
+  the reference's onset.
+- A take is tracked at the reference's voicing threshold. The pitch error in the title is
+  figured from the same frames the plot draws.
+- With `--ref` and no take, the reference is drawn alone.
+
+## The lines
+
+| Line | Script | Data | Rebuild |
+| --- | --- | --- | --- |
+| 1, "I like turtles!" | `lines/turtles.py` | `lines/turtles.json` | Byte for byte. |
+| 3, "'Cause I'm a creep, I'm a weirdo..." | `lines/creep.py` | In the script | Sample for sample (see below). |
+| 0, 2, 4 to 7 | None | | No script in the checkout. `CREDITS-sfx.md` has the method. |
+| 8 to 11 | Lost | | Their sessions' scripts were not kept. |
+
+A line made or remade from now on gets its script here. The script must:
+
+- hold the measured numbers as data, in the script or in a JSON beside it;
+- name the kept takes: what Piper says, the noise scale, the seed, and the calls before it;
+- rebuild the shipped MP3s with no arguments, without the reference clip.
+
+Piper's noise is seeded, but the seeded generator runs on from call to call in one process.
+The nth take said with a seed is therefore not the first. A kept take records the calls that
+came before it in its grid run, or it was made alone in a process of its own.
+
+### Line 1: "I like turtles!"
+
+```sh
+./build.sh voice lines/turtles                        # both kept takes into the game
+./build.sh voice lines/turtles --out <scratchpad>/t --wav <scratchpad>/t   # elsewhere, with WAV + JSON
+./build.sh voice lines/turtles --grid --voice f --work <scratchpad>/grid
+```
+
+The kept takes rebuild byte for byte: the man says "I like turtles!" at noise 0.5 with seed 3,
+the woman at noise 0.5 with seed 1. Each comes after three calls with the same seed, as in the
+grid run that made it.
+
+### Line 3: "'Cause I'm a creep, I'm a weirdo..."
+
+```sh
+./build.sh voice lines/creep                          # both kept takes into the game
+./build.sh voice lines/creep --voice m --take 0,1,0,1 --work <scratchpad>/c --gap 3.85 \
+  --wav <scratchpad>/fullgap_m.wav                        # a listening copy with the song's rest
+./build.sh voice lines/creep --voice f --only '0,1,*,*' --work <scratchpad>/c   # candidates
+./build.sh voice plot <scratchpad>/overlay.png <scratchpad>/c/creep_m_0101_gap1.wav
+```
+
+A take is `i,j,k,s`: the index of what Piper says for each half (`SAY`), of the noise scale
+(`NOISE`) and of the noise seed (`SEEDS`). The kept takes are the man's `0,1,0,1` and the
+woman's `0,1,0,2`, each made alone. They rebuild sample for sample. The MP3s differ from the
+shipped ones only in the header, which names ffmpeg 9.0.2, the build they were encoded with.
+After a rebuild that changed only the header, `git checkout` the two files.
+`--take` refuses to write a take the recognizers do not both hear right. Each take's
+`.score.json` is the score on its clock, which `plot.py` draws as the reference.
 
 Few candidates pass: the recognizers often hear the held "creep" as "Cree", "creed" or
-"queen", and "weirdo" as "world" or "weird word". The ones kept passed at gaps of 1, 1.25, 1.5
-and 3.85 s.
+"queen", and "weirdo" as "world" or "weird word". The kept takes passed at gaps of 1, 1.25,
+1.5 and 3.85 s.
 
-## How the reference was measured (optional)
-
-The numbers in `creep.py` were read off the vocal of the song's second chorus: the official
-audio fetched with yt-dlp, the vocal separated with demucs (htdemucs, CPU), then `measure.py`
-(Praat's pitch and intensity at 10 ms) and a look at its plot. The downloads were deleted once
-the numbers were written down; nothing of them is in the repository or in any take.
-
-```sh
-uv venv -p 3.12 $W/refvenv
-VIRTUAL_ENV=$W/refvenv uv pip install -r tools/voice/requirements-measure.txt
-$W/refvenv/bin/python tools/voice/measure.py vocals.wav --t0 0 --t1 18 --base 196 --plot c2.png
-```
+The numbers in `creep.py` were read off the vocal of the song's second chorus. The official
+audio was fetched with yt-dlp and the vocal separated with demucs (htdemucs, CPU). The
+downloads were deleted once the numbers were written down. `requirements-measure.txt` holds
+those two tools; they are not in the container.

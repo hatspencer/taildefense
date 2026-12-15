@@ -57,6 +57,49 @@ commit. `npm ci` runs no install scripts. Only the Go container mounts the compi
 host's Go module cache. The module cache is writable because Go fills a cold cache there. The
 Node container gets a home of its own, `.gocache/node`, for npm's cache.
 
+## The voice tools
+
+Python tools in `tools/voice/` build the taunt lines, and those tools run in a container too.
+`tools/voice/README.md` describes each tool and each line's script. `<scratchpad>` stands for
+any folder outside the checkout. Run a tool this way:
+
+```sh
+./build.sh voice measure <scratchpad>/clip.wav --json <scratchpad>/clip.json
+./build.sh voice lines/turtles
+```
+
+Run the command in the bare form `./build.sh voice ...`, with no variable before it.
+
+The image comes from `tools/voice/Containerfile`: Fedora with Python 3.12 and ffmpeg 9.0.3
+with LAME 4.0, every version pinned. The shipped MP3s name both versions in their header, so a
+different ffmpeg changes their bytes. `build.sh` builds the image on first use and tags it
+`localhost/taildefense-voice:<checksum of the Containerfile>`. A changed `Containerfile`
+builds a new image. A successful run records its image in `.voicecache/images`, and removes a
+voice image that no run has used for three days.
+
+The image holds no Python packages and no models. `.voicecache` in the main checkout holds
+them, beside `.gocache`, and a git worktree uses the main checkout's copy by itself:
+
+- `venv-<stamp>`: exactly the packages in `tools/voice/requirements.lock`, each checked by
+  hash. Each `requirements.lock` and image gets its own folder. A run removes the others after
+  three days unused.
+- `voices`: the two Piper voices, fetched once and checked against their SHA-256.
+- `hf`: the whisper models, fetched once.
+- `pip`: pip's download cache.
+
+`TAILDEFENSE_VOICECACHE` moves the folder. `build.sh` reads each absolute path among the
+arguments, also after an option's `=`:
+
+- It rewrites a path in the checkout to its place in the container.
+- It mounts the folder of a path outside the checkout at the same path, once.
+- It refuses `/`, your home, its parent, the dot-folders in your home and paths with a space.
+
+The container runs with SELinux labelling off, so `build.sh` does not relabel those folders.
+
+The first run builds the image, fills the venv and fetches the models. It took about five
+minutes here and uses 3.2 GB: 1.6 GB of image and 1.6 GB of `.voicecache`. Later runs start
+in a few seconds.
+
 ## Playtests
 
 `internal/playtest` plays whole games with nobody at the keys. Its bots are `netplay.Bot`, the

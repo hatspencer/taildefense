@@ -29,7 +29,7 @@ chorus phrase of Radiohead's "Creep", only that one phrase, sung on the record's
 pitch line, measured as numbers; no part of the recording was used, sampled, cloned or converted.
 The numbers were read off the song's second chorus (the official audio, its vocal separated
 with demucs, Praat's pitch and intensity at 10 ms), from a copy kept outside this repository and
-deleted once they were written down in `tools/voice/creep.py`, which builds the takes (see
+deleted once they were written down in `tools/voice/lines/creep.py`, which builds the takes (see
 `tools/voice/README.md`). In semitones from G3, measured: "but I'm a" on -0.3, +1.1 falling to 0,
 then +2.4 to +3.0; "creep" scooping to +4.1 in 0.06 s and held 0.80 s, sung "cree-eep" (13 dB
 down for 0.08 s, 5 dB for 0.1 s, then a re-attack at +5.6 settling to +4.2), its tail fading
@@ -160,7 +160,9 @@ again under a -3 dBFS ceiling, its MP3 having decoded to a peak over full scale,
 "I like turtles!" (`shout_m_1`, `shout_f_1`) follows a delivery the owner chose too, a child's
 famous line on a soundboard clip (1.44 s, 48 kHz), measured as numbers by the same
 method as the four above, from a copy kept outside this repository and deleted once the numbers
-were written down; no part of it was used, sampled, cloned or converted. faster-whisper base
+were written down in `tools/voice/lines/turtles.json`; no part of it was used, sampled, cloned
+or converted. `tools/voice/lines/turtles.py` rebuilds both takes from those numbers, byte for
+byte. faster-whisper base
 and small both heard "I like turtles". Its voice sits on 0.45 s of room noise. Measured, on the
 clip's clock: "I" 0.46-0.60 s, climbing 260 to 383 Hz; the l 0.60-0.62, a dip of 10 dB with no
 break in the voicing; "like" 0.62-0.75, falling 383 to 273; the k and t closure 0.76-0.86, the

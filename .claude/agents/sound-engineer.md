@@ -39,19 +39,63 @@ The taunt lines (`web/src/sound/samples/impacts/shout_{m,f}_N.mp3`, counted by `
 their timing and pitch; `web/src/sound/samples/CREDITS-sfx.md` says how each was made, with the
 voices, versions and the shout chain. Read its taunt paragraphs before making or changing one.
 
+Start from `tools/voice/` and its `README.md`, not from a blank scratchpad:
+- `voice.py`: the building blocks (Piper with seeded noise and phoneme timings, PSOLA onto a
+  time map and a pitch line, the chains, levelling to -12 LUFS on the loudest 400 ms, MP3,
+  faster-whisper) and the analysis the others share (voice span, intensity, pitch at one
+  voicing threshold, `pitch_rms`).
+- `measure.py`: one command on a reference clip prints, and with `--json` writes, its noise
+  floor, the voice's onset and offset over it, what whisper base and small hear with word
+  times clamped to the voice, the pitch track with an octave check against the harmonics, each
+  syllable's and word's level, and the intensity contour.
+- `plot.py`: any built take's pitch and intensity over a measured JSON, with the pitch error
+  figured at the reference's own voicing threshold.
+- `lines/<line>.py`: one script per line, with its measured numbers as data and its kept takes
+  (`lines/turtles.py` and `turtles.json`, `lines/creep.py`). Copy the nearest one for a new line.
+
+Run every tool in its container, in the bare form `./build.sh voice ...` with no variable
+before it, from the checkout's root. `<scratchpad>` below stands for your scratchpad's path:
+
+```sh
+./build.sh voice measure <scratchpad>/clip.wav --json <scratchpad>/clip.json --plot <scratchpad>/clip.png
+./build.sh voice lines/turtles --out <scratchpad>/t --wav <scratchpad>/t
+./build.sh voice plot <scratchpad>/overlay.png --ref tools/voice/lines/turtles.json <scratchpad>/t/shout_m_1.wav
+```
+
+The image (Python 3.12, ffmpeg 9.0.3 with LAME 4.0) is built once; the venv, the two Piper
+voices and the whisper models stay in the main checkout's `.voicecache`, shared by every
+worktree, so nothing is installed again. An absolute path in the checkout is read there; one
+outside it (your scratchpad) is mounted at the same path. A package the tools lack goes in
+`requirements.txt`, then `./build.sh voice relock` rewrites `requirements.lock` with hashes.
+
+A line script run with no arguments writes its MP3s straight into
+`web/src/sound/samples/impacts/`; use `--out <scratchpad>/...` to compare first. `lines/creep`
+rebuilds the same audio as the shipped `shout_?_3.mp3`, but their header names ffmpeg 9.0.2 and
+the image has 9.0.3: when only the header changed, `git checkout` those files.
+
 - A meter cannot tell whether words are understood, and a spectrogram of a line nobody can make
   out looks fine. A line is done only when a speech recognizer (faster-whisper, `base` and
   `small`, both) writes its words back from the final MP3, not from the WAV before encoding.
   Render several takes and keep one that passes; ship no take that fails, and if none passes,
   say so in the report. Put the transcripts in the report.
-- A line after a clip or a song: measure the whole reference before the first render. Run the
-  recognizer on it for what it really says and for word times (a clip's title is often not its
-  words), then take the whole pitch line to its last frame, each word's level, the pauses, and
-  any vibrato's rate, depth and where it starts. Check the pitch tracker for octave errors
-  against the harmonics. Keep the pauses as measured unless the brief says to shorten them.
-  Plot reference against output, timing and pitch on one picture, and read it before reporting.
+- A line after a clip or a song: run `measure.py` on the whole reference before the first
+  render, for what it really says (a clip's title is often not its words), the voice's times,
+  the whole pitch line to its last frame, each word's level, the pauses, and any vibrato's
+  rate, depth and where it starts. Read its octave check and the harmonics it prints. Take the
+  voice's onset from the intensity, not from the recognizer, whose first word often starts at
+  0 s over room noise. Keep the pauses as measured unless the brief says to shorten them. Plot
+  reference against output with `plot.py` and read the picture before reporting.
+- When the brief's description of a reference and the measurement disagree, the measurement
+  wins, and the report says where they differ.
 - The reference is numbers only. Nothing of it is sampled, cloned, converted, committed or left
-  in `screenshots/`; no voice is cloned from it.
+  in `screenshots/`; no voice is cloned from it. Keep the clip in your scratchpad.
+- Every line you build or rebuild gets its build script in `tools/voice/lines/`, committed with
+  the MP3s: the measured numbers as data (in the script or a JSON beside it), the guessed
+  values named as guessed, and the kept takes (what Piper says, noise scale, seed, and the
+  calls made with that seed before it: Piper's seeded noise runs on within one process). Run
+  with no arguments, it rebuilds the shipped MP3s without the clip. Rebuild them through
+  `./build.sh voice` before committing and say in the report whether the bytes match, or else
+  what differs (recognizer text, length, loudness, pitch error).
 - Have Piper speak whole phrases and stretch only the vowels onto the notes or times. Syllables
   spoken one at a time and glued lose their consonants. Do not trim or fade over a line's first
   consonant; check each word's level against the others after the chain.
@@ -61,13 +105,10 @@ voices, versions and the shout chain. Read its taunt paragraphs before making or
   woman) buzzes or glides; respell the word for a longer vowel instead, and when Piper misreads
   a word, respell that too, then let the recognizer confirm it.
 - The same line in both voices, each in its own range, levelled as the credits file says.
-- Tools: none of this is on the host. Make a Python venv in your scratchpad (`uv` is on the
-  PATH) with piper-tts, praat-parselmouth, faster-whisper, numpy and matplotlib, pinned to the
-  versions the credits file names, and fetch the two voices it names. Earlier sessions' scripts
-  are gone with their scratchpads; the credits file is the record of the method.
 - Write the method into `CREDITS-sfx.md` (what was measured, what was guessed, what Piper was
-  given to say), and copy each final take as WAV, with the overlay plot, to the main checkout's
-  `screenshots/` as `sound-taunt-<topic>-<file>` for the owner to play.
+  given to say, which script builds it), and copy each final take as WAV, with the overlay
+  plot, to the main checkout's `screenshots/` as `sound-taunt-<topic>-<file>` for the owner to
+  play.
 
 ## Loop
 1. Render: the bank's `render(name, variant, sampleRate)` is pure TypeScript. Render to WAV
@@ -84,7 +125,8 @@ voices, versions and the shout chain. Read its taunt paragraphs before making or
    in the same commit. Commit on your branch, no attribution lines; never push.
 
 ## Limits
-- Sound only: `web/src/sound/**`, `web/src/soundlab.ts`, and the sound sections of the docs.
+- Sound only: `web/src/sound/**`, `web/src/soundlab.ts`, `tools/voice/**`, and the sound
+  sections of the docs.
   No change to play, protocol, the Go side or the scene.
 - Keep every sound's name and the calls that play it, unless the brief says otherwise.
 
@@ -93,4 +135,6 @@ Branch and commit; per sound or category: what it was, what it is now (layers, l
 its energy sits), the measurements before and after, spectrogram paths; the mix numbers from a
 demo fight; what only an ear can settle, listed so the owner can check it in `#lab=sound`.
 For voice lines also: the recognizer's transcript of each final MP3, what was measured from the
-reference and what was guessed, and the paths of the listening WAVs and overlay plots.
+reference and what was guessed, where the brief's description and the measurement disagreed,
+the line's script and whether its rebuild matched the shipped bytes, and the paths of the
+listening WAVs and overlay plots.
