@@ -1,0 +1,11 @@
+# The voice tools' image: Python 3.12 and ffmpeg with LAME, nothing else. ./build.sh voice
+# builds it once per change to this file and keeps the venv, the Piper voices and the whisper
+# models in .voicecache beside .gocache, not in the image.
+#
+# Fedora, because its ffmpeg is the one the shipped MP3s were encoded with (9.0.3, LAME 4.0):
+# the MP3 header names both, so another build of either changes the bytes. Every version is
+# pinned; when Fedora's updates repository drops one, bump it here (dnf list ffmpeg-free).
+FROM docker.io/library/fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+RUN dnf -y install --setopt=install_weak_deps=False \
+      python3.12-3.12.16-2.fc45 ffmpeg-free-9.0.3-1.fc45 lame-libs-4.0-1.fc45 \
+    && dnf clean all && rm -rf /var/cache/dnf /var/log/dnf*

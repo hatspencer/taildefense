@@ -3,7 +3,8 @@
 Piper speaks each half whole; PSOLA stretches only the vowels onto the measured onsets and lays
 the measured pitch line on them; the light shout chain, the measured loudness shape, levelling
 to -12 LUFS loudest 400 ms and MP3. Every take is checked with faster-whisper base and small.
-See README.md for the commands.
+See ../README.md for the commands. Each take's WAV gets a JSON beside it, and the score laid on
+its clock (.score.json), for plot.py.
 
 The score below is numbers measured from the vocal of the song's second chorus (see measure.py
 and README.md): times in seconds, pitch in semitones from G (G2 = 98 Hz for the man, G3 = 196 Hz
@@ -16,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import voice as V  # noqa: E402
 
 # ------------------------------------------------------------------ the score (measured)
@@ -249,9 +250,29 @@ def build(models, voice, say1, say2, noise, seed, gap):
     line = line[i0:int(min(len(line) / sr, e + 0.05) * sr)]
     info = {"voice": voice, "say": [say1, say2], "noise": noise, "seed": seed, "gap": gap,
             "zero1": z1 - i0 / sr, "zero2": z2 - i0 / sr, "sr": sr,
-            "stretch1": [round(s, 2) for s in s1], "stretch2": [round(s, 2) for s in s2],
+            "stretch1": [round(float(s), 2) for s in s1],
+            "stretch2": [round(float(s), 2) for s in s2],
             "length": len(line) / sr}
     return line, sr, info
+
+
+def score_on_take(info):
+    """The score on a take's clock, in plot.py's reference form: pitch at the voice's base, the
+    loudness shape as intensity, the vowel onsets as marks."""
+    base = BASE_HZ[info["voice"]]
+    pitch, gain, marks = [], [], []
+    for part, zero in (("p1", info["zero1"]), ("p2", info["zero2"])):
+        p = SCORE[part]
+        t, hz = make_pitch(p, base, p["end"])
+        m = t >= min(p["vowels"]) - 0.08
+        pitch += [[round(float(a + zero), 3), round(float(h), 2)] for a, h in zip(t[m], hz[m])]
+        gt = np.arange(p["gain"][0][0], p["gain"][-1][0], 0.01)
+        gain += [[round(float(a + zero), 3), round(float(g), 2)]
+                 for a, g in zip(gt, curve(p["gain"], gt))]
+        marks += [[round(v + zero, 3), ""] for v in p["vowels"]]
+    return {"clip": "the score in creep.py", "base": base, "median": base, "pitch": pitch,
+            "intensity": gain, "marks": marks,
+            "params": {"step": 0.005, "voicing_threshold": V.VOICING}}
 
 
 def passes(heard):
@@ -263,17 +284,41 @@ def passes(heard):
     return True
 
 
+# The kept takes (i,j,k,s as --take reads them), each made alone by --take in its own process.
+KEPT = {"m": "0,1,0,1", "f": "0,1,0,2"}
+
+
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--models", required=True, help="folder with the Piper .onnx voices")
-    ap.add_argument("--voice", choices=["m", "f"], required=True)
-    ap.add_argument("--work", required=True, help="scratch folder for takes")
+    ap = argparse.ArgumentParser(
+        description="With no --voice: rebuild both kept takes into --out (default: the game's "
+                    "samples). With --voice: a grid of candidates, or one --take, into --work.")
+    ap.add_argument("--models", help="the Piper voices' folder (default: voice.models_dir())")
+    ap.add_argument("--voice", choices=["m", "f"])
+    ap.add_argument("--work", help="scratch folder for takes")
+    ap.add_argument("--out", default=str(V.REPO / "web/src/sound/samples/impacts"),
+                    help="where the kept takes go when no --voice is given")
     ap.add_argument("--gap", type=float, default=1.0)
     ap.add_argument("--take", help="i,j,k,s: SAY p1 and p2 index, NOISE and SEEDS index")
     ap.add_argument("--only", default="", help="limit the grid: i,j,k,s with * for all")
     ap.add_argument("--mp3", help="write the chosen take here")
     ap.add_argument("--wav", help="and a WAV copy here")
     a = ap.parse_args()
+    if a.voice is None:
+        # Each kept take in a process of its own, as it was made: Piper's seeded noise runs on
+        # from call to call within one.
+        import subprocess
+        import tempfile
+        Path(a.out).mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            for v, take in KEPT.items():
+                cmd = [sys.executable, __file__, "--voice", v, "--take", take, "--work", tmp,
+                       "--mp3", str(Path(a.out) / f"shout_{v}_3.mp3")]
+                if a.models:
+                    cmd += ["--models", a.models]
+                subprocess.run(cmd, check=True)
+        return
+    if not a.work:
+        ap.error("--voice needs --work")
     work = Path(a.work)
     work.mkdir(parents=True, exist_ok=True)
     dims = [len(SAY[a.voice]["p1"]), len(SAY[a.voice]["p2"]), len(NOISE), len(SEEDS)]
@@ -292,6 +337,8 @@ def main():
         heard = V.hear(mp3)
         info["heard"] = heard
         info["pass"] = passes(heard)
+        info["zero"], info["base"], info["ref"] = 0.0, BASE_HZ[a.voice], f"{name}.score.json"
+        V.dump(work / f"{name}.score.json", score_on_take(info))
         V.dump(work / f"{name}.json", info)
         print(name, "PASS" if info["pass"] else "fail", f"{info['length']:.2f}s",
               info["stretch1"], info["stretch2"], heard, flush=True)

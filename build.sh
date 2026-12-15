@@ -16,6 +16,9 @@
 #   ./build.sh web        the browser client only, into internal/web/dist
 #   ./build.sh go <args>  one off go command, e.g. go test ./internal/ui
 #   ./build.sh npm <args> one off npm command in web/, e.g. npm install three@0.170.0
+#   ./build.sh voice <tool> <args>
+#                         a voice tool from tools/voice in its Python container, e.g.
+#                         voice measure clip.wav or voice lines/turtles (tools/voice/README.md)
 #   ./build.sh fmt        gofmt -w every source file
 #   ./build.sh tidy       go mod tidy
 #   ./build.sh shell      a shell inside the build container (interactive only)
@@ -48,7 +51,7 @@ BINARY=td
 PLATFORMS="darwin/arm64 darwin/amd64 linux/amd64 linux/arm64"
 
 usage() {
-  sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -157,16 +160,20 @@ modcache() {
   fi
 }
 
-# Compiler cache in the main checkout's .gocache, which a git worktree shares so it does not
-# compile from cold; overridable because Go locks it and parallel builds serialise.
-gocache() {
+# The main checkout, which a git worktree shares its caches with; this checkout otherwise.
+main_checkout() {
   common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || common=
   case "$common" in
-    */.git) echo "${common%/.git}/.gocache" ;;
-    *) echo "$PWD/.gocache" ;;
+    */.git) echo "${common%/.git}" ;;
+    *) echo "$PWD" ;;
   esac
 }
-GOCACHE_DIR="${TAILDEFENSE_GOCACHE:-$(gocache)}"
+
+# Compiler cache in the main checkout's .gocache, which a git worktree shares so it does not
+# compile from cold; overridable because Go locks it and parallel builds serialise.
+GOCACHE_DIR="${TAILDEFENSE_GOCACHE:-$(main_checkout)/.gocache}"
+# The voice tools' venv, Piper voices and whisper models, in the main checkout's .voicecache.
+VOICECACHE_DIR="${TAILDEFENSE_VOICECACHE:-$(main_checkout)/.voicecache}"
 
 # Every build container is named and labelled after this tool, so none is left behind. --rm
 # removes one when it exits; the trap removes the running one when this script is interrupted
@@ -365,6 +372,143 @@ run_node() {
   USED_NODE=1
 }
 
+# voice_image builds the voice tools' image from tools/voice/Containerfile once per change to
+# that file, tagged with its checksum. A failed build stops here, before anything is pruned.
+VOICE_REPO=localhost/taildefense-voice
+voice_image() {
+  tag="$VOICE_REPO:$(cksum <tools/voice/Containerfile | cut -d' ' -f1)"
+  if ! "$ENGINE" image inspect "$tag" >/dev/null 2>&1; then
+    echo "building the voice image $tag" >&2
+    "$ENGINE" build -q --label "$BUILD_LABEL" -t "$tag" -f tools/voice/Containerfile \
+      tools/voice >/dev/null || exit 1
+  fi
+  echo "$tag"
+}
+
+# prune_voice_images works as prune_images does for the Go and Node images: each successful run
+# touches a record of its image in .voicecache/images, and a voice image of another tag whose
+# record no run has touched for IMAGE_GRACE is removed with a plain rmi, never -f. A record
+# whose content is not a tag of VOICE_REPO is deleted unread.
+prune_voice_images() {
+  dir="$VOICECACHE_DIR/images"
+  mkdir -p "$dir"
+  cur="$dir/${1##*:}"
+  printf '%s\n' "$1" >"$cur.new" && mv -f "$cur.new" "$cur"
+  find "$dir" -type f -mmin +"$IMAGE_GRACE" 2>/dev/null | while IFS= read -r f; do
+    [ "$f" != "$cur" ] || continue
+    ref=$(head -n 1 "$f" 2>/dev/null) || continue
+    if ! printf '%s\n' "$ref" | grep -Eqx "$VOICE_REPO:[0-9]+"; then
+      rm -f "$f"
+      continue
+    fi
+    "$ENGINE" rmi "$ref" >/dev/null 2>&1 && echo "removed the old voice image $ref"
+    "$ENGINE" image inspect "$ref" >/dev/null 2>&1 || rm -f "$f"
+  done || true
+}
+
+# canon prints the canonical form of an absolute path (symlinks and .. resolved, no trailing
+# slash) and the folder to mount for it: the path itself if it is a folder, else the folder it
+# is in or would be written in, which must exist.
+canon() {
+  if [ -d "$1" ]; then
+    d=$(cd "$1" && pwd -P) || return 1
+    echo "$d $d"
+  else
+    d=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P) || return 1
+    echo "$d/$(basename "$1") $d"
+  fi
+}
+
+# run_voice runs tools/voice/enter.sh in the voice image with .voicecache at /voicecache. Each
+# absolute path among the arguments, alone or after an option's "=", is canonicalised. One in
+# this checkout is rewritten to its place under /src. One outside it is mounted at the same
+# path, each folder once: the folder it names, or the one it is in. /, $HOME, $HOME's parent and
+# the dot-folders right under $HOME are refused, as are paths with a space. SELinux labelling is
+# off for this container instead of relabelling those folders.
+run_voice() {
+  tag=$(voice_image) || exit 1
+  mkdir -p "$VOICECACHE_DIR"
+  here=$(pwd -P)
+  home=$(cd "$HOME" && pwd -P)
+  mounts=
+  seen=" "
+  n=$#
+  for arg in "$@"; do
+    pre=
+    val=$arg
+    case "$arg" in
+      -*=/*)
+        pre="${arg%%=*}="
+        val=${arg#*=}
+        ;;
+    esac
+    case "$val" in
+      /*)
+        case "$val" in
+          *" "*)
+            echo "error: $val: a path with a space cannot be mounted" >&2
+            exit 2
+            ;;
+        esac
+        c=$(canon "$val") || {
+          echo "error: $val: no folder $(dirname "$val")" >&2
+          exit 2
+        }
+        path=${c% *}
+        d=${c#* }
+        case "$path" in
+          "$here")
+            val=/src
+            ;;
+          "$here"/*)
+            val="/src/${path#"$here"/}"
+            ;;
+          *)
+            case "$d" in
+              / | "$home" | "$(dirname "$home")")
+                echo "error: $val: refusing to mount $d; put it in a folder of its own" >&2
+                exit 2
+                ;;
+              "$home"/.*)
+                case "${d#"$home"/}" in
+                  */*) ;;
+                  *)
+                    echo "error: $val: refusing to mount $d, a dot-folder of your home" >&2
+                    exit 2
+                    ;;
+                esac
+                ;;
+            esac
+            case "$seen" in
+              *" $d "*) ;;
+              *)
+                mounts="$mounts -v $d:$d"
+                seen="$seen$d "
+                ;;
+            esac
+            val=$path
+            ;;
+        esac
+        ;;
+    esac
+    set -- "$@" "$pre$val"
+  done
+  shift "$n"
+  z=$(engine_mount_suffix)
+  # shellcheck disable=SC2086
+  contain "$VOICECACHE_DIR/home" \
+    --security-opt label=disable \
+    -e TD_VOICE_IMAGE="$tag" \
+    -e TD_VOICE_MODELS=/voicecache/voices \
+    -e HF_HOME=/voicecache/hf \
+    -e PYTHONDONTWRITEBYTECODE=1 \
+    -e PIP_CACHE_DIR=/voicecache/pip \
+    -v "$VOICECACHE_DIR:/voicecache$z" \
+    $mounts \
+    "$tag" sh /src/tools/voice/enter.sh "$@" || return
+  prune_voice_images "$tag"
+}
+
 build_one() {
   os=${1%/*}
   arch=${1#*/}
@@ -384,7 +528,7 @@ web_build() {
   run_node sh -c "$NPM_CI && npm run --silent build"
 }
 
-GO_FILES='find . -name "*.go" -not -path "./.gocache/*" -not -path "./dist/*" -not -path "./web/node_modules/*"'
+GO_FILES='find . -name "*.go" -not -path "./.gocache/*" -not -path "./.voicecache/*" -not -path "./dist/*" -not -path "./web/node_modules/*"'
 
 cmd=${1:-build}
 [ $# -gt 0 ] && shift
@@ -431,6 +575,10 @@ case "$cmd" in
   npm)
     need_engine
     run_node npm "$@"
+    ;;
+  voice)
+    need_engine
+    run_voice "$@"
     ;;
   test)
     need_engine

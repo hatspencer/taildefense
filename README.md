@@ -359,6 +359,7 @@ the screen, and why it's built this way.
 ./build.sh web     # build only the browser client into internal/web/dist
 ./build.sh dist    # cross-compile linux/darwin × amd64/arm64 into dist/
 ./build.sh npm …   # run npm in the node container, inside web/
+./build.sh voice … # run one of the voice tools from tools/voice in its container
 ./build.sh soak 12 # bots play 12 more games to late waves (the short set runs in check)
 ./build.sh fuzz 2m # fuzz the commands players give
 ./build.sh netsim  # frame gaps and round trips through delay, jitter and loss

@@ -2,6 +2,8 @@
 /taildefense
 /dist/
 /.gocache/
+/.voicecache/
+__pycache__/
 /internal/web/dist/*
 !/internal/web/dist/.keep
 /web/node_modules/
