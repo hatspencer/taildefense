@@ -2065,6 +2065,11 @@ about -29, ambience -32 to -42, footsteps under -45.
   the levels and the chain were guessed. Piper says some words respelt ("Merree", "Britt-nee",
   "yoo"), where its own reading left a vowel too short to stretch or was heard as another
   word. They run 1.3 to 2.5 s at the others' level.
+  "I like turtles!" was Piper's own reading shouted; it now follows the child's clip the owner
+  chose, said rather than shouted, on the lighter chain: not flat but a sing-song in two
+  halves, "I" climbing half an octave into "like" and falling off it, "tur" rising a little and
+  "-tles" falling away, the words run together in under a second with only the k-t stop
+  between them and a faint s. It runs 1.05 s.
   One revived gasps for air, recorded. Both are a man's or a woman's voice.
 - **The launcher plays a line before you switch it on.** The Taunts screen plays the line under
   the cursor on p, so nobody turns on words they have never heard. td has no audio library: sound
