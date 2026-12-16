@@ -279,3 +279,35 @@ menu (F10).
 An older td sends neither, and the page takes 100 and on. The browser's
 `prefers-reduced-motion` turns the shake, the kick, the hold and the HUD's movement off
 whatever `SCREEN_SHAKE` says. The demo takes `#shake=N` and `#flashes=off`.
+
+## Where this comes from
+
+The system follows a few published principles. The agent `feel-designer` applies them.
+
+- **One player, many small feedbacks.** More Mountains' Feel (https://feel-docs.moremountains.com/)
+  plays one player of independent feedbacks. Its intensity multiplier, intensity bands,
+  cooldown, chance and range falloff are the semantics above. Its springs have a frequency and
+  damping and no duration, like `scene/spring.ts`. Feel 6.0 (July 2026) added sequential play;
+  6.2 (October 2026) added markdown "AI Skills" for coding agents; 6.4 (November 2026) needs
+  Unity 6000.5 (https://feel.moremountains.com/feel-releases). This code takes the ideas, not
+  the package.
+- **Trauma.** Squirrel Eiserloh, GDC 2016: trauma runs 0..1 and decays linearly, the shake is
+  trauma squared or cubed, and each axis reads smooth noise.
+- **Kick, permanence and weight.** Vlambeer's "The art of screenshake" and Jonasson and Purho's
+  "Juice it or lose it" (both known here through secondary sources): layer effects one at a
+  time, and never let juice carry the information.
+- **Hit-stop.** Practitioners put it at 33 to 100 ms; above about 120 to 150 ms it reads as
+  lag (secondary sources). Here the sim is on the host, so a hold only keeps the picture.
+- **Distance.** Cinemachine 3.1's impulse listener attenuates by distance, with channel masks
+  and a gain (https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/CinemachineImpulseListener.html).
+  `range`, `near` and `SCREEN_SHAKE` play those parts.
+- **Accessibility.** WCAG 2.2 SC 2.3.1 allows at most three flashes in any second
+  (https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html).
+  Xbox guideline 117 asks that players can turn off shake and similar motion
+  (https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/117).
+
+Anti-patterns: shake on every hit saturates; a flash tied to the fire rate passes three a
+second; anything the player must know has to read with every effect off.
+
+Left out on purpose: gamepad rumble (the pad only drives menus) and damage numbers (the host
+sends no damage per hit, and numbers over a horde hurt readability).

@@ -30,6 +30,9 @@ You judge how close taildefense's client looks to its art direction. You do not 
   not have; the same at dusk when there is a `&night` shot, and say so when a place with
   lights came without one; where a long thing crosses another site; anything that breaks.
 
+- A feel strip (frames of `#demo&feel=<moment>`): judge readability as well as punch. Can you
+  still see the threats, the hit and the HUD, and does it read with shake and flashes off?
+
 Report: one verdict line per subject (close / partway / far), then the differences that
 show at game zoom, heaviest first, each as "what the picture has, what the shot has, where"
 with the crop you saw it in. Say what you could not judge. No praise, no fixes beyond one
