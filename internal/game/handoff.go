@@ -33,6 +33,9 @@ type Gun struct {
 	Ammo              int16 // rounds left in the magazine
 	X, Y              float32
 	By                uint8 // who dropped it
+	// Left is 1 + the id of a finder who left it from a choice of two (offer.go): the one they
+	// did not take is the team's, never theirs again. 0 for a weapon dropped.
+	Left uint8
 }
 
 // gunIndex finds a weapon on the ground by id, or -1.
@@ -130,6 +133,8 @@ func (w *World) OrderPickup(p *Player, id uint16) error {
 		return errOver
 	case gi < 0:
 		return errors.New("that weapon is gone")
+	case w.Guns[gi].Left == p.ID+1:
+		return errLeftGun
 	case !w.canTake(p, w.Guns[gi].Kind):
 		return fmt.Errorf("you already carry a %s", Weapons[w.Guns[gi].Kind].Name)
 	}
@@ -146,6 +151,10 @@ func (w *World) actPickup(p *Player, o *Order, walk func() bool) bool {
 		return false
 	}
 	g := &w.Guns[gi]
+	if g.Left == p.ID+1 {
+		w.toast(p, 2, "%v", errLeftGun)
+		return false
+	}
 	if !w.canTake(p, g.Kind) {
 		w.toast(p, 2, "you already carry a %s", Weapons[g.Kind].Name)
 		return false
@@ -172,6 +181,15 @@ func (w *World) actPickup(p *Player, o *Order, walk func() bool) bool {
 
 // CanTake reports whether p could pick up a weapon of kind k, for the bots.
 func (w *World) CanTake(p *Player, k WeaponKind) bool { return w.canTake(p, k) }
+
+// CanTakeGun reports whether p could pick up weapon gi on the ground: a hand free for its kind,
+// and not one they left for the team from a choice of two.
+func (w *World) CanTakeGun(p *Player, gi int) bool {
+	return w.Guns[gi].Left != p.ID+1 && w.canTake(p, w.Guns[gi].Kind)
+}
+
+// errLeftGun refuses a finder the weapon they left from a choice of two.
+var errLeftGun = errors.New("you left that one for the team")
 
 // canTake reports whether p has a hand free for a weapon of kind k: one they do not carry,
 // a pistol, an SMG or a katana to pair with theirs, or a greatsword to temper theirs with.

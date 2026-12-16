@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { CameraRig } from './camera';
-import { artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, radioEvac, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_GATE, K_SNIPER } from './protocol';
+import { artCooldown, canTake, takeGun, PUSH_WINDOW, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, radioEvac, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, type SiteDef, siteX, siteY, Tile, K_GATE, K_SNIPER } from './protocol';
 import type { Effects } from './scene/effects';
 import { keyboard } from './keys';
 import { fixRefusal } from './hud/fixwait';
@@ -42,6 +42,10 @@ const STRIKE = 3;
 
 // How far E reaches for something to use when nothing is under the cursor, in tiles.
 const USE_REACH = 4;
+// How near the place just searched E pushes your luck there (frame pushSite).
+const PUSH_REACH = 3;
+// Seconds after a search before E pushes: E pressed through the search does not push by chance.
+const PUSH_SETTLE = 0.4;
 const CRATE_REACH = 14; // tiles within which E walks to a supply crate
 const LOOT_SEEK = 24; // tiles within which E twice walks to a loot site, about a screen's worth
 const SEEK_PENDING = 1000; // ms a loot order just sent counts as on its way, until the host echoes it
@@ -303,6 +307,7 @@ export class Controller {
     const lv = g.lv.some((l) => l > 0) ? ' ' + g.lv.join('/') : '';
     const by = this.game.cur.player(g.by)?.name;
     const take = !me || canTake(me.owned, g.kind);
+    if (me && g.left === me.id + 1) return `${name}${lv} · you left it for the team`;
     return `${name}${lv}${by ? ` · ${by}'s` : ''} · ${!take ? 'you carry one' : me && me.owned & (1 << g.kind) ? g.kind === GREAT ? 'pick up: temper your greatsword' : `pick up: dual ${g.kind === KATANA ? 'katanas' : g.kind === SMG ? 'SMGs' : 'pistols'}` : 'pick up'}`;
   }
 
@@ -329,6 +334,7 @@ export class Controller {
   interact(): void {
     const me = this.me();
     if (!me || !(me.flags & PF_ALIVE)) return;
+    if (this.pushLuck()) return;
     if (this.useAt(this.nearestUsable(me.x, me.y, true))) return;
     const close = this.nearestCrate(me.x, me.y, USE_REACH);
     if (close) { this.toCrate(close); return; }
@@ -338,6 +344,31 @@ export class Controller {
     if (crate) { this.toCrate(crate); return; }
     this.onToast('nothing to use here', 1);
   }
+
+  // E right after a search, still by the place searched: push your luck, the same search
+  // again, loud and luckier (frame pushSite). A downed teammate at hand comes first.
+  pushLuck(): boolean {
+    const me = this.me(), s = this.pushHere();
+    // Not in the first moments: an E pressed on and on through the search is not a push.
+    if (!me || !s || me.pushLeft > PUSH_WINDOW - PUSH_SETTLE) return false;
+    if (this.nearestUsable(me.x, me.y, true)?.t === 'hero') return false;
+    this.toArmory = false;
+    this.send({ op: 'push', site: me.pushSite - 1 });
+    this.fx.ping(siteX(s), siteY(s), 0xff8a3a);
+    return true;
+  }
+
+  // The place just searched, while E would push your luck there: the window open, the hero
+  // up and still by it.
+  pushHere(): SiteDef | undefined {
+    const wd = this.game.welcome, me = this.me();
+    if (!me || !(me.flags & PF_ALIVE) || me.pushSite <= 0 || me.pushLeft <= 0) return undefined;
+    const s = wd?.sites[me.pushSite - 1];
+    return s && Math.hypot(siteX(s) - me.x, siteY(s) - me.y) <= PUSH_REACH ? s : undefined;
+  }
+
+  // Picks weapon kind w of a choice of two found (frame offer).
+  pickWeapon(w: number): void { this.send({ op: 'pickWeapon', w }); }
 
   // E once the evac Huey is down: the hero walks to it and gets aboard, wherever they are. A
   // downed teammate right at hand comes first, to be picked up and brought along.
@@ -407,7 +438,7 @@ export class Controller {
       take({ t: 'site', id: i }, siteX(s), siteY(s));
     }
     // A weapon on the ground comes before a site beside it: it is the quicker grab.
-    for (const k of f.guns) if (canTake(me.owned, k.kind)) take({ t: 'gun', id: k.id }, k.x, k.y, 0.5);
+    for (const k of f.guns) if (takeGun(me, k)) take({ t: 'gun', id: k.id }, k.x, k.y, 0.5);
     if (atHand) return best;
     for (let s = 0; s < f.nStructs; s++) {
       if (!f.sAlive[s]) continue;
@@ -453,6 +484,7 @@ export class Controller {
     if (h.t === 'gun') {
       const k = f.guns.find((g) => g.id === h.id);
       if (!k) return false;
+      if (k.left === me.id + 1) { this.onToast('you left that one for the team', 2); return true; }
       if (!canTake(me.owned, k.kind)) { this.onToast(`you already carry a ${g.welcome?.weapons[k.kind]?.name ?? 'weapon'} like it`, 2); return true; }
       this.toArmory = false;
       this.send({ op: 'pickup', id: h.id });

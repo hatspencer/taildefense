@@ -261,6 +261,7 @@ type Site struct {
 	refill int     // a looted shrine: the wave at whose start its altar and its dead come back (legend.go)
 	by     int8    // who set the pump off, -1 nobody
 	pulse  float32 // a lit fair's generator: seconds until the midway's next draw (bigsites.go)
+	pushed bool    // searched again by someone pushing their luck since it was last filled (push.go)
 }
 
 // lootReach is how close to a site's spot a survivor must be to search it.
@@ -302,6 +303,10 @@ func RollRarity(u, luck float64) Rarity {
 	}
 	return Jackpot
 }
+
+// dryMost is the most Dry counts: a run of junk finds that long adds its most to Luck, and the
+// survivor is told their luck is rising.
+const dryMost = 6
 
 // Luck is how lucky p would be searching s right now: further out, later waves, searching
 // during a wave, the Scavenger gear and a run of poor finds all help.
@@ -417,7 +422,11 @@ func (w *World) search(p *Player, si int) {
 	}
 	switch {
 	case r == Junk:
-		p.Dry = min(p.Dry+1, 6)
+		if p.Dry < dryMost {
+			if p.Dry++; p.Dry == dryMost {
+				w.toast(p, 1, "your luck is rising")
+			}
+		}
 	case r >= Good:
 		p.Dry = 0
 	}
@@ -510,8 +519,8 @@ func (w *World) restock() int {
 	}
 	n := 0
 	for i := range w.Sites {
-		if k := w.Sites[i].Kind; w.Sites[i].Searched && k.Lootable() && k != SiteChurch && k != SiteShrine && k != SiteMast && k != SiteFairGen && w.rng.IntN(3) == 0 {
-			w.Sites[i].Searched, w.Sites[i].Sprung = false, 0
+		if k := w.Sites[i].Kind; w.Sites[i].Searched && k.Lootable() && k != SiteChurch && k != SiteShrine && k != SiteMast && k != SiteFairGen && w.rng.IntN(3) == 0 && !w.beingPushed(i) {
+			w.Sites[i].Searched, w.Sites[i].Sprung, w.Sites[i].pushed = false, 0, false
 			if w.Sites[i].Guards == 0 {
 				w.spawnGuards(i)
 			}
@@ -568,12 +577,12 @@ func (w *World) grant(p *Player, r Rarity, f Favor) string {
 	case Good:
 		switch w.pick(3, good) {
 		case 0:
-			if f == FavorHunt && !p.Weapons[WRifle].Owned {
+			if f == FavorHunt && !p.Weapons[WRifle].Owned && !p.offered(WRifle) {
 				if s, ok := w.giveWeapon(p, WRifle, 0); ok {
 					return s // the hunter's rifle, still on its pegs
 				}
 			}
-			if s, ok := w.giveWeapon(p, w.unowned(p, Weapons[WRifle].Price), 0); ok {
+			if s, ok := w.weaponFind(p, w.guns(p, Weapons[WRifle].Price), 0); ok {
 				return s
 			}
 		case 1:
@@ -589,7 +598,7 @@ func (w *World) grant(p *Player, r Rarity, f Favor) string {
 				return s
 			}
 		case 1:
-			if s, ok := w.giveWeapon(p, w.unowned(p, Weapons[WMinigun].Price), 2); ok {
+			if s, ok := w.weaponFind(p, w.guns(p, Weapons[WMinigun].Price), 2); ok {
 				return s
 			}
 		case 2:
@@ -600,7 +609,7 @@ func (w *World) grant(p *Player, r Rarity, f Favor) string {
 		return gold(w.lootGold(300, 500))
 	}
 	// Jackpot.
-	if w.rng.IntN(2) == 0 && !p.Weapons[WLauncher].Owned && w.allows(WLauncher) {
+	if w.rng.IntN(2) == 0 && !p.Weapons[WLauncher].Owned && w.allows(WLauncher) && !p.offered(WLauncher) {
 		s, _ := w.giveWeapon(p, WLauncher, 0)
 		return s
 	}
@@ -611,21 +620,6 @@ func (w *World) grant(p *Player, r Rarity, f Favor) string {
 		}
 	}
 	return gold(w.lootGold(500, 900)) + fmt.Sprintf(" (and %d for everyone else)", share)
-}
-
-// unowned picks a weapon p does not own, priced up to most, or NumWeapons when there is none.
-// A second pistol or SMG, for one who carries a single one, is among them.
-func (w *World) unowned(p *Player, most int32) WeaponKind {
-	var c []WeaponKind
-	for k := WeaponKind(0); k < NumWeapons; k++ {
-		if (!p.Weapons[k].Owned || k.Paired() && !p.Weapons[k].Dual) && k.Sold() && w.allows(k) && Weapons[k].Price <= most {
-			c = append(c, k)
-		}
-	}
-	if len(c) == 0 {
-		return NumWeapons
-	}
-	return c[w.rng.IntN(len(c))]
 }
 
 // giveWeapon hands over weapon k with levels on one random track, without putting it in p's

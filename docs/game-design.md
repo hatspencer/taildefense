@@ -671,6 +671,14 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
 
 - **Distance is the main gradient.** Sites further from the base give better loot. Searching
   during a wave is luckier than in a break. Scavenger gear raises luck too.
+- **Bad luck runs out.** Each junk find in a row adds half a point of luck to the next search
+  (`Player.Dry`, `World.Luck` in `internal/game/loot.go`), up to six (`dryMost`), three points
+  in all; a good find or better puts it back to nothing, a common one leaves it be. Before,
+  it was hidden, and a survivor on a long dry run only felt cheated: the game was quietly
+  on their side and never said so. Now the junk find that fills it tells that survivor alone,
+  once a run, "your luck is rising" (a toast, not a note: it is nobody else's business). The
+  places that always give well (an outpost's stash, the station, the plane and the like)
+  empty it too.
 - **Guard level caps the rarity.** Rarity is capped by how well guarded a site is:
 
   | guards | best it gives |
@@ -806,6 +814,46 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
   adds it to what you carry and leaves the weapon you hold where it is; you switch to it
   yourself. A gun swapped in mid-fight, maybe empty or the wrong one for the range, was a
   surprise the player hadn't chosen. Bots switch to a weapon they get, as a person would.
+- **A weapon find is a choice of two** (`offer.go`). Wherever a find rolls a weapon (a
+  weapon-leaning wreck, a supply crate's rare find, the checkpoint's tent, the gas station's
+  counter) and the finder lacks two or more of the kinds that find could give, two different
+  ones are laid out at the same levels, each with its name and what it is good for, and the
+  finder takes one with 1, 2 or a click. A roll the player only watched becomes a decision they
+  make: the illusion of control turned into the real thing. The other is not lost: it goes on
+  the ground at the finder's feet as any dropped weapon does (the 32 cap holds; past it, it is
+  not laid), for a teammate, and the finder may never pick it up themselves, or the choice
+  would be no choice at all. So a find serves the team, and weapons change hands as above.
+  Nobody waits on it: 5 s (`offerTime`) after the find the first is taken, and a hit does not
+  call it off, so a find mid-fight costs no more than a glance. One kind to be had, the
+  hunter's rifle on its pegs or the jackpot's launcher, is no choice and is handed over as
+  before; a second weapon find while a choice waits (an outpost's three finds) is handed over
+  too, never one of the two. Bots take the later kind, as they rank guns at the armory, and
+  now and then let the clock run out, so the playtests meet both.
+- **Pushing your luck** (`push.go`). A search done and paid, the searcher has 4 s
+  (`pushWindow`) to press E on the same place again: a second search of the same length for
+  one more find, rolled with 4 more luck (`pushLuck`). That is the size of winnings as a
+  wager the player places, knowing the stake: the first find is already theirs, and the push
+  risks only time, health and what it brings down. 4 luck is about one rarity step: at the
+  middle ring's luck (3) a find is rare or better 30% of the time instead of 20.5%;
+  15.7% to 26.8% where luck
+  is least (1.5), 27.9% to 35.3% at the far lairs (6) (`push_test.go`). Luck tells little in
+  `RollRarity`, so a smaller bonus was not worth the noise. The guard level's cap still holds,
+  with its 6% chance over, so a push at a quiet house near the base never gives the guns the
+  lairs hold. It is loud: every second it makes a noise heard 15 tiles round (`pushLoud`, a
+  shotgun's), through the same noise as gunfire, waking the guards that hear it and turning
+  the wanderers and the wave, and the chain carries it on. A hit ends it, with nothing more
+  found. Once a site until it is filled again (a restock, a shrine's refill), and E pressed on
+  through the search itself doesn't push in the first 0.4 s. The prompt shows the push's real
+  odds, good or better and rare or better, worked out by the host from the luck, the cap and
+  the site's least (`PushOdds`, checked against the roll itself): no near misses shown, no
+  odds dressed up. The best it finds is a rare (`pushMost`): what would have been a jackpot is a
+  rare find, and a shrine's blade was never on it. The owner found the double loot too easy, so
+  the top of the table is a first search's alone. The host also chooses how often a push finds
+  anything (`SECOND_LOOT`, `internal/game/secondloot.go`): `always`, `sometimes` (30%,
+  `secondLootChance`, the odds shown counting it) or `off`, with no push offered. A push that
+  comes up empty has still made its noise, and tells the team so. Bots push
+  one time in three when nothing awake is within 18 tiles and
+  they are hale, so the playtests meet it.
 
 ### Ruined houses
 
@@ -1614,6 +1662,29 @@ off any revive and holds at the generator until the countdowns put the others ba
 (`holdOut` in `internal/netplay/bot.go`). Without that they walked one after another into the
 crowd that had downed the first, and lost every hard and brutal game by the fourth wave.
 
+## Close calls
+
+The moments a team retells after a game are the near losses: the revive with a second left,
+the wave held on the generator's last sliver. The game says them out loud as they happen, in
+the notes everyone reads, and only when they truly were close, so a call-out means something
+(`internal/game/clutch.go`):
+
+| what | when it is said | the note |
+|---|---|---|
+| a late revive | the downed survivor's countdown had under a quarter left | "ana got bo up with 1.8s to spare", instead of the plain revive note |
+| a wave held | the generator stood at 10% or less at its lowest in the wave, mended since or not | the wave-cleared note gains "the generator held at 6%" |
+| a boss down | a survivor stood in its reach (its radius, its blow and a step) under 15% health | "ana finished the goliath on 12 hp", or names the teammate who stood there |
+| fighting on | a survivor made a kill under 10% health and was still standing 3 s later; once a survivor a wave | "ana fought on at 9 hp" |
+
+At most one of them every 4 s (`clutchGap`); the wave one rides on the wave-cleared note and is
+never held back. A late revive held back still gets its plain note. A boss a turret finished
+is not said: a call-out names who did it. Nothing here touches the play or the dice.
+
+The game also keeps its closest call, the generator's lowest in a wave the team went on to
+clear and that wave (`World.Closest`), and the field report ends its story with it: "Closest
+call: the generator at 6% in wave 14." A wave the generator fell in is not a close call, and a
+game where it was never hurt in a wave has none.
+
 ## Weather
 
 The weather changes between waves and is the same for everyone. Fog shortens everyone's range,
@@ -1759,6 +1830,35 @@ choice, not a cheat guard.
   marked on the map, every site is a known errand and the wastes stop being unknown. The glint
   over a site in the world still shows which ones nobody has searched.
 
+## Game feel
+
+The big moments land with a little weight, all of it in the page (`web/src/camera.ts`,
+`web/src/scene/effects.ts`, `web/src/scene/creeps.ts`): no wire change, and the sim never waits.
+
+- **Screen shake, in three tiers.** Trauma-style: an event adds trauma, the picture moves by
+  trauma squared, at most 5 scene pixels, and it drains in under half a second. It is a move
+  of whole scene pixels, never a turn, so the pixel grid holds and the picture stays readable.
+  Each tier has a ceiling it cannot push past, so cannon fire round the base never adds up to a
+  large shake. Small: a small blast (a cannon's shell, a Tank Buster, a sapper, a burster),
+  the player's own critical blow. Medium: a rocket, a bigger napalm burst, the crane's hulk, a slam or grab
+  that catches the player, the generator losing 2.5% of its health in a frame. Large: a fuel
+  pump, an airstrike, Skyfall, Worldbreaker, a boss dying, the generator losing 6%. What the
+  player is caught in (or their own blow) counts whole; anything else counts 70% and fades out
+  between 4 and 30 tiles from the middle of the view. The shake moves only the camera the frame
+  is drawn with, after the frame's picking, so aim and clicks never move with it.
+- **Hit-stop.** A creep struck by the player's own critical blow holds its flinch for 60 ms, and
+  the crit's flash holds at its fullest with it. A blast says not whose blow it was, so it is
+  the player's when they hold a blade and stand nearest of those who do. A boss's body stands
+  120 ms before it falls.
+- **A find is revealed in order.** As a search ends, the site flares for 0.28 s in the colour of
+  what it holds (bone common, moss good, copper rare, gold jackpot), a ring closing in on it,
+  and the find comes out a beat after. Rare and better raise a column of light out of the site
+  for 0.6 s and a ring round the finder; a jackpot's is taller, wider, gold and flashes. The
+  tier is read off the note the host announces the find with (`findTiers`, beside the finds'
+  sounds), so the roll is decided before the tell and the tell never teases a miss.
+- **One switch.** The screen shake setting (F2, saved in the page) turns shake and hit-stop off
+  together; the reveal stays, since it tells the player something.
+
 ## HUD
 
 - **The base's health is always in the top bar**, right after the wave readout. It's the one
@@ -1772,6 +1872,23 @@ choice, not a cheat guard.
   health and what they are doing. One who is down turns red with where they fell and their
   respawn countdown at the frame's right, and the bar fills as someone revives them. Clicking a frame looks at that teammate, or revives them if
   they are down.
+  A small amber diamond on the frame says their ultimate is full and waiting, worth knowing
+  before a push.
+- **Rewards and near wins show** (`web/src/hud/reward.ts`, `hud.ts`), so a good moment is seen
+  by the whole team and an almost is felt as one:
+  - A find the host tags jackpot or legendary takes a banner above the middle for 2.5 s: the
+    rarity in gold, the finder's name in their colour, what they found. A wave's countdown owns
+    that place; while it shows, the find is a gold line in the announcements instead, and a
+    banner still up when one starts moves there. A rare find is an amber line in the stack.
+  - Your kill streak shows as a small "×N" readout on the console's top edge from 5 kills, a
+    little bigger with each. The streak is the kill knock's: a kill of your own within 0.6 s
+    of the last keeps it going. It fades over a second once it breaks.
+  - The Q slot pulses gently from 85% charge, before the full meter's flash.
+  - While a boss walks the map (a lair's guard does not count), a slim bar under the compass
+    gives its name and health, the one nearest its end of several; under 10% it pulses red.
+  - The field report keeps the team's best wave on this machine, one per difficulty and game
+    length, in `localStorage`, and shows it under the waves held: "best: wave N", "new best"
+    when beaten, "first on record" the first time.
 
 ## Sound
 

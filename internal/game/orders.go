@@ -33,6 +33,7 @@ type Order struct {
 	Struct  int        // OrderRepair, OrderGate: structure index
 	Site    int        // OrderLoot: site index
 	Started bool       // OrderLoot: the search has begun (an ambush may have sprung)
+	Push    bool       // OrderLoot: pushing one's luck on a site just searched (push.go)
 	Mate    int        // OrderRevive: player index
 	Gun     uint16     // OrderPickup: the weapon's id
 	Build   StructKind // OrderBuild
@@ -555,6 +556,13 @@ func (w *World) act(p *Player, st Stats) int32 {
 		return -1
 	case OrderLoot:
 		s := &w.Sites[o.Site]
+		if o.Push {
+			if !w.actPush(p, o, walk) {
+				o.Kind = OrderIdle
+				p.Search = 0
+			}
+			return -1
+		}
 		if s.Searched && s.Kind == SiteChurch {
 			w.toast(p, 2, "someone rang the bell first")
 			o.Kind = OrderIdle
@@ -589,6 +597,7 @@ func (w *World) act(p *Player, st Stats) int32 {
 				o.Kind = OrderIdle
 				p.Search = 0
 				w.search(p, o.Site)
+				w.openPush(p, o.Site)
 			}
 			return -1
 		}

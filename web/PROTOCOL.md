@@ -148,6 +148,8 @@ the same one. The page resets everything it knows, and a terrain message follows
       "name": "Pistol", "short": "PST", "price": 0, "range": 14,
       "fire": "hitscan",       // hitscan | rocket | melee (the crowbar: no ammo)
       "special": "+1 pierce",
+      "goodFor": "free, cheap to upgrade",   // what it is good for, in a line:
+                               // the choice of two shows it beside the name
       "costs": [[60, 93, 144, 223, 346], ...],      // [track][level] price to go level -> level+1
       "values": [["14 dmg", "17 dmg", ...], ...],   // [track][level 0..5] what the track gives
       "ult": {"name": "Dead Eye", "desc": "...", "time": 1.5, "range": 0, "radius": 0, "target": "self"}
@@ -581,6 +583,9 @@ u8   people           bit id set for each connected player who is a person, not 
                       waitingOn, out of people
 u16  fixWait          deciseconds until the team can use fixAll again, rounded up; 0 when it can.
                       Anyone's fixAll that rebuilds or repairs something starts it for everyone
+u8   closePct         the closest call: the generator's lowest in percent, 1..99, in a wave the
+                      team cleared. Set only once the game is over; 0 for none
+u16  closeWave        the wave of that closest call; 0 for none
 
 u8   nPlayers
   u8   id
@@ -655,6 +660,21 @@ u8   nPlayers
                       setting, given when they joined. With no bit set, the taunt is silent.
                       Every page walks only the lines that are set. 0x7FEE is the default.
                       Bit 15 is always clear
+  u8   offer[2]       a find's choice of two weapons (pickWeapon): each a weapon kind + 1, both 0
+                      for none. The finder has offerLeft to pick. Then the host takes the first
+                      for them. The other lies at their feet as a gun with left set
+  u8   offerLv        the levels on one track of each weapon offered, 0 to 2
+  u8   offerLeft      deciseconds left to pick, out of OFFER_TIME (5 s)
+  u16  pushSite       1 + the site just searched that the survivor may search again (push); 0
+                      for none. Open PUSH_WINDOW (4 s) after the search, once a site until it is
+                      filled again. Always 0 in a game with SECOND_LOOT off
+  u8   pushLeft       deciseconds left to push it
+  u8   pushGood       the push's odds of a find good or better, in whole percent: the real odds,
+                      the site's luck and its guards' cap with its chance over (game.PushOdds),
+                      times how often a push finds anything (SECOND_LOOT)
+  u8   pushRare       its odds of a find rare or better, the same way. A push never finds a jackpot
+  u8   pushing        1 while the survivor pushes their luck: a search (order 7) that is loud
+                      and ends with nothing at a hit
   u16  downs, revives, built, searched, bosses    this game's tallies, capped at 65535
   u32  taken          damage taken
   u32  turret         damage their turrets dealt, part of damage
@@ -667,13 +687,15 @@ u8   nCrates          supply crates down and not yet opened (at most 3)
   u16  x, y q8
   u8   open           how far opening it is, 0..255
 
-u8   nGuns            weapons survivors dropped, lying on the ground (at most 32)
+u8   nGuns            weapons survivors dropped or left from a choice of two, on the ground (at most 32)
   u16  id             names it in a pickup; never reused within a game
   u8   kind           weapon kind
   u16  x, y q8
   u8   lv[4]          its track levels, kept from the hands that dropped it
   u8   evo            its evolution, 0 none or 1..2, kept as well
   u8   by             the player id who dropped it
+  u8   left           1 + the id of a finder who left it from a choice of two; that survivor
+                      can't pick it up (a toast refuses it). 0 for a weapon dropped
 
 u8   evac             the evac Huey: 0 not called, 1 inbound, 2 down on the pad, 3 lifting off,
                       4 gone (the game is over), 5 the radio open (a radio game: not called yet);
@@ -920,6 +942,10 @@ The demo host acks numbered commands too. The page cannot send a command while i
 {"op": "evolve",  "s": 7, "track": 1}        // evolve turret 7 into its branch 1 or 2 (structs[k].evolve)
 {"op": "evolveWeapon", "w": 7, "branch": 2}  // at the armory: evolve weapon 7 (any weapon carried) into its branch 1 or 2 (weapons[w].evolve), for weapons[w].evoCost; branch 3 on the greatsword (8) buys its Worldbreaker (weapons[8].breaker)
 {"op": "pickBlade", "w": 7}                   // a blades game: the blade to start with, one of startBlades, once
+{"op": "pickWeapon", "w": 3}                  // take weapon kind 3 of the two a find offers (frame offer);
+                                              // the other goes on the ground at your feet for the team
+{"op": "push",    "site": 3}                  // right after its search, within pushLeft: search site 3
+                                              // again for one more find, luckier but loud; a hit ends it
 {"op": "overload"}                           // the generator's Overload, once a wave from tier tiers.overload
 {"op": "ready",   "on": true}                // ready for the next wave (all ready: starts in 3 s; wave 1 waits for it)
 {"op": "restart", "on": true}                // a new game, only once the game is over: on the same map, or (false) a new one

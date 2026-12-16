@@ -8,12 +8,27 @@ import { dither, noise, tame } from './dither';
 import {
   BlastKind, EffectKind, LOB_WINDUP, TRACER_ARC, TRACER_FLASH, TRACER_FOLLOW, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, TRACER_GREAT_ULT, TRACER_HELI, TRACER_KATANA,
   TRACER_KATANA_ULT, TRACER_MOON, TRACER_NAPALM, TRACER_SHARD, TRACER_SPLIT, TRACER_ULT, RIFLE, Tile, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG,
-  TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, tracerBase,
+  TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, tracerBase, CROWBAR, KATANA, GREAT, PF_ALIVE, type Frame,
 } from '../protocol';
 import type { Game } from '../state';
+import { Shake } from '../camera';
+import { findTiers } from '../sound/finds';
 import { K_ARMORY, K_CORE, K_MISSILE, K_SNIPER, K_TESLA, SNIPER_DECK, SNIPER_MUZZLE } from './structs';
 import { AWM_HELD_MUZZLE } from './awm';
 import { linInto, writeMatrix } from './util';
+
+// A find's colour by how good it was (findTiers): common, good, rare, jackpot. Bone, moss,
+// copper and gold, warm and told apart at a glance.
+const RARITY = [0xfff2c0, 0xc8dc82, 0xf0a050, 0xffc830];
+// The beat between a site's tell (its flare in the find's colour) and what it gives up, s.
+const REVEAL_BEAT = 0.28;
+// How long a creep struck by the player's own critical blow holds, s (hit-stop).
+const CRIT_HOLD = 0.06;
+// A critical hit is the player's own blow when they hold a blade and stand this near it
+// (plus its radius), and no teammate with a blade stands nearer.
+const MELEE_NEAR = 4;
+// A drop of this much of the generator's health in one frame shakes the view: medium, large.
+const CORE_HIT = 0.025, CORE_HIT_BIG = 0.06;
 
 // How many cracks Worldsplitter's ground breaks into round the blade.
 const SPLIT_CRACKS = 7;
@@ -304,6 +319,17 @@ export class Effects {
   private sec = 0;
   private lastNapalm = 0;
   private lastWash = 0;
+  // Game feel: the big moments shake the view (onShake, to the camera) and a creep struck by
+  // the player's own critical blow holds a moment (onHitStop, to the creeps). juice off (the
+  // screen shake setting) turns both off and the crit's flash holds no more.
+  onShake: ((tier: Shake, x: number, y: number, own: boolean) => void) | null = null;
+  onHitStop: ((x: number, y: number, r: number, ms: number) => void) | null = null;
+  juice = true;
+  private meId = -1; private meX = 0; private meY = 0; private meAlive = false; private meBlade = false;
+  private coreHp = -1;
+  private finds: number[] = [];
+  private nFind = 0;
+  private frame: Frame | null = null;
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
@@ -527,11 +553,16 @@ export class Effects {
       }
       if (i % 2 === 0) this.impact(t + life * 0.8, x1, y1);
     }
-    for (let i = 0; i < f.nBlasts; i++) this.blast(t, f.bX[i], f.bY[i], Math.max(0.5, f.bR[i]), f.bKind[i]);
+    this.feelFrame(game);
+    for (let i = 0; i < f.nBlasts; i++) {
+      const x = f.bX[i], y = f.bY[i], r = Math.max(0.5, f.bR[i]), k = f.bKind[i];
+      this.blast(t, x, y, r, k, this.quake(x, y, r, k));
+    }
     for (let i = 0; i < f.nDeaths; i++) {
       const k = f.dKind[i], def = game.welcome?.creeps[k];
       const r = def ? def.radius : 0.45;
       const x = f.dX[i], y = f.dY[i];
+      if (def && (def.name === 'abomination' || def.name === 'broodmother' || def.name === 'goliath')) this.onShake?.(Shake.Large, x, y, false);
       this.decals.add(t, x + (Math.random() - 0.5) * 0.2, 0.07, y + (Math.random() - 0.5) * 0.2, 0, 0, 0, 30, CREEP_GORE[k % CREEP_GORE.length],
         r * (1.1 + Math.random() * 0.4), r * (1.3 + Math.random() * 0.4), 0, 1, 0.9);
       if (i < 120) {
@@ -541,6 +572,82 @@ export class Effects {
         }
       }
     }
+  }
+
+  // What the frame's shakes and hit-stops go by: the player, where they stand and whether they
+  // hold a blade, the finds' tiers, and the generator's health against the last frame's.
+  private feelFrame(game: Game): void {
+    const f = game.cur, me = game.me();
+    this.frame = f;
+    this.meId = me ? me.id : -1;
+    this.meAlive = !!me && (me.flags & PF_ALIVE) !== 0;
+    if (me) { this.meX = me.x; this.meY = me.y; this.meBlade = me.cur === CROWBAR || me.cur === KATANA || me.cur === GREAT; }
+    this.finds = f.nBlasts ? findTiers(f.notes) : [];
+    this.nFind = 0;
+    let hp = -1, max = 1, cx = 0, cy = 0;
+    for (let i = 0; i < f.nStructs; i++) {
+      if (!f.sAlive[i] || f.sKind[i] !== K_CORE) continue;
+      hp = f.sHp[i]; max = Math.max(1, f.sMaxHp[i]); cx = f.sX[i] + f.sW[i] / 2; cy = f.sY[i] + f.sH[i] / 2;
+      break;
+    }
+    if (hp >= 0 && this.coreHp >= 0) {
+      const drop = (this.coreHp - hp) / max;
+      if (drop >= CORE_HIT) this.onShake?.(drop >= CORE_HIT_BIG ? Shake.Large : Shake.Medium, cx, cy, false);
+    }
+    this.coreHp = hp;
+  }
+
+  // The shake a blast is worth, and for the player's own critical blow its hit-stop: returns
+  // how long the crit's flash holds, s (0 for anything else).
+  private quake(x: number, y: number, r: number, kind: number): number {
+    const shake = this.onShake;
+    if (!shake) return 0;
+    // Caught in it: the player's own, felt whole.
+    const own = this.meAlive && (x - this.meX) ** 2 + (y - this.meY) ** 2 <= (r + 0.5) ** 2;
+    switch (kind) {
+      case BlastKind.Explosion: shake(r > 3 ? Shake.Large : r > 2.4 ? Shake.Medium : Shake.Small, x, y, own); return 0;
+      case BlastKind.Napalm: shake(r > 2.4 ? Shake.Medium : Shake.Small, x, y, own); return 0;
+      case BlastKind.Buster: shake(Shake.Small, x, y, own); return 0;
+      case BlastKind.Hulk: shake(Shake.Medium, x, y, own); return 0;
+      case BlastKind.Airstrike: case BlastKind.Skyfall: case BlastKind.Breaker: shake(Shake.Large, x, y, own); return 0;
+      // A slam (or a mauler's grab) only when it catches the player.
+      case BlastKind.Concussion: if (own) shake(Shake.Medium, x, y, true); return 0;
+      case BlastKind.Crit: {
+        if (!this.ownBlow(x, y, r)) return 0;
+        shake(Shake.Small, x, y, true);
+        if (!this.juice) return 0;
+        this.onHitStop?.(x, y, r + 0.6, CRIT_HOLD * 1000);
+        return CRIT_HOLD;
+      }
+      default: return 0;
+    }
+  }
+
+  // Whether a critical hit at (x, y) on a creep of radius r was the player's own blade's: a
+  // blast says not whose blow it was, so this asks who with a blade stands nearest.
+  private ownBlow(x: number, y: number, r: number): boolean {
+    const f = this.frame;
+    if (!f || !this.meAlive || !this.meBlade) return false;
+    const d = Math.hypot(x - this.meX, y - this.meY);
+    if (d > MELEE_NEAR + r) return false;
+    for (let j = 0; j < f.nPlayers; j++) {
+      const p = f.players[j];
+      if (p.id === this.meId || !(p.flags & PF_ALIVE) || !(p.cur === CROWBAR || p.cur === KATANA || p.cur === GREAT)) continue;
+      if (Math.hypot(x - p.x, y - p.y) < d) return false;
+    }
+    return true;
+  }
+
+  // Where whoever found something at (x, y) stands: the nearest survivor, within reach of it.
+  private finder(x: number, y: number): { x: number; y: number } | null {
+    const f = this.frame;
+    if (!f) return null;
+    let best: { x: number; y: number } | null = null, bd = 16;
+    for (let j = 0; j < f.nPlayers; j++) {
+      const p = f.players[j], d = (p.x - x) ** 2 + (p.y - y) ** 2;
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
   }
 
   // A creep's blow landing in front of it: chips and grit off whatever it hit, and for the
@@ -848,7 +955,8 @@ export class Effects {
     }
   }
 
-  private blast(t: number, x: number, y: number, r: number, kind: number): void {
+  // hold: the player's own critical blow's hit-stop, s, for which its flash holds still.
+  private blast(t: number, x: number, y: number, r: number, kind: number, hold = 0): void {
     switch (kind) {
       case BlastKind.Buster: {
         // A Tank Buster's burst: tight, hard and bright, its force spent on the one creep. A
@@ -950,6 +1058,13 @@ export class Effects {
         // A critical hit: a hot white-gold flash on the creep, a cross of sparks through it
         // and a burst of embers.
         const h = 0.6 + r * 0.5;
+        // The player's own: the flash holds at its fullest through the hit-stop, and the rest
+        // goes on after it.
+        if (hold > 0) {
+          const s0 = Math.min(1.4, r * 1.6);
+          this.glow.add(t, x, h, y, 0, 0, 0, hold, 0xfff4c0, s0, s0, 0, 1, 1, 1.6);
+          t += hold;
+        }
         this.glow.add(t, x, h, y, 0, 0, 0, 0.14, 0xfff4c0, r * 1.6, r * 0.6, 0, 1, 1, 1.6);
         for (let j = 0; j < 2; j++) {
           const a = Math.random() * 3.14, c = Math.cos(a) * (0.8 + r * 0.6), s = Math.sin(a) * (0.8 + r * 0.6);
@@ -996,9 +1111,22 @@ export class Effects {
         for (let j = 0; j < 6; j++) this.smoke.add(t, x + (Math.random() - 0.5) * r, 0.3, y + (Math.random() - 0.5) * r, (Math.random() - 0.5), 0.6, (Math.random() - 0.5), 1.1, 0xb8a888, 0.8, 1.8, 0, 1, 0.45);
         return;
       case BlastKind.Loot: {
-        // A glint of found loot: a quick flare and sparks rising, gold for a rare find.
-        const rare = r >= 1;
-        const hex = rare ? 0xffc830 : 0xfff2c0;
+        // A find. Its tier is what the host's note said of it (findTiers); a lab's blast with no
+        // note goes by its size. The supply crate landing is no find: its glint at once.
+        const tier = this.nFind < this.finds.length ? this.finds[this.nFind++] : r >= 1 ? 2 : 0;
+        if (tier >= 0) {
+          // The tell: the site flares in the find's colour, a ring closing in on it, a beat
+          // before it gives the find up. Only an ordered reveal of what was already rolled.
+          const col = RARITY[tier];
+          this.glow.add(t, x, 0.55, y, 0, 0, 0, REVEAL_BEAT, col, 0.45, 1.1, 0, 1, 1, 1.25);
+          this.rings.add(t, x, 0.1, y, 0, 0, 0, REVEAL_BEAT, col, 1.4, 0.35, 0, 1, 1, 1.1);
+          this.spheres.add(t, x, 0.1, y, 0, 0, 0, REVEAL_BEAT, col, 0.9, 0.5, 0, 0.35, 0.35, 1);
+          t += REVEAL_BEAT;
+          if (tier >= 2) this.reveal(t, x, y, tier === 3);
+        }
+        // A glint of found loot: a quick flare and sparks rising, in the find's colour.
+        const rare = tier >= 2 || (tier < 0 && r >= 1);
+        const hex = tier >= 0 ? RARITY[tier] : rare ? RARITY[3] : RARITY[0];
         this.stars.add(t, x, 0.9, y, 0, 0.6, 0, 0.3, hex, rare ? 1.2 : 0.8, 0.2, 0, 1, 1, 1.2);
         this.rings.add(t, x, 0.1, y, 0, 0, 0, 0.5, hex, 0.3, rare ? 1.4 : 1, 0, 1, 1, 1);
         for (let j = 0; j < (rare ? 22 : 10); j++) {
@@ -1190,6 +1318,27 @@ export class Effects {
         }
         this.decals.add(t, x, 0.065, y, 0, 0, 0, 14, 0x221c14, r * 0.8, r * 0.9, 0, 1, 0.9);
       }
+    }
+  }
+
+  // A rare find's reveal, t as the find comes out: a column of light rising out of the site
+  // and a ring round whoever found it; a jackpot's taller, wider and gold, with a flash.
+  private reveal(t: number, x: number, y: number, jackpot: boolean): void {
+    const col = RARITY[jackpot ? 3 : 2];
+    const h = jackpot ? 5.5 : 3.6, w = jackpot ? 0.42 : 0.26, life = jackpot ? 0.75 : 0.6;
+    this.streaks.add(t, x, 0.1, y, x, h, y, life, col, w, 0, 0, 1, 1, 1.25);
+    this.streaks.add(t, x, 0.1, y, x, h * 0.92, y, life * 0.9, 0xfff8e0, w * 0.4, 0, 0, 1, 1, 1.25);
+    for (let j = 0; j < (jackpot ? 16 : 9); j++) {
+      const a = Math.random() * 6.28, d = Math.random() * w * 1.4;
+      this.glow.add(t + j * 0.025, x + Math.cos(a) * d, 0.3, y + Math.sin(a) * d, 0, 3.5 + Math.random() * 3, 0,
+        0.45 + Math.random() * 0.25, j % 3 ? col : 0xfff8e0, 0.2, 0.05, 0, 1, 1, 1.3);
+    }
+    const p = this.finder(x, y) ?? { x, y };
+    this.rings.add(t, p.x, 0.12, p.y, 0, 0, 0, life, col, 0.3, jackpot ? 1.9 : 1.2, 0, 1, 1, 1.2);
+    if (jackpot) {
+      this.flashLight(x, 1.5, y, 30);
+      this.rings.add(t + 0.08, x, 0.1, y, 0, 0, 0, 0.7, col, 0.5, 2.6, 0, 1, 1, 1.1);
+      this.stars.add(t, x, 1.4, y, 0, 0, 0, 0.25, 0xfff8e0, 1.8, 0.4, 0, 1, 1, 1.25);
     }
   }
 

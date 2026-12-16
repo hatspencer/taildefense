@@ -173,7 +173,7 @@ export class Lab {
     // Looking at the railway: some of them stand by it for scale.
     if (this.rail && railFig(this.fig)) this.rail.stand(this.fig).forEach(([x, y], i) => { const p = f.players[i]; p.x = x; p.y = y; this.game.prx[i] = x; this.game.pry[i] = y; });
     // A weapon of each kind dropped at the survivors' feet, beside the row.
-    f.guns = Array.from({ length: 8 }, (_, k) => ({ id: k + 1, kind: k, x: at[k * 2] + 1.2, y: this.y0 - 14 + 2.4, lv: [0, 0, 0], evo: 0, by: k }));
+    f.guns = Array.from({ length: 8 }, (_, k) => ({ id: k + 1, kind: k, x: at[k * 2] + 1.2, y: this.y0 - 14 + 2.4, lv: [0, 0, 0], evo: 0, by: k, left: 0 }));
   }
   // Where figure i of the line-up stands: 0..3 the survivors, 4..8 the dead.
   private artSpot(i: number): [number, number] {

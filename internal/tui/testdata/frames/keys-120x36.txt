@@ -17,6 +17,8 @@
             right-click       on a creep: focus fire on it
             J                 taunt: every creep nearby comes for you
   using     E                 revive, pick up, search, repair, shop or board
+            E after a search  push your luck: search again, luckier but loud
+            1 2               a find of two weapons: take one, leave one
             G hold            drop the weapon in hand for a teammate
             C                 armory: weapons, gear, abilities
   building  B                 build bar: 1-0 and [ pick what to place
@@ -30,7 +32,5 @@
   camera    wheel             zoom
             middle-drag       rotate the view
             Alt+wheel         rotate the view
-            arrows            look around; a new WASD press brings the view back
-            Space tap         back to your hero; twice locks the view to it
-  1–32 of 47
+  1–32 of 49
   ↑↓ pgup pgdn scroll · esc back · ? help

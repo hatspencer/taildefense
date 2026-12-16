@@ -48,6 +48,21 @@ export function findSound(text: string, level: number, guns: readonly string[]):
   return 'lootFound';
 }
 
+// findTiers is how good each find a frame's notes announce was, in the order of its loot
+// blasts, for how the scene reveals it (scene/effects.ts): 0 common, 1 good, 2 rare, 3 a
+// jackpot or a legendary blade, -1 a loot blast that is no find (the supply crate landing).
+// The roll is the host's: this only reads what its note said.
+export function findTiers(notes: readonly { level: number; text: string }[]): number[] {
+  const out: number[] = [];
+  for (const n of notes) {
+    const s = findSound(n.text, n.level, []);
+    if (s === null) continue;
+    const t = n.text.toLowerCase();
+    out.push(s === '' ? -1 : /·\s*(jackpot|legendary)\s*$/.test(t) ? 3 : /·\s*rare\s*$/.test(t) ? 2 : n.level >= 1 ? 1 : 0);
+  }
+  return out;
+}
+
 // findSounds is the sound of each find announced in a frame's notes, in order: the n-th is the
 // frame's n-th loot blast's.
 export function findSounds(notes: readonly { level: number; text: string }[], guns: readonly string[]): FindSound[] {

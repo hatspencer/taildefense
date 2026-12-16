@@ -30,6 +30,7 @@ export class Input {
   private lastSpace = 0;
   private spaceAt = 0; // when Space went down, 0 while it is up
   onRetroToggle: () => void = () => {};
+  onShakeToggle: () => void = () => {};
   private dropTimer = 0; // G held: drops the weapon in hand when it fires
   private shiftTap = false; // Shift down while placing or pinging, with no click since
 
@@ -184,6 +185,7 @@ export class Input {
     if (k === 'Tab') { e.preventDefault(); hud.showScore(true); return; }
     if (k === 'F1' || k === '?') { e.preventDefault(); hud.toggleHelp(); return; }
     if (k === 'F3') { e.preventDefault(); hud.toggleStats(); return; }
+    if (k === 'F2') { e.preventDefault(); this.onShakeToggle(); return; }
     if (k === 'F4') { e.preventDefault(); this.onRetroToggle(); return; }
     if (k === 'F10') { e.preventDefault(); hud.toggleMenu(); return; }
     if (k === 'Escape') {
@@ -223,6 +225,9 @@ export class Input {
     }
     if (e.repeat) return;
 
+    // A find's choice of two is up: 1 and 2 take one, before the medkit and the pistol.
+    if ((up === '1' || up === '2') && hud.offer.pick(Number(up) - 1)) return;
+
     // While the build bar is open the top row picks what to place (1 wall to 8 missile
     // battery, then 9 bait pit and 0 catapult pit); otherwise the numbers are the medkit and the weapons.
     if (hud.buildCard) {
@@ -259,6 +264,7 @@ export class Input {
       case 'U': ctl.upgradeSel(); return;
       case 'E': {
         if (ctl.board()) { hud.flash('get to the choppa!'); return; }
+        if (ctl.pushLuck()) { this.lastE = performance.now(); hud.flash('pushing your luck: loud'); return; }
         // Twice quickly: the hero heads for the nearest loot site, and stays on it while E is
         // spammed. Not during a revive: E pressed again there just carries on with it.
         const now = performance.now();

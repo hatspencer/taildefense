@@ -36,6 +36,7 @@ func fixtureReplica() *netplay.Replica {
 	r.Affix, r.NextAffix, r.NextFrom = game.Affix(5), game.Affix(10), 0xA5
 	r.Tier, r.TierPaid, r.TierCost, r.OverloadReady = 3, 1234, 4321, true
 	r.WaitingOn, r.People, r.FixWait = 0x81, 0x42, 42.5
+	r.ClosePct, r.CloseWave = 6, 314
 
 	p0 := netplay.PlayerView{
 		ID: 3, Name: "Ana ✓", Connected: true, Alive: true, Firing: false, Ready: true,
@@ -51,6 +52,8 @@ func fixtureReplica() *netplay.Replica {
 		Stats: netplay.StatsView{Downs: 1, Revives: 2, Built: 3, Searched: 4, Bosses: 70000, Taken: 5555, Turret: 6666},
 		Dual:  true, DualKatana: false, DualSMG: true, Tempered: true, Breaker: true,
 		Buff: 4, BuffLeft: 8.5, Ult: 0.75,
+		Offer: [2]uint8{uint8(game.WRifle) + 1, uint8(game.WShotgun) + 1}, OfferLv: 2, OfferLeft: 4.5,
+		PushSite: 0xBEEF, PushLeft: 3.5, PushGood: 57, PushRare: 100, Pushing: true,
 	}
 	p0.Owned[game.WPistol], p0.Owned[game.WRifle], p0.Owned[game.WGreat] = true, true, true
 	for k := range p0.Lv {
@@ -76,7 +79,7 @@ func fixtureReplica() *netplay.Replica {
 	r.Searched = []bool{true, false, false}
 	r.Guards = []uint8{5, 0, 127}
 	r.Crates = []netplay.CrateView{{X: 10.5, Y: 20.25, Open: 0}, {X: 30, Y: 40.125, Open: 1}}
-	r.Guns = []netplay.GunView{{ID: 0xBEEF, Kind: game.WShotgun, X: 5.5, Y: 6.75, Lv: [game.NumTracks]uint8{1, 2, 3, 4}, Evo: 2, By: 6}}
+	r.Guns = []netplay.GunView{{ID: 0xBEEF, Kind: game.WShotgun, X: 5.5, Y: 6.75, Lv: [game.NumTracks]uint8{1, 2, 3, 4}, Evo: 2, By: 6, Left: 7}}
 	r.Evac = netplay.EvacView{Stage: game.EvacLanded, Left: 12.25, X: 100.5, Y: 99.25, Alt: 0.5, Yaw: 2.5}
 
 	r.Structs = []netplay.StructView{
@@ -134,6 +137,7 @@ func frameWant(r *netplay.Replica) fixtureMap {
 		"affix": int(r.Affix), "nextAffix": int(r.NextAffix), "nextFrom": r.NextFrom,
 		"tier": r.Tier, "tierPaid": r.TierPaid, "tierCost": r.TierCost, "overloadReady": r.OverloadReady,
 		"waitingOn": r.WaitingOn, "people": r.People, "fixWait": r.FixWait,
+		"closePct": r.ClosePct, "closeWave": r.CloseWave,
 		"nPlayers": len(r.Players), "nSites": len(r.Searched), "nStructs": len(r.Structs), "nCreeps": r.Count,
 		"nTracers": len(r.Tracers), "nBlasts": len(r.Blasts), "nDeaths": len(r.Deaths), "nEffects": len(r.Effects),
 		"evac": int(r.Evac.Stage), "evacLeft": f64(r.Evac.Left), "evacX": f64(r.Evac.X), "evacY": f64(r.Evac.Y),
@@ -195,7 +199,10 @@ func frameWant(r *netplay.Replica) fixtureMap {
 			"look": p.Look, "buff": p.Buff, "buffLeft": f64(p.BuffLeft), "ult": f64(p.Ult),
 			"abLevel": abLevel, "abCool": abCool, "medkits": p.Medkits, "heal": f64(p.Heal), "reloading": p.ReloadMask,
 			"swings": p.Swings, "art": p.Art, "artFrac": f64(p.ArtFrac), "artCool": f64(p.ArtCool), "slow": f64(p.SlowLeft),
-			"taunts": p.Taunts, "tauntLines": p.TauntLines, "downs": p.Stats.Downs, "revives": p.Stats.Revives, "built": p.Stats.Built,
+			"taunts": p.Taunts, "tauntLines": p.TauntLines,
+			"offer": ints(p.Offer[:]), "offerLv": p.OfferLv, "offerLeft": f64(p.OfferLeft), "pushSite": p.PushSite,
+			"pushLeft": f64(p.PushLeft), "pushGood": p.PushGood, "pushRare": p.PushRare, "pushing": p.Pushing,
+			"downs": p.Stats.Downs, "revives": p.Stats.Revives, "built": p.Stats.Built,
 			"searched": p.Stats.Searched, "bosses": min(p.Stats.Bosses, math.MaxUint16), "taken": p.Stats.Taken,
 			"turret": p.Stats.Turret, "name": p.Name,
 		})
@@ -213,7 +220,7 @@ func frameWant(r *netplay.Replica) fixtureMap {
 		crates = append(crates, fixtureMap{"x": f64(c.X), "y": f64(c.Y), "open": f64(c.Open)})
 	}
 	for _, g := range r.Guns {
-		guns = append(guns, fixtureMap{"id": g.ID, "kind": int(g.Kind), "x": f64(g.X), "y": f64(g.Y), "lv": ints(g.Lv[:]), "evo": g.Evo, "by": g.By})
+		guns = append(guns, fixtureMap{"id": g.ID, "kind": int(g.Kind), "x": f64(g.X), "y": f64(g.Y), "lv": ints(g.Lv[:]), "evo": g.Evo, "by": g.By, "left": g.Left})
 	}
 	b01 := func(on bool) int {
 		if on {

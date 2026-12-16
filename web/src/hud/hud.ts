@@ -1,6 +1,6 @@
 import { Vector3 } from 'three/webgpu';
 import type { ConnState } from '../net';
-import { CROWBAR, KATANA, dualIn, legendary, weaponKey, EvacStage, evacUncalled, radioEvac, SiteKind, K_ARMORY, K_CORE, stickyKind, Emote, Order, PF_ALIVE, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, type Frame, type Player, TTrack, TURRET_TRACKS, type Welcome, repairCost, sellValue, turretRange, WEAPON_SLOTS, K_GATE, COMPASS, CX_ARMOURED, CX_FRENZY, CX_HASTY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, GREAT, OWNED_BREAKER, tempered } from '../protocol';
+import { CROWBAR, KATANA, dualIn, legendary, weaponKey, EvacStage, evacUncalled, radioEvac, SiteKind, K_ARMORY, K_CORE, stickyKind, Emote, Order, PF_ALIVE, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, type Frame, type Player, TTrack, TURRET_TRACKS, type Welcome, repairCost, sellValue, turretRange, WEAPON_SLOTS, K_GATE, COMPASS, CX_ARMOURED, CX_FRENZY, CX_HASTY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, GREAT, OWNED_BREAKER, tempered, PF_FIRING, CF_GUARD } from '../protocol';
 import { type Controller, KEYS } from '../controller';
 import { kbd, keyboard } from '../keys';
 import { cssHex, playerColor } from '../scene/util';
@@ -19,11 +19,12 @@ import { Minimap } from './minimap';
 import { wordmarkURL } from './splash';
 import { Cover } from './cover';
 import { FirstRun, firstRunSeen } from './firstrun';
-import { BladePick } from './pick';
+import { BladePick, WeaponOffer } from './pick';
 import { helpHTML } from './help';
 import { linkBadge } from './link';
 import type { PathMsg } from '../protocol';
 import { Pad, focusFirst, navKey, step } from './nav';
+import { bigFind, record, recordKey, Streak, STREAK_SHOWN, type Record } from './reward';
 
 const ORDER = ['idle', 'moving', 'attack-moving', 'attacking', 'holding', 'building', 'repairing', 'searching', 'reviving', 'walking'];
 
@@ -34,6 +35,14 @@ const HURT_V = new Vector3();
 // Every tenth wave brings a boss, as the host has it; the top bar says so before it arrives.
 const isBoss = (w: number) => w > 0 && w % 10 === 0;
 const BOSS_TAG = '<span class="bosstag" title="A boss wave: bosses lead it, every tenth wave">BOSS</span>';
+// The bosses, known by name whatever their index (as scene/creepModels.ts knows them).
+const BOSSES = new Set(['abomination', 'broodmother', 'goliath']);
+// A boss's last sliver, when its bar pulses red.
+const BOSS_LOW = 0.1;
+// The team's banner for a jackpot or a legendary find, in ms.
+const BANNER_MS = 2500;
+// The ultimate's meter, from where its slot starts to pulse.
+const ULT_NEAR = 0.85;
 // The evac's clocks: whole seconds up to a pad game's longest (90), minutes and seconds past
 // it, as a radio game's call deadline runs.
 const clock = (s: number) => { const n = Math.ceil(Math.max(0, s)); return n <= 90 ? `${n}s` : `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
@@ -42,7 +51,7 @@ const RADIO_URGENT = 30;
 
 // A teammate's frame: their name in their colour, health, what they are doing and, while down,
 // the seconds to their respawn.
-interface Mate { root: HTMLElement; resp: HTMLElement; fill: HTMLElement; what: HTMLElement }
+interface Mate { root: HTMLElement; resp: HTMLElement; fill: HTMLElement; what: HTMLElement; ult: HTMLElement }
 
 interface Slot { root: HTMLElement; icon: HTMLElement; key: HTMLElement; lvl: HTMLElement; cool: HTMLElement; coolTxt: HTMLElement; ult: number; pipsFor: number; wasCooling: boolean }
 
@@ -92,6 +101,15 @@ export class Hud {
   private paused!: { root: HTMLElement; sub: HTMLElement };
   private downed: { root: HTMLElement; sub: HTMLElement; bar: HTMLElement; fill: HTMLElement };
   private announceEl: HTMLElement;
+  // A jackpot or a legendary find, for the whole team, big for a moment under the top bar.
+  private banner!: { root: HTMLElement; tag: HTMLElement; who: HTMLElement; what: HTMLElement; timer: number; text: string; rarity: string };
+  // A boss's health, top centre, while one walks the map.
+  private bossBar!: { root: HTMLElement; name: HTMLElement; fill: HTMLElement };
+  // Your kill streak, over the right end of your console from STREAK_SHOWN kills on.
+  private streak = new Streak();
+  private streakEl!: HTMLElement;
+  // The field report's record: this game's best wave against the one kept here, once a game.
+  private rec: Record | null = null;
   // The screen's edge: bleeds while health is low, flashes on a hit from the side it came from.
   private hurt: { root: HTMLElement; hp: number; until: number };
   private countEl!: { root: HTMLElement; wave: HTMLElement; n: HTMLElement };
@@ -224,6 +242,12 @@ export class Hud {
     // Under everything else the HUD shows.
     root.prepend(this.hurt.root);
     this.announceEl = el('div', 'announce', root);
+    const bn = el('div', 'banner hidden', root);
+    this.banner = { root: bn, tag: el('div', 'bt', bn), who: el('span', 'who'), what: el('span', 'what'), timer: 0, text: '', rarity: '' };
+    const bl = el('div', 'bl', bn);
+    bl.append(this.banner.who, this.banner.what);
+    const bb = el('div', 'bossbar hidden', root);
+    this.bossBar = { root: bb, name: el('div', 'bn', bb), fill: el('i', '', el('div', 'bbar', bb)) };
     const cd = el('div', 'countdown hidden', root);
     this.countEl = { root: cd, wave: el('div', 'cw', cd), n: el('div', 'cn', cd) };
     const op = el('div', 'opening hidden', root);
@@ -260,6 +284,8 @@ export class Hud {
     const mm = el('div', 'minimap panel', bottom);
     this.minimap = new Minimap(mm, ctl);
     const con = el('div', 'console panel', bottom);
+    this.streakEl = el('div', 'streak crt hidden', con);
+    this.streakEl.title = 'Your kill streak: kills in quick succession';
     const hero = el('div', 'hero', con);
     // Your name in your colour, your gold, health and stamina.
     const name = el('div', 'name', hero);
@@ -356,6 +382,7 @@ export class Hud {
     this.over = el('div', 'over hidden', root);
     this.firstRun = new FirstRun(root, () => this.toggleHelp());
     this.pick = new BladePick(root, ctl);
+    this.offer = new WeaponOffer(root, ctl);
     this.tip = el('div', 'tip panel hidden', root);
     this.cover = new Cover(el('div', 'cover', root), markURL);
     this.statsEl = el('div', 'stats panel hidden', root);
@@ -441,12 +468,38 @@ export class Hud {
     if (level === 3) { this.chatSaid(text); return; }
     if (level === 4) { this.chatLine(text, 4, 1000); return; }
     text = keyboard.relabel(text);
-    if (level >= 1) {
-      const d = el('div', level === 1 ? 'good' : 'bad', this.announceEl, text);
-      setTimeout(() => d.remove(), 4000);
-      while (this.announceEl.children.length > 3) this.announceEl.firstChild!.remove();
-    }
+    const f = this.ctl.game.cur, names: string[] = [];
+    for (let i = 0; i < f.nPlayers; i++) names.push(f.players[i].name);
+    const find = bigFind(text, level, names);
+    // A jackpot or a legendary gets the team's banner, unless a wave's countdown has the middle
+    // of the screen: then it is a gold line in the stack, as a rare one always is.
+    if (find && find.rarity !== 'rare' && this.countEl.root.classList.contains('hidden')) this.showBanner(find.rarity, find.who, find.what, text);
+    else if (level >= 1 || find) this.announce(text, level === 1 || !!find, find?.rarity ?? '');
     this.chatLine(text, level);
+  }
+
+  // A line in the announcements' stack under the top bar; a find's is marked by its rarity.
+  private announce(text: string, good: boolean, rarity: string): void {
+    const d = el('div', `${good ? 'good' : 'bad'}${rarity ? ` find ${rarity}` : ''}`, this.announceEl, text);
+    setTimeout(() => d.remove(), 4000);
+    while (this.announceEl.children.length > 3) this.announceEl.firstChild!.remove();
+  }
+
+  // The team's banner: what was found, by whom in their colour, gone after BANNER_MS.
+  private showBanner(rarity: string, who: string, what: string, text: string): void {
+    const b = this.banner, f = this.ctl.game.cur;
+    b.text = text; b.rarity = rarity;
+    let id = -1;
+    for (let i = 0; i < f.nPlayers; i++) if (f.players[i].name === who) id = f.players[i].id;
+    setText(b.tag, rarity.toUpperCase());
+    setText(b.who, who ? `${who} ` : '');
+    b.who.style.color = id >= 0 ? cssHex(playerColor(id)) : '';
+    setText(b.what, what);
+    setClass(b.root, 'legendary', rarity === 'legendary');
+    // Restart its entrance on every find.
+    show(b.root, false); void b.root.offsetWidth; show(b.root, true);
+    clearTimeout(b.timer);
+    b.timer = window.setTimeout(() => show(b.root, false), BANNER_MS);
   }
 
   private chatSaid(text: string): void {
@@ -536,6 +589,7 @@ export class Hud {
   }
   firstRun: FirstRun;
   pick: BladePick;
+  offer: WeaponOffer;
   // The first steps, on a first game on this machine (or always, with force).
   showFirstRun(force = false): void { if (force || !firstRunSeen()) this.firstRun.open(); }
 
@@ -737,11 +791,13 @@ export class Hud {
     this.updateDown(me);
     this.updatePause();
     this.updateCountdown(now);
+    this.updateBoss(wd);
     this.updateOpening();
     this.updateCard();
     this.updateMode();
     this.armory.update();
     this.pick.update(wd, me ?? undefined);
+    this.offer.update(wd, me ?? undefined);
     if (this.tipFor && this.tipEl && now - this.lastSec > 250) { this.placeTip(this.tipEl); this.lastSec = now; }
     const tick = now - this.lastBoard > 500;
     if (tick) this.lastBoard = now;
@@ -772,6 +828,7 @@ export class Hud {
         const bar = el('div', 'mbar', info);
         const fill = el('i', '', bar);
         const what = el('div', 'what', info);
+        const ult = el('div', 'ult', root);
         const resp = el('div', 'resp', root);
         const id = p.id;
         root.onclick = () => {
@@ -780,7 +837,7 @@ export class Hud {
           if (q.flags & PF_CONNECTED && !(q.flags & PF_ALIVE) && !q.aboard) ctl.send({ op: 'revive', p: id });
           else ctl.rig.lookAt(q.x, q.y);
         };
-        this.mates.set(id, { root, resp, fill, what });
+        this.mates.set(id, { root, resp, fill, what, ult });
       }
     }
     for (const p of list) {
@@ -793,6 +850,11 @@ export class Hud {
       setClass(m.root, 'dead', down);
       setClass(m.root, 'low', alive && frac < 0.3);
       setText(m.resp, here && !alive && !p.aboard ? `${p.respawn}` : '');
+      // Their ultimate is full and waiting: worth knowing before a push.
+      const ult = here && alive && !over && p.ult >= 1 && p.buffLeft <= 0;
+      setClass(m.root, 'ult', ult);
+      const ut = ult ? `${p.name}'s ${wd.weapons[p.cur]?.ult.name ?? 'ultimate'} is ready` : '';
+      if (m.ult.title !== ut) m.ult.title = ut;
       const w = wd.weapons[p.cur]?.name ?? '';
       const what = p.aboard ? 'aboard the Huey' : !here ? 'away'
         : !alive ? (over ? 'down' : p.revived > 0 ? `being revived${reviving ? ' · stay close' : ''}` : `down ${at(p)}`)
@@ -924,6 +986,28 @@ export class Hud {
     b.root.title = `The generator, tier ${ROMAN[f.tier] ?? f.tier}: ${Math.ceil(hp)} / ${Math.ceil(max)}. If it falls, the game is over. Click for its card: pay into its next tier${f.overloadReady ? ', or set off its Overload' : ''}.`;
   }
 
+  // A boss on the map: its name and health, top centre, the bar pulsing red on its last
+  // sliver. Of several, the one nearest its end. A lair's guard is not the wave's boss.
+  private updateBoss(wd: Welcome): void {
+    const f = this.ctl.game.cur;
+    let at = -1, n = 0;
+    if (f.phase !== Phase.Over) {
+      for (let i = 0; i < f.nCreeps; i++) {
+        if (f.cFlags[i] & CF_GUARD || !BOSSES.has(wd.creeps[f.cKind[i]]?.name ?? '')) continue;
+        n++;
+        if (at < 0 || f.cHp[i] < f.cHp[at]) at = i;
+      }
+    }
+    const b = this.bossBar;
+    show(b.root, at >= 0);
+    setClass(this.root, 'boss-on', at >= 0);
+    if (at < 0) return;
+    const frac = f.cHp[at] / 255, name = wd.creeps[f.cKind[at]].name;
+    setText(b.name, `${name}${n > 1 ? ` ×${n}` : ''}`);
+    b.fill.style.transform = `scaleX(${frac.toFixed(3)})`;
+    setClass(b.root, 'low', frac < BOSS_LOW);
+  }
+
   // The last seconds of a break count down big in the middle of the screen.
   private updateCountdown(now: number): void {
     const g = this.ctl.game, f = g.cur;
@@ -936,6 +1020,12 @@ export class Hud {
     const on = left > 0 && left <= (evac ? (this.ctl.me()?.aboard ? 999 : 10) : radio ? 10 : 5);
     show(this.countEl.root, on);
     if (!on) return;
+    // The countdown has the middle of the screen; a banner still up goes into the stack.
+    if (!this.banner.root.classList.contains('hidden')) {
+      show(this.banner.root, false);
+      clearTimeout(this.banner.timer);
+      this.announce(this.banner.text, true, this.banner.rarity);
+    }
     setText(this.countEl.wave, radio ? 'radio the evac!' : !evac ? `${isBoss(f.wave + 1) ? 'boss ' : ''}wave ${f.wave + 1} incoming` : this.ctl.me()?.aboard ? 'aboard · lift-off in' : 'get to the choppa!');
     const n = String(Math.ceil(left));
     if (this.countEl.n.textContent !== n) {
@@ -1003,11 +1093,21 @@ export class Hud {
     show(this.over, isOver);
     // The chat stays live over the report's dimming, for a last word.
     setClass(this.chat.root, 'ended', isOver);
-    if (!isOver) { delete this.over.dataset.shown; this.overBoard = null; return; }
+    if (!isOver) { delete this.over.dataset.shown; this.overBoard = null; if (f.phase !== Phase.Over) this.rec = null; return; }
     if (!this.over.dataset.shown) {
       this.over.dataset.shown = '1';
       show(this.score, false);
       const v = verdict(f, wd), n = v.n;
+      // The team's best wave on this machine, for this difficulty and game length, read and
+      // kept once a game.
+      if (!this.rec) {
+        let store: Storage | null = null;
+        try { store = localStorage; } catch { /* storage blocked */ }
+        this.rec = record(store, recordKey(wd.difficulty.id, wd.lastWave ?? 0), f.best);
+      }
+      const rec = this.rec;
+      const best = !rec.before ? '<em class="rec">first on record</em>'
+        : rec.best ? `<em class="rec new">new best · was wave ${rec.before}</em>` : `<em class="rec">best: wave ${rec.before}</em>`;
       const cites = awards(scoreRows(wd, f)).map((a) => `<div class="award"><span class="t">${a.title}</span><span class="who" style="color:${a.row.color}">${esc(a.row.p.name)}${a.row.you && a.row.p.name !== 'you' ? ' (you)' : ''}</span><span class="why">${esc(a.why)}</span></div>`).join('');
       this.over.innerHTML = `<div class="sheet panel${v.ok ? ' out' : ''}" role="dialog" aria-labelledby="over-head">
         <span class="tape ${v.ok ? 'green' : 'red'}">Field report</span>
@@ -1016,7 +1116,7 @@ export class Hud {
         <p class="story">${esc(ending(wd, f))}</p>
         <div class="meta">${esc(wd.difficulty.name)} · ${n} ${n === 1 ? 'survivor' : 'survivors'} · map ${esc(wd.seed)}</div>
         <div class="tally">
-          <div class="crt"><b>${f.best}</b><span>${f.best === 1 ? 'wave' : 'waves'} held</span></div>
+          <div class="crt"><b>${f.best}</b><span>${f.best === 1 ? 'wave' : 'waves'} held</span>${best}</div>
           <div class="crt"><b>${fmtGold(f.totalKills)}</b><span>creeps killed</span></div>${v.evac ? `
           <div class="crt"><b>${v.out}/${n}</b><span>extracted</span></div>` : ''}
         </div>
@@ -1098,6 +1198,7 @@ export class Hud {
     h.reload.title = reloading ? 'Reloading' : full ? 'The magazine is full' : `Reload now (${keyboard.label('R')})`;
     setText(h.order, alive ? (me.held ? 'caught' : me.airborne ? 'thrown' : me.stunned ? 'stunned' : me.emote === Emote.Taunt && me.emoteLeft > 0 ? `taunting · ${me.emoteLeft.toFixed(1)}s` : ORDER[me.order] ?? '') : `down · ${me.respawn}s`);
     setText(h.buff, me.buff && me.buffLeft > 0 ? `${wd.weapons[me.buff - 1]?.ult.name ?? 'ultimate'} · ${me.buffLeft.toFixed(1)}s` : '');
+    this.updateStreak(me, now);
 
     const since = (now - this.ctl.game.frameAt) / 1000;
     const sweep = (s: Slot, left: number, cool: number) => {
@@ -1128,6 +1229,8 @@ export class Hud {
         s.wasCooling = full && !on;
         setClass(s.root, 'active', on);
         setClass(s.root, 'full', full && !on);
+        // Almost there: a gentle pulse from ULT_NEAR, before the full meter's flash.
+        setClass(s.root, 'near', !full && !on && a.charge >= ULT_NEAR && a.level > 0);
         continue;
       }
       // Cooldown sweep, interpolated between frames.
@@ -1155,6 +1258,19 @@ export class Hud {
     setClass(this.med, 'owned', me.medkits > 0);
     setClass(this.med, 'cur', me.heal > 0);
     setText(this.med.children[1] as HTMLElement, me.heal > 0 ? `heal ${me.heal.toFixed(1)}` : `med ×${me.medkits}`);
+  }
+
+  // The kill streak's counter: from STREAK_SHOWN kills, a little bigger with each, fading once
+  // the streak breaks.
+  private updateStreak(me: Player, now: number): void {
+    const s = this.streak, t = now / 1000;
+    s.seen(me.kills, (me.flags & PF_FIRING) !== 0, t);
+    const a = s.shown(t), e = this.streakEl;
+    show(e, a > 0);
+    if (a <= 0) return;
+    setText(e, `×${s.n}`);
+    e.style.opacity = a.toFixed(2);
+    e.style.setProperty('--k', Math.min(1.5, 1 + (s.n - STREAK_SHOWN) * 0.04).toFixed(2));
   }
 
   // A hit flashes the screen's edge for a moment, brightest on the side of the nearest creep,
@@ -1391,6 +1507,11 @@ export class Hud {
       const sticky = stickyKind(m.kind);
       s = `Place ${d?.name ?? ''} (${d?.price ?? 0}g): left-click${sticky ? ', again for the next' : ' · Shift keeps placing'}${d?.facing ? ' · X turns it' : ''} · Esc stops`;
       if (this.ctl.routeNote) s += ` · ${this.ctl.routeNote}`;
+    }
+    // Right after a search, by the place: the push and its real odds, while it can be had.
+    const me = this.ctl.me();
+    if (!s && me && this.ctl.pushHere()) {
+      s = `${keyboard.label('E')}: push your luck (loud) · ${me.pushGood}% good or better · ${me.pushRare}% rare or better · ${Math.ceil(me.pushLeft)}s`;
     }
     // L held outside build mode: the walk in on the same line, after any other prompt.
     if (m.k !== 'build' && this.ctl.routeHold.on && this.ctl.routeNote) s += `${s ? ' · ' : ''}${this.ctl.routeNote}`;

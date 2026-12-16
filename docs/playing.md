@@ -170,6 +170,12 @@ boss, and the catapult doesn't throw brutes or maulers.
 - Further from the base is better loot. Searching during a wave is luckier.
 - Some searched sites are restocked every fifth wave, and shrines refill after a while; on
   brutal nothing comes back.
+- **A weapon find can be a choice of two.** Press 1 or 2, or click one, within 5 s. Otherwise
+  you get the first. The other lies at your feet for a teammate, not for you.
+- **Push your luck:** E again within 4 s of a search searches the same place once more. The
+  find is luckier, but the search is loud and wakes the guards around. A hit ends it with
+  nothing. It never gives a jackpot or a legendary. The prompt shows the real odds. The host can
+  make it find something only sometimes, or turn it off (`SECOND_LOOT`).
 
 **Guards**
 

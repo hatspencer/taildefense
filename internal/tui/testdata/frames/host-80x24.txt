@@ -15,10 +15,10 @@
     waves          ◂ 30 ▸  (default)
     mode           ◂ standard ▸  (default)
     wipe           ◂ difficulty ▸  (default)
+    second_loot    ◂ always ▸  (default)
     evac           ◂ pad ▸  (default)
     slack_token    —  (default)
     slack_channel  —  (default)
-
 
 
   enter host · y copy the join command · ↑↓ move · esc back · ? help

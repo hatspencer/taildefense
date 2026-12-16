@@ -137,6 +137,10 @@ func TestTheAnnouncementSaysTheVersionAndHowToJoin(t *testing.T) {
 	if got := AnnounceText(plain); !strings.HasSuffix(got, "\nNormal · endless waves") {
 		t.Errorf("a standard game says no more than it must:\n%s", got)
 	}
+	plain.Config.SecondLoot = game.SecondLootSometimes
+	if got := AnnounceText(plain); !strings.HasSuffix(got, "\nNormal · endless waves · second loot 30%") {
+		t.Errorf("second loot is not said:\n%s", got)
+	}
 }
 
 func TestAShotRepliesInTheAnnouncementsThread(t *testing.T) {

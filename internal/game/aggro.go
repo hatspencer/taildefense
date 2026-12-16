@@ -156,6 +156,7 @@ func (w *World) actRevive(p *Player, o *Order) bool {
 		return true
 	}
 	p.Search = 0
+	spare := m.Respawn
 	m.Alive = true
 	m.HP = m.MaxHP * reviveHP
 	m.Respawn, m.Revived = 0, 0
@@ -164,7 +165,11 @@ func (w *World) actRevive(p *Player, o *Order) bool {
 	w.Blasts = append(w.Blasts, Blast{m.X, m.Y, 1, 9})
 	p.Tally.Revives++
 	p.charge(ultPerRevive)
-	w.note(1, "%s got %s back on their feet", p.Name, m.Name)
+	if spare > 0 && spare < clutchRevive*w.diff().Revive && w.clutch() {
+		w.note(1, "%s got %s up with %.1fs to spare", p.Name, m.Name, spare)
+	} else {
+		w.note(1, "%s got %s back on their feet", p.Name, m.Name)
+	}
 	return false
 }
 

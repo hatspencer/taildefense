@@ -229,7 +229,11 @@ Effects are drawn in the scene's own pixels, in the palette, as things rather th
   spatter on the ground that stays and dries away in patches.
 - **Explosions**: a short ball of flash, rising tongues of fire stepped pale, orange and ember,
   black smoke, debris, a ring of dust and a scorch mark. Smoke is solid inside with a dithered
-  rim, lit a step brighter on its sun side.
+  rim, lit a step brighter on its sun side. A big one shakes the view by whole scene pixels,
+  never turning it (`docs/game-design.md`, "Game feel").
+- **Finds**: a flare and a ring closing in, in the find's colour (bone, moss, copper, gold), then
+  the glint and its sparks; rare and better a dithered column of light and a ring round the
+  finder, a jackpot's taller and gold.
 - **Domes and auras** (taunt, frost, overload...) are sparse dithered shells, not glowing
   bubbles.
 - **Overlays** (`scene/overlays.ts`): one-pixel lines with a dark underline, dashed for range
