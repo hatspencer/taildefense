@@ -6,7 +6,6 @@
     is older: td update
 
   Taunts  the lines your survivor shouts on J; everyone hears them
-
   ▶ fuck-you    ○── off  Fuck you!
     turtles     ━━● on   I like turtles!
     name        ━━● on   What is your name?
@@ -19,6 +18,7 @@
     britney     ━━● on   It's Britney, bitch!
     christmas   ━━● on   Merry Christmas, you filthy animal!
     english     ━━● on   English, motherfucker, do you speak it?
-
+    lobby       ━━● on   Back to the lobby, Bobby!
+    ↓ more
   taunts = turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,…
   ↑↓ move · ←→ enter flip · p play · esc back · ? help

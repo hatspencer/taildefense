@@ -129,7 +129,7 @@ func TestPlayerRecordsSurviveTheirDeltas(t *testing.T) {
 		case 20:
 			p.Look ^= 0xdeadbeef
 		case 25:
-			p.TauntLines = 1<<5 | 1<<11
+			p.TauntLines = 1<<5 | 1<<14
 		case 30:
 			p.Weapons[game.WShotgun].Owned = true
 			p.Weapons[game.WShotgun].Lv[1] = 3

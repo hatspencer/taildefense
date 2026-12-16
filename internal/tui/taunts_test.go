@@ -17,7 +17,7 @@ func TestTheTauntsRowOpensItsScreen(t *testing.T) {
 		m := settingsModel(t, config.KeyTaunts)
 		m.width, m.height = 100, 40
 		f := ansi.Strip(m.frame())
-		if !strings.Contains(f, "taunts         10 of 12 on ▸  (default)") {
+		if !strings.Contains(f, "taunts         13 of 15 on ▸  (default)") {
 			t.Errorf("the taunts row:\n%s", f)
 		}
 		if strings.Contains(f, "turtles,name") {
@@ -31,7 +31,7 @@ func TestTheTauntsRowOpensItsScreen(t *testing.T) {
 	// ← does nothing there, and saves nothing.
 	m := settingsModel(t, config.KeyTaunts)
 	send(m, keyLeft)
-	if m.screen != screenSettings || saved(t, config.KeyTaunts) != "(default) turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english" {
+	if m.screen != screenSettings || saved(t, config.KeyTaunts) != "(default) turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english,lobby,loot,headshot" {
 		t.Errorf("← on the taunts row: screen %v, %q", m.screen, saved(t, config.KeyTaunts))
 	}
 }
@@ -39,7 +39,7 @@ func TestTheTauntsRowOpensItsScreen(t *testing.T) {
 // A switch a line, with its words; each flip is saved at once; esc goes back to Settings.
 func TestTheTauntsScreenFlipsAndSaves(t *testing.T) {
 	m := settingsModel(t, config.KeyTaunts)
-	m.width, m.height = 100, 40
+	m.width, m.height = 120, 40
 	send(m, keyEnter)
 	f := ansi.Strip(m.frame())
 	for i, l := range game.TauntLines {
@@ -63,10 +63,10 @@ func TestTheTauntsScreenFlipsAndSaves(t *testing.T) {
 	}
 	// The first line, Fuck you!, is off by default: enter turns it on.
 	send(m, keyEnter)
-	if got := saved(t, config.KeyTaunts); got != "fuck-you,turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english" {
+	if got := saved(t, config.KeyTaunts); got != "fuck-you,turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english,lobby,loot,headshot" {
 		t.Errorf("enter on fuck-you: %q", got)
 	}
-	// Down to starwarz, space: all twelve.
+	// Down to starwarz, space: all fifteen.
 	for range 4 {
 		send(m, keyDown)
 	}
@@ -89,8 +89,8 @@ func TestTheTauntsScreenFlipsAndSaves(t *testing.T) {
 	if m.tcursor != game.NumTauntLines-1 {
 		t.Errorf("up from the first line: line %d", m.tcursor)
 	}
-	if got := saved(t, config.KeyTaunts); got != "fuck-you,turtles,name,creep,starwarz,brother,scum,bankruptcy,cookie,britney,christmas" {
-		t.Errorf("← on english: %q", got)
+	if got := saved(t, config.KeyTaunts); got != "fuck-you,turtles,name,creep,starwarz,brother,scum,bankruptcy,cookie,britney,christmas,english,lobby,loot" {
+		t.Errorf("← on headshot: %q", got)
 	}
 	// Every line off is a choice too.
 	for i := range game.NumTauntLines {
@@ -106,7 +106,7 @@ func TestTheTauntsScreenFlipsAndSaves(t *testing.T) {
 	if m.screen != screenSettings {
 		t.Errorf("esc: screen %v", m.screen)
 	}
-	if f := ansi.Strip(m.frame()); !strings.Contains(f, "0 of 12 on") {
+	if f := ansi.Strip(m.frame()); !strings.Contains(f, "0 of 15 on") {
 		t.Errorf("back on Settings:\n%s", f)
 	}
 	if got := ansi.Strip(strings.Join(m.footer(), "")); !strings.Contains(got, "→ enter open") {
@@ -121,7 +121,7 @@ func TestTheTauntsScreenSaysTheEnvironmentOverrides(t *testing.T) {
 	t.Setenv("TAILDEFENSE_TAUNTS", "scum")
 	m.prefs.Reload()
 	m.width, m.height = 100, 40
-	if f := ansi.Strip(m.frame()); !strings.Contains(f, "1 of 12 on ▸  (TAILDEFENSE_TAUNTS overrides)") {
+	if f := ansi.Strip(m.frame()); !strings.Contains(f, "1 of 15 on ▸  (TAILDEFENSE_TAUNTS overrides)") {
 		t.Errorf("no override on Settings:\n%s", f)
 	}
 	send(m, keyEnter)
@@ -138,23 +138,58 @@ func TestTheTauntsScreenSaysTheEnvironmentOverrides(t *testing.T) {
 	}
 }
 
-// At 80x24 every line is in view and so is what the last flip said: the hint and the blank
-// rows give way to the notice.
-func TestTheTauntsScreenFitsTwelveLinesAndTheNoticeIn80x24(t *testing.T) {
-	m := settingsModel(t, config.KeyTaunts)
-	m.width, m.height = 80, 24
-	send(m, keyEnter)
-	send(m, keyEnter)
-	f := ansi.Strip(m.frame())
-	if n := len(strings.Split(strings.TrimRight(f, "\n"), "\n")); n > 24 {
-		t.Errorf("%d rows in 24", n)
-	}
-	for _, l := range game.TauntLines {
-		if !strings.Contains(f, l.Text) {
-			t.Errorf("no %q at 80x24:\n%s", l.Text, f)
+// At 80x24 every line is in view at once, and so are what the last flip said and the footer
+// under it. With an error over the header, or a shorter window, the lines scroll, saying so
+// each way, and every line is still reached with the cursor's line and the notice in view.
+func TestTheTauntsScreenReachesEveryLineAndKeepsTheNoticeIn80x24(t *testing.T) {
+	for _, h := range []int{24, 20} {
+		m := settingsModel(t, config.KeyTaunts)
+		m.width, m.height = 80, h
+		send(m, keyEnter)
+		send(m, keyEnter)
+		seen := map[string]bool{}
+		for i := range game.NumTauntLines + 1 {
+			f := ansi.Strip(m.frame())
+			if n := len(strings.Split(strings.TrimRight(f, "\n"), "\n")); n > h {
+				t.Errorf("80x%d line %d: %d rows", h, m.tcursor, n)
+			}
+			cur := false
+			for _, row := range strings.Split(f, "\n") {
+				for _, l := range game.TauntLines {
+					if strings.Contains(row, l.Text) {
+						seen[l.Name] = true
+					}
+				}
+				if strings.Contains(row, "▶ "+game.TauntLines[m.tcursor].Name+" ") {
+					cur = true
+				}
+			}
+			if !cur {
+				t.Errorf("80x%d step %d: the cursor's line %s is not in view:\n%s", h, i, game.TauntLines[m.tcursor].Name, f)
+			}
+			if !strings.Contains(f, "saved taunts = ") || !strings.Contains(f, "↑↓ move") {
+				t.Errorf("80x%d step %d: the notice or the footer is cut:\n%s", h, i, f)
+			}
+			send(m, keyDown)
 		}
-	}
-	if !strings.Contains(f, "saved taunts = ") || !strings.Contains(f, "↑↓ move") {
-		t.Errorf("the notice or the footer is cut at 80x24:\n%s", f)
+		if f := ansi.Strip(m.frame()); h == 24 {
+			for _, l := range game.TauntLines {
+				if !strings.Contains(f, l.Text) {
+					t.Errorf("80x24: %q is not in view with the rest:\n%s", l.Text, f)
+				}
+			}
+		}
+		if len(seen) != game.NumTauntLines {
+			t.Errorf("80x%d: only %d of %d lines seen walking down: %v", h, len(seen), game.NumTauntLines, seen)
+		}
+		m.tcursor = 0
+		top := ansi.Strip(m.frame())
+		m.tcursor = game.NumTauntLines - 1
+		bottom := ansi.Strip(m.frame())
+		scrolls := strings.Contains(top, "↓ more") && !strings.Contains(top, "↑ more") &&
+			strings.Contains(bottom, "↑ more") && !strings.Contains(bottom, "↓ more")
+		if want := h < 24; scrolls != want {
+			t.Errorf("80x%d scrolls %v, want %v:\n%s\n%s", h, scrolls, want, top, bottom)
+		}
 	}
 }

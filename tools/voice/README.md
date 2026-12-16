@@ -120,8 +120,12 @@ When the measurement and a brief's description of the clip disagree, the measure
 | --- | --- | --- | --- |
 | 1, "I like turtles!" | `lines/turtles.py` | `lines/turtles.json` | Byte for byte. |
 | 3, "'Cause I'm a creep, I'm a weirdo..." | `lines/creep.py` | In the script | Sample for sample (see below). |
+| 8, "Put that cookie down!" | `lines/cookie.py` | `lines/cookie.json` | Byte for byte. |
+| 9 to 11 | Lost | | Their sessions' scripts were not kept. |
+| 12, "Back to the lobby, Bobby!" | `lines/lobby.py` | `lines/lobby.json` | Byte for byte. |
+| 13, "Loot or shoot, that is the question." | `lines/loot.py` | `lines/loot.json` | Byte for byte. |
+| 14, "Boom, headshot!" | `lines/headshot.py` | `lines/headshot.json` | Byte for byte. |
 | 0, 2, 4 to 7 | None | | No script in the checkout. `CREDITS-sfx.md` has the method. |
-| 8 to 11 | Lost | | Their sessions' scripts were not kept. |
 
 A line made or remade from now on gets its script here. The script must:
 
@@ -171,3 +175,35 @@ The numbers in `creep.py` were read off the vocal of the song's second chorus. T
 audio was fetched with yt-dlp and the vocal separated with demucs (htdemucs, CPU). The
 downloads were deleted once the numbers were written down. `requirements-measure.txt` holds
 those two tools; they are not in the container.
+
+### Line 12: "Back to the lobby, Bobby!"
+
+```sh
+./build.sh voice lines/lobby                          # both kept takes into the game
+./build.sh voice lines/lobby --out <scratchpad>/l --wav <scratchpad>/l   # elsewhere, with WAV + JSON
+./build.sh voice lines/lobby --grid --voice f --work <scratchpad>/grid
+```
+
+The kept takes rebuild byte for byte. The man says "Back to the lobby, Bobby." at noise 0.5 with
+seed 1, after three calls with that seed. The woman says "Back to the lobby, Bobby!" at noise 0.5
+with seed 3, as the first call. `lobby.json` holds the clip's pitch line with three tracker
+errors corrected from the harmonics; `pitch_praat` keeps the frames as Praat read them.
+
+### Line 13: "Loot or shoot, that is the question."
+
+```sh
+./build.sh voice lines/loot                           # both kept takes into the game
+./build.sh voice lines/loot --out <scratchpad>/l --wav <scratchpad>/l
+./build.sh voice lines/loot --grid --voice m --work <scratchpad>/grid --length 1.0,1.2
+```
+
+The kept takes rebuild byte for byte. The woman says "Loot or shoot, that is the question."
+at length scale 1.0, noise 0.667 and seed 2. The man says "Loo tor shoot, that is the
+question." at length scale 1.0, noise 0.8 and seed 3. `KEPT` in the script lists the calls
+before each.
+
+The man's "Loot", spelt plainly, was never heard right by both recognizers. They heard
+"would", "wood", "Luke" or "loop". The respelling moves the t onto "or", and Piper releases it.
+
+`loot.json` holds the clip's pitch with seven frames corrected. The tracker read "the" and
+"ques-" on the fourth harmonic, at 386-512 Hz. Their harmonics put them at 97-110 Hz.

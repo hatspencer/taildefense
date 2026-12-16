@@ -39,10 +39,13 @@ func (m *Model) tauntsKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 // tauntsView is the Taunts screen: a switch and the words for each line, where the setting
 // comes from under them, the line playing, and what the last flip or play said. In fewer than
-// room rows (80x24 holds twelve lines under a short header), the hint that a change waits for
-// the next join goes first, then the blank rows under the lines, so the notice stays in view.
+// room rows, the hint that a change waits for the next join goes first, then the blank rows
+// under the lines, then the one under the title, so the notice stays in view: 80x24 under a
+// short header holds all fifteen lines and the notice. Past that the lines scroll as Settings
+// does, a row each way saying there is more, with the cursor's line between.
 func (m *Model) tauntsView(room int) []string {
 	out := []string{gutter + ui.StyleBold.Render("Taunts") + "  " + ui.StyleDim.Render("the lines your survivor shouts on J; everyone hears them"), ""}
+	var rows []string
 	mask := m.prefs.Taunts()
 	width := 0
 	for _, l := range game.TauntLines {
@@ -61,7 +64,7 @@ func (m *Model) tauntsView(room int) []string {
 		if m.shout != nil && m.shout.line == i {
 			row += "  " + ui.StyleAccent.Render("♪ playing")
 		}
-		out = append(out, row)
+		rows = append(rows, row)
 	}
 	v := m.prefs.Get(config.KeyTaunts)
 	src := string(v.Source)
@@ -74,7 +77,7 @@ func (m *Model) tauntsView(room int) []string {
 		tail = append(tail, "", gutter+m.noticeText())
 	}
 	for _, drop := range []string{hint, "", ""} {
-		if len(out)+len(tail) <= room {
+		if len(out)+len(rows)+len(tail) <= room {
 			break
 		}
 		for i := len(tail) - 1; i >= 0; i-- {
@@ -84,5 +87,19 @@ func (m *Model) tauntsView(room int) []string {
 			}
 		}
 	}
+	if len(out)+len(rows)+len(tail) > room {
+		out = out[:1]
+	}
+	if fit, total := room-len(out)-len(tail), len(rows); fit >= 4 && total > fit {
+		start := min(max(m.tcursor-(fit-2)/2, 0), total-fit)
+		rows = rows[start : start+fit]
+		if start > 0 {
+			rows[0] = gutter + ui.StyleDim.Render("  ↑ more")
+		}
+		if start+fit < total {
+			rows[len(rows)-1] = gutter + ui.StyleDim.Render("  ↓ more")
+		}
+	}
+	out = append(out, rows...)
 	return append(out, tail...)
 }

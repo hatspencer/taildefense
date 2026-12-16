@@ -132,7 +132,7 @@ func TestPPlaysATauntLineOnceAtATime(t *testing.T) {
 	send(m, keyDown)
 	send(m, typed('p'))
 	send(m, keyEnter) // creep off
-	if got := saved(t, config.KeyTaunts); got != "turtles,name,brother,scum,bankruptcy,cookie,britney,christmas,english" {
+	if got := saved(t, config.KeyTaunts); got != "turtles,name,brother,scum,bankruptcy,cookie,britney,christmas,english,lobby,loot,headshot" {
 		t.Errorf("flip while playing: %q", got)
 	}
 	time.Sleep(20 * time.Millisecond)

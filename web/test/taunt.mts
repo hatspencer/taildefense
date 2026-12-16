@@ -100,7 +100,7 @@ for (let id = 0; id < 32; id++) {
     if (n > 1) { runs++; if (l === tauntLine(id, n - 1, ALL_TAUNT_LINES)) twice++; }
   }
 }
-// Twelve lines take more than 32 survivors to show every start: 64 do.
+// Fifteen lines take more than 32 survivors to show every start: 64 do.
 for (let id = 32; id < 64; id++) first.add(tauntLine(id, 1, ALL_TAUNT_LINES));
 const total = count.reduce((s, c) => s + c, 0);
 want(`each line about 1 in ${TAUNT_LINES}: ${count.join(' ')}`, count.every((c) => Math.abs(c / total - 1 / TAUNT_LINES) < 0.03));
@@ -144,7 +144,7 @@ want(`only lines on are shouted, none with none on: ${offLine} off`, offLine ===
 want(`three or more on, never the same twice running: ${repeat}`, repeat === 0);
 want(`two on take turns: ${stuck} repeats`, stuck === 0);
 
-// The default: the ten lines, about evenly, never "Fuck you!" (0) or "Star Warz is overrated!"
+// The default: the thirteen lines, about evenly, never "Fuck you!" (0) or "Star Warz is overrated!"
 // (4), never twice running.
 const dcount = new Array(TAUNT_LINES).fill(0);
 let dtwice = 0;
@@ -157,7 +157,7 @@ for (let id = 0; id < 32; id++) {
 }
 const dtotal = dcount.reduce((s, c) => s + c, 0);
 want(`the default never shouts lines 0 and 4: ${dcount.join(' ')}`, dcount[0] === 0 && dcount[4] === 0);
-want(`the default's ten come up about 1 in 10: ${dcount.join(' ')}`, [1, 2, 3, 5, 6, 7, 8, 9, 10, 11].every((i) => Math.abs(dcount[i] / dtotal - 1 / 10) < 0.03));
+want(`the default's thirteen come up about 1 in 13: ${dcount.join(' ')}`, [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].every((i) => Math.abs(dcount[i] / dtotal - 1 / 13) < 0.03));
 want(`the default never shouts a line twice running: ${dtwice}`, dtwice === 0);
 
 // Every line off: the taunter's key shouts nothing, nor does the frame on any page; the emote
@@ -174,12 +174,12 @@ want('nor does the frame on the taunter\'s page', muteEar.read(both, 2, 4, now +
 want('nor on another page', otherEar.read(both, 2, 5, now + 50).length === 0);
 calm(mute);
 // One line on: that line, on the key and on the other page alike.
-mute.tauntLines = 1 << 9;
+mute.tauntLines = 1 << 14;
 now += 13000;
 const one = muteEar.local(mute, now);
 taunt(mute);
 const heardOne = otherEar.read(both, 2, 5, now + 50);
-want(`one line on is that line: ${one?.line} and ${heardOne[0]?.line}`, one?.line === 9 && heardOne.length === 1 && heardOne[0].line === 9);
+want(`one line on is that line: ${one?.line} and ${heardOne[0]?.line}`, one?.line === 14 && heardOne.length === 1 && heardOne[0].line === 14);
 calm(mute);
 
 if (bad) process.exit(1);

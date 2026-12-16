@@ -95,15 +95,14 @@ everything else is on the clip's clock. Piper spoke "I, declare, bankrupt-see!" 
 which it says the same), its pitch line widened a quarter and eased within 7 st of the voice's
 level.
 
-"Put that cookie down!" (`shout_m_8`, `shout_f_8`), "It's Britney, bitch!" (`shout_m_9`,
-`shout_f_9`), "Merry Christmas, you filthy animal!" (`shout_m_10`, `shout_f_10`) and "English,
-motherfucker, do you speak it?" (`shout_m_11`, `shout_f_11`) follow deliveries the owner chose,
-four soundboard clips whose timing, pitch line and stress were measured as numbers from copies
-kept outside this repository and deleted once the numbers were written down; no part of any
+"It's Britney, bitch!" (`shout_m_9`, `shout_f_9`), "Merry Christmas, you filthy animal!"
+(`shout_m_10`, `shout_f_10`) and "English, motherfucker, do you speak it?" (`shout_m_11`,
+`shout_f_11`) follow deliveries the owner chose, three soundboard clips whose timing, pitch
+line and stress were measured as numbers from copies kept outside this repository and deleted once the numbers were written down; no part of any
 recording was used, sampled, cloned or converted. Each clip was first run through faster-whisper
 (base and small, with word times) for what it really says, then Praat read its pitch and
 intensity at 10 ms, and each vowel's start and end was read off the voicing, the intensity and
-the energy under 1 kHz and over 3 kHz. The same method made all four. Piper spoke the whole
+the energy under 1 kHz and over 3 kHz. The same method made all three. Piper spoke the whole
 phrase; PSOLA moved each vowel onto its measured start and end, kept each consonant at Piper's
 length (squeezed to 0.6x or stretched up to 3.7x where the clip's gap was shorter or longer),
 let Piper's comma pauses shrink to the clip's, and laid the clip's own pitch frames on, in
@@ -115,11 +114,6 @@ only when faster-whisper base and small both wrote the line back word for word f
 and of those the one whose pitch followed the clip closest with no vowel stretched past about
 3x (the man) or 2x (the woman). Measured, on the clip's clock:
 
-- "Put that cookie down!": the clip says "Put that cookie down, now!"; "now" is left out.
-  Vowels: put 0.16-0.25 s, rising 263 to 308 Hz; that 0.35-0.46, flat at 277; coo 0.60-0.69,
-  225 rising to 301; kie 0.78-0.86, 275 falling to 190; down 0.94-1.28, 277 up to 300 at 1.07
-  and falling to 110 Hz on its n by 1.34. Median 276 Hz. Levels: put 0, that -1.2, coo -2,
-  kie -5.3, down -2.3 dB.
 - "It's Britney, bitch!": the clip is titled "purr", but it says "It's Britney, bitch." Its
   fundamental is filtered away, so on "It's" the tracker locked on the second harmonic: that
   vowel's pitch is half of it, checked against the harmonic spacing. Vowels: it's 0.24-0.42,
@@ -141,25 +135,23 @@ and of those the one whose pitch followed the clip closest with no vowel stretch
   Levels: all within 6 dB, "speak" the softest.
 
 Guessed, not measured: each voice's level (the clip's median moved to 150 Hz the man and 240
-Hz the woman for "Britney" and "Christmas", as for the others; 170 and 265 Hz for the two
-shouts, "cookie" and "English"); the length of each word's last consonants (Piper's); for
+Hz the woman for "Britney" and "Christmas", as for the others; 170 and 265 Hz for the shout,
+"English"); the length of each word's last consonants (Piper's); for
 "Christmas", the stress at 0.7 of the measured differences and never more than 8 dB under the
 loudest, since at the clip's full 19 dB the "you" would be lost; and the chain. Piper was given
-"Put that cookie down!" (both voices); "IT'S Britney, bitch!" (the man; the capitals make Piper
-stress "It's", which gives the clip's long first vowel more of its own) and "IT'S Britt-nee,
+"IT'S Britney, bitch!" (the man; the capitals make Piper stress "It's", which gives the clip's long first vowel more of its own) and "IT'S Britt-nee,
 bitch!" (the woman; spelt plainly, she was heard as "Brickney", "breaking" or "pregnant");
 "Merree Christmas, you filthy animal!" (a long i for the clip's long "-ry"; spelt plainly, most
 of the man's takes were heard as "you filled the animal"); and "English, motherfucker, do yoo
 speak itt?" (the man) and "...do yoo speak it?" (the woman), stressing "you" and "it" so that
-their vowels, held long in the clip, are stretched under 3x and 2x. The woman's "down" in
-"cookie" is still stretched 2.25x: no take of hers came under it. Each shipped MP3 is the very
+their vowels, held long in the clip, are stretched under 3x and 2x. Each shipped MP3 is the very
 take the recognizers checked (Piper's noise generator runs on from take to take within one run,
 so a take rendered alone does not come out the same); the woman's "Britney" was then levelled
 again under a -3 dBFS ceiling, its MP3 having decoded to a peak over full scale, and heard again.
 
 "I like turtles!" (`shout_m_1`, `shout_f_1`) follows a delivery the owner chose too, a child's
 famous line on a soundboard clip (1.44 s, 48 kHz), measured as numbers by the same
-method as the four above, from a copy kept outside this repository and deleted once the numbers
+method as the three above, from a copy kept outside this repository and deleted once the numbers
 were written down in `tools/voice/lines/turtles.json`; no part of it was used, sampled, cloned
 or converted. `tools/voice/lines/turtles.py` rebuilds both takes from those numbers, byte for
 byte. faster-whisper base
@@ -186,6 +178,150 @@ recognizers as "I like turtles." from the MP3 and follow the clip's pitch within
 man) and 0.14 st (the woman), over the frames Praat calls voiced; her last 0.1 s, falling
 under 160 Hz, goes creaky and is not tracked. The earlier takes were Piper's own reading,
 pitched up and shouted.
+
+"Put that cookie down!" (`shout_m_8`, `shout_f_8`) follows a clip the owner chose (4.18 s, 44.1
+kHz), in place of an earlier one ("Put that cookie down, now!", shouted at a 276 Hz median)
+that the first takes followed. It was measured as numbers by the method above, from a copy kept
+outside this repository; no part of it was used, sampled, cloned or converted. Its numbers are in
+`tools/voice/lines/cookie.json`, and `tools/voice/lines/cookie.py` rebuilds both takes from
+them, byte for byte. faster-whisper base and small both heard "Put that cookie down." The voice
+runs 0.765-2.085 s, from the p's burst to the n's end; before it are digital silence and, from
+0.42 s, room tone 50 dB under the voice. From 2.4 s to the end there is no voice: faint unvoiced
+noise and a low rustle at 3.6-3.75 s, 25 to 40 dB under the voice, with no periodicity, left
+out. Measured, on the clip's clock: "put" 0.785-0.855 s, 132 falling to 117 Hz; "that"
+0.932-1.03, 158 falling to 114; "coo" 1.178-1.255, 138 to 117, creaking to 102 at its end;
+"-kie" 1.335-1.43, 137 falling to 92; the d's closure to 1.515; "down" held flat at 101 Hz to
+1.70, pushed again 1.70-1.77 while rising to 118, its ʊ 1.77-1.90 at 120 to 124, and its n
+1.90-2.085 falling from 121 to 90 Hz. Median 118 Hz, range -4.8 to +5 st about it: a low,
+level delivery, not a shout. Praat read 544 and 590 Hz at 1.52-1.53 s, on the d's release with
+the first formant sweeping 480-800 Hz under it; the harmonics there (241 and 362 Hz) are a 120 Hz
+voice's second and third, and those two frames were dropped. Levels (loudest intensity frame,
+under the loudest): put -10.4, that -3.0, coo -6.3, kie -7.6, the onset of "down" 0, its push
+-3.1, its ʊ -4.5, its n -9.1 dB. How hard it is said was measured as each piece's energy at 1-4
+kHz over that under 1 kHz: +7.6 dB on the open vowel of "down" (pressed and bright, a bark),
+-10 on "that" and -18 to -29 on the closed vowels and the n (dark, from the chest); Praat's
+harmonicity, 4 to 14 dB, is a rough voice, not a scream. Piper spoke "Put that cookie down!"
+whole (length scale 1.0) and PSOLA moved 14 edges (each vowel's onset, each consonant's, and the
+n's end) onto those times; no vowel was stretched past 1.84x (the man) or 1.69x (the woman), and
+the woman's n 2.65x. The clip's pitch frames went on in semitones from its median, at 118 Hz the
+man (the clip's own level) and 200 Hz the woman. The chain: high-passed at 75 Hz (the man) or
+120 (the woman), +6 dB under 160 Hz for the man's chest, -3 dB at 300 Hz, +3 dB at 1.8 kHz, +4
+dB at 3.8 kHz, low-passed at 7.5 kHz, 4:1, tanh drive, no slap echo. Then each piece's tilt was
+moved 0.7 of the way to the clip's (at most 10 dB, a shelf at 1 kHz), each piece's level put
+back, the closures cut toward the clip's level (at most 20 dB), the n faded where the clip's
+ends, and the loudest 400 ms levelled to -12 LUFS. Guessed, not measured: each voice's level,
+the chain, the share of the tilt and the closures' floor. 18 takes per voice were made (the text
+with "!" and ".", noise 0.5, 0.667 and 0.8, three seeds, closures cut by at most 12 dB); 33 of
+the 36 were heard right, and three of the woman's said with "." were heard as "But that could be
+down", "Cut that cookie down" or "Put that copy down". The kept ones (the man noise 0.5 seed 3,
+the woman noise 0.667 seed 1, each the first call with its seed in its process), rebuilt with
+the 20 dB floor, were heard right again and follow the clip's pitch within 0.33 st RMS (the man) and 0.18 st (the woman). On half of the
+man's other takes the tracker read the fading n at twice its pitch.
+
+"Back to the lobby, Bobby!" (`shout_m_12`, `shout_f_12`) follows a delivery the owner chose, a
+soundboard clip of a man (2.87 s, 48 kHz Opus), measured as numbers from a copy kept outside this
+repository; no part of it was used, sampled, cloned or converted. Its numbers are in
+`tools/voice/lines/lobby.json`, and `tools/voice/lines/lobby.py` rebuilds both takes from them,
+byte for byte. faster-whisper base heard the clip as "Back to the lobby, Bobby!", small as
+"...lobby, puppy!". Its first 0.18-0.90 s is no voice: a faint 950 Hz tone, broadband noise and
+two low thumps, 20 dB under the voice, then digital silence; it is left out. Measured, on the
+clip's clock: the voice starts at 1.00 s with a 0.21 s murmur of the b, lips closed (nothing of it
+reaches 1 kHz), falling 164 to 99 Hz; "Back" 1.22-1.39, a rough shouted vowel broken at 1.30, at
+266 rising to 299 Hz, then 238, dropping into creak at 120; the k and the t of "to" share one
+closure, released at 1.52; "to" 1.53-1.59, 210 falling to 158; "the" 1.63-1.70, 195 to 155; a
+long l 1.70-1.85 at 130 Hz; "lo-" 1.85-2.00, rising to 246 and held near 250; "-by" 2.05-2.19,
+falling 240 to 103; a pause of 0.19 s (2.19-2.38), not the 0.3 s the recognizer's word times
+suggest; "Bo-" 2.39-2.56, the loudest, 250 falling to 145; its b 2.56-2.62, voiced; "-by"
+2.62-2.84, 180 to 188, falling to 155, then back to 175. Praat's tracker read "Back" (527-591 Hz)
+and "Bo" (497 Hz) at twice the voice, on the first formant, and read a creaky patch of the last
+"-by" at half; the harmonic spacing corrected all three, and its gaps inside those vowels were
+filled from the harmonics. Median 172 Hz. Levels (loudest of each, dB under "Bo"): the murmur
+-5.4, "Back" -0.8, "to" -8.4, "the" -6.2, the l -9.3, "lo-" -0.8, "-by" -10.7, "Bobby"'s "-by"
+-7. Piper spoke "Back to the lobby, Bobby." (the man) and "Back to the lobby, Bobby!" (the woman)
+whole; PSOLA moved seventeen edges (each vowel's start and end, the b's murmur, the comma's pause)
+onto those times and laid the measured pitch line on, at 150 Hz the man and 240 Hz the woman. The
+murmur's stretch was low-passed at 450 Hz (Piper's b, stretched that long, opens into an "uh"),
+then the said-line chain (4:1, lightly tanh-clipped, no slap echo), the measured levels, and -12
+LUFS on the loudest 400 ms. Each vowel is stretched at most 1.7x, the man's last "-by" 3.2x and
+the woman's 1.9x; the b's murmur 4.7x (the man) and 2.4x (the woman), the l 3.2x. Guessed, not
+measured: each voice's level, the chain, the murmur's filter, where the shared k-t closure is
+split (1.48 s), and the murmur's boost: Piper's man barely voices his b, so his murmur is raised
+at most 6 dB and ends 3 dB under the clip's, its first 0.08 s silent. 18 takes per voice were
+made (the text with "!" and ".", noise 0.5, 0.667 and 0.8, three seeds); the kept ones (the man
+"." noise 0.5 seed 1, after three calls with that seed in its grid run; the woman "!" noise 0.5 seed 3) were
+heard by both recognizers as "Back to the lobby, Bobby" from the MP3, and follow the clip's pitch
+within 0.43 st RMS (the man) and 0.32 st (the woman). Most rejected takes lost "Bobby" ("buddy",
+"bubby", "lobby", "Army").
+
+"Boom, headshot!" (`shout_m_14`, `shout_f_14`) follows a delivery the owner chose, a shouted
+soundboard clip (1.37 s, 48 kHz, clipped and on a noise floor of -35 dBFS), measured as numbers
+by the same method from a copy kept outside this repository; no part of it was used, sampled,
+cloned or converted. `tools/voice/lines/headshot.py` rebuilds both takes from
+`tools/voice/lines/headshot.json`, byte for byte. Whisper hears the clip itself as "Bowling
+Jack!" (base) and "BOWL AND CHECK!" (small), so the words are the owner's and every boundary was
+read off the intensity, the voicing and the bands (50-300 Hz and 700-1200 Hz for the m, whose
+murmur rises as 700-1200 Hz drops 8-10 dB; 6-11 kHz for the sh). The intensity is flat within
+3 dB from 0.13 to 1.18 s: the clip is compressed hard. Measured, on the clip's clock: the b
+released at 0.13; "oo" 0.14-0.51 s, 222 Hz up to 256 at 0.20 and down to 195 by 0.53, darkening
+at 0.37; the m 0.51-0.60, about 200 Hz; no pause at the comma; the h 0.60-0.66, voiced at 210
+Hz and running breathy into the e, 0.66-0.80, which is untracked to 0.77 and then falls 352 to
+295 Hz; the d a 25 ms closure, 0.80-0.825; the sh 0.825-0.89; the "o" 0.89-1.235, 356 up to 383
+at 0.91 and falling to 255; no t heard over the noise. Median 250 Hz. Praat's pitch went wrong
+three ways, each checked against the harmonic spacing and an autocorrelation: at 0.18-0.34 s and
+0.58-0.66 s it read the third harmonic (690-768 and 585-635 Hz, where the shouted vowel's first
+formant sits), at 0.14-0.15 the second, and at 0.96-1.01 a subharmonic (166 Hz under a 330 Hz
+voice that doubles its period); its 152 Hz at 0.36-0.37 is where "oo" darkens and no period
+holds, and is left out. Levels (loudest in each window under the loudest): boo 0, m -0.3, head
+-2.2, shot -1 dB. Piper spoke "Boom, head shot!" whole (the space keeps the d apart from the
+sh: as "headshot" the squeezed d and the sh fused, heard as "hedgehog" or "Hatcher"); PSOLA moved
+ten edges onto those times, stretching the man's "oo" 2.7x and the woman's at most 2x, squeezed
+the comma's pause to 5 ms, kept Piper's t, and laid the corrected pitch frames on in semitones
+from the clip's median, at 170 Hz the man and 265 Hz the woman. The shout chain (6:1, tanh-
+clipped, no slap echo) followed, then the measured syllable levels, then -12 LUFS on the loudest
+400 ms. Guessed, not measured: each voice's level, the chain, and the d's length: it keeps
+Piper's up to 50 ms, taken from the end of the e, since at the clip's 25 ms "head shot" is lost.
+For the pitch line under the untracked breathy e (0.66-0.77) PSOLA draws a straight rise from
+210 to 352 Hz. 42 takes per voice were made in three rounds ("Boom, headshot!", "Boom, head
+shot!", "Boom, head shaht!", "Booom, headshawt!", "Boooom, headshot!"; noise 0.5 and 0.667; three seeds); the kept
+ones (the man noise 0.5 seed 1, the woman noise 0.667 seed 1) were heard from the MP3 by base and
+small as "Boom, headshot!" and "BOOM HEADSHOT!" (the man) and "Boom, headshot!" and "Boom head
+shot!" (the woman), and follow the clip's pitch within 0.15 st RMS (the man) and 0.20 st (the
+woman). The woman's t is released 0.1 s after her "o", where the clip's is not heard; her take
+is 1.49 s, the man's 1.33.
+
+"Loot or shoot, that is the question." (`shout_m_13`, `shout_f_13`) follows a delivery the owner
+chose, a clip of a man saying it (2.74 s, 44.1 kHz), measured as numbers with
+`tools/voice/measure.py` and by hand from a copy kept outside this repository; no part of it was
+used, sampled, cloned or converted. The numbers are in `tools/voice/lines/loot.json`, and
+`tools/voice/lines/loot.py` rebuilds both takes from them, byte for byte. faster-whisper base and
+small both heard the clip as "Loot or shoot, that is the question." Its voice runs 0.425-2.665 s
+over a room 43 dB under it. Measured, on the clip's clock: the l 0.425-0.52 s, flat at 117 Hz;
+"Loot" 0.52-0.735, rising to 165 Hz, its t released at 0.75; "or" 0.80-1.035, opening creaky (85
+Hz, checked against its harmonics) and falling 133 to 117; the sh 1.045-1.245; "shoot"
+1.245-1.405, falling 140 to 101, its t released at 1.49; a pause to 1.70 (0.2 s of silence, 0.3
+s from the end of the vowel); "that" 1.72-1.825, the loudest word, 117 dipping to 105; "is"
+1.84-1.935, about 114; the z to 2.00; "the" 2.055-2.10; the k to 2.235; "ques-" 2.235-2.335; the
+s and ch 2.335-2.515; "-tion" 2.515-2.665. The tracker read "the" and "ques-" at 386-512 Hz: its
+fourth harmonic, under a first formant near 420 Hz. The harmonics (108, 212, 415 Hz at 2.08 s;
+106, 209, 310, 437 at 2.26) put them at 97-110 Hz, and those seven frames were replaced, which
+moves the median from 118.6 to 117.2 Hz. Levels (Praat intensity, loudest of each vowel, under
+the loudest): Loot -8.6, or -2.1, shoot -5.1, that 0, is -5.0, the -3.9, ques- -2.0, -tion -15
+dB. Piper spoke the whole phrase; PSOLA moved 23 edges (each vowel's and consonant's start, the
+end of "or", the pause) onto those times and laid the clip's pitch frames on, in semitones from
+its median, at 150 Hz the man and 240 Hz the woman. The said-line chain (4:1, lightly
+tanh-clipped, no slap echo) followed, then each word's measured level (moved at most 8 dB), then
+-12 LUFS on the loudest 400 ms. Guessed, not measured: each voice's level, the chain, 0.12 s of
+room before the l, the ð of "that" started early enough not to be squeezed under 0.6x, and
+"-tion" put no lower than -9 dB (at the clip's -15 it is lost under the s). Piper was given
+"Loot or shoot, that is the question." (the woman) and "Loo tor shoot, that is the question."
+(the man): spelt plainly, the man's "Loot" was heard as "would", "wood", "Luke" or "loop" by one
+recognizer or the other in all 54 takes made (Piper's length scale 1.0 to 1.4, noise 0.5, 0.667
+and 0.8, three seeds), and moving the t onto "or" has Piper release it, as the clip does. Of the
+man's takes so spelt, 6 of 18 passed ("Loot tor": 1 of 18); of the woman's, 3 of 9. The kept ones (the man length 1.0,
+noise 0.8, seed 3; the woman length 1.0, noise 0.667, seed 2) were heard by both recognizers as
+the line from the MP3, follow the clip's pitch within 0.20 st RMS (the man) and 0.21 st (the
+woman), and land each word within 0.9 dB of its measured level ("-tion" at its floor). No vowel
+is stretched past 1.7x for the man; the woman's "is" is stretched 2.05x.
 
 A wave's announcements `ui/sirenWave_1` to `_3` are not recordings either. Take 0 is the spoken
 part of Prague's siren test (nooly's recording, after the siren has stopped): "Zkouška sirén",
@@ -542,10 +678,13 @@ tear, a slide, a bright tool bag) are low-passed 7 to 10 kHz as the paying coins
 | impacts/shout_f_5.mp3 | "Brother, eww!" (spoken by Piper TTS) | Piper voice en_US-ljspeech-high | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high) | CC0 1.0 (generated; voice MIT, trained on public-domain speech) | text "Brother." and phonemes /iːuː/, length scale 1.0, noise 0.75/0.8; stretched (PSOLA) onto brother 0.06-0.36 s voiced and eww 0.45-1.30 s, re-pitched to a line measured from a model delivery (see above) transposed to a 240 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 4:1 and lightly tanh-clipped, measured stress restored (eww -2 to -12 dB), slap echoes at 48 and 115 ms, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | impacts/shout_f_6.mp3 | "Stop right there, criminal scum!" (spoken by Piper TTS) | Piper voice en_US-ljspeech-high | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high) | CC0 1.0 (generated; voice MIT, trained on public-domain speech) | text "Stop right there, criminal scum!", length scale 0.9, noise 0.75/0.8; each phoneme moved (PSOLA) onto a timing measured from a model delivery (stop 0.28 s, right 0.50, there 0.62, criminal 0.94, scum 1.44, m out by 1.65) and re-pitched to its line (see above) transposed to a 240 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | impacts/shout_f_7.mp3 | "I declare bankruptcy!" (spoken by Piper TTS) | Piper voice en_US-ljspeech-high | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high) | CC0 1.0 (generated; voice MIT, trained on public-domain speech) | text "I, declare, bankrupt-see!", length scale 1.0, noise 0.75/0.8; each phoneme moved (PSOLA) onto a timing measured from a model delivery with its pauses shortened (I 0.12 s, declare 0.81, bankruptcy 1.94, the "-cy" held 2.72-3.95) and re-pitched to its line (see above) transposed to a 240 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
-| impacts/shout_f_8.mp3 | "Put that cookie down!" (spoken by Piper TTS) | Piper voice en_US-ljspeech-high | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high) | CC0 1.0 (generated; voice MIT, trained on public-domain speech) | text "Put that cookie down!", length scale 1.0, noise 0.5/0.8; each vowel moved (PSOLA) onto its start and end measured from a model delivery (put 0.16 s, that 0.35, coo 0.60, kie 0.78, down 0.94-1.28) and re-pitched to its measured line (see above) transposed to a 265 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
+| impacts/shout_f_8.mp3 | "Put that cookie down!" (spoken by Piper TTS) | Piper voice en_US-ljspeech-high | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high) | CC0 1.0 (generated; voice MIT, trained on public-domain speech) | text "Put that cookie down!", length scale 1.0, noise 0.667, seed 1; built by tools/voice/lines/cookie.py: 14 edges moved (PSOLA) onto those measured from a model delivery (put 0.785 s, that 0.932, coo 1.178, kie 1.335, down 1.515-2.085) and re-pitched to its measured line (see above) transposed to a 200 Hz level; high-passed 120 Hz, -3 dB at 300 Hz, +3 dB at 1.8 kHz, +4 dB at 3.8 kHz, low-passed 7.5 kHz, compressed 4:1 and tanh-clipped, each piece's tilt and level moved toward the measured ones, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | impacts/shout_f_9.mp3 | "It's Britney, bitch!" (spoken by Piper TTS) | Piper voice en_US-ljspeech-high | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high) | CC0 1.0 (generated; voice MIT, trained on public-domain speech) | text "IT'S Britt-nee, bitch!", length scale 1.0, noise 0.5/0.8; each vowel moved (PSOLA) onto its start and end measured from a model delivery (it's 0.24 s, Brit 0.60, ney 0.80-0.97, bitch 1.04-1.26) and re-pitched to its measured line (see above) transposed to a 240 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 4:1 and lightly tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms (peak under -3 dBFS), mono 32 kHz 64 kbps MP3 |
 | impacts/shout_f_10.mp3 | "Merry Christmas, you filthy animal!" (spoken by Piper TTS) | Piper voice en_US-ljspeech-high | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high) | CC0 1.0 (generated; voice MIT, trained on public-domain speech) | text "Merree Christmas, you filthy animal!", length scale 1.0, noise 0.667/0.8; each vowel moved (PSOLA) onto its start and end measured from a model delivery (Mer 0.23 s, ry 0.40, Chris 0.72, mas 0.98-1.10, you 1.27-1.31, fil 1.49, thy 1.72, an 1.80, i 1.93, mal 2.08-2.24) and re-pitched to its measured line (see above) transposed to a 240 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, measured stress restored at 0.7 of the measured, floored at -8 dB, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | impacts/shout_f_11.mp3 | "English, motherfucker, do you speak it?" (spoken by Piper TTS) | Piper voice en_US-ljspeech-high | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high) | CC0 1.0 (generated; voice MIT, trained on public-domain speech) | text "English, motherfucker, do yoo speak it?", length scale 1.0, noise 0.5/0.8; each vowel moved (PSOLA) onto its start and end measured from a model delivery (Eng 0.13 s, lish 0.37, mo 0.67, ther 0.81, fu 1.04, cker 1.22-1.36, do 1.45, you 1.64-1.82, speak 2.02, it 2.23-2.37) and re-pitched to its measured line (see above) transposed to a 265 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
+| impacts/shout_f_12.mp3 | "Back to the lobby, Bobby!" (spoken by Piper TTS) | Piper voice en_US-ljspeech-high | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high) | CC0 1.0 (generated; voice MIT, trained on public-domain speech) | text "Back to the lobby, Bobby!", length scale 1.0, noise 0.5/0.8; each vowel, the b's murmur and the comma's pause moved (PSOLA) onto their start and end measured from a model delivery (murmur 1.00 s, Back 1.22-1.39, to 1.53, the 1.63, l 1.70, lo 1.85-2.00, by 2.05-2.19, Bo 2.39-2.56, by 2.62-2.84) and re-pitched to its measured line (see above) transposed to a 240 Hz level; the murmur low-passed 450 Hz; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 4:1 and lightly tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
+| impacts/shout_f_13.mp3 | "Loot or shoot, that is the question." (spoken by Piper TTS) | Piper voice en_US-ljspeech-high | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high) | CC0 1.0 (generated; voice MIT, trained on public-domain speech) | text "Loot or shoot, that is the question.", length scale 1.0, noise 0.667/0.8; each vowel and consonant moved (PSOLA) onto its start measured from a model delivery (Loot 0.52 s, or 0.80-1.035, shoot 1.245, that 1.72, is 1.84, the 2.055, ques 2.235, tion 2.515-2.665) and re-pitched to its measured line (see above) transposed to a 240 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 4:1 and lightly tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
+| impacts/shout_f_14.mp3 | "Boom, headshot!" (spoken by Piper TTS) | Piper voice en_US-ljspeech-high | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high) | CC0 1.0 (generated; voice MIT, trained on public-domain speech) | text "Boom, head shot!", length scale 1.0, noise 0.667/0.8; ten edges moved (PSOLA) onto a timing measured from a model delivery (b 0.124 s, oo 0.14-0.51, m to 0.60, h, e 0.66, d, sh 0.825, o 0.89-1.235) and re-pitched to its octave-checked line (see above) transposed to a 265 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | impacts/shout_m_0.mp3 | "Fuck you!" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "Fuck you!", length scale 1.0, noise 0.75/0.8; its unvoiced "f" lifted 10 dB, pitch x1.19 with formants kept, high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, slap echoes at 48 and 115 ms, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | impacts/shout_m_1.mp3 | "I like turtles!" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "I like turtles!", length scale 1.0, noise 0.5/0.8; each syllable's edges moved (PSOLA) onto its start and end measured from a model delivery (I 0.46 s, like 0.62-0.75, tur 0.88-1.04, tles 1.08-1.24, s to 1.41) and re-pitched to its measured line (see above) transposed to a 150 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 4:1 and lightly tanh-clipped, measured stress restored, the s 8 dB down, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | impacts/shout_m_2.mp3 | "What is your name?" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "What, is, your, name.", length scale 1.0, noise 0.75/0.8, cut into words; each word stretched (PSOLA) onto a slow word-by-word timing (what 0-0.21 s voiced, is 0.36-0.60, your 0.75-0.98, name 1.06-1.67) and re-pitched to a level line that dips 2 st on "your" and falls 5-7 st through the held m of "name" (measured from a model delivery, see above), "is" -6 dB, "your" -8 dB, the m -13 dB; pitch x1.19 with formants kept, high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, word stress restored, slap echoes at 48 and 115 ms, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
@@ -554,10 +693,13 @@ tear, a slide, a bright tool bag) are low-passed 7 to 10 kHz as the paying coins
 | impacts/shout_m_5.mp3 | "Brother, eww!" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "Brother." and phonemes /iːuː/, length scale 1.0, noise 0.75/0.8; stretched (PSOLA) onto brother 0.06-0.36 s voiced and eww 0.45-1.30 s, re-pitched to a line measured from a model delivery (see above) transposed to a 150 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 4:1 and lightly tanh-clipped, measured stress restored (eww -2 to -12 dB), slap echoes at 48 and 115 ms, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | impacts/shout_m_6.mp3 | "Stop right there, criminal scum!" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "Stop right there, criminal scum!", length scale 0.9, noise 0.75/0.8; each phoneme moved (PSOLA) onto a timing measured from a model delivery (stop 0.28 s, right 0.50, there 0.62, criminal 0.94, scum 1.44, m out by 1.65) and re-pitched to its line (see above) transposed to a 150 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | impacts/shout_m_7.mp3 | "I declare bankruptcy!" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "I, declare, bankrupt-see!", length scale 1.0, noise 0.75/0.8; each phoneme moved (PSOLA) onto a timing measured from a model delivery with its pauses shortened (I 0.12 s, declare 0.81, bankruptcy 1.94, the "-cy" held 2.72-3.95) and re-pitched to its line (see above) transposed to a 150 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
-| impacts/shout_m_8.mp3 | "Put that cookie down!" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "Put that cookie down!", length scale 0.9, noise 0.5/0.8; each vowel moved (PSOLA) onto its start and end measured from a model delivery (put 0.16 s, that 0.35, coo 0.60, kie 0.78, down 0.94-1.28) and re-pitched to its measured line (see above) transposed to a 170 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
+| impacts/shout_m_8.mp3 | "Put that cookie down!" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "Put that cookie down!", length scale 1.0, noise 0.5, seed 3; built by tools/voice/lines/cookie.py: 14 edges moved (PSOLA) onto those measured from a model delivery (put 0.785 s, that 0.932, coo 1.178, kie 1.335, down 1.515-2.085) and re-pitched to its measured line (see above) transposed to a 118 Hz level; high-passed 75 Hz, +6 dB under 160 Hz, -3 dB at 300 Hz, +3 dB at 1.8 kHz, +4 dB at 3.8 kHz, low-passed 7.5 kHz, compressed 4:1 and tanh-clipped, each piece's tilt and level moved toward the measured ones, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | impacts/shout_m_9.mp3 | "It's Britney, bitch!" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "IT'S Britney, bitch!", length scale 1.0, noise 0.5/0.8; each vowel moved (PSOLA) onto its start and end measured from a model delivery (it's 0.24 s, Brit 0.60, ney 0.80-0.97, bitch 1.04-1.26) and re-pitched to its measured line (see above) transposed to a 150 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 4:1 and lightly tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | impacts/shout_m_10.mp3 | "Merry Christmas, you filthy animal!" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "Merree Christmas, you filthy animal!", length scale 1.0, noise 0.5/0.8; each vowel moved (PSOLA) onto its start and end measured from a model delivery (Mer 0.23 s, ry 0.40, Chris 0.72, mas 0.98-1.10, you 1.27-1.31, fil 1.49, thy 1.72, an 1.80, i 1.93, mal 2.08-2.24) and re-pitched to its measured line (see above) transposed to a 150 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, measured stress restored at 0.7 of the measured, floored at -8 dB, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | impacts/shout_m_11.mp3 | "English, motherfucker, do you speak it?" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "English, motherfucker, do yoo speak itt?", length scale 0.9, noise 0.667/0.8; each vowel moved (PSOLA) onto its start and end measured from a model delivery (Eng 0.13 s, lish 0.37, mo 0.67, ther 0.81, fu 1.04, cker 1.22-1.36, do 1.45, you 1.64-1.82, speak 2.02, it 2.23-2.37) and re-pitched to its measured line (see above) transposed to a 170 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
+| impacts/shout_m_12.mp3 | "Back to the lobby, Bobby!" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "Back to the lobby, Bobby.", length scale 1.0, noise 0.5/0.8; each vowel, the b's murmur and the comma's pause moved (PSOLA) onto their start and end measured from a model delivery (murmur 1.00 s, Back 1.22-1.39, to 1.53, the 1.63, l 1.70, lo 1.85-2.00, by 2.05-2.19, Bo 2.39-2.56, by 2.62-2.84) and re-pitched to its measured line (see above) transposed to a 150 Hz level; the murmur low-passed 450 Hz; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 4:1 and lightly tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
+| impacts/shout_m_13.mp3 | "Loot or shoot, that is the question." (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "Loo tor shoot, that is the question.", length scale 1.0, noise 0.8/0.8; each vowel and consonant moved (PSOLA) onto its start measured from a model delivery (Loot 0.52 s, or 0.80-1.035, shoot 1.245, that 1.72, is 1.84, the 2.055, ques 2.235, tion 2.515-2.665) and re-pitched to its measured line (see above) transposed to a 150 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 4:1 and lightly tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
+| impacts/shout_m_14.mp3 | "Boom, headshot!" (spoken by Piper TTS) | Piper voice en_US-joe-medium | [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium) | CC0 1.0 (generated; voice MIT, trained on CC0 speech) | text "Boom, head shot!", length scale 1.0, noise 0.5/0.8; ten edges moved (PSOLA) onto a timing measured from a model delivery (b 0.124 s, oo 0.14-0.51, m to 0.60, h, e 0.66, d, sh 0.825, o 0.89-1.235) and re-pitched to its octave-checked line (see above) transposed to a 170 Hz level; high-passed 170 Hz, -3 dB at 300 Hz, +6 dB at 2.3 kHz, +2 dB at 4.2 kHz, low-passed 7.2 kHz, compressed 6:1 and tanh-clipped, measured stress restored, no slap echo, levelled to -12 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | ui/sirenBoss_0.mp3 | Alarm, Air Raid Siren, Test, Devonport, Sony PCM M-10.wav | audiojacked | [freesound.org/s/336640](https://freesound.org/people/audiojacked/sounds/336640/) | CC0 1.0 | 336640: cut 1.00s +10.00s, pitch/speed x0.80, faded out, levelled to -8 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | ui/sirenClear_0.mp3 | Air raid siren (Prague) | nooly | [freesound.org/s/382611](https://freesound.org/people/nooly/sounds/382611/) | CC0 1.0 | 382611: cut 39.00s +7.50s, faded out, levelled to -8 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
 | ui/sirenOver_0.mp3 | Alarm, Air Raid Siren, Test, Devonport, Sony PCM M-10.wav | audiojacked | [freesound.org/s/336640](https://freesound.org/people/audiojacked/sounds/336640/) | CC0 1.0 | 336640: cut 68.00s +9.00s, pitch/speed x0.85, faded out, levelled to -8 LUFS loudest 400 ms, mono 32 kHz 64 kbps MP3 |
