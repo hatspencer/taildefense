@@ -24,17 +24,18 @@ var tailnetStatus = tailnet.Status
 
 // HostOptions are how a game is hosted.
 type HostOptions struct {
-	Port    int    // 0 is netplay.DefaultPort
-	Seed    uint64 // 0 picks one from the clock
-	Diff    game.Difficulty
-	Fog     bool // fog of war
-	Mode    game.Mode
-	Wipe    game.Wipe     // what every survivor down at once does
-	Evac    game.EvacMode // how the game is got out of: the pad by the generator, or radioed for
-	Waves   int           // the last wave, the one that ends with the evac; 0 endless
-	Name    string        // the hosting player's name; "" is the tailnet first name
-	Version string        // this build, shown to everyone who probes the game
-	Bots    int           // bots that play in the game, 0 to netplay.MaxBots
+	Port       int    // 0 is netplay.DefaultPort
+	Seed       uint64 // 0 picks one from the clock
+	Diff       game.Difficulty
+	Fog        bool // fog of war
+	Mode       game.Mode
+	Wipe       game.Wipe       // what every survivor down at once does
+	SecondLoot game.SecondLoot // how often a second search of a site finds anything
+	Evac       game.EvacMode   // how the game is got out of: the pad by the generator, or radioed for
+	Waves      int             // the last wave, the one that ends with the evac; 0 endless
+	Name       string          // the hosting player's name; "" is the tailnet first name
+	Version    string          // this build, shown to everyone who probes the game
+	Bots       int             // bots that play in the game, 0 to netplay.MaxBots
 	// Slack announces the game once it is listening; nil is Slack off. The caller closes it
 	// after the server.
 	Slack *Slack
@@ -147,6 +148,7 @@ func hostConfig(ctx context.Context, status func(context.Context) (tailnet.Self,
 		FogOfWar:   o.Fog,
 		Mode:       o.Mode,
 		Wipe:       o.Wipe,
+		SecondLoot: o.SecondLoot,
 		Evac:       o.Evac,
 		LastWave:   o.Waves,
 		Version:    o.Version,

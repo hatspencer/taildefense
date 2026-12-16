@@ -64,10 +64,11 @@ type ServerConfig struct {
 	Seed       uint64
 	Difficulty game.Difficulty
 	FogOfWar   bool
-	Mode       game.Mode     // standard, or blades: no guns
-	Wipe       game.Wipe     // what every survivor down at once does: the difficulty's rule, over or respawn
-	Evac       game.EvacMode // how the game is got out of: the Huey to the pad by the generator, or radioed for from the mast
-	LastWave   int           // the wave that ends the game with the evac; 0 endless
+	Mode       game.Mode       // standard, or blades: no guns
+	Wipe       game.Wipe       // what every survivor down at once does: the difficulty's rule, over or respawn
+	SecondLoot game.SecondLoot // how often a second search of a site finds anything: always, sometimes or off
+	Evac       game.EvacMode   // how the game is got out of: the Huey to the pad by the generator, or radioed for from the mast
+	LastWave   int             // the wave that ends the game with the evac; 0 endless
 	Version    string
 	Host       string // this machine's name, for the join list
 	Owner      string // the hosting login
@@ -252,6 +253,7 @@ func Listen(cfg ServerConfig) (*Server, error) {
 	s.lastStats = s.started // the first stats once there are 2 s of ticks to tell of
 	s.world.Mode = cfg.Mode
 	s.world.Wipe = cfg.Wipe
+	s.world.SecondLoot = cfg.SecondLoot
 	s.world.LastWave = cfg.LastWave
 	for _, a := range cfg.Addrs {
 		ln, err := net.Listen("tcp", a)

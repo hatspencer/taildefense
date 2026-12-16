@@ -834,8 +834,8 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
   one more find, rolled with 4 more luck (`pushLuck`). That is the size of winnings as a
   wager the player places, knowing the stake: the first find is already theirs, and the push
   risks only time, health and what it brings down. 4 luck is about one rarity step: at the
-  middle ring's luck (3) a find is rare or better 30% of the time instead of 20.5%, a jackpot
-  9.4% instead of 5.4%, the average find a third of a step better; 15.7% to 26.8% where luck
+  middle ring's luck (3) a find is rare or better 30% of the time instead of 20.5%;
+  15.7% to 26.8% where luck
   is least (1.5), 27.9% to 35.3% at the far lairs (6) (`push_test.go`). Luck tells little in
   `RollRarity`, so a smaller bonus was not worth the noise. The guard level's cap still holds,
   with its 6% chance over, so a push at a quiet house near the base never gives the guns the
@@ -846,7 +846,13 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
   through the search itself doesn't push in the first 0.4 s. The prompt shows the push's real
   odds, good or better and rare or better, worked out by the host from the luck, the cap and
   the site's least (`PushOdds`, checked against the roll itself): no near misses shown, no
-  odds dressed up. Bots push one time in three when nothing awake is within 18 tiles and
+  odds dressed up. The best it finds is a rare (`pushMost`): what would have been a jackpot is a
+  rare find, and a shrine's blade was never on it. The owner found the double loot too easy, so
+  the top of the table is a first search's alone. The host also chooses how often a push finds
+  anything (`SECOND_LOOT`, `internal/game/secondloot.go`): `always`, `sometimes` (30%,
+  `secondLootChance`, the odds shown counting it) or `off`, with no push offered. A push that
+  comes up empty has still made its noise, and tells the team so. Bots push
+  one time in three when nothing awake is within 18 tiles and
   they are hale, so the playtests meet it.
 
 ### Ruined houses

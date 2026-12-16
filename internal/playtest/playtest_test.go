@@ -31,6 +31,7 @@ type setup struct {
 	// evac radio: the game's last wave is waves, and it is played to its end, the bots
 	// radioing for the Huey from the mast and getting out on it at the military base.
 	evac game.EvacMode
+	loot game.SecondLoot // how often a second search of a site finds anything; 0: always
 }
 
 func (g setup) String() string {
@@ -43,6 +44,9 @@ func (g setup) String() string {
 	}
 	if g.evac != game.EvacModePad {
 		s += ", evac: " + g.evac.String()
+	}
+	if g.loot != game.SecondLootAlways {
+		s += ", second loot: " + g.loot.String()
 	}
 	return s
 }
@@ -59,6 +63,9 @@ func (g setup) length() int {
 
 // replay is the line that plays g again.
 func (g setup) replay() string {
+	if g.loot != game.SecondLootAlways {
+		return fmt.Sprintf("TD_SOAK_ONE=%d,%d,%d,%d,%d,%d,%d,%d go test ./internal/playtest -run Soak -v", g.seed, g.diff, g.players, g.waves, g.kit, g.wipe, g.evac, g.loot)
+	}
 	if g.evac != game.EvacModePad {
 		return fmt.Sprintf("TD_SOAK_ONE=%d,%d,%d,%d,%d,%d,%d go test ./internal/playtest -run Soak -v", g.seed, g.diff, g.players, g.waves, g.kit, g.wipe, g.evac)
 	}
@@ -85,7 +92,7 @@ func play(t *testing.T, g setup) (Result, *Session) {
 	}()
 	s := NewEvac(g.seed, g.diff, g.players, g.evac)
 	s.Hold, s.NoHash = true, true
-	s.W.Wipe = g.wipe
+	s.W.Wipe, s.W.SecondLoot = g.wipe, g.loot
 	if err := s.Arm(g.kit); err != nil {
 		t.Fatalf("%v: %v\n  replay: %s", g, err, g.replay())
 	}
@@ -117,13 +124,13 @@ var armed = []setup{
 // Bots play whole games on a spread of maps, difficulties and team sizes, and nothing they
 // do breaks the world, the wire or the wave clock; armed games (Kit) do the same with the
 // late game's weapons in hand. TD_SOAK=n plays n more games, longer, half of them armed;
-// TD_SOAK_ONE=seed,diff,players,waves[,kit[,wipe[,evac]]] plays one again.
+// TD_SOAK_ONE=seed,diff,players,waves[,kit[,wipe[,evac[,loot]]]] plays one again.
 func TestSoak(t *testing.T) {
 	t.Parallel() // beside the 15-wave game, not before it
 	games := []setup{
 		{seed: 1, diff: game.DiffNormal, players: 1, waves: 4},
-		{seed: 2, diff: game.DiffEasy, players: 4, waves: 4},
-		{seed: 3, diff: game.DiffHard, players: 2, waves: 4},
+		{seed: 2, diff: game.DiffEasy, players: 4, waves: 4, loot: game.SecondLootSometimes},     // the host's SECOND_LOOT: most pushes come up empty
+		{seed: 3, diff: game.DiffHard, players: 2, waves: 4, loot: game.SecondLootOff},           // and off: no push to be had
 		{seed: 5, diff: game.DiffBrutal, players: 3, waves: 3, wipe: game.WipeRespawn},           // the host's WIPE respawn: everyone down waits out the revive
 		{seed: 6, diff: game.DiffNormal, players: 3, waves: 3, kit: 3, evac: game.EvacModeRadio}, // the host's EVAC radio: called from the mast, out from the base
 	}
@@ -142,11 +149,15 @@ func TestSoak(t *testing.T) {
 			// first waves' guns does not get through guarded country to the mast.
 			g.evac = game.EvacModeRadio
 		}
+		g.loot = game.SecondLoot(i % int(game.NumSecondLoots))
 		games = append(games, g)
 	}
 	one := os.Getenv("TD_SOAK_ONE")
 	if one != "" {
 		var g setup
+		if _, err := fmt.Sscanf(one, "%d,%d,%d,%d,%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves, &g.kit, &g.wipe, &g.evac, &g.loot); err != nil {
+			g.loot = 0
+		}
 		if _, err := fmt.Sscanf(one, "%d,%d,%d,%d,%d,%d,%d", &g.seed, &g.diff, &g.players, &g.waves, &g.kit, &g.wipe, &g.evac); err != nil {
 			g.evac = 0
 		}
@@ -172,6 +183,9 @@ func TestSoak(t *testing.T) {
 				t.Parallel()
 				res, s := play(t, g)
 				t.Logf("%d waves in %ds, %d kills; %d choices of two picked, %d run out; %d pushes", res.Waves, res.Ticks/game.TickRate, res.Kills, s.Picked, s.Lapsed, s.Pushed)
+				if g.loot == game.SecondLootOff && s.Pushed > 0 {
+					t.Errorf("%d pushes with second loot off\n  replay: %s", s.Pushed, g.replay())
+				}
 				mu.Lock()
 				picked, pushed, lapsed = picked+s.Picked, pushed+s.Pushed, lapsed+s.Lapsed
 				mu.Unlock()

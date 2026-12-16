@@ -174,7 +174,8 @@ boss, and the catapult doesn't throw brutes or maulers.
   you get the first. The other lies at your feet for a teammate, not for you.
 - **Push your luck:** E again within 4 s of a search searches the same place once more. The
   find is luckier, but the search is loud and wakes the guards around. A hit ends it with
-  nothing. The prompt shows the real odds.
+  nothing. It never gives a jackpot or a legendary. The prompt shows the real odds. The host can
+  make it find something only sometimes, or turn it off (`SECOND_LOOT`).
 
 **Guards**
 

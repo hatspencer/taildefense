@@ -148,8 +148,10 @@ say so.
 A soak failure, a stuck wave included, prints a `TD_SOAK_ONE=seed,diff,players,waves,kit` line
 that plays that game again. A game played with a WIPE rule of the host's gets a sixth number, the
 rule: 0 by difficulty, 1 over, 2 respawn. A radio game gets a seventh, the evac: 0 pad, 1 radio.
-A radio game needs all seven. The soak also plays:
+A radio game needs all seven. A game with a SECOND_LOOT of the host's gets an eighth number:
+0 always, 1 sometimes, 2 off. It needs all eight. The soak also plays:
 
+- Easy with `SECOND_LOOT sometimes`, and Hard with it `off`, where no push may happen;
 - Brutal with `respawn`;
 - the armed Normal game with `over`;
 - an armed Normal game with `EVAC radio`, and every fourth random game: the bots must open the

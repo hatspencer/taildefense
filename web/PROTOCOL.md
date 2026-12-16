@@ -667,11 +667,12 @@ u8   nPlayers
   u8   offerLeft      deciseconds left to pick, out of OFFER_TIME (5 s)
   u16  pushSite       1 + the site just searched that the survivor may search again (push); 0
                       for none. Open PUSH_WINDOW (4 s) after the search, once a site until it is
-                      filled again
+                      filled again. Always 0 in a game with SECOND_LOOT off
   u8   pushLeft       deciseconds left to push it
   u8   pushGood       the push's odds of a find good or better, in whole percent: the real odds,
-                      the site's luck and its guards' cap with its chance over (game.PushOdds)
-  u8   pushRare       its odds of a find rare or better, the same way
+                      the site's luck and its guards' cap with its chance over (game.PushOdds),
+                      times how often a push finds anything (SECOND_LOOT)
+  u8   pushRare       its odds of a find rare or better, the same way. A push never finds a jackpot
   u8   pushing        1 while the survivor pushes their luck: a search (order 7) that is loud
                       and ends with nothing at a hit
   u16  downs, revives, built, searched, bosses    this game's tallies, capped at 65535

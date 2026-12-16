@@ -36,11 +36,16 @@ func TestAPushIsAboutOneRarityStepLuckier(t *testing.T) {
 }
 
 // The odds the page shows for a push are the odds it is rolled with: the luck, the guard
-// level's cap with its chance over, the site's least.
+// level's cap with its chance over, the site's least, no jackpot, and how often the host lets a
+// push find anything.
 func TestPushOddsAreTheRealOdds(t *testing.T) {
 	w := newBare(3)
 	p := mustJoin(t, w, "ana")
-	for _, guard := range []uint8{0, 1, 3} {
+	for i, guard := range []uint8{0, 1, 3, 3} {
+		w.SecondLoot = SecondLootAlways
+		if i == 3 {
+			w.SecondLoot = SecondLootSometimes
+		}
 		si := -1
 		for i := range w.Sites {
 			if w.Sites[i].Kind == SiteCar {
@@ -54,8 +59,9 @@ func TestPushOddsAreTheRealOdds(t *testing.T) {
 		var got [NumRarities]float64
 		const n = 200000
 		for i := 0; i < n; i++ {
-			r := max(w.ceil(s, RollRarity(w.rng.Float64(), w.Luck(p, s)+pushLuck)), SiteDefs[s.Kind].Least)
-			got[r] += 1. / n
+			if r, ok := w.pushRoll(p, s); ok {
+				got[r] += 1. / n
+			}
 		}
 		for r := range got {
 			if math.Abs(got[r]-want[r]) > .006 {

@@ -704,6 +704,7 @@ func (w *World) Restart(seed uint64) *World {
 	nw.FogOfWar = w.FogOfWar
 	nw.Mode = w.Mode
 	nw.Wipe = w.Wipe
+	nw.SecondLoot = w.SecondLoot
 	nw.LastWave = w.LastWave
 	for _, p := range w.Players {
 		if !p.Connected {

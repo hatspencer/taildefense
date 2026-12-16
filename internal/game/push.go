@@ -13,7 +13,9 @@ import (
 // turning the wanderers that hear it, and the chain carries it on. A hit ends it with nothing
 // more found; the first find is kept whatever happens. Once a site until it is filled again
 // (restock), and only within pushWindow seconds of the search, so it is a choice made there and
-// then with the danger in view. PushOdds are the real odds the page shows for it.
+// then with the danger in view. It never finds better than pushMost: the jackpots are a first
+// search's. The host chooses how often it finds anything at all (SecondLoot). PushOdds are the
+// real odds the page shows for it.
 
 const (
 	pushWindow = 4  // seconds after a search to push one's luck there
@@ -21,6 +23,7 @@ const (
 	pushLoud   = 15 // tiles its noise is heard, as a shotgun's shot
 	pushEvery  = 1. // seconds between its noises
 	pushQuiet  = "the noise woke the guards nearby"
+	pushMost   = Rare // the best a push finds, whatever the luck and the guards
 )
 
 // PushWindow is pushWindow, for the client.
@@ -35,7 +38,7 @@ func pushable(k SiteKind) bool {
 // openPush gives p the window to push their luck on site si, which they just searched.
 func (w *World) openPush(p *Player, si int) {
 	s := &w.Sites[si]
-	if !pushable(s.Kind) || !s.Searched || s.pushed || w.Phase == PhaseOver {
+	if w.SecondLoot == SecondLootOff || !pushable(s.Kind) || !s.Searched || s.pushed || w.Phase == PhaseOver {
 		return
 	}
 	p.PushSite, p.PushLeft = si+1, pushWindow
@@ -49,6 +52,8 @@ func (w *World) pushRefusal(p *Player, si int) error {
 	switch {
 	case w.Phase == PhaseOver:
 		return errOver
+	case w.SecondLoot == SecondLootOff:
+		return errors.New("a place is searched only once in this game")
 	case !p.Alive:
 		return errors.New("you are down")
 	case si < 0 || si >= len(w.Sites) || p.PushSite != si+1 || p.PushLeft <= 0:
@@ -102,11 +107,25 @@ func (w *World) actPush(p *Player, o *Order, walk func() bool) bool {
 	return false
 }
 
-// pushFind is the push's find on site si.
+// pushRoll is what p's push on site s comes to: how good a find, or false for nothing.
+func (w *World) pushRoll(p *Player, s *Site) (Rarity, bool) {
+	// Always rolls no dice of its own.
+	if c := w.SecondLoot.chance(); c < 1 && w.rng.Float64() >= c {
+		return Junk, false
+	}
+	return min(max(w.ceil(s, RollRarity(w.rng.Float64(), w.Luck(p, s)+pushLuck)), SiteDefs[s.Kind].Least), pushMost), true
+}
+
+// pushFind is the push's find on site si, if it has one.
 func (w *World) pushFind(p *Player, si int) {
 	s := &w.Sites[si]
 	d := SiteDefs[s.Kind]
-	r := max(w.ceil(s, RollRarity(w.rng.Float64(), w.Luck(p, s)+pushLuck)), d.Least)
+	r, ok := w.pushRoll(p, s)
+	if !ok {
+		// Not "found nothing": the page takes a note with "found" in it for a find's.
+		w.note(0, "%s pushed their luck at the %s and came up empty", p.Name, d.lower())
+		return
+	}
 	got := w.grant(p, r, d.Favor)
 	br := float32(.5)
 	if r >= Rare {
@@ -136,10 +155,19 @@ func (w *World) beingPushed(si int) bool {
 }
 
 // PushOdds is the chance of each rarity for p's push on site si now: its luck, the site's cap
-// with the chance of one step over it, and the site's least.
+// with the chance of one step over it, the site's least and pushMost. They add up to how often
+// a push finds anything (SecondLoot).
 func (w *World) PushOdds(p *Player, si int) [NumRarities]float64 {
 	s := &w.Sites[si]
-	return rarityOdds(w.Luck(p, s)+pushLuck, lootCeil[min(int(s.Guard), len(lootCeil)-1)], SiteDefs[s.Kind].Least)
+	o := rarityOdds(w.Luck(p, s)+pushLuck, lootCeil[min(int(s.Guard), len(lootCeil)-1)], SiteDefs[s.Kind].Least)
+	for r := pushMost + 1; r < NumRarities; r++ {
+		o[pushMost] += o[r]
+		o[r] = 0
+	}
+	for r := range o {
+		o[r] *= w.SecondLoot.chance()
+	}
+	return o
 }
 
 // rarityOdds is the chance of each rarity a find rolled with luck comes to, held to the cap c
@@ -172,7 +200,8 @@ func rarityOdds(luck float64, c, least Rarity) [NumRarities]float64 {
 
 // checkFinds reports a broken invariant of p's choice of two or push, or nil: a choice of two
 // different weapons that can be found, its clock within offerTime; a push window on a site
-// that can be pushed, within pushWindow; a push under way on a site marked pushed.
+// that can be pushed, within pushWindow; a push under way on a site marked pushed; neither in a
+// game with second loot off.
 func (w *World) checkFinds(p *Player) error {
 	if !finite(p.OfferLeft) || p.OfferLeft < 0 || p.OfferLeft > offerTime {
 		return fmt.Errorf("%s has %vs to choose a weapon", p.Name, p.OfferLeft)
@@ -182,6 +211,9 @@ func (w *World) checkFinds(p *Player) error {
 	}
 	if !finite(p.PushLeft) || p.PushLeft < 0 || p.PushLeft > pushWindow || (p.PushLeft > 0) != (p.PushSite > 0) || p.PushSite > len(w.Sites) {
 		return fmt.Errorf("%s may push site %d for %vs", p.Name, p.PushSite-1, p.PushLeft)
+	}
+	if w.SecondLoot == SecondLootOff && (p.PushSite > 0 || p.Order.Kind == OrderLoot && p.Order.Push) {
+		return fmt.Errorf("%s may push or pushes their luck with second loot off", p.Name)
 	}
 	if p.PushSite > 0 && !pushable(w.Sites[p.PushSite-1].Kind) {
 		return fmt.Errorf("%s may push a %s", p.Name, SiteDefs[w.Sites[p.PushSite-1].Kind].lower())

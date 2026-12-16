@@ -13,7 +13,8 @@ Host a game, on the menu, opens the host screen:
 
 - Start hosting is first and picked out, so enter, enter hosts.
 - Below it are the settings only a hosted game reads (`DIFFICULTY`, `FOG`, `WAVES`, `MODE`,
-  `WIPE`, `EVAC`, `SLACK_TOKEN`, `SLACK_CHANNEL`). They change there and nowhere else in the launcher.
+  `WIPE`, `SECOND_LOOT`, `EVAC`, `SLACK_TOKEN`, `SLACK_CHANNEL`). They change there
+  and nowhere else in the launcher.
 - y copies the command the others join with.
 - esc goes back.
 
@@ -28,8 +29,8 @@ in.
 - Sliders: `VOLUME`, `MUSIC` and `RETICLE_SIZE`. ←/→ (or h/l) move one by 5 (the reticle's size
   by 10) to the next step, no further than its range. Press enter to type an exact number.
 - Switches: `FOG` and `RETICLE`. ←/→, enter or space flip them.
-- Pickers: `DIFFICULTY`, `WAVES`, `MODE`, `WIPE` and `EVAC`. ←/→ step through their values, round the
-  end, and enter or space goes to the next.
+- Pickers: `DIFFICULTY`, `WAVES`, `MODE`, `WIPE`, `SECOND_LOOT` and `EVAC`. ←/→ step through their
+  values, round the end, and enter or space goes to the next.
 - `BROWSER` is a picker too, through `auto`, `default`, each browser installed and `none`. Press
   enter on it to type a command instead.
 - `TAUNTS` opens a screen of its own. Press enter, space or → on its row. The screen has one
@@ -90,6 +91,16 @@ A restart keeps it.
 
 `--wipe` sets it for one run. A rule other than the default shows on the launcher's host line and
 in the Slack announcement. A restart and a change of difficulty keep it.
+
+`SECOND_LOOT` is how often searching a place a second time (push your luck) finds something:
+
+- `always` (the default): every second search that no hit breaks off finds something.
+- `sometimes`: about 30% of them do, and the rest come up empty.
+- `off`: a place is searched once, and the game offers no second search.
+
+A second search never finds a jackpot or a legendary blade, whatever the setting.
+`--second-loot` sets it for one run. A value other than the default shows in the Slack
+announcement. A restart and a change of difficulty keep it.
 
 `EVAC` is how the games you host end with the evac Huey, after the last wave:
 
@@ -231,7 +242,8 @@ With `SLACK_TOKEN` and `SLACK_CHANNEL` both set, td announces a game you host (`
 
 The announcement always carries the join command and the td version the host runs, since the host
 refuses a player on another version. The difficulty and the number of waves always show. The mode,
-the wipe rule, the evac, fog of war and bots follow, each only when it is not the default.
+the wipe rule, the second loot, the evac, fog of war and bots follow, each only when it is
+not the default.
 
 When a game ends, td posts the final scoreboard picture as a reply in the announcement's thread.
 The host's page draws that picture and keeps it in the screenshots folder. Every game of the same

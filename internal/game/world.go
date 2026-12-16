@@ -389,6 +389,9 @@ type World struct {
 	// Wipe is what every survivor down at once does to the game (wipe.go): the difficulty's
 	// rule, the end, or a wait for the respawn. Chosen by the host and kept, like Mode.
 	Wipe Wipe
+	// SecondLoot is how often pushing one's luck at a searched site finds anything
+	// (secondloot.go). Chosen by the host and kept, like Wipe.
+	SecondLoot SecondLoot
 	// LastWave is the wave whose end calls the evac Huey and so ends the game (evac.go); 0 for
 	// an endless game, which goes on until the generator falls.
 	LastWave int

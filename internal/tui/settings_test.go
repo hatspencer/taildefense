@@ -187,6 +187,16 @@ func TestAPickerStepsThroughItsChoices(t *testing.T) {
 	if k, _ := m.pickedKey(); controlOf(k) != controlPicker {
 		t.Error("WIPE is not a picker")
 	}
+	m = settingsModel(t, config.KeySecondLoot)
+	for _, want := range []string{"sometimes", "off", "always"} {
+		send(m, keyRight)
+		if got := saved(t, config.KeySecondLoot); got != want {
+			t.Errorf("second loot →: %q, want %q", got, want)
+		}
+	}
+	if k, _ := m.pickedKey(); controlOf(k) != controlPicker {
+		t.Error("SECOND_LOOT is not a picker")
+	}
 	m = settingsModel(t, config.KeyEvac)
 	for _, want := range []string{"radio", "pad"} {
 		send(m, keyRight)
