@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -46,6 +47,16 @@ func (g setup) String() string {
 	return s
 }
 
+// length is about how long g takes to play, to compare games by: its waves, a radio game's
+// way out after them, and its team.
+func (g setup) length() int {
+	n := g.waves
+	if g.evac == game.EvacModeRadio {
+		n += 3
+	}
+	return n*8 + g.players
+}
+
 // replay is the line that plays g again.
 func (g setup) replay() string {
 	if g.evac != game.EvacModePad {
@@ -73,7 +84,7 @@ func play(t *testing.T, g setup) (Result, *Session) {
 		}
 	}()
 	s := NewEvac(g.seed, g.diff, g.players, g.evac)
-	s.Hold = true
+	s.Hold, s.NoHash = true, true
 	s.W.Wipe = g.wipe
 	if err := s.Arm(g.kit); err != nil {
 		t.Fatalf("%v: %v\n  replay: %s", g, err, g.replay())
@@ -108,6 +119,7 @@ var armed = []setup{
 // late game's weapons in hand. TD_SOAK=n plays n more games, longer, half of them armed;
 // TD_SOAK_ONE=seed,diff,players,waves[,kit[,wipe[,evac]]] plays one again.
 func TestSoak(t *testing.T) {
+	t.Parallel() // beside the 15-wave game, not before it
 	games := []setup{
 		{seed: 1, diff: game.DiffNormal, players: 1, waves: 4},
 		{seed: 2, diff: game.DiffEasy, players: 4, waves: 4},
@@ -149,6 +161,8 @@ func TestSoak(t *testing.T) {
 		}
 		games = []setup{g}
 	}
+	// The longest first, so none starts late and plays on alone at the end.
+	slices.SortStableFunc(games, func(a, b setup) int { return b.length() - a.length() })
 	var mu sync.Mutex
 	var used [len(Blades)]Tally // what the armed set's survivors given each blade did with their kit
 	t.Run("games", func(t *testing.T) {
@@ -383,9 +397,10 @@ func TestSoakAFifteenWaveGameToTheChoppa(t *testing.T) {
 	if soak() == 0 {
 		t.Skip("a 15-wave game: ./build.sh soak plays it")
 	}
+	t.Parallel()
 	g := setup{seed: 31, diff: game.DiffNormal, players: 3, waves: game.LastWaves[0]}
 	s := New(g.seed, g.diff, g.players)
-	s.Hold = true
+	s.Hold, s.NoHash = true, true
 	s.W.LastWave = g.waves
 	bots := make([]*Bot, g.players)
 	for i := range bots {

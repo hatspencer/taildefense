@@ -100,6 +100,16 @@ The first run builds the image, fills the venv and fetches the models. It took a
 minutes here and uses 3.2 GB: 1.6 GB of image and 1.6 GB of `.voicecache`. Later runs start
 in a few seconds.
 
+## How check runs the Go tests
+
+`./build.sh check` runs the Go tests through `tools/gotest.sh`. The tests of `internal/game` run
+one after another, so the script deals them into 16 parts. Each part is a `go test` of its own.
+At most eight parts run at once, beside the other packages. An `ok` or `FAIL` line of
+`internal/game` names its part.
+
+A test in `internal/game` must not depend on a test before it: the two can be in different parts.
+`./build.sh test` still runs each package whole, with Go's limit of ten minutes a package.
+
 ## Playtests
 
 `internal/playtest` plays whole games with nobody at the keys. Its bots are `netplay.Bot`, the

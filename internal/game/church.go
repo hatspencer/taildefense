@@ -175,24 +175,35 @@ func church(t []Tile, w, h int, rng *rand.Rand, road []bool, houses []ruin) []ru
 // openFromMiddle is, per tile, whether it can be walked to from the middle of the map.
 func openFromMiddle(t []Tile, w, h int) []bool {
 	open := make([]bool, w*h)
-	var q [][2]int
+	q := make([]int32, 0, 4096)
 	for y := h/2 - 6; y <= h/2+6; y++ {
 		for x := w/2 - 6; x <= w/2+6; x++ {
 			if !t[y*w+x].Solid() {
 				open[y*w+x] = true
-				q = append(q, [2]int{x, y})
+				q = append(q, int32(y*w+x))
 			}
 		}
 	}
+	// The border row and column are never entered: a tile next to them is.
 	for len(q) > 0 {
-		c := q[len(q)-1]
+		i := int(q[len(q)-1])
 		q = q[:len(q)-1]
-		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
-			x, y := c[0]+d[0], c[1]+d[1]
-			if x > 0 && y > 0 && x < w-1 && y < h-1 && !open[y*w+x] && !t[y*w+x].Solid() {
-				open[y*w+x] = true
-				q = append(q, [2]int{x, y})
-			}
+		x, y := i%w, i/w
+		if x+1 < w-1 && !open[i+1] && !t[i+1].Solid() {
+			open[i+1] = true
+			q = append(q, int32(i+1))
+		}
+		if x-1 > 0 && !open[i-1] && !t[i-1].Solid() {
+			open[i-1] = true
+			q = append(q, int32(i-1))
+		}
+		if y+1 < h-1 && !open[i+w] && !t[i+w].Solid() {
+			open[i+w] = true
+			q = append(q, int32(i+w))
+		}
+		if y-1 > 0 && !open[i-w] && !t[i-w].Solid() {
+			open[i-w] = true
+			q = append(q, int32(i-w))
 		}
 	}
 	return open

@@ -227,12 +227,15 @@ func (f *flowField) pop() (int32, int32) {
 	return int32(k >> 32), int32(uint32(k))
 }
 
-// spatial is a uniform grid over the map rebuilt every tick by counting sort: cell starts,
-// then creep indices grouped by cell. Building it is two passes over the creeps and no
-// allocation; a query touches only the cells under its circle or ray.
+// spatial is a uniform grid over the map rebuilt every tick by counting sort over the cells
+// that hold a creep: each such cell's creep indices sit together in items, in ascending creep
+// order. Building it is two passes over the creeps and touches no empty cell, so its cost
+// follows the creeps and not the map; a query touches only the cells under its circle or ray.
 type spatial struct {
 	cw, ch int
-	start  []int32 // len cells+1
+	start  []int32 // per cell, where its creeps begin in items; meaningful while count > 0
+	count  []int32 // per cell, how many creeps; 0 everywhere but the cells in used
+	used   []int32 // the cells with a creep, as first met
 	items  []int32
 	cellOf []int32
 }
@@ -241,7 +244,8 @@ const cellSize = 2
 
 func (g *spatial) init(w, h int) {
 	g.cw, g.ch = (w+cellSize-1)/cellSize, (h+cellSize-1)/cellSize
-	g.start = make([]int32, g.cw*g.ch+1)
+	g.start = make([]int32, g.cw*g.ch)
+	g.count = make([]int32, g.cw*g.ch)
 }
 
 func (g *spatial) cell(x, y float32) int32 {
@@ -252,15 +256,16 @@ func (g *spatial) cell(x, y float32) int32 {
 }
 
 func (g *spatial) build(cs []Creep) {
-	for i := range g.start {
-		g.start[i] = 0
+	for _, c := range g.used {
+		g.count[c] = 0
 	}
+	g.used = g.used[:0]
 	if cap(g.cellOf) < len(cs) {
 		g.cellOf = make([]int32, len(cs), cap(cs)+cap(cs)/2+64)
 		g.items = make([]int32, len(cs), cap(g.cellOf))
 	}
 	g.cellOf = g.cellOf[:len(cs)]
-	n := 0
+	n := int32(0)
 	for i := range cs {
 		// A creep in the air off a catapult (traps.go) is out of everything's reach.
 		if cs[i].air > 0 {
@@ -269,27 +274,39 @@ func (g *spatial) build(cs []Creep) {
 		}
 		c := g.cell(cs[i].X, cs[i].Y)
 		g.cellOf[i] = c
-		g.start[c+1]++
+		if g.count[c] == 0 {
+			g.used = append(g.used, c)
+		}
+		g.count[c]++
 		n++
 	}
 	g.items = g.items[:n]
-	for i := 1; i < len(g.start); i++ {
-		g.start[i] += g.start[i-1]
+	off := int32(0)
+	for _, c := range g.used {
+		g.start[c] = off
+		off += g.count[c]
 	}
-	// Fill using the start of the next cell as a moving cursor, walking backwards so each
-	// cell ends up in ascending creep order.
-	for i := len(cs) - 1; i >= 0; i-- {
-		if g.cellOf[i] < 0 {
+	// Fill forwards with start as a moving cursor, so each cell ends up in ascending creep
+	// order, then wind the cursors back.
+	for i, c := range g.cellOf {
+		if c < 0 {
 			continue
 		}
-		c := g.cellOf[i] + 1
-		g.start[c]--
 		g.items[g.start[c]] = int32(i)
+		g.start[c]++
 	}
-	// Each start[c+1] has been walked down to where cell c begins; shift them into place.
-	cells := len(g.start) - 1
-	copy(g.start[:cells], g.start[1:])
-	g.start[cells] = int32(n)
+	for _, c := range g.used {
+		g.start[c] -= g.count[c]
+	}
+}
+
+// in is the creep indices in cell c.
+func (g *spatial) in(c int) []int32 {
+	k := g.count[c]
+	if k == 0 {
+		return nil
+	}
+	return g.items[g.start[c] : g.start[c]+k]
 }
 
 // each calls fn with every creep index whose cell overlaps the circle; fn returns false to stop.
@@ -300,8 +317,7 @@ func (g *spatial) each(x, y, r float32, fn func(i int32) bool) {
 	x1, y1 = min(x1, g.cw-1), min(y1, g.ch-1)
 	for cy := y0; cy <= y1; cy++ {
 		for cx := x0; cx <= x1; cx++ {
-			c := cy*g.cw + cx
-			for _, i := range g.items[g.start[c]:g.start[c+1]] {
+			for _, i := range g.in(cy*g.cw + cx) {
 				if !fn(i) {
 					return
 				}

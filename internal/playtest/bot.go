@@ -23,9 +23,9 @@ type Result struct {
 	Waves  int // waves fully survived
 	Ticks  int
 	Kills  uint32
-	Over   bool // the game ended: the generator fell, or the evac Huey left
-	Out    int  // survivors who got out on the evac Huey
-	Hashes []uint64
+	Over   bool     // the game ended: the generator fell, or the evac Huey left
+	Out    int      // survivors who got out on the evac Huey
+	Hashes []uint64 // the world's hash after every tick, or after the last only (Session.NoHash)
 }
 
 // Play runs a game of bots for up to maxWave waves or limit ticks, checking every tick. It
@@ -44,7 +44,9 @@ func Play(s *Session, bots []*Bot, maxWave, limit int) (Result, error) {
 			return res, err
 		}
 		res.Ticks++
-		res.Hashes = append(res.Hashes, s.W.Hash())
+		if !s.NoHash {
+			res.Hashes = append(res.Hashes, s.W.Hash())
+		}
 		w := s.W
 		if w.Phase == game.PhaseWave && !wasWave {
 			waveStart = i
@@ -69,6 +71,9 @@ func Play(s *Session, bots []*Bot, maxWave, limit int) (Result, error) {
 		}
 	}
 	res.Kills = s.W.TotalKills
+	if s.NoHash {
+		res.Hashes = []uint64{s.W.Hash()}
+	}
 	return res, nil
 }
 

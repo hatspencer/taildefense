@@ -293,7 +293,7 @@ func (w *World) wreckCutsWay(s *Site) bool {
 		step  = .25 // grid spacing, in tiles
 		n     = 2*reach/step + 1
 	)
-	ground := groundOnly{w}
+	var ground Blocker = groundOnly{w}
 	// Where a survivor can stand on the ground alone, asked once a point, and where still
 	// with the wreck there.
 	var stand, free [n * n]bool
@@ -309,8 +309,9 @@ func (w *World) wreckCutsWay(s *Site) bool {
 	}
 	// Each part of the ground before the wreck may hold one part that reaches the edge after.
 	var before, after [n * n]int16
+	stack := make([]int, 0, 64)
 	flood := func(lab *[n * n]int16, ok func(int) bool, from int, id int16) (edge bool) {
-		stack := []int{from}
+		stack = append(stack[:0], from)
 		lab[from] = id
 		for len(stack) > 0 {
 			c := stack[len(stack)-1]
