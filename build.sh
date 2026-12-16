@@ -565,7 +565,7 @@ case "$cmd" in
     run "$IMAGE" sh -c '
       out=$(gofmt -l $('"$GO_FILES"'));
       if [ -n "$out" ]; then echo "gofmt needed:"; echo "$out"; exit 1; fi
-      go vet -mod=readonly ./... && go test -mod=readonly ./...'
+      go vet -mod=readonly ./... && sh tools/gotest.sh'
     run_node sh -c "$NPM_CI && npm run --silent check"
     ;;
   web)

@@ -777,7 +777,7 @@ func (w *World) fits(sites []Site, s *Site) bool {
 	if dx, dy := s.SX-w.CoreX, s.SY-w.CoreY; dx*dx+dy*dy < (BuildRadius+20)*(BuildRadius+20) {
 		return false
 	}
-	return !w.nearPad(s.SX, s.SY, lootClear+hl) && w.groundUnder(s, hl, hw) && w.besideReach(s) && !w.wreckCutsWay(s) && slotsFree(sites, s)
+	return !w.nearPad(s.SX, s.SY, lootClear+hl) && w.groundUnder(s, hl, hw) && w.besideReach(s) && slotsFree(sites, s) && !w.wreckCutsWay(s)
 }
 
 // groundUnder reports whether all the ground under s's model, its box grown by how far the
@@ -1194,6 +1194,7 @@ func (w *World) powerLine(rng *rand.Rand, sites []Site) []Site {
 		s += l
 	}
 	var laid []Site
+	all := append([]Site(nil), sites...) // sites and laid, for pylonFits
 	last := -1.
 	for at := 3.; at < float64(len(line)); {
 		p := line[int(at)]
@@ -1201,7 +1202,7 @@ func (w *World) powerLine(rng *rand.Rand, sites []Site) []Site {
 		for _, o := range pylonNudge {
 			x, y := p.x+p.dx*o[0]-p.dy*o[1], p.y+p.dy*o[0]+p.dx*o[1]
 			c := w.expanseSite(SitePylon, float32(x), float32(y), yawStep(math.Atan2(p.dy, p.dx)))
-			if !w.pylonFits(sites, laid, &c) {
+			if !w.pylonFits(all, laid, &c) {
 				continue
 			}
 			got = &c
@@ -1210,6 +1211,7 @@ func (w *World) powerLine(rng *rand.Rand, sites []Site) []Site {
 		if got != nil {
 			got.Searched = hash01(uint64(len(laid))*0x9e3779b97f4a7c15^w.Seed^0x9170) < 1./pylonSnap
 			laid = append(laid, *got)
+			all = append(all, *got)
 			last = at
 			at += pylonStep + rng.Float64()*pylonSpread
 			continue
@@ -1226,7 +1228,7 @@ func (w *World) powerLine(rng *rand.Rand, sites []Site) []Site {
 // pylonFits reports whether pylon c can stand: on open ground off the roads, away from the
 // far-out places and every other site, wired from the last pylon laid and not nearer the one
 // before that than the last is.
-func (w *World) pylonFits(sites, laid []Site, c *Site) bool {
+func (w *World) pylonFits(all, laid []Site, c *Site) bool {
 	if w.kept(c.SX, c.SY, 1) || w.roadUnder(c, 1) {
 		return false
 	}
@@ -1247,7 +1249,6 @@ func (w *World) pylonFits(sites, laid []Site, c *Site) bool {
 			}
 		}
 	}
-	all := append(sites[:len(sites):len(sites)], laid...)
 	// A tile further from a ruin's walls than most scenery is: the pylon stands 7 tiles tall,
 	// and the camera leans it over whatever is behind it.
 	return w.fits(all, c) && clearOf(all, c, .8, 3, 10) && clearOfHouses(all, c, .8+pylonGap)

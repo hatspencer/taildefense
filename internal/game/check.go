@@ -22,19 +22,21 @@ func (w *World) Check() error {
 	if n := len(w.Creeps) + len(w.freeIDs) + len(w.freed); n != MaxCreeps {
 		return fmt.Errorf("%d creeps and %d+%d free ids do not make %d", len(w.Creeps), len(w.freeIDs), len(w.freed), MaxCreeps)
 	}
-	seen := make([]bool, MaxCreeps)
-	for _, id := range append(w.freeIDs[:len(w.freeIDs):len(w.freeIDs)], w.freed...) {
-		if int(id) >= MaxCreeps || seen[id] {
-			return fmt.Errorf("free id %d out of range or twice", id)
+	var seen [MaxCreeps / 64]uint64
+	for _, ids := range [2][]uint16{w.freeIDs, w.freed} {
+		for _, id := range ids {
+			if int(id) >= MaxCreeps || seen[id>>6]&(1<<(id&63)) != 0 {
+				return fmt.Errorf("free id %d out of range or twice", id)
+			}
+			seen[id>>6] |= 1 << (id & 63)
 		}
-		seen[id] = true
 	}
 	for i := range w.Creeps {
 		c := &w.Creeps[i]
-		if int(c.ID) >= MaxCreeps || seen[c.ID] {
+		if int(c.ID) >= MaxCreeps || seen[c.ID>>6]&(1<<(c.ID&63)) != 0 {
 			return fmt.Errorf("creep id %d out of range, free, or taken twice", c.ID)
 		}
-		seen[c.ID] = true
+		seen[c.ID>>6] |= 1 << (c.ID & 63)
 		if w.byID[c.ID] != int32(i) {
 			return fmt.Errorf("creep %d is at %d but found by its id at %d", c.ID, i, w.byID[c.ID])
 		}
@@ -78,14 +80,10 @@ func (w *World) Check() error {
 			}
 		}
 	}
-	for t := range w.structAt {
-		for _, si := range [2]int16{w.structAt[t], w.floorAt[t]} {
-			if si < 0 {
-				continue
-			}
-			if int(si) >= len(w.Structs) || !w.Structs[si].Alive {
-				return fmt.Errorf("tile %d,%d maps to dead structure %d", t%w.W, t/w.W, si)
-			}
+	// Every tile of both grids, the other way: one that names a structure names a standing one.
+	for _, grid := range [2][]int16{w.structAt, w.floorAt} {
+		if t := deadTile(grid, w.Structs); t >= 0 {
+			return fmt.Errorf("tile %d,%d maps to dead structure %d", t%w.W, t/w.W, grid[t])
 		}
 	}
 	if w.Phase != PhaseOver && !w.Structs[w.Core].Alive {
@@ -161,6 +159,30 @@ func (w *World) Check() error {
 	return nil
 }
 
+// deadTile is the first tile of grid naming a structure that is not standing in structs, or -1.
+// Most tiles name none, -1: eight at a time are passed over when the sign bit survives the
+// AND of all eight, which only eight negatives leave set.
+func deadTile(grid []int16, structs []Structure) int {
+	t := 0
+	for ; t+8 <= len(grid); t += 8 {
+		g := grid[t : t+8 : t+8]
+		if g[0]&g[1]&g[2]&g[3]&g[4]&g[5]&g[6]&g[7] < 0 {
+			continue
+		}
+		for k, si := range g {
+			if si >= 0 && (int(si) >= len(structs) || !structs[si].Alive) {
+				return t + k
+			}
+		}
+	}
+	for ; t < len(grid); t++ {
+		if si := grid[t]; si >= 0 && (int(si) >= len(structs) || !structs[si].Alive) {
+			return t
+		}
+	}
+	return -1
+}
+
 // checkDeck reports a site of a kind no site is, or the map's places breaking its deck
 // (deck.go): a place of a card the map did not draw, more big places than it draws, a big
 // place twice, more small places of a kind than are laid, a pump without its station, an
@@ -219,7 +241,9 @@ func (w *World) inside(x, y float32) bool {
 // tick; the playtests use it to catch the sim drifting from one build to the next.
 func (w *World) Hash() uint64 {
 	h := fnv.New64a()
-	var b []byte
+	// Sized up front for all it takes, so a late wave's thousands of creeps are not copied
+	// over and over as it grows.
+	b := make([]byte, 0, 80+28*len(w.Creeps)+20*len(w.Structs)+56*len(w.Players)+20*len(w.Effects)+16*len(w.Guns)+8*len(w.Sites))
 	u := func(v uint64) { b = binary.LittleEndian.AppendUint64(b, v) }
 	f := func(v float32) { b = binary.LittleEndian.AppendUint32(b, math.Float32bits(v)) }
 	u(uint64(w.Tick))

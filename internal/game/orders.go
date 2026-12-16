@@ -638,6 +638,9 @@ type pathfinder struct {
 	gen   uint32
 	heap  []uint64
 	tiles []int32
+	// walkable, asked once a tile a search: walkOK holds it where walked is the search's gen.
+	walked []uint32
+	walkOK []bool
 }
 
 func (f *pathfinder) init(w, h int) {
@@ -646,6 +649,20 @@ func (f *pathfinder) init(w, h int) {
 	f.from = make([]int32, w*h)
 	f.stamp = make([]uint32, w*h)
 	f.shut = make([]uint32, w*h)
+	f.walked = make([]uint32, w*h)
+	f.walkOK = make([]bool, w*h)
+}
+
+// walkable is walkable(b, x, y), worked out once a tile a search; nothing changes the world
+// while a search runs.
+func (f *pathfinder) walkable(b Blocker, x, y int) bool {
+	i := y*f.w + x
+	if f.walked[i] == f.gen {
+		return f.walkOK[i]
+	}
+	ok := walkable(b, x, y)
+	f.walked[i], f.walkOK[i] = f.gen, ok
+	return ok
 }
 
 func walkable(b Blocker, x, y int) bool {
@@ -682,6 +699,7 @@ func (f *pathfinder) find(b Blocker, x0, y0, x1, y1 float32, out [][2]float32) [
 	if f.gen == 0 {
 		clear(f.stamp)
 		clear(f.shut)
+		clear(f.walked)
 		f.gen = 1
 	}
 	gen := f.gen
@@ -707,10 +725,10 @@ func (f *pathfinder) find(b Blocker, x0, y0, x1, y1 float32, out [][2]float32) [
 		}
 		for _, d := range dirs8 {
 			nx, ny := x+d[0], y+d[1]
-			if nx < 0 || ny < 0 || nx >= f.w || ny >= f.h || !walkable(b, nx, ny) {
+			if nx < 0 || ny < 0 || nx >= f.w || ny >= f.h || !f.walkable(b, nx, ny) {
 				continue
 			}
-			if d[0] != 0 && d[1] != 0 && (!walkable(b, nx, y) || !walkable(b, x, ny)) {
+			if d[0] != 0 && d[1] != 0 && (!f.walkable(b, nx, y) || !f.walkable(b, x, ny)) {
 				continue
 			}
 			ni := int32(ny*f.w + nx)

@@ -1292,7 +1292,7 @@ func (w *World) rayCells(x, y, dx, dy, length float32, fn func(i int32)) {
 		}
 	}
 	for _, c := range cs {
-		for _, i := range g.items[g.start[c]:g.start[c+1]] {
+		for _, i := range g.in(int(c)) {
 			fn(i)
 		}
 	}

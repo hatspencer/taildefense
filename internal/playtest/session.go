@@ -38,6 +38,9 @@ type Session struct {
 	// Kit is how the survivors were armed (Arm), and Tally what they did with it, per player.
 	Kit   Kit
 	Tally []Tally
+	// NoHash spares Play hashing the world after every tick (Result.Hashes): only the last
+	// tick is hashed. A long soak game spent a tenth of its time on hashes nobody reads.
+	NoHash bool
 
 	rng     *rand.Rand      // the kit's nudges
 	planted map[uint16]bool // the heavies the kit set down that are still alive, by id
