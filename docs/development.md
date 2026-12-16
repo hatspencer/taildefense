@@ -116,7 +116,7 @@ A test in `internal/game` must not depend on a test before it: the two can be in
 same ones `--bots` puts in a hosted game. They shop, build, loot, fight, rebuild what falls in a
 wave (H), revive and taunt, also aboard the evac Huey and left behind as it flies off. They do it all through the host's own command path (`netplay.Exec`).
 Each bot and playtest survivor joins with a different taunt setting in turn: the default, every
-line, one line and none. The one line is `christmas`, so a bit past the first byte crosses the
+line, one line and none. The one line is `headshot`, the last, so the mask's highest bit crosses the
 wire. So the replica check covers each.
 After every tick the playtest:
 

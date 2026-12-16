@@ -15,12 +15,14 @@ func TestTauntsParseAndNormalise(t *testing.T) {
 		"all":                           "all",
 		" ALL ":                         "all",
 		"none":                          "none",
-		"default":                       "turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english",
+		"default":                       "turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english,lobby,loot,headshot",
 		"Scum, turtles":                 "turtles,scum",
 		"scum turtles scum":             "turtles,scum",
 		"bankruptcy,,name":              "name,bankruptcy",
 		"fuck-you":                      "fuck-you",
 		"english Cookie":                "cookie,english",
+		"LOOT lobby":                    "lobby,loot",
+		"headshot,Lobby":                "lobby,headshot",
 		strings.Join(TauntNames(), ","): "all",
 	} {
 		if v, err := Set(KeyTaunts, in); err != nil || v != want {
@@ -33,7 +35,7 @@ func TestTauntsParseAndNormalise(t *testing.T) {
 			t.Errorf("taunts %q accepted", in)
 			continue
 		}
-		if !strings.Contains(err.Error(), "fuck-you, turtles, name, creep, starwarz, brother, scum, bankruptcy, cookie, britney, christmas, english") {
+		if !strings.Contains(err.Error(), "fuck-you, turtles, name, creep, starwarz, brother, scum, bankruptcy, cookie, britney, christmas, english, lobby, loot, headshot") {
 			t.Errorf("taunts %q: the refusal does not name the lines: %v", in, err)
 		}
 	}
@@ -47,29 +49,29 @@ func TestTauntsParseAndNormalise(t *testing.T) {
 func TestTauntsMask(t *testing.T) {
 	isolate(t)
 	p := Load()
-	if v := p.Get(KeyTaunts); v.Source != SourceDefault || v.Value != "turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english" {
+	if v := p.Get(KeyTaunts); v.Source != SourceDefault || v.Value != "turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english,lobby,loot,headshot" {
 		t.Errorf("default %+v", v)
 	}
-	if m := p.Taunts(); m != game.DefaultTauntLines || game.DefaultTauntLines != 0b1111_1110_1110 {
-		t.Errorf("default mask %012b", m)
+	if m := p.Taunts(); m != game.DefaultTauntLines || game.DefaultTauntLines != 0b111_1111_1110_1110 {
+		t.Errorf("default mask %015b", m)
 	}
-	for in, want := range map[string]uint16{"all": 0xFFF, "none": 0, "fuck-you": 1, "bankruptcy": 0x80, "english": 0x800, "starwarz,fuck-you,cookie": 0x111} {
+	for in, want := range map[string]uint16{"all": 0x7FFF, "none": 0, "fuck-you": 1, "bankruptcy": 0x80, "english": 0x800, "loot": 0x2000, "headshot": 0x4000, "lobby,cookie": 0x1100, "starwarz,fuck-you,cookie": 0x111} {
 		if _, err := Set(KeyTaunts, in); err != nil {
 			t.Fatal(err)
 		}
 		p.Reload()
 		if m := p.Taunts(); m != want {
-			t.Errorf("%q: mask %012b, want %012b", in, m, want)
+			t.Errorf("%q: mask %015b, want %015b", in, m, want)
 		}
 	}
 	for m := range uint16(game.AllTauntLines + 1) {
 		if got, err := ParseTaunts(FormatTaunts(m)); err != nil || got != m {
-			t.Errorf("mask %012b came back %012b %v", m, got, err)
+			t.Errorf("mask %015b came back %015b %v", m, got, err)
 		}
 	}
 	t.Setenv("TAILDEFENSE_TAUNTS", "Scum")
 	p.Reload()
 	if v := p.Get(KeyTaunts); v.Source != SourceEnv || p.Taunts() != 1<<6 {
-		t.Errorf("env: %+v mask %012b", v, p.Taunts())
+		t.Errorf("env: %+v mask %015b", v, p.Taunts())
 	}
 }

@@ -651,10 +651,10 @@ u8   nPlayers
                       taunt, and every page picks the line shouted and its voice from the id
                       and this count, so all of them hear the same one
   u16  tauntLines     the lines the survivor's taunts may shout, one bit a line: bit i is line i,
-                      from 0 "Fuck you!" to 11 "English, motherfucker, do you speak it?". It is
-                      the player's TAUNTS setting, given when they joined. With no bit set, the
-                      taunt is silent. Every page walks only the lines that are set. 0xFEE is
-                      the default. Bits 12-15 are always clear
+                      from 0 "Fuck you!" to 14 "Boom, headshot!". It is the player's TAUNTS
+                      setting, given when they joined. With no bit set, the taunt is silent.
+                      Every page walks only the lines that are set. 0x7FEE is the default.
+                      Bit 15 is always clear
   u16  downs, revives, built, searched, bosses    this game's tallies, capped at 65535
   u32  taken          damage taken
   u32  turret         damage their turrets dealt, part of damage

@@ -18,10 +18,13 @@ var TauntLines = [NumTauntLines]struct{ Name, Text string }{
 	{"britney", "It's Britney, bitch!"},
 	{"christmas", "Merry Christmas, you filthy animal!"},
 	{"english", "English, motherfucker, do you speak it?"},
+	{"lobby", "Back to the lobby, Bobby!"},
+	{"loot", "Loot or shoot, that is the question."},
+	{"headshot", "Boom, headshot!"},
 }
 
 // NumTauntLines is how many lines there are: one bit each in a mask of them, a uint16.
-const NumTauntLines = 12
+const NumTauntLines = 15
 
 // AllTauntLines is the mask with every line on. DefaultTauntLines is what a survivor shouts
 // whose player chose nothing, or whose td said nothing (a join, a record or a welcome without

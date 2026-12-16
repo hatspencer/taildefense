@@ -31,6 +31,9 @@ import shoutM8 from './impacts/shout_m_8.mp3';
 import shoutM9 from './impacts/shout_m_9.mp3';
 import shoutM10 from './impacts/shout_m_10.mp3';
 import shoutM11 from './impacts/shout_m_11.mp3';
+import shoutM12 from './impacts/shout_m_12.mp3';
+import shoutM13 from './impacts/shout_m_13.mp3';
+import shoutM14 from './impacts/shout_m_14.mp3';
 import shoutF0 from './impacts/shout_f_0.mp3';
 import shoutF1 from './impacts/shout_f_1.mp3';
 import shoutF2 from './impacts/shout_f_2.mp3';
@@ -43,6 +46,9 @@ import shoutF8 from './impacts/shout_f_8.mp3';
 import shoutF9 from './impacts/shout_f_9.mp3';
 import shoutF10 from './impacts/shout_f_10.mp3';
 import shoutF11 from './impacts/shout_f_11.mp3';
+import shoutF12 from './impacts/shout_f_12.mp3';
+import shoutF13 from './impacts/shout_f_13.mp3';
+import shoutF14 from './impacts/shout_f_14.mp3';
 import revivedM0 from './impacts/revived_m_0.mp3';
 import revivedM1 from './impacts/revived_m_1.mp3';
 import revivedM2 from './impacts/revived_m_2.mp3';
@@ -72,10 +78,12 @@ registerSamples('kill', { files: [kill0, kill1, kill2, kill3], gain: 0.6, mode: 
 // "Fuck you!", 1 "I like turtles!", 2 "What is your name?", 3 "'Cause I'm a creep, I'm a
 // weirdo..." (sung), 4 "Star Warz is overrated!", 5 "Brother, eww!", 6 "Stop right there, criminal
 // scum!", 7 "I declare bankruptcy!", 8 "Put that cookie down!", 9 "It's Britney, bitch!",
-// 10 "Merry Christmas, you filthy animal!", 11 "English, motherfucker, do you speak it?";
+// 10 "Merry Christmas, you filthy animal!", 11 "English, motherfucker, do you speak it?",
+// 12 "Back to the lobby, Bobby!", 13 "Loot or shoot, that is the question.",
+// 14 "Boom, headshot!";
 // taunt.ts says which (TAUNT_LINES counts them).
-registerSamples('shout_m', { files: [shoutM0, shoutM1, shoutM2, shoutM3, shoutM4, shoutM5, shoutM6, shoutM7, shoutM8, shoutM9, shoutM10, shoutM11], gain: 1, mode: 'replace', jitter: 0.04 });
-registerSamples('shout_f', { files: [shoutF0, shoutF1, shoutF2, shoutF3, shoutF4, shoutF5, shoutF6, shoutF7, shoutF8, shoutF9, shoutF10, shoutF11], gain: 1, mode: 'replace', jitter: 0.04 });
+registerSamples('shout_m', { files: [shoutM0, shoutM1, shoutM2, shoutM3, shoutM4, shoutM5, shoutM6, shoutM7, shoutM8, shoutM9, shoutM10, shoutM11, shoutM12, shoutM13, shoutM14], gain: 1, mode: 'replace', jitter: 0.04 });
+registerSamples('shout_f', { files: [shoutF0, shoutF1, shoutF2, shoutF3, shoutF4, shoutF5, shoutF6, shoutF7, shoutF8, shoutF9, shoutF10, shoutF11, shoutF12, shoutF13, shoutF14], gain: 1, mode: 'replace', jitter: 0.04 });
 // A survivor back up: a gasp for air.
 registerSamples('revived_m', { files: [revivedM0, revivedM1, revivedM2], gain: 1, mode: 'replace', jitter: 0.03 });
 registerSamples('revived_f', { files: [revivedF0, revivedF1], gain: 1, mode: 'replace', jitter: 0.03 });
