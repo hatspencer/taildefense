@@ -24,6 +24,8 @@ import { helpHTML } from './help';
 import { linkBadge } from './link';
 import type { PathMsg } from '../protocol';
 import { Pad, focusFirst, navKey, step } from './nav';
+import { Juice, pressEasing } from './juice';
+import { Meters } from './tally';
 
 const ORDER = ['idle', 'moving', 'attack-moving', 'attacking', 'holding', 'building', 'repairing', 'searching', 'reviving', 'walking'];
 
@@ -33,6 +35,16 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 const HURT_V = new Vector3();
 // Every tenth wave brings a boss, as the host has it; the top bar says so before it arrives.
 const isBoss = (w: number) => w > 0 && w % 10 === 0;
+// The creep kinds that are bosses (internal/game/brood.go Boss), as feel/moments.ts has them.
+const BOSS_KINDS = new Set([5, 7, 10]);
+// How long after a press an upgrade is taken to be that press's, in ms.
+const PRESS_KEEP = 1500;
+// A press the HUD refuses: a button marked off or disabled, a slot locked or still cooling.
+function refused(t: HTMLElement): boolean {
+  if (t instanceof HTMLButtonElement) return t.disabled || t.getAttribute('aria-disabled') === 'true' || t.classList.contains('off');
+  if (t.classList.contains('slot')) return t.classList.contains('locked') || ((t.querySelector('.cooltxt')?.textContent ?? '') !== '' && !t.classList.contains('active'));
+  return false;
+}
 const BOSS_TAG = '<span class="bosstag" title="A boss wave: bosses lead it, every tenth wave">BOSS</span>';
 // The evac's clocks: whole seconds up to a pad game's longest (90), minutes and seconds past
 // it, as a radio game's call deadline runs.
@@ -80,8 +92,8 @@ export class Hud {
   armory: Armory;
   buildCard = false;
   // The generator's health, always in the top bar: the one number the game is lost on.
-  private base: { root: HTMLElement; fill: HTMLElement; num: HTMLElement; lbl: HTMLElement; hp: number; hitUntil: number };
-  private top: { wave: HTMLElement; rebuild: HTMLElement; diff: HTMLElement; weather: HTMLElement; kills: HTMLElement; fix: HTMLButtonElement; ready: HTMLButtonElement; readies: HTMLElement };
+  private base: { root: HTMLElement; bar: HTMLElement; fill: HTMLElement; lost: HTMLElement; lostW: string; num: HTMLElement; lbl: HTMLElement; hp: number; hitUntil: number };
+  private top: { wave: HTMLElement; rebuild: HTMLElement; diff: HTMLElement; weather: HTMLElement; kills: HTMLElement; killsN: HTMLElement; fix: HTMLButtonElement; ready: HTMLButtonElement; readies: HTMLElement };
   private statusEl: HTMLElement;
   private linkEl!: HTMLElement;
   private pauseBtn!: HTMLElement;
@@ -101,6 +113,7 @@ export class Hud {
   private chat: { root: HTMLElement; log: HTMLElement; input: HTMLInputElement };
   private hero: {
     name: HTMLElement; hp: HTMLElement; hpBar: HTMLElement; hpTxt: HTMLElement; gold: HTMLElement;
+    hpLost: HTMLElement; hpLostW: string;
     stam: HTMLElement; weapon: HTMLElement; ammoNum: HTMLElement; reload: HTMLButtonElement; ammo: HTMLElement; ammoBar: HTMLElement; ammoTxt: HTMLElement;
     order: HTMLElement; buff: HTMLElement;
   };
@@ -138,10 +151,37 @@ export class Hud {
   // The players' gold as the window last drew it, to draw again as soon as a frame changes it.
   private scoreGold = '';
   private extend: ExtendButton;
+  // The HUD's feedbacks (juice.ts): bumps, shudders, pops and the edge flash.
+  readonly juice: Juice;
+  // The last button or slot pressed and when, for the upgrade it bought (fxUpgrade).
+  private press: { e: HTMLElement | null; at: number } = { e: null, at: 0 };
+  // How far the press goes down (app.css --press-y).
+  private pressY = '2px';
+  // What the slots showed last frame, so an upgrade knows which of them it raised.
+  private seenAb = [0, 0, 0, 0];
+  private seenEvo: number[] = [];
+  // The gold's count and the bars' lost segments, for this game (tally.ts Meters).
+  readonly meters = new Meters();
+  // Until when the next announcement lands big: a wave's turn or the game's end said it.
+  private landBig = 0;
 
   constructor(parent: HTMLElement, private ctl: Controller) {
     const root = el('div', 'hud', parent);
     this.root = root;
+    this.juice = new Juice(root);
+    document.documentElement.style.setProperty('--ease-press', pressEasing());
+    // Every press, down at once (app.css); one the HUD will not take gives a small "no".
+    root.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const t = (e.target as HTMLElement).closest?.('button, .slot, .wslot') as HTMLElement | null;
+      if (!t) return;
+      this.press = { e: t, at: performance.now() };
+      // Pressed on its top edge it stays put: moving down, it would leave the pointer above it
+      // and the click would go to what is behind.
+      const py = e.clientY - t.getBoundingClientRect().top < 3 ? '0px' : '2px';
+      if (py !== this.pressY) { this.pressY = py; root.style.setProperty('--press-y', py); }
+      if (refused(t)) this.juice.refuse(t);
+    }, true);
 
     // Top bar.
     const top = el('div', 'top', root);
@@ -149,7 +189,7 @@ export class Hud {
     // The host's: the game one step longer, by the wave counter (extend.ts).
     this.extend = new ExtendButton(top, wave, () => ctl.send({ op: 'extendWaves' }), (t) => this.flash(t));
     const base = el('div', 'chip base', top);
-    base.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges"><path d="M3 5h10v10H3z" fill="#07080a"/><path d="M4 6h8v8H4z" fill="#5d604a"/><path d="M6 8h4v4H6z" fill="#e0a63a"/><path d="M7 1h2v4H7zM5 3h6v1H5z" fill="#86a2a6"/></svg><span class="lbl">base</span><span class="bbar"><i></i></span><span class="num crt"></span>';
+    base.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges"><path d="M3 5h10v10H3z" fill="#07080a"/><path d="M4 6h8v8H4z" fill="#5d604a"/><path d="M6 8h4v4H6z" fill="#e0a63a"/><path d="M7 1h2v4H7zM5 3h6v1H5z" fill="#86a2a6"/></svg><span class="lbl">base</span><span class="bbar"><b class="lost"></b><i></i></span><span class="num crt"></span>';
     base.title = 'The generator: if it falls, the game is over. Click to look at it.';
     base.onclick = () => {
       const c = ctl.game.welcome?.core;
@@ -158,7 +198,7 @@ export class Hud {
       const id = ctl.game.structAtTile(Math.floor(c.x), Math.floor(c.y));
       if (id >= 0) { this.buildCard = false; ctl.sel = { t: 'struct', id }; }
     };
-    this.base = { root: base, fill: base.querySelector('.bbar i') as HTMLElement, num: base.querySelector('.num') as HTMLElement, lbl: base.querySelector('.lbl') as HTMLElement, hp: -1, hitUntil: 0 };
+    this.base = { root: base, bar: base.querySelector('.bbar') as HTMLElement, fill: base.querySelector('.bbar i') as HTMLElement, lost: base.querySelector('.bbar .lost') as HTMLElement, lostW: '', num: base.querySelector('.num') as HTMLElement, lbl: base.querySelector('.lbl') as HTMLElement, hp: -1, hitUntil: 0 };
     // The team's wait for Rebuild all, counted down, or ready: for everyone, until it is over.
     const rebuild = el('div', 'chip rebuild', top);
     const diff = el('div', 'chip diff', top);
@@ -177,6 +217,8 @@ export class Hud {
     el('div', 'spacer', top);
     const kills = el('div', 'kills', top);
     kills.title = 'Creeps the team has killed this game';
+    const killsN = el('b', '', kills);
+    el('span', 'lbl', kills, 'kills');
     const readies = el('div', 'readies', top);
     // While anything is destroyed or damaged, between waves or in one: the base put back in one go.
     // While the team waits for it, it shows how long and is marked off, not disabled, so a
@@ -202,7 +244,7 @@ export class Hud {
     const menuBtn = el('button', '', top, 'Menu');
     menuBtn.title = 'Menu (F10)';
     menuBtn.onclick = () => this.toggleMenu();
-    this.top = { wave, rebuild, diff, weather, kills, fix, ready, readies };
+    this.top = { wave, rebuild, diff, weather, kills, killsN, fix, ready, readies };
     this.statusEl = el('div', 'status', root);
     this.compass = new Compass(root, ctl.rig);
     // Down the left: the team.
@@ -263,8 +305,12 @@ export class Hud {
     const hero = el('div', 'hero', con);
     // Your name in your colour, your gold, health and stamina.
     const name = el('div', 'name', hero);
-    const gold = el('div', 'goldline gold', hero);
+    // The gold's true value is the text; while it counts, the number drawn over it is a
+    // pseudo-element with no text for a screen reader (app.css .goldline .v.counting).
+    const gold = el('span', 'v', el('div', 'goldline gold', hero));
     const hpBar = el('div', 'bar', hero);
+    // What a hit just took, behind the fill, draining after it (tally.ts LagBar).
+    const hpLost = el('div', 'lost', hpBar);
     const hp = el('div', 'fill', hpBar);
     const hpTxt = el('div', 'txt', hpBar);
     // Stamina has its own bar under health: hold Space to sprint.
@@ -285,7 +331,7 @@ export class Hud {
     const ammoTxt = el('div', 'txt', ammoBar);
     const order = el('div', 'order', hero);
     const buff = el('div', 'buff', hero);
-    this.hero = { name, hp, hpBar, hpTxt, stam, gold, weapon, ammoNum, reload, ammo, ammoBar, ammoTxt, order, buff };
+    this.hero = { name, hp, hpBar, hpTxt, stam, gold, hpLost, hpLostW: '', weapon, ammoNum, reload, ammo, ammoBar, ammoTxt, order, buff };
 
     const actions = el('div', 'actions', con);
     const abil = el('div', 'abilities', actions);
@@ -442,11 +488,72 @@ export class Hud {
     if (level === 4) { this.chatLine(text, 4, 1000); return; }
     text = keyboard.relabel(text);
     if (level >= 1) {
-      const d = el('div', level === 1 ? 'good' : 'bad', this.announceEl, text);
-      setTimeout(() => d.remove(), 4000);
-      while (this.announceEl.children.length > 3) this.announceEl.firstChild!.remove();
+      this.announce(text, level === 1 ? 'good' : 'bad');
     }
     this.chatLine(text, level);
+  }
+
+  // An announcement in the middle of the top: it lands on a spring, big after a wave's turn.
+  private announce(text: string, cls: string): HTMLElement {
+    const d = el('div', cls, this.announceEl, text), now = performance.now();
+    d.dataset.at = String(now);
+    this.juice.land(d, now < this.landBig ? 1 : 0);
+    setTimeout(() => d.remove(), 4000);
+    while (this.announceEl.children.length > 3) this.announceEl.firstChild!.remove();
+    return d;
+  }
+
+  // --- the feedbacks the moments ask of the HUD (feel/hud.ts) ---
+
+  // A welcome (a join, a restart, a rejoin): the counts and segments start afresh.
+  resetFx(): void {
+    this.meters.reset();
+    this.press.e = null;
+    this.seenAb.fill(0); this.seenEvo.length = 0;
+  }
+
+  // Gold came in: the number swells, more for more.
+  fxGold(amount: number): void { this.juice.bump(this.hero.gold, 1.06 + 0.07 * Math.min(2, amount)); }
+  // This player killed: the kill count swells, harder for several at once.
+  fxKill(amount: number): void { this.juice.bump(this.top.killsN, 1.08 + 0.12 * Math.min(2, amount)); }
+  // A hit: the health bar shudders, harder for a bigger hit; the lost segment is the bar's own.
+  fxHurt(amount: number): void { this.juice.shudder(this.hero.hpBar, 1 + Math.min(1.5, amount) * 1.4); }
+  // The generator hit: its bar in the top bar shudders, beside the chip's flash.
+  fxCore(amount: number): void { this.juice.shudder(this.base.bar, amount >= 0.8 ? 2 : 1); }
+  // Something raised: the tile or button just pressed for it pops, and any slot it raised.
+  fxUpgrade(): void {
+    const me = this.ctl.me(), p = this.press;
+    if (p.e && p.e.isConnected && performance.now() - p.at < PRESS_KEEP && !p.e.classList.contains('slot')) this.juice.pop(p.e);
+    p.e = null;
+    if (!me) return;
+    for (let i = 1; i < 4; i++) if (me.abLevel[i] > this.seenAb[i]) this.popSlot(this.slots[i].root, this.slots[i].icon);
+    for (let i = 0; i < WEAPON_SLOTS; i++) if ((me.evo[i] ?? 0) > (this.seenEvo[i] ?? 0) && this.wslots[i]) this.juice.pop(this.wslots[i]);
+  }
+  // The ultimate cast: its slot pops.
+  fxUltimate(): void { this.popSlot(this.slots[0].root, this.slots[0].icon, '#e8502c'); }
+  // A wave turned or the game ended: the announcement that says so lands big.
+  fxAnnounce(): void {
+    const now = performance.now();
+    this.landBig = now + 1500;
+    // One that came in just before the moment lands again, big.
+    const last = this.announceEl.lastElementChild as HTMLElement | null;
+    if (last && now - Number(last.dataset.at ?? 0) < 300) this.juice.land(last, 1);
+  }
+  // A boss died at (x, y): said by its name, read off the frame's deaths, and whether this
+  // player's count of bosses rose with it (amount over 1).
+  fxBoss(amount: number, x: number, y: number): void {
+    const g = this.ctl.game, f = g.cur, wd = g.welcome;
+    let kind = -1;
+    for (let i = 0; i < f.nDeaths; i++) if (BOSS_KINDS.has(f.dKind[i]) && (kind < 0 || (f.dX[i] === x && f.dY[i] === y))) kind = f.dKind[i];
+    const name = kind >= 0 ? wd?.creeps[kind]?.name : '';
+    const what = name ? `the ${name}` : 'a boss';
+    this.landBig = performance.now() + 300;
+    this.announce(`${what} is down${amount > 1 ? '  ·  your kill' : ''}`, 'good boss');
+  }
+
+  private popSlot(root: HTMLElement, icon: HTMLElement, color?: string): void {
+    this.juice.bump(icon, 1.25);
+    this.juice.pop(root, color);
   }
 
   private chatSaid(text: string): void {
@@ -597,6 +704,22 @@ export class Hud {
     this.retSizeEl.value = String(v);
     this.retSizeOut.textContent = String(v);
   }
+  // onScreenShake and setScreenShake are the volume's for the SCREEN_SHAKE slider, in percent;
+  // onFlashes and setFlashes the reticle's for the FLASHES switch (docs/game-feel.md).
+  onScreenShake: (v: number, save: boolean) => void = () => {};
+  onFlashes: (on: boolean) => void = () => {};
+  private shakeEl!: HTMLInputElement;
+  private shakeOut!: HTMLElement;
+  private flashEl!: HTMLInputElement;
+  private flashOut!: HTMLElement;
+  setScreenShake(v: number): void {
+    this.shakeEl.value = String(v);
+    this.shakeOut.textContent = v === 0 ? 'off' : String(v);
+  }
+  setFlashes(on: boolean): void {
+    this.flashEl.checked = on;
+    this.flashOut.textContent = on ? 'on' : 'off';
+  }
 
   toggleMenu(): void { this.toggle(this.menu); }
   toggleStats(): void { show(this.statsEl, this.statsEl.classList.contains('hidden')); }
@@ -662,6 +785,21 @@ export class Hud {
     this.retSizeOut = el('b', '', rsz, '');
     this.retSizeEl.oninput = () => { const v = Number(this.retSizeEl.value); this.setReticleSize(v); this.onReticleSize(v, false); };
     this.retSizeEl.onchange = () => this.onReticleSize(Number(this.retSizeEl.value), true);
+    // SCREEN_SHAKE, in percent of the camera's shake: felt while dragging, saved when let go.
+    const shk = el('label', 'volume', m);
+    el('span', '', shk, 'Screen shake');
+    this.shakeEl = el('input', '', shk);
+    Object.assign(this.shakeEl, { type: 'range', min: '0', max: '100', step: '10' });
+    this.shakeOut = el('b', '', shk, '');
+    this.shakeEl.oninput = () => { const v = Number(this.shakeEl.value); this.setScreenShake(v); this.onScreenShake(v, false); };
+    this.shakeEl.onchange = () => this.onScreenShake(Number(this.shakeEl.value), true);
+    // FLASHES, the large flashes over the view: on or off, saved at once.
+    const fl = el('label', 'volume', m);
+    el('span', '', fl, 'Flashes');
+    this.flashEl = el('input', '', fl);
+    this.flashEl.type = 'checkbox';
+    this.flashOut = el('b', '', fl, '');
+    this.flashEl.onchange = () => { this.setFlashes(this.flashEl.checked); this.onFlashes(this.flashEl.checked); };
     const leave = el('button', 'danger', m, 'Leave game');
     leave.onclick = () => this.leave();
     el('div', 'muted hint', m, '↑ ↓ to choose · Enter to press · Esc to close').id = 'menu-hint';
@@ -729,6 +867,8 @@ export class Hud {
   update(now: number): void {
     const ctl = this.ctl, g = ctl.game, wd = g.welcome, me = ctl.me();
     if (!wd) return;
+    // The presses' springs are CSS: still with the rest when nothing may move.
+    setClass(this.root, 'still', !this.juice.moving());
     this.compass.update();
     this.padPoll(now);
     this.updateTop(wd, now);
@@ -862,8 +1002,7 @@ export class Hud {
     if (this.top.weather.innerHTML !== wh) this.top.weather.innerHTML = wh;
     this.top.weather.style.opacity = (0.4 + 0.6 * amt).toFixed(2);
 
-    const kills = `<b>${fmtGold(f.totalKills)}</b><span class="lbl">kills</span>`;
-    if (this.top.kills.innerHTML !== kills) this.top.kills.innerHTML = kills;
+    setText(this.top.killsN, fmtGold(f.totalKills));
     const build = f.phase === Phase.Build;
     // Rebuild all shows between waves and in them, where Ready stood; not once it is over.
     const fc = f.phase !== Phase.Over ? this.ctl.fixCost() : null;
@@ -915,6 +1054,10 @@ export class Hud {
     b.hp = hp;
     const frac = Math.max(0, Math.min(1, hp / max));
     b.fill.style.width = `${(frac * 100).toFixed(1)}%`;
+    // What the last hits took, held and then drained down to the bar.
+    this.meters.base.set(frac, now, this.juice.moving());
+    const lw = `scaleX(${this.meters.base.lost(now).toFixed(3)})`;
+    if (lw !== b.lostW) { b.lostW = lw; b.lost.style.transform = lw; }
     setText(b.num, `${Math.ceil(frac * 100)}%`);
     setText(b.lbl, f.tier > 1 ? `base ${ROMAN[f.tier]}` : 'base');
     setClass(b.root, 'overload', f.overloadReady);
@@ -1035,6 +1178,7 @@ export class Hud {
       const lv = el('button', 'danger', row, 'Leave game');
       lv.onclick = () => this.leave();
       tick = true;
+      this.juice.land(this.over.querySelector('.sheet')!, 2);
       void this.saveReport();
     }
     if (tick && this.overBoard) this.overBoard.innerHTML = this.scoreTable();
@@ -1064,9 +1208,12 @@ export class Hud {
       h.name.style.color = cssHex(playerColor(me.id));
     }
     setText(h.name, me.name);
-    setText(h.gold, `${fmtGold(me.gold)}`);
+    this.updateGold(me, now);
     const frac = me.hp / Math.max(1, me.maxHp);
     h.hp.style.transform = `scaleX(${frac})`;
+    this.meters.hp.set(alive ? Math.max(0, Math.min(1, frac)) : 0, now, this.juice.moving());
+    const lw = `scaleX(${this.meters.hp.lost(now).toFixed(3)})`;
+    if (lw !== h.hpLostW) { h.hpLostW = lw; h.hpLost.style.transform = lw; }
     h.hp.style.background = frac > 0.5 ? '' : frac > 0.25 ? 'var(--amber)' : 'var(--rust)';
     // Low health is said in words and hatching as well as red, and the screen's edge bleeds.
     const lowHp = alive && frac < 0.3;
@@ -1124,7 +1271,7 @@ export class Hud {
         const full = a.charge >= 1, on = a.running > 0;
         s.cool.style.setProperty('--a', `${(on || full ? 0 : (1 - a.charge) * 360).toFixed(1)}deg`);
         setText(s.coolTxt, on ? secs(Math.max(0, a.running - since)) : full ? '' : `${Math.floor(a.charge * 100)}%`);
-        if (!s.wasCooling && full && !on) { s.root.classList.remove('ready-flash'); void s.root.offsetWidth; s.root.classList.add('ready-flash'); }
+        if (!s.wasCooling && full && !on) { s.root.classList.remove('ready-flash'); void s.root.offsetWidth; s.root.classList.add('ready-flash'); this.popSlot(s.root, s.icon, '#e8502c'); }
         s.wasCooling = full && !on;
         setClass(s.root, 'active', on);
         setClass(s.root, 'full', full && !on);
@@ -1152,9 +1299,22 @@ export class Hud {
       setClass(e, 'reloading', (me.reloading & (1 << i)) !== 0);
       setText(e.children[1] as HTMLElement, dualIn(me.owned, i) ? `${w2.short}×2` : i === GREAT && tempered(me.owned) ? `${w2.short}+` : me.evo[i] ? `${w2.short}✦` : w2.short);
     }
+    for (let i = 0; i < 4; i++) this.seenAb[i] = me.abLevel[i];
+    for (let i = 0; i < me.evo.length; i++) this.seenEvo[i] = me.evo[i];
     setClass(this.med, 'owned', me.medkits > 0);
     setClass(this.med, 'cur', me.heal > 0);
     setText(this.med.children[1] as HTMLElement, me.heal > 0 ? `heal ${me.heal.toFixed(1)}` : `med ×${me.medkits}`);
+  }
+
+  // The gold: the true value is the text, always; while it counts after a change, the number
+  // drawn is the count's (data-n, shown by app.css), and a fall dips it.
+  private updateGold(me: Player, now: number): void {
+    const e = this.hero.gold, t = this.meters.gold, v = Math.floor(me.gold);
+    if (t.set(v, now, this.juice.moving()) < 0) this.juice.dip(e, 2);
+    setText(e, fmtGold(v));
+    const busy = t.busy(now);
+    if (busy) { const n = fmtGold(t.shown(now)); if (e.dataset.n !== n) e.dataset.n = n; }
+    setClass(e, 'counting', busy);
   }
 
   // A hit flashes the screen's edge for a moment, brightest on the side of the nearest creep,

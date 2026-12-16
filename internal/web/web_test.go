@@ -100,13 +100,16 @@ func TestTheBrowserPlaysThroughTheBridge(t *testing.T) {
 	done := make(chan ended, 1)
 	saved, savedMusic := make(chan int, 1), make(chan int, 1)
 	savedReticle, savedReticleSize := make(chan bool, 1), make(chan int, 1)
+	savedShake, savedFlashes := make(chan int, 1), make(chan bool, 1)
 	go func() {
 		res, err := Run(context.Background(), Options{Addr: srv.Addrs()[0], Name: "ana", Version: "test", Host: "box",
 			Hosting: true, Ready: func(p Page) { urls <- p.URL },
 			Volume: 55, SaveVolume: func(v int) error { saved <- v; return nil },
 			Music: 35, SaveMusic: func(v int) error { savedMusic <- v; return nil },
 			Reticle: true, SaveReticle: func(on bool) error { savedReticle <- on; return nil },
-			ReticleSize: 150, SaveReticleSize: func(v int) error { savedReticleSize <- v; return nil }})
+			ReticleSize: 150, SaveReticleSize: func(v int) error { savedReticleSize <- v; return nil },
+			ScreenShake: 0, SaveScreenShake: func(v int) error { savedShake <- v; return nil },
+			Flashes: true, SaveFlashes: func(on bool) error { savedFlashes <- on; return nil }})
 		done <- ended{res, err}
 	}()
 	var url string
@@ -149,6 +152,10 @@ func TestTheBrowserPlaysThroughTheBridge(t *testing.T) {
 	}
 	if !wel.Reticle || wel.ReticleSize != 150 {
 		t.Errorf("welcome reticle %v size %d, want this machine's on at 150", wel.Reticle, wel.ReticleSize)
+	}
+	// A SCREEN_SHAKE of 0 is sent as 0, not left out: the page reads a missing one as 100.
+	if !strings.Contains(string(p), `"screenShake":0`) || !wel.Flashes {
+		t.Errorf("welcome screen shake %d flashes %v, want this machine's 0 and on", wel.ScreenShake, wel.Flashes)
 	}
 	if len(wel.Weapons) != int(game.NumWeapons) || len(wel.Abilities) != game.NumAbilities || wel.Core.X == 0 {
 		t.Fatalf("welcome defs: %d weapons, %d abilities, core %+v", len(wel.Weapons), len(wel.Abilities), wel.Core)
@@ -231,6 +238,25 @@ func TestTheBrowserPlaysThroughTheBridge(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the reticle size was not saved")
+	}
+	// SCREEN_SHAKE clamped to 0..100, and FLASHES turned off.
+	_ = ws.send(opText, []byte(`{"op":"screenShake","v":140}`))
+	select {
+	case v := <-savedShake:
+		if v != 100 {
+			t.Errorf("saved screen shake %d, want 100", v)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the screen shake was not saved")
+	}
+	_ = ws.send(opText, []byte(`{"op":"flashes","on":false}`))
+	select {
+	case on := <-savedFlashes:
+		if on {
+			t.Error("saved flashes on, want off")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the flashes were not saved")
 	}
 	_ = ws.send(opText, []byte(`{"op":"leave"}`))
 	select {

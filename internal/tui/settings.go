@@ -20,8 +20,9 @@ import (
 // one list each: the host screen the settings only a hosted game reads (config.Key.Host), under
 // a Start hosting row, and Settings the rest.
 //
-//	a number in a range (VOLUME, MUSIC, RETICLE_SIZE)  a slider: ← → step it, enter types one
-//	on or off (FOG, RETICLE)                           a switch: ← → enter space flip it
+//	a number in a range (VOLUME, MUSIC, RETICLE_SIZE,  a slider: ← → step it, enter types one
+//	SCREEN_SHAKE)
+//	on or off (FOG, RETICLE, FLASHES)                  a switch: ← → enter space flip it
 //	one of a few values (DIFFICULTY, WAVES, MODE,      a picker: ← → step, enter space advance
 //	WIPE, EVAC)
 //	BROWSER                                            a picker that also takes a command,

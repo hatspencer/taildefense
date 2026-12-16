@@ -28,6 +28,8 @@ interface Hero {
   sprint: number; leap: number; hurt: boolean; flyAt: number; // when a throw took them off their feet, -1 on them
   x: number; y: number; vx: number; vy: number; legYaw: number; dirSign: number; fresh: boolean;
   leanX: Spring; leanZ: Spring; aim: AngleSpring; flinch: Spring; tailS: Spring; packS: Spring; kick: Spring;
+  // The feedback's pop on an upgrade (bump): a stretch on a spring, the volume kept.
+  bumpS: Spring;
 }
 
 // A pose blend towards a goal at rate k per second.
@@ -592,6 +594,7 @@ export class Heroes {
       x: 0, y: 0, vx: 0, vy: 0, legYaw: 0, dirSign: 1, fresh: true,
       leanX: new Spring(2.2, 0.45, 0), leanZ: new Spring(2.2, 0.45, 0), aim: new AngleSpring(4.5, 0.75, 1.6), flinch: new Spring(3, 0.3, 0),
       tailS: new Spring(1.8, 0.25, 0), packS: new Spring(3.5, 0.3, 0), kick: new Spring(9, 0.35, 0),
+      bumpS: new Spring(6, 0.3, 0),
     };
     this.setWeapon(h, weapon, 0);
     return h;
@@ -685,6 +688,12 @@ export class Heroes {
     const g1 = lead ? act : pass, g2 = mirror(T2, lead ? pass : act);
     if (snap && lead) h.bp = [...g1] as Pose; else easePose(h.bp, g1, lead ? k : 12, dt);
     if (h.dual) { if (snap && !lead) h.bp2 = [...g2] as Pose; else easePose(h.bp2, g2, lead ? 12 : k, dt); }
+  }
+
+  // bump: survivor id stretches up a little and springs back (an upgrade, feel/scene.ts); amt
+  // 0..1 scales it.
+  bump(id: number, amt: number): void {
+    this.heroes.get(id)?.bumpS.kick(2.6 * amt);
   }
 
   setHover(id: number, on: boolean): void {
@@ -906,7 +915,8 @@ export class Heroes {
       const la = Math.hypot(lx, lz);
       if (la > 1e-4) { AX.set(lz / la, 0, -lx / la); h.body.quaternion.setFromAxisAngle(AX, la); } else h.body.quaternion.identity();
       // Width and stature, inside each half's own turn so a twist does not shear them.
-      const sq = h.pop > 0 ? 1 + Math.sin(h.pop * Math.PI * 2) * 0.12 * h.pop : 1;
+      const bump = Math.max(-0.2, Math.min(0.2, h.bumpS.update(dt, 0)));
+      const sq = (h.pop > 0 ? 1 + Math.sin(h.pop * Math.PI * 2) * 0.12 * h.pop : 1) * (1 + bump);
       const thick = 1 + (h.wd - 1) * 0.6;
       h.hips.scale.set(thick / Math.sqrt(sq), sq * h.ht, h.wd / Math.sqrt(sq));
       h.torso.scale.copy(h.hips.scale);

@@ -886,6 +886,8 @@ export class Effects {
           this.glow.add(t, x, 0.6, y, Math.cos(a) * sp, 2 + Math.random() * 2, Math.sin(a) * sp, 0.5, 0xff7a1a, 0.15, 0.05, 10);
         }
         this.smoke.add(t + 0.15, x, 0.8, y, 0, 1.1, 0, 1.4, 0x221c18, r * 0.25, r * 0.7, 0, 1, 0.5);
+        // A small scorch where it went up.
+        this.decals.add(t, x, 0.064, y, 0, 0, 0, 10, 0x221810, r * 0.3, r * 0.4, 0, 1, 0.85);
         return;
       }
       case BlastKind.Erupt: {
@@ -993,6 +995,8 @@ export class Effects {
       case BlastKind.Concussion:
         this.rings.add(t, x, 0.15, y, 0, 0, 0, 0.45, 0xffe6b0, r * 0.3, r * 1.1, 0, 1, 1, 1.3);
         this.spheres.add(t, x, 0.1, y, 0, 0, 0, 0.35, 0x8a7a5a, r * 0.2, r, 0, 0.35, 0.2);
+        // The ground scuffed bare where the blow landed.
+        this.decals.add(t, x, 0.064, y, 0, 0, 0, 10, 0x3a3226, r * 0.3, r * 0.5, 0, 1, 0.6);
         for (let j = 0; j < 6; j++) this.smoke.add(t, x + (Math.random() - 0.5) * r, 0.3, y + (Math.random() - 0.5) * r, (Math.random() - 0.5), 0.6, (Math.random() - 0.5), 1.1, 0xb8a888, 0.8, 1.8, 0, 1, 0.45);
         return;
       case BlastKind.Loot: {
@@ -1053,6 +1057,11 @@ export class Effects {
           this.glow.add(t + Math.random() * 0.3, x + Math.cos(a) * s, 0.4, y + Math.sin(a) * s, 0, 3 + Math.random() * 3, 0,
             0.35, j % 3 ? 0xd0a8ff : 0xffffff, 0.35, 0.05, 6);
         }
+        // Where the bolts went in, the ground is burnt in spots.
+        for (let j = 0; j < 6; j++) {
+          const a = Math.random() * 6.28, s = r * (0.35 + Math.random() * 0.55);
+          this.decals.add(t + Math.random() * 0.3, x + Math.cos(a) * s, 0.064, y + Math.sin(a) * s, 0, 0, 0, 14, 0x1a1420, 0.3, 0.55, 0, 1, 0.85);
+        }
         return;
       }
       case BlastKind.Napalm: {
@@ -1108,6 +1117,8 @@ export class Effects {
           const a = Math.random() * 6.28, sp = 1 + Math.random() * 1.5;
           this.smoke.add(t + j * 0.03, x, 0.4, y, Math.cos(a) * sp, 0.6, Math.sin(a) * sp, 1.6, 0x8a7c66, d * 0.4, d * 0.9, 0, 0.7, 0.5);
         }
+        // The hulk leaves the ground pressed and torn where it came down.
+        if (kind === BlastKind.Hulk) this.decals.add(t, x, 0.064, y, 0, 0, 0, 20, 0x2e281e, d * 0.5, d * 0.8, 0, 1, 0.7);
         return;
       }
       case BlastKind.Fair: {
@@ -1424,6 +1435,134 @@ export class Effects {
       this.decals.add(t, x, 0.04, y, 0, 0, 0, 0.9, wet ? 0xbcd2dc : 0x2a2a1e, 1.5, 6.5, 0, 1, 0.16 * strength);
       if (wet) this.rings.add(t, x, 0.06, y, 0, 0, 0, 1.1, 0x9ab4c0, 1.2, 6, 0, 1, 0.5, 0.6);
     }
+  }
+
+  // The feedback's scene effects (feel/scene.ts, docs/game-feel.md). Each is a burst of a few
+  // dozen instances from the pools at most, played once per moment, which the moment's cooldown
+  // already throttles: a horde of them costs nothing more than the pools' caps.
+
+  // A boss going down, r its radius: a shock ring rolling out low, a second burst of rock and
+  // dust a beat later as the body hits the ground, and the ground left scorched and torn.
+  bossDeath(x: number, y: number, r: number, heavy: boolean): void {
+    const t = this.now(), k = heavy ? 1.25 : 1;
+    // Unlit puffs read pale against the shaded ground: the dust is kept a step darker than the
+    // ground it comes off, and broken up, not a neat ring of discs.
+    this.rings.add(t, x, 0.14, y, 0, 0, 0, 0.55, 0x8a7a5c, r * 0.5, r * 3 * k, 0, 1, 0.9, 1);
+    for (let j = 0; j < 9; j++) {
+      const a = j / 9 * 6.28 + Math.random() * 0.6, sp = 2 + Math.random() * 2.5, d = r * (0.4 + Math.random() * 0.4);
+      this.dust.add(t + 0.03 + Math.random() * 0.05, x + Math.cos(a) * d, 0.2, y + Math.sin(a) * d, Math.cos(a) * sp, 0.3 + Math.random() * 0.3, Math.sin(a) * sp, 0.8 + Math.random() * 0.4,
+        j % 2 ? 0x5e5240 : 0x4e4436, r * (0.2 + Math.random() * 0.15), r * (0.6 + Math.random() * 0.3), 0, 1, 0.5);
+    }
+    // The body coming down: the second burst, debris thrown up and a low dark cloud.
+    const t2 = t + 0.28;
+    for (let j = 0; j < 16; j++) {
+      const a = Math.random() * 6.28, sp = 1.5 + Math.random() * 3.5;
+      this.bits.add(t2, x + Math.cos(a) * r * 0.4, 0.3, y + Math.sin(a) * r * 0.4, Math.cos(a) * sp, 3 + Math.random() * 4, Math.sin(a) * sp, 0.6 + Math.random() * 0.3,
+        j % 3 === 0 ? 0x4a1810 : j % 3 === 1 ? 0x5a4a34 : 0x2e2620, 0.16, 0.1, 15);
+    }
+    for (let j = 0; j < 5; j++) {
+      const a = Math.random() * 6.28, d = r * Math.random() * 0.6;
+      this.smoke.add(t2 + j * 0.05, x + Math.cos(a) * d, 0.5, y + Math.sin(a) * d, Math.cos(a) * 0.5, 0.7 + Math.random() * 0.4, Math.sin(a) * 0.5,
+        1.4 + Math.random() * 0.6, j % 2 ? 0x3a342c : 0x2a2620, r * 0.3, r * 0.9, 0, 1, 0.5);
+    }
+    this.decals.add(t, x, 0.069, y, 0, 0, 0, 30, 0x1e1812, r * 1.1, r * 1.4, 0, 1, 0.9);
+    this.decals.add(t2, x + (Math.random() - 0.5) * r, 0.071, y + (Math.random() - 0.5) * r, 0, 0, 0, 30, 0x3a0e0a, r * 0.6, r * 0.9, 0, 1, 0.9);
+  }
+
+  // A structure set down, w tiles wide: dust puffing out round its foot as it lands, after drop
+  // seconds (its fall).
+  landing(x: number, y: number, w: number, drop: number): void {
+    const t = this.now() + drop, h = w * 0.5;
+    for (let j = 0; j < 10; j++) {
+      const a = j / 10 * 6.28 + Math.random() * 0.4, sp = 1.6 + Math.random() * 1.2;
+      this.dust.add(t, x + Math.cos(a) * h, 0.15, y + Math.sin(a) * h, Math.cos(a) * sp, 0.25 + Math.random() * 0.3, Math.sin(a) * sp,
+        0.6 + Math.random() * 0.3, j % 2 ? 0x6a5e48 : 0x5a5040, 0.22 + w * 0.06, 0.5 + w * 0.15, 0, 1, 0.65);
+    }
+    for (let j = 0; j < 5; j++) {
+      const a = Math.random() * 6.28;
+      this.bits.add(t, x + Math.cos(a) * h, 0.1, y + Math.sin(a) * h, Math.cos(a) * 1.5, 1.5 + Math.random(), Math.sin(a) * 1.5, 0.35, 0x5a5040, 0.06, 0.05, 10);
+    }
+  }
+
+  // A structure struck, w wide and top high: a few chips off it and a wisp of grit.
+  chips(x: number, y: number, w: number, top: number, n: number): void {
+    const t = this.now();
+    for (let j = 0; j < n; j++) {
+      const a = Math.random() * 6.28, sp = 1.2 + Math.random() * 1.8, hy = top * (0.3 + Math.random() * 0.5);
+      this.bits.add(t, x + Math.cos(a) * w * 0.4, hy, y + Math.sin(a) * w * 0.4, Math.cos(a) * sp, 1.5 + Math.random() * 1.5, Math.sin(a) * sp, 0.4 + Math.random() * 0.15,
+        j % 3 === 0 ? 0xb0a488 : j % 3 === 1 ? 0x8a6a48 : 0x5e5a48, 0.11, 0.08, 12);
+    }
+    // A spark off the plate: fresh breaks read pale and hot against a dark hull.
+    this.glow.add(t, x + (Math.random() - 0.5) * w * 0.5, top * 0.6, y + (Math.random() - 0.5) * w * 0.5, (Math.random() - 0.5) * 3, 1.5 + Math.random(), (Math.random() - 0.5) * 3,
+      0.25, 0xffd080, 0.12, 0.04, 8, 1, 1, 1.2);
+    this.dust.add(t, x, top * 0.5, y, 0, 0.3, 0, 0.45, 0x5e5444, 0.2, 0.45, 0, 1, 0.55);
+  }
+
+  // A structure knocked down, w wide and top high: its pieces thrown out, dust rolling off the
+  // fall and a short column of smoke.
+  wreck(x: number, y: number, w: number, top: number): void {
+    const t = this.now();
+    for (let j = 0; j < 14; j++) {
+      const a = Math.random() * 6.28, sp = 1.5 + Math.random() * 3;
+      this.bits.add(t, x, top * (0.3 + Math.random() * 0.6), y, Math.cos(a) * sp, 2 + Math.random() * 3.5, Math.sin(a) * sp, 0.55 + Math.random() * 0.3,
+        j % 3 === 0 ? 0x5e5a48 : j % 3 === 1 ? 0x3a3a34 : 0x6a4a30, j % 4 ? 0.1 : 0.18, 0.08, 14);
+    }
+    for (let j = 0; j < 8; j++) {
+      const a = j / 8 * 6.28, sp = 1.8 + Math.random();
+      this.dust.add(t + 0.05, x + Math.cos(a) * w * 0.4, 0.2, y + Math.sin(a) * w * 0.4, Math.cos(a) * sp, 0.3, Math.sin(a) * sp, 0.9 + Math.random() * 0.3,
+        0x6a5e48, 0.3 + w * 0.1, 0.7 + w * 0.2, 0, 1, 0.6);
+    }
+    for (let j = 0; j < 4; j++) {
+      this.smoke.add(t + 0.1 + j * 0.12, x + (Math.random() - 0.5) * w * 0.4, top * 0.6, y + (Math.random() - 0.5) * w * 0.4, 0.15, 1.3 + Math.random() * 0.4, 0.1,
+        1.6 + Math.random() * 0.5, j % 2 ? 0x2a2622 : 0x3e3a34, 0.3 + w * 0.1, 0.8 + w * 0.2, 0, 1, 0.55);
+    }
+  }
+
+  // Something raised a level, w wide and top high: a few pale pixels rising off it. small: a
+  // survivor's, fewer and closer.
+  rise(x: number, y: number, w: number, top: number, small: boolean): void {
+    const t = this.now(), n = small ? 8 : 14;
+    for (let j = 0; j < n; j++) {
+      const a = Math.random() * 6.28, d = w * (0.25 + Math.random() * 0.3);
+      this.glow.add(t + Math.random() * 0.3, x + Math.cos(a) * d, top * (0.3 + Math.random() * 0.5), y + Math.sin(a) * d, 0, 1.4 + Math.random() * 1.2, 0,
+        0.7 + Math.random() * 0.3, j % 3 ? 0xf0d890 : 0xfff4d8, small ? 0.13 : 0.17, 0.08, -0.5, 1, 1, 1.2);
+    }
+  }
+
+  // This player's survivor hurt (big: gone down): grit and a spark or two thrown off the body,
+  // outward and low, so the figure itself stays clear.
+  bodyBurst(x: number, y: number, amount: number, big: boolean): void {
+    const t = this.now(), n = big ? 12 : Math.min(8, 3 + Math.round(amount * 4));
+    for (let j = 0; j < n; j++) {
+      const a = Math.random() * 6.28, sp = 1.8 + Math.random() * 1.8;
+      this.bits.add(t, x + Math.cos(a) * 0.3, 0.6 + Math.random() * 0.4, y + Math.sin(a) * 0.3, Math.cos(a) * sp, 1.2 + Math.random() * 1.5, Math.sin(a) * sp, 0.35 + Math.random() * 0.15,
+        j % 3 === 0 ? 0x6a2016 : 0x6a5e48, 0.07, 0.05, 11);
+    }
+    if (big) {
+      for (let j = 0; j < 8; j++) {
+        const a = j / 8 * 6.28, sp = 1.6 + Math.random() * 0.8;
+        this.dust.add(t, x + Math.cos(a) * 0.3, 0.15, y + Math.sin(a) * 0.3, Math.cos(a) * sp, 0.2, Math.sin(a) * sp, 0.7, 0x5e5444, 0.25, 0.6, 0, 1, 0.6);
+      }
+    } else this.dust.add(t, x, 0.3, y, 0, 0.3, 0, 0.35, 0x5e5444, 0.15, 0.4, 0, 1, 0.5);
+  }
+
+  // This player's ultimate going off: a ring out along the ground from the survivor and dust
+  // kicked up after it.
+  ultRing(x: number, y: number): void {
+    const t = this.now();
+    this.rings.add(t, x, 0.13, y, 0, 0, 0, 0.45, 0xffc860, 0.3, 3.2, 0, 1, 1, 1.15);
+    this.rings.add(t + 0.06, x, 0.12, y, 0, 0, 0, 0.6, 0x9a8a6c, 0.3, 2.6, 0, 1, 1, 0.8);
+    for (let j = 0; j < 9; j++) {
+      const a = j / 9 * 6.28 + Math.random() * 0.6, sp = 2 + Math.random() * 1.6;
+      this.dust.add(t + 0.03 + Math.random() * 0.05, x + Math.cos(a) * 0.4, 0.15, y + Math.sin(a) * 0.4, Math.cos(a) * sp, 0.3, Math.sin(a) * sp, 0.6 + Math.random() * 0.3,
+        j % 2 ? 0x5e5240 : 0x4e4436, 0.18 + Math.random() * 0.1, 0.45 + Math.random() * 0.25, 0, 1, 0.5);
+    }
+  }
+
+  // A wave held: one slow, quiet ring going out from the generator.
+  calm(x: number, y: number): void {
+    const t = this.now();
+    this.rings.add(t, x, 0.15, y, 0, 0, 0, 1.8, 0x8a9478, 1.2, 6, 0, 1, 0.6, 0.6);
   }
 
   // A one-off ground ping at a commanded point.

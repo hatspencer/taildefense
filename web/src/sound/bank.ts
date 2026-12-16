@@ -2303,6 +2303,103 @@ function touchdown(sr: number, r: R): Buf {
   return b.normalize(0.8).fadeOut();
 }
 
+// --- feedback -------------------------------------------------------------------------------
+
+// The feedback system's own sounds (web/src/feel, docs/game-feel.md): only the moments nothing
+// else in the bank already answers. sound.ts plays them from the feel player's sound channel.
+
+// A boss coming down, under its recorded death: the recordings hold almost nothing under
+// 100 Hz, so this is the weight that makes the kill land. Transient: dirt and bone cracking,
+// 1-3 kHz, a few ms, which places it. Body: the ground taking the mass, a tone falling from D2
+// to D1 (73 to 37 Hz: the boss music sits in D) over a punch of dark noise. Tail: the earth
+// settling, a rumble under 250 Hz gone in about a second, so the music runs on over it.
+function bossFall(sr: number, r: R): Buf {
+  const b = new Buf(sr, 1.3);
+  grains(b, r, 0, 0.02, 10, 900, 3000, 0.3, 0.3);
+  thud(b, r, 0, 73.4, 36.7, 0.2, 1, 0.4, 260);
+  thump(b, r, 0.002, 150, 0.002, 0.05, 0.7);
+  roar(b, r, 0.015, 1.2, 240, 60, 0.02, 0.22, 0.4);
+  grains(b, r, 0.06, 0.6, 16, 500, 1800, 0.07, 0.2);
+  return b.normalize(0.9).fadeOut(0.08);
+}
+
+// A crit: a short, bright, dry accent over the blow, its own and no blade's. Transient: steel
+// biting steel, a snap of noise from 6 kHz up, under 2 ms. Body: a short bar struck hard, its
+// lowest mode near 2 kHz, rung out in about a tenth of a second. No tail: dry, so a run of crits stays a run
+// of ticks under the blows that carry them.
+function crit(sr: number, r: R): Buf {
+  const b = new Buf(sr, 0.15);
+  strike(b, r, 0, jit(r, 2100, 0.06), BAR, 0.8, 0.00005, 0.06);
+  band(b, r, 0, 0.012, 9000, 6000, 0.004, 1, 0.0002, 0.003, 0.5);
+  click(b, r, 0, jit(r, 4800, 0.08), 0.5, 0.0015);
+  return b.normalize(0.8).fadeOut(0.01);
+}
+
+// A structure taking a blow, quietly, under the creep's own strike: the material answering.
+// Wood, a log of the palisade knocked: its lowest modes only, from about 210 Hz, and a few
+// splinters. Metal, a turret's or the armory's plate housing: a dull clank from about 430 Hz,
+// damped by the frame it is bolted to. Both gone in under 0.3 s, so a run of blows on one
+// structure never turns into a held tone. No tail of its own; the yard's reverb gives it one.
+function knock(sr: number, r: R, metal: boolean): Buf {
+  const b = new Buf(sr, metal ? 0.35 : 0.2);
+  if (metal) {
+    strike(b, r, 0, jit(r, 430, 0.1), PLATE, 0.7, 0.0012, 0.3);
+    thump(b, r, 0, 300, 0.001, 0.015, 0.4);
+  } else {
+    strike(b, r, 0, jit(r, 210, 0.12), WOOD, 0.9, 0.0018, 0.55);
+    thump(b, r, 0, 250, 0.001, 0.02, 0.5);
+    grains(b, r, 0.004, 0.05, 5, 1500, 4000, 0.12);
+  }
+  return b.normalize(0.8).fadeOut(0.02);
+}
+
+// A teammate's structure set down, under their hammer: the weight settling into the dirt, a
+// low push from 95 to 48 Hz under 0.3 s, and grit kicked up.
+function settle(sr: number, r: R): Buf {
+  const b = new Buf(sr, 0.45);
+  thud(b, r, 0, jit(r, 95, 0.08), 48, 0.07, 1, 0.7, 350);
+  earth(b, r, 0.005, 0.3, 0.6);
+  grains(b, r, 0.01, 0.12, 8, 700, 2500, 0.1, 0.3);
+  return b.normalize(0.8).fadeOut(0.03);
+}
+
+// A large gain of gold: one coin dropped on the others in a pocket, its click and two short
+// modes near 3.3 kHz, a bounce, over in a tenth of a second.
+function goldTick(sr: number, r: R): Buf {
+  const b = new Buf(sr, 0.15);
+  const f = jit(r, 3300, 0.06);
+  ping(b, 0, [f, f * 1.47, f * 2.09], 0.022, 0.5);
+  click(b, r, 0, 2500, 0.2, 0.002);
+  ping(b, 0.045 + r() * 0.01, [f * 0.94, f * 1.38], 0.012, 0.18);
+  return b.normalize(0.6).fadeOut(0.01);
+}
+
+// The ultimate cast: a short sub push under whatever the weapon does. Body: a tone falling
+// from 70 to 32 Hz in a quarter of a second, with its octave for speakers with no sub.
+// Tail: a dark rush of air falling with it, gone in 0.6 s.
+function ultCast(sr: number, r: R): Buf {
+  const b = new Buf(sr, 0.9);
+  thud(b, r, 0, 70, 32, 0.15, 1, 0.3, 300);
+  thud(b, r, 0, 140, 64, 0.08, 0.35, 0, 300);
+  roar(b, r, 0, 0.6, 900, 120, 0.03, 0.15, 0.25);
+  return b.normalize(0.85).fadeOut(0.05);
+}
+
+// A HUD button pressed: a small switch's snap, a steel tab on plastic, and its release a few
+// ms later, no ring. Refused: the same press dead, a finger's thock on a key that will not go.
+function uiPress(sr: number, r: R, refused: boolean): Buf {
+  const b = new Buf(sr, 0.12);
+  if (refused) {
+    thump(b, r, 0, 700, 0.0008, 0.01, 1);
+    strike(b, r, 0, jit(r, 330, 0.1), WOOD, 0.4, 0.003, 0.5);
+  } else {
+    click(b, r, 0, jit(r, 2500, 0.1), 0.8, 0.0012);
+    click(b, r, 0.012 + r() * 0.004, jit(r, 1800, 0.1), 0.3, 0.001);
+    thump(b, r, 0, 900, 0.0005, 0.005, 0.45);
+  }
+  return b.normalize(0.7).fadeOut(0.01);
+}
+
 // --- the table ----------------------------------------------------------------------------
 
 // v is the variant being made: most makers vary by their seed alone and ignore it.
@@ -2505,6 +2602,19 @@ Object.assign(TRIM, { pylonOn: -5, overloadReady: -5, beepGo: -3 });
 // The finds: each kind's loudest 400 ms at about -18.5 LUFS over its variants, none over -16,
 // under the recorded bag of lootFound (-16.5) they stand in for; a crate, rarer, -17 (-15.8).
 Object.assign(TRIM, { lootGold: -6, lootGun: -3.5, lootParts: -3, lootMed: -1.5, lootCrate: -4 });
+
+// The feedback system's (feel/, sound.ts feedback).
+Object.assign(RECIPES, {
+  bossFall: [2, bossFall, LOW],
+  crit: [4, crit],
+  knockWood: [4, (sr: number, r: R) => knock(sr, r, false)],
+  knockMetal: [4, (sr: number, r: R) => knock(sr, r, true)],
+  settle: [3, settle, LOW],
+  goldTick: [3, goldTick],
+  ultCast: [2, ultCast, LOW],
+  uiClick: [4, (sr: number, r: R) => uiPress(sr, r, false)],
+  uiRefused: [3, (sr: number, r: R) => uiPress(sr, r, true)],
+} satisfies Record<string, [number, Maker, number?]>);
 
 // The evolved turrets' tails, which their recordings (samples/turrets.ts) play over.
 for (const n of ['gatling', 'penetrator', 'antiMat']) RECIPES[n + 'Tail'] = [RECIPES[n][0], (RECIPES[n][1] as GunMaker).tail];

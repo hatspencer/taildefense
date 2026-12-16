@@ -86,6 +86,13 @@ type Options struct {
 	ReticleSize     int
 	SaveReticle     func(bool) error
 	SaveReticleSize func(int) error
+	// ScreenShake is how much the page's view shakes, the SCREEN_SHAKE setting, 0 to 100
+	// percent; Flashes whether it draws large flashes, FLASHES. SaveScreenShake and SaveFlashes
+	// keep them as SaveVolume does the volume.
+	ScreenShake     int
+	Flashes         bool
+	SaveScreenShake func(int) error
+	SaveFlashes     func(bool) error
 	// Soundbite is this player's MP3 (the END_SOUND setting, already checked), sent to the host
 	// once on joining and played for everyone when this player is the game's MVP; nil for none.
 	Soundbite []byte
@@ -600,6 +607,8 @@ func (s *session) greet() {
 	m.Music = s.o.Music
 	m.Reticle = s.o.Reticle
 	m.ReticleSize = s.o.ReticleSize
+	m.ScreenShake = s.o.ScreenShake
+	m.Flashes = s.o.Flashes
 	s.say(b, m)
 	s.send(b, terrainMsg(s.wel.Terrain))
 	s.say(b, bitesMsg{"soundbites", s.bites})
@@ -721,6 +730,18 @@ func (s *session) command(p []byte) bool {
 		s.o.ReticleSize = min(max(c.V, config.MinReticleSize), config.MaxReticleSize)
 		if s.o.SaveReticleSize != nil {
 			_ = s.o.SaveReticleSize(s.o.ReticleSize)
+		}
+		return false
+	case "screenShake":
+		s.o.ScreenShake = min(max(c.V, 0), 100)
+		if s.o.SaveScreenShake != nil {
+			_ = s.o.SaveScreenShake(s.o.ScreenShake)
+		}
+		return false
+	case "flashes":
+		s.o.Flashes = c.On
+		if s.o.SaveFlashes != nil {
+			_ = s.o.SaveFlashes(s.o.Flashes)
 		}
 		return false
 	case "move":

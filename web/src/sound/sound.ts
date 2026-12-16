@@ -2,9 +2,9 @@ import * as THREE from 'three/webgpu';
 import {
   Art, BlastKind, CF_ASLEEP, CF_WINDUP, MAX_CREEPS, CF_STRIKE, EffectKind, EvacStage, Phase, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING, PF_HURT,
   PF_RELOADING, PingKind, TRACER_ARC, TRACER_FOLLOW, TRACER_HELI, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, TRACER_KATANA, TRACER_MOON, TRACER_NAPALM, TRACER_SHARD, TRACER_SPLIT, TRACER_ULT, type Player, TURRET_TRACKS, WET, Weather, tracerBase,
-  TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER,
+  K_BAIT, K_CATAPULT, K_GATE, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER,
 } from '../protocol';
-import { K_CANNON, K_CORE, K_GUN, K_MISSILE, K_SNIPER, K_TESLA } from '../scene/structs';
+import { K_CANNON, K_CORE, K_GUN, K_MISSILE, K_SNIPER, K_TESLA, K_WALL } from '../scene/structs';
 import type { Game } from '../state';
 import { Ambience } from './ambience';
 import { Coverage } from './coverage';
@@ -70,6 +70,13 @@ const HEART = 0.25, HEART_GAP = 0.85;
 const DRY = 0.14;
 // How long after the bag of a big place's stash is opened what came out of it is heard.
 const HAUL = 0.4;
+// The feedback channel's sounds (feedback): how loud each is, the least time between two, and
+// how long after a money sound a gain of gold stays quiet. A structure's knock waits longer
+// in a crowd. The HUD's presses, plain and refused.
+const BOSS_FALL = 1.1, CRIT = 0.6, CRIT_GAP = 0.09, KNOCK = 0.35, KNOCK_GAP0 = 0.35, KNOCK_GAP1 = 0.75;
+const SETTLE = 0.35, GOLD = 0.25, GOLD_GAP = 1.5, MONEY_HOLD = 600, ULT_CAST = 0.9, PRESS = 0.6, PRESS_REFUSED = 0.5;
+// The structures that are wood (the palisade, its gates, the traps): the rest are steel.
+const WOODEN = new Set([K_WALL, K_GATE, K_BAIT, K_CATAPULT]);
 // How loud the ambience is at most: the rain, the wind, the night and the generator.
 const RAIN = 0.16, WIND = 0.12, NIGHT = 0.05, HUM = 0.12;
 
@@ -148,6 +155,10 @@ export class Sound {
   // Who taunted since the last frame, and which line (taunt.ts).
   private taunts = new TauntEar();
   private amb2 = new Ambience(this);
+  // The game the frames come from, for a feedback that needs to look something up, and when a
+  // money sound (coins, a find) last played, which a gain of gold stands down for.
+  private game: Game | null = null;
+  private moneyAt = -1e9;
 
   constructor(volume: number) {
     this.synth = new Synth(volume);
@@ -156,6 +167,53 @@ export class Sound {
     const unlock = () => this.synth.gesture();
     window.addEventListener('pointerdown', unlock, true);
     window.addEventListener('keydown', unlock, true);
+    // Every button's press, the HUD's, the menu's and the armory's, heard from one listener, so
+    // no HUD file plays a sound; a press from the keyboard is a click with no pointer (detail 0).
+    document.addEventListener('pointerdown', (e) => { if (e.button === 0) this.press(e.target); }, true);
+    document.addEventListener('click', (e) => { if (e.detail === 0) this.press(e.target); }, true);
+  }
+
+  // A button pressed: a soft click, or a dead one for a button marked off (disabled, or marked
+  // off and saying why, which says it in a toast that makes no sound of its own). A press the
+  // game refuses later says so with radio_error (main.ts's toast), over the click.
+  private press(target: EventTarget | null): void {
+    const b = (target as Element | null)?.closest?.('button, [role="button"]') as HTMLButtonElement | null;
+    if (!b || !this.synth.ready || !this.once('press', 0.04)) return;
+    const refused = b.disabled || b.getAttribute('aria-disabled') === 'true' || b.classList.contains('off');
+    this.synth.play(refused ? 'uiRefused' : 'uiClick', this.flat(refused ? PRESS_REFUSED : PRESS), 0, 1, Prio.Cue);
+  }
+
+  // feedback plays the feel player's sound channel (feel/, docs/game-feel.md): only the moments
+  // nothing else here answers, as feedback.ts lists them; the channel's other names are silent
+  // on purpose, played from the frames already. amount is the moment's intensity (a sound
+  // feedback carries no range: place() is its one distance rule). A moment with a place is
+  // placed, one without is in the middle.
+  feedback(name: string, amount: number, x: number, y: number, placed: boolean): void {
+    if (!this.synth.ready) return;
+    const at = (snd: string, loud: number, reach = 1, prio?: Prio) => {
+      const p = placed ? this.place(x, y, loud, reach) : this.flat(loud);
+      if (p) this.synth.play(snd, p, 0, 1, prio);
+    };
+    switch (name) {
+      // Under the boss's recorded death, which has no weight of its own: one a fall.
+      case 'bossKill': if (this.once('bossFall', 0.8)) at('bossFall', BOSS_FALL * Math.min(1.2, 0.8 + 0.2 * amount), 2.5); break;
+      case 'crit': if (this.once('crit', CRIT_GAP)) at('crit', CRIT, 1.4); break;
+      // A structure hit: its material's knock under the creep's blow, rarer in a crowd.
+      case 'structHurt': {
+        if (!placed || !this.once('knock', KNOCK_GAP0 + (KNOCK_GAP1 - KNOCK_GAP0) * this.crowd)) break;
+        const s = this.game?.structAtTile(Math.floor(x), Math.floor(y)) ?? -1;
+        const wood = s >= 0 && WOODEN.has(this.game!.cur.sKind[s]);
+        at(wood ? 'knockWood' : 'knockMetal', KNOCK * (0.6 + 0.4 * Math.min(1, amount)));
+        break;
+      }
+      // A teammate's build settling under their hammer; one's own is the hammer on the key.
+      case 'structBuilt': if (amount < 1 && this.once('settle', 0.15)) at('settle', SETTLE); break;
+      // A large gain only (the recipe's band), never over the coins or a find that said it.
+      case 'goldGained':
+        if (performance.now() - this.moneyAt > MONEY_HOLD && this.once('goldTick', GOLD_GAP)) this.synth.play('goldTick', this.flat(GOLD), 0, 1);
+        break;
+      case 'ultimate': if (this.once('ultCast', 0.4)) this.synth.play('ultCast', this.flat(ULT_CAST), 0, 1, Prio.Own); break;
+    }
   }
 
   // A new game: what was known of the last is dropped, and the first frame is only read.
@@ -328,6 +386,7 @@ export class Sound {
     const wd = game.welcome;
     if (!wd) return;
     TICK = 1 / (wd.tickRate || 20);
+    this.game = game;
     const f = game.cur;
     this.cues.onFrame(game);
     this.cues.level(this.music.level);
@@ -478,7 +537,7 @@ export class Sound {
         // The cracked ground's bursts come four at a time every half second: one of them is heard.
         case BlastKind.Erupt: if (this.once('erupt', 0.2)) at('erupt', 0.5, 1.4, 0.9 + Math.random() * 0.2); break;
         case BlastKind.Breaker: if (this.once('worldbreak', 0.5)) at('worldbreak', 1.3, 4); break;
-        case BlastKind.Crit: if (this.once('crit', 0.06)) at('moonCut', 0.6, 1.4, 1.5); break;
+        // A crit is the feel player's (feedback): the nearest one of the frame.
       }
     }
 
@@ -510,6 +569,7 @@ export class Sound {
     this.groan(game, near, hear, crowd);
     this.steps(game, t0, hear, crowd);
 
+    if (loot) this.moneyAt = performance.now();
     this.effectSounds(game, t0);
     this.playerSounds(game, loot);
     this.structSounds(game);
@@ -728,7 +788,7 @@ export class Sound {
       const ups = upgrades(p), buys = purchases(p);
       if (p.flags & PF_ARMORY && !loot) {
         if (ups > this.pUps[id]) this.synth.play('upgrade', this.flat(0.55));
-        else if (buys > this.pBuys[id]) this.synth.play('coins', this.flat(0.55));
+        else if (buys > this.pBuys[id]) { this.synth.play('coins', this.flat(0.55)); this.moneyAt = performance.now(); }
       }
     }
   }
@@ -743,6 +803,7 @@ export class Sound {
         // Sold whole, or knocked down: one that went at a quarter of its health or more was sold.
         const p = this.place(cx, cy, m.hpFrac[i] > 0.25 ? 0.5 : 0.85, 1.5);
         if (p) this.synth.play(m.hpFrac[i] > 0.25 ? 'coins' : 'crumble', p);
+        if (m.hpFrac[i] > 0.25 && f.sOwner[i] === game.welcome!.you) this.moneyAt = performance.now();
       }
       if (f.sAlive[i] && f.sKind[i] === K_CORE) {
         const hp = f.sHp[i];
@@ -817,8 +878,10 @@ function purchases(p: Player): number {
   for (let i = 0; i < 4; i++) n += p.gear[i] + p.abLevel[i];
   return n;
 }
+// A weapon's track raised or its evolution chosen: an evolution has no sound of its own.
 function upgrades(p: Player): number {
   let n = 0;
   for (let i = 0; i < p.levels.length; i++) n += p.levels[i];
+  for (let i = 0; i < p.evo.length; i++) n += p.evo[i];
   return n;
 }

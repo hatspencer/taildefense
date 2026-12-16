@@ -18,16 +18,16 @@ Host a game, on the menu, opens the host screen:
 - esc goes back.
 
 Settings has the rest (`NAME`, `PORT`, `BROWSER`, `END_SOUND`, `VOLUME`, `MUSIC`, `RETICLE`,
-`RETICLE_SIZE`, `TAUNTS`). `PORT` stays there because joining scans on it too. The controls are the same
+`RETICLE_SIZE`, `SCREEN_SHAKE`, `FLASHES`, `TAUNTS`). `PORT` stays there because joining scans on it too. The controls are the same
 on both screens.
 
 There is no Save step and nothing to confirm. The launcher saves every step of a slider, picker or
 switch as it happens. Going back with esc undoes none of them, and drops only a field you are typing
 in.
 
-- Sliders: `VOLUME`, `MUSIC` and `RETICLE_SIZE`. ←/→ (or h/l) move one by 5 (the reticle's size
-  by 10) to the next step, no further than its range. Press enter to type an exact number.
-- Switches: `FOG` and `RETICLE`. ←/→, enter or space flip them.
+- Sliders: `VOLUME`, `MUSIC`, `RETICLE_SIZE` and `SCREEN_SHAKE`. ←/→ (or h/l) move one by 5 (the
+  reticle's size and the shake by 10) to the next step, no further than its range. Press enter to type an exact number.
+- Switches: `FOG`, `RETICLE` and `FLASHES`. ←/→, enter or space flip them.
 - Pickers: `DIFFICULTY`, `WAVES`, `MODE`, `WIPE` and `EVAC`. ←/→ step through their values, round the
   end, and enter or space goes to the next.
 - `BROWSER` is a picker too, through `auto`, `default`, each browser installed and `none`. Press
@@ -157,6 +157,17 @@ slider in the menu (F10). The switch takes effect the moment it flips, and td sa
 grows as the camera pulls back, so it stays about the same size on screen. This is a multiplier on
 top of that. It has its own slider in the menu, under the reticle's switch. The slider resizes it
 as you drag and saves it when you let go.
+
+`SCREEN_SHAKE` is how much the view shakes and kicks, `0` to `100` percent, `100` by default. A
+blast near the view, a hit you take, a boss's death or the generator's damage shakes it. `0`
+stops it all, and also stops the held picture: the screen's short pause on a boss's death, on
+going down and on your ultimate. It is this machine's own. Its slider is in the menu (F10),
+under the reticle's. The browser's reduced-motion setting turns all of it off, whatever this
+says. `docs/game-feel.md` describes each effect.
+
+`FLASHES` is `on` by default: large flashes over the view may play. `off` draws none of them.
+Even on, the page plays at most three in any one second, and never a saturated red one. Its
+switch is under the shake's slider in the menu, and it takes effect the moment it flips.
 
 `TAUNTS` is the taunt lines your survivor may shout on J. It is this machine's own. Everyone in
 the game hears your choice. A change applies from your next join. The values:

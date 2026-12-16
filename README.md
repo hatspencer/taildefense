@@ -82,7 +82,7 @@ td version   [--offline] [--json]
 - `--bots N` brings up to 3 bots to play beside you, also for `td` and `td serve`.
 - `td frame` renders 160×48 unless told otherwise. `--at` is seconds into the splash.
 - `td config` knows NAME, PORT, DIFFICULTY, FOG, WAVES, MODE, WIPE, EVAC, VOLUME, MUSIC, END_SOUND,
-  RETICLE, RETICLE_SIZE, TAUNTS, BROWSER, SLACK_TOKEN and SLACK_CHANNEL. `td config KEY --reset` returns one to
+  RETICLE, RETICLE_SIZE, SCREEN_SHAKE, FLASHES, TAUNTS, BROWSER, SLACK_TOKEN and SLACK_CHANNEL. `td config KEY --reset` returns one to
   its default.
 - `td update` rebuilds from the repo's main and reinstalls. `-b` takes a branch instead, and
   `-c` one commit of main to stay pinned to. The launcher only says when a newer one is out:
@@ -114,7 +114,8 @@ td version   [--offline] [--json]
 Every setting can also come from the environment. The variables are `TAILDEFENSE_NAME`,
 `TAILDEFENSE_PORT`, `TAILDEFENSE_DIFFICULTY`, `TAILDEFENSE_FOG`, `TAILDEFENSE_WAVES`,
 `TAILDEFENSE_MODE`, `TAILDEFENSE_WIPE`, `TAILDEFENSE_EVAC`, `TAILDEFENSE_VOLUME`, `TAILDEFENSE_MUSIC`,
-`TAILDEFENSE_END_SOUND`, `TAILDEFENSE_RETICLE`, `TAILDEFENSE_RETICLE_SIZE`, `TAILDEFENSE_TAUNTS`,
+`TAILDEFENSE_END_SOUND`, `TAILDEFENSE_RETICLE`, `TAILDEFENSE_RETICLE_SIZE`,
+`TAILDEFENSE_SCREEN_SHAKE`, `TAILDEFENSE_FLASHES`, `TAILDEFENSE_TAUNTS`,
 `TAILDEFENSE_BROWSER`,
 `TAILDEFENSE_SLACK_TOKEN` and `TAILDEFENSE_SLACK_CHANNEL`. `td config` says where each value in
 force came from.

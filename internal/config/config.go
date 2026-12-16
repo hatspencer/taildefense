@@ -56,6 +56,8 @@ const (
 	KeyMusic        = "MUSIC"
 	KeyReticle      = "RETICLE"
 	KeyReticleSize  = "RETICLE_SIZE"
+	KeyScreenShake  = "SCREEN_SHAKE"
+	KeyFlashes      = "FLASHES"
 	KeyTaunts       = "TAUNTS"
 )
 
@@ -72,6 +74,9 @@ const (
 	MinReticleSize     = 50
 	MaxReticleSize     = 300
 )
+
+// DefaultScreenShake is SCREEN_SHAKE with nothing set: the camera's shake at full, in percent.
+const DefaultScreenShake = 100
 
 // DefaultPort is netplay.DefaultPort, repeated here so the prefs do not import the network
 // code. A test pins the two together.
@@ -183,6 +188,10 @@ var Keys = []Key{
 	{Name: KeyReticleSize, Env: "TAILDEFENSE_RETICLE_SIZE", Help: "the ground reticle's size, 50 to 300 percent of its own",
 		Parse: parseReticleSize, Default: func() string { return strconv.Itoa(DefaultReticleSize) },
 		Min: MinReticleSize, Max: MaxReticleSize, Step: 10},
+	{Name: KeyScreenShake, Env: "TAILDEFENSE_SCREEN_SHAKE", Help: "how much the view shakes and kicks on a blast, a hit or a boss's death, 0 to 100 percent; 0 also stops the held picture",
+		Parse: parseScreenShake, Default: func() string { return strconv.Itoa(DefaultScreenShake) }, Min: 0, Max: 100, Step: 10},
+	{Name: KeyFlashes, Env: "TAILDEFENSE_FLASHES", Help: "large flashes over the view, such as a boss's death; off draws none",
+		Parse: parseOnOff, Default: func() string { return "on" }, Bool: true},
 	{Name: KeyTaunts, Env: "TAILDEFENSE_TAUNTS", Help: "the lines your survivor shouts on a taunt (J), heard by everyone, from your next join: all, none or a comma list of " + strings.Join(TauntNames(), ", "),
 		Parse: parseTaunts, Default: func() string { return FormatTaunts(game.DefaultTauntLines) }, Lines: true},
 	{Name: KeyBrowser, Env: "TAILDEFENSE_BROWSER", Help: "what opens the game: auto (best browser, full screen), default, chrome, firefox…, none or a command",
@@ -476,6 +485,18 @@ func (p *Prefs) ReticleSize() int {
 	}
 	return n
 }
+
+// ScreenShake is how much the page's view shakes and kicks, 0 (none) to 100 percent.
+func (p *Prefs) ScreenShake() int {
+	n, err := strconv.Atoi(p.Get(KeyScreenShake).Value)
+	if err != nil {
+		return DefaultScreenShake
+	}
+	return n
+}
+
+// Flashes is whether the page draws large flashes over the view.
+func (p *Prefs) Flashes() bool { return ParseOnOff(p.Get(KeyFlashes).Value, true) }
 
 // Taunts is the taunt lines this player's survivor shouts, a bit a line (game.TauntLines).
 // The host takes it when they join, so a change applies from their next join.
@@ -871,6 +892,15 @@ func parseLevel(s string, def int) (string, error) {
 		return "", fmt.Errorf("%q is not a volume: 0 (off) to 100", s)
 	}
 	return strconv.Itoa(n), nil
+}
+
+// parseScreenShake takes 0 to 100, with or without a %, and off and on for 0 and 100.
+func parseScreenShake(s string) (string, error) {
+	v, err := parseLevel(s, DefaultScreenShake)
+	if err != nil {
+		return "", fmt.Errorf("%q is not a screen shake: 0 (off) to 100 percent", s)
+	}
+	return v, nil
 }
 
 // parseReticleSize takes 50 to 300, with or without a %.
