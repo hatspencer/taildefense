@@ -126,6 +126,8 @@ the same one. The page resets everything it knows, and a terrain message follows
   "music": 50,                 // this machine's MUSIC setting, 0 (no music) to 100 of the volume
   "reticle": true,             // this machine's RETICLE setting: the ground reticle under the cursor drawn
   "reticleSize": 100,          // this machine's RETICLE_SIZE setting, 50 to 300 percent; 0 or absent is 100
+  "screenShake": 100,          // this machine's SCREEN_SHAKE setting, 0 (none) to 100 percent; absent is 100
+  "flashes": true,             // this machine's FLASHES setting: large flashes drawn; absent is true
   "core": {"x": 160, "y": 100},// generator centre, tiles
   "buildRadius": 40,           // building only within this distance of core
   "openingReach": 16,          // before wave 1 (phase build, wave 0) survivors stay within this of
@@ -861,8 +863,8 @@ Text messages, JSON, one command each. Coordinates are tiles (floats). `tx`, `ty
 integers. The host checks everything. A refusal comes back as a `toast` with level 2.
 
 Any command relayed to the host may carry `"seq": n`, the page's own count for it (a number,
-increasing). The `ack` that covers it echoes it back. `volume`, `music`, `reticle` and
-`reticleSize` stay here and are never acked. The page numbers every other command. It predicts
+increasing). The `ack` that covers it echoes it back. `volume`, `music`, `reticle`,
+`reticleSize`, `screenShake` and `flashes` stay here and are never acked. The page numbers every other command. It predicts
 its own WASD walk from them (`web/src/predict.ts`):
 
 - From each frame it replays the steers and sprints the ack does not yet cover.
@@ -933,6 +935,8 @@ The demo host acks numbered commands too. The page cannot send a command while i
 {"op": "music",   "v": 30}                   // this td only, never relayed: save MUSIC (0..100)
 {"op": "reticle", "on": false}               // this td only, never relayed: save RETICLE
 {"op": "reticleSize", "v": 150}              // this td only, never relayed: save RETICLE_SIZE (50..300)
+{"op": "screenShake", "v": 50}               // this td only, never relayed: save SCREEN_SHAKE (0..100)
+{"op": "flashes", "on": false}               // this td only, never relayed: save FLASHES
 ```
 
 The taunt at the evac's end is the shout only: the host sets the cooldown and counts it in

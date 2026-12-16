@@ -25,6 +25,8 @@ You check how taildefense's browser client looks and behaves, and report back in
 - A new hash on the same URL does not reload: go through `about:blank`. After a rebuild, load
   with the cache disabled, or the old bundle is served. Shaders take a while to compile; wait
   for the scene before judging a black frame.
+- `#demo&feel=<moment>` plays a feel moment every 2 seconds. Check it with the effects on and
+  off (`&shake=0&flashes=off`), and say whether the scene stays readable.
 - Save every screenshot to `screenshots/<feature>-<what>.png` in the main checkout. Never delete
   screenshots.
 

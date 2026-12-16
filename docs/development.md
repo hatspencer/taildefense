@@ -332,6 +332,10 @@ More of the demo's hash:
 
 - `#demo&reticle=off` hides the ground reticle, and `#demo&reticlesize=200` sizes it (100 by
   default).
+- `#demo&feel=explosion` plays that moment every 2 seconds at the view's target
+  (`docs/game-feel.md` lists the moments). The page leaves the player at `window.td.feel`.
+- `#demo&shake=50` sets the screen shake in percent (100 by default). `#demo&flashes=off` turns
+  the large flashes off.
 - `#demo&searched` starts with every place out there searched. The props stand open and the
   radio mast's beacons are on. The crane's hulk lies dropped and the log pile is let go.
 - `#demo&route` holds L until a real L comes up: the creeps' way in drawn on the ground, and its
@@ -368,6 +372,8 @@ F3's lines:
   did. It also gives the creeps drawn in the near and the far model, and where the far one
   starts. `#demo&detail=N` pins a level (0 is full detail). `#demo&creeps=8000&cam=a,a,a,60` is a
   big horde from far up to measure with.
+- `feel` shows the camera's trauma, `hold` while the picture is held, and the last four moments
+  played, newest first.
 - `sound` shows the voices playing and the most at once, and the sounds dropped and taken over
   since the last frame. It also shows the output's peak in dBFS and the compressor's pull in dB.
 

@@ -7,6 +7,11 @@ import { pathLabel } from './hud/link';
 import { Labels } from './hud/labels';
 import { Splash } from './hud/splash';
 import { DROP_HOLD, Input } from './input';
+import { CameraOffset } from './feel/apply';
+import { Feel } from './feel/feel';
+import { attachHud } from './feel/hud';
+import { attachScene } from './feel/scene';
+import { MOMENTS, type Moment } from './feel/recipes';
 import { Kiosk } from './kiosk';
 import type { Lab } from './lab';
 import { type Handlers, sendNumbered, type Transport, WsTransport } from './net';
@@ -33,7 +38,7 @@ import { Game } from './state';
 import { keyboard } from './keys';
 import { showRoute } from './routehold';
 
-// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&gateopen&route&churn&fixwait=42&webgl
+// #demo&vol=40&music=30&shake=50&flashes=off&feel=explosion&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&gateopen&route&churn&fixwait=42&webgl
 // A malformed escape is left as typed rather than failing the start.
 function unescape(v: string): string {
   try { return decodeURIComponent(v); } catch { return v; }
@@ -166,12 +171,13 @@ async function main(): Promise<void> {
   const rig = new CameraRig(world.camera, canvas);
   let transport: Transport | null = null;
   // Every command the host gets is numbered, so its ack says which ones a frame already
-  // shows; prediction replays the rest. volume, music, the reticle's and leave stay with td.
+  // shows; prediction replays the rest. volume, music, the reticle's, screenShake, flashes and
+  // leave stay with td.
   // A command the closed socket dropped is neither numbered nor predicted (sendNumbered).
   let seq = 0;
   const send: Controller['send'] = (c) => {
     if (!transport) return;
-    if (c.op !== 'volume' && c.op !== 'music' && c.op !== 'reticle' && c.op !== 'reticleSize' && c.op !== 'leave') {
+    if (c.op !== 'volume' && c.op !== 'music' && c.op !== 'reticle' && c.op !== 'reticleSize' && c.op !== 'screenShake' && c.op !== 'flashes' && c.op !== 'leave') {
       const now = performance.now();
       seq = sendNumbered(transport, c, seq, (n) => game.predict.sent(c.op, n, now, c.op === 'steer' ? c.x : undefined, c.op === 'steer' || c.op === 'sprint' ? c.on : undefined));
       return;
@@ -179,8 +185,19 @@ async function main(): Promise<void> {
     transport.send(c);
   };
   const ctl = new Controller(game, send, rig, effects);
+  // The feedback system (feel/, docs/game-feel.md): moments off the frames, the camera's shake,
+  // kick and hold, and the channels the scene, the HUD and the sound subscribe to.
+  const feel = new Feel();
+  const camOffset = new CameraOffset();
+  // prefers-reduced-motion takes the shake, the kick and the hold away whatever SCREEN_SHAKE says.
+  attachScene(feel.player, { game, effects, structs, heroes, you: () => game.welcome?.you ?? -1 });
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  feel.player.settings.reduced = !!motionQuery?.matches;
+  motionQuery?.addEventListener?.('change', (e) => { feel.player.settings.reduced = e.matches; });
   const labels = new Labels(app);
   const hud = new Hud(app, ctl);
+  // The HUD's side of the feedbacks: bumps, shudders, pops, announcements, the edge flash.
+  attachHud(feel.player, hud);
   // How packets reach the host, for F3 and the link badge; null until td has asked tailscale.
   let path: PathMsg | null = null;
   // The evac Huey flying off before the field report: the HUD's cinematic, and the window for
@@ -192,6 +209,8 @@ async function main(): Promise<void> {
   const sound = new Sound(0);
   // The demo and the lab leave the sound engine where a browser test can read it.
   if (demo) (window as unknown as { tdSound: Sound }).tdSound = sound;
+  // The feel player's sound channel: the moments the frames' own sounds leave unanswered.
+  feel.player.on('sound', (fb, amount, c) => sound.feedback(fb.name, amount, c.x, c.y, c.placed));
   const toast = (t: string, l: number) => { hud.toast(t, l); if (l === 2) sound.ui('radio_error', 0.45, 0.3); };
   ctl.onToast = toast;
   ctl.onCue = (c, x, y, key) => { const me = game.me(); if (me) sound.local(c, me, x, y, key); };
@@ -199,6 +218,8 @@ async function main(): Promise<void> {
   hud.onMusic = (v, save) => { sound.music.setMusic(v); if (save && !demo) send({ op: 'music', v }); };
   hud.onReticle = (on) => { overlays.reticleOn = on; if (!demo) send({ op: 'reticle', on }); };
   hud.onReticleSize = (v, save) => { overlays.reticleSize = v; if (save && !demo) send({ op: 'reticleSize', v }); };
+  hud.onScreenShake = (v, save) => { feel.player.settings.shake = v / 100; if (save && !demo) send({ op: 'screenShake', v }); };
+  hud.onFlashes = (on) => { feel.player.settings.flashes = on; if (!demo) send({ op: 'flashes', on }); };
   const input = new Input(canvas, ctl, rig, hud);
   // A lost WebGPU device reloads once on WebGL2 (kept for this tab's session) instead of looping.
   world.onDeviceLost((msg) => {
@@ -237,6 +258,16 @@ async function main(): Promise<void> {
       overlays.reticleSize = Math.min(300, Math.max(50, w.reticleSize || Number(P.get('reticlesize')) || 100));
       hud.setReticle(overlays.reticleOn);
       hud.setReticleSize(overlays.reticleSize);
+      // SCREEN_SHAKE and FLASHES; an older td sends neither: 100 and on. The demo takes
+      // #shake=N and #flashes=off.
+      const shake = w.screenShake ?? (P.has('shake') ? Number(P.get('shake')) : 100);
+      feel.player.settings.shake = Math.min(100, Math.max(0, Number.isFinite(shake) ? shake : 100)) / 100;
+      feel.player.settings.flashes = w.flashes ?? P.get('flashes') !== 'off';
+      hud.setScreenShake(Math.round(feel.player.settings.shake * 100));
+      hud.setFlashes(feel.player.settings.flashes);
+      // A welcome, the first or after a reconnect: the frame after it plays no moment.
+      feel.reset();
+      hud.resetFx();
       creeps.setup(w.creeps);
       structs.setup(w.structs);
       loot.setup(w.sites);
@@ -265,6 +296,7 @@ async function main(): Promise<void> {
       const f = game.applyFrame(buf, performance.now());
       sound.onFrame(game);
       sound.music.onFrame(game);
+      if (!labMode) feel.onFrame(game.cur, game.welcome.you, rig.tx, rig.tz);
       effects.onFrame(game, turretHeight, (x0, y0, x1, y1) => structs.onShot(game, x0, y0, x1, y1, performance.now()));
       for (const n of f.notes) hud.note(n.level, n.text);
       for (const g of f.pings) effects.teamPing(g.x, g.y, g.kind === PingKind.Danger ? 0xff5a3c : playerColor(g.player));
@@ -400,7 +432,10 @@ async function main(): Promise<void> {
       }
     }
   };
-  (window as unknown as { td: unknown }).td = { game, ctl, rig, hud, world, heroes, helis, sound, creeps, detail, wasteland, get transport() { return transport; } };
+  (window as unknown as { td: unknown }).td = { game, ctl, rig, hud, world, heroes, helis, sound, creeps, detail, wasteland, feel, get transport() { return transport; } };
+  // #demo&feel=<moment>: that moment played every 2 seconds at the view's target, to look at.
+  const feelDemo = demo && MOMENTS.includes(P.get('feel') as Moment) ? P.get('feel') as Moment : null;
+  let feelDemoAt = 0;
 
   // The 8-bit view: #px=N or the saved choice sets the block size, 0 turns it off, F4 toggles.
   let pixelPref = 'auto';
@@ -549,10 +584,20 @@ async function main(): Promise<void> {
       void Promise.race([p, new Promise((ok) => setTimeout(ok, 20000))]).then(() => { warm = 2; });
       splash?.holdFor(p);
     }
+    // The feedbacks: the delayed ones due, the listener at the view's target (the Huey riding),
+    // the camera's shake and kick for this draw.
+    if (feelDemo && wd && real >= feelDemoAt) { feelDemoAt = real + 2000; feel.player.play(feelDemo, { x: rig.tx, y: rig.tz }); }
+    feel.player.listen(ride ? ride.x : rig.tx, ride ? ride.y : rig.tz);
+    feel.player.update();
+    const shake = feel.cam.update(viewDt);
+    // A hold keeps the last picture, and the labels with it, while everything else runs on.
+    const held = !labMode && warm === 2 && feel.cam.hold.holding(real);
+    // The camera is moved for the draw and its labels only, and not while riding the Huey or in the lab.
+    if (!labMode && !ride && warm === 2) camOffset.apply(world.camera, shake, world.pixel || 2, rig.reach, H);
     // Before the game arrives only the empty world shows, and not behind the splash: drawing it
     // there would only build its shaders while the page waits.
-    if (warm === 2 || (!wd && !covered)) world.render();
-    if (wd) {
+    if (!held && (warm === 2 || (!wd && !covered))) world.render();
+    if (wd && !held) {
       const sel = ctl.sel;
       labels.draw(game, world.camera, {
         hoverStruct: hovered('struct'), selStruct: sel?.t === 'struct' ? sel.id : -1,
@@ -563,6 +608,9 @@ async function main(): Promise<void> {
         hoverGun: hovered('gun'), gunHint: ctl.hover?.t === 'gun' ? ctl.gunHint(ctl.hover.id) : '',
         creepTop: (k) => creeps.top(k),
       }, now, rig.dist, (x, z) => fow.clarity(x, z));
+    }
+    camOffset.restore(world.camera);
+    if (wd) {
       hud.minimap.draw(now, W, H);
       hud.update(now);
     }
@@ -590,6 +638,7 @@ async function main(): Promise<void> {
         `page  drop ${ns?.pageDrop ?? '-'}`,
         predLine(now),
         `sound ${sound.synth.readout()}`,
+        feel.readout(real),
         sound.music.readout(),
       ].join('\n'));
     }

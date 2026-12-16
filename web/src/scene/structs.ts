@@ -6,6 +6,7 @@ import { isTrapKind, trapFace, trapGhost, trapMake, trapModel, trapUpdate } from
 import { box, concat, cone, cyl, dodeca, ico, merge, part, playerColor, sphere, torus, writeMatrix, type Part } from './util';
 import { AWM_LENS, AWM_MUZZLE, awmParts } from './awm';
 import { painted } from './paint';
+import { Spring } from './spring';
 import { blend, darker, lighter, mute, PAL } from './palette';
 
 export { K_ARMORY, K_CANNON, K_CORE, K_FROST, K_GATE, K_GUN, K_MISSILE, K_SNIPER, K_TESLA, K_WALL };
@@ -709,10 +710,24 @@ interface Obj {
   kind: number; x: number; y: number; level: number; owner: number; evo: number; tier: number;
   group: THREE.Group; head: THREE.Object3D | null; spin: THREE.Object3D | null; glow: THREE.Object3D | null;
   dmg: THREE.Object3D[]; spinA: number;
+  // Where the group stands when nothing jolts it (jolt).
+  bx: number; bz: number;
   aim: number; aimGoal: number; recoil: number; lastShot: number;
   // A sniper's: the rifle on its recoil pivot, and its laser sight (laser).
   gun: THREE.Object3D | null; laser: Laser | null;
 }
+
+// The feedback's jolts (feel/scene.ts, docs/game-feel.md): a structure landing as it is built,
+// popping on an upgrade, shuddering when struck. The squash keeps the volume: y stretched by s,
+// x and z by 1 / sqrt(s). Only the drawn group moves; the ghost, the picking (by tile) and the
+// sim's footprint do not. At most JOLTS at once, the oldest given up for a new one.
+export const JOLT_LAND = 0, JOLT_POP = 1, JOLT_SHUDDER = 2;
+const JOLTS = 24;
+// The fall before the landing (s, tiles), the landing's and the pop's kick (squash a second),
+// the shudder's length (s) and swing (tiles), and the least time between two shudders or chips
+// of one structure (ms).
+const DROP = 0.11, DROP_H = 0.7, LAND_V = 6.5, POP_V = 4.5, SHUDDER = 0.22, SHUDDER_A = 0.07, STRUCK_GAP = 350;
+interface Jolt { i: number; kind: number; at: number; amt: number; s: Spring; landed: boolean }
 
 // A sniper's laser sight: the lens it shines from, the beam and its halo, the dot and its halo
 // on the mark; the creep it is on (by id, -1 none) and when it last looked for one.
@@ -887,6 +902,10 @@ export class Structs {
   private beamGeo = new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0, 0);
   private dotGeo = sphere(1, 8, 6);
   private laserMats = [laserMaterial(0xff2a18, 2.2), laserMaterial(0xff1808, 0.35)];
+  private jolts: Jolt[] = Array.from({ length: JOLTS }, () => ({ i: -1, kind: 0, at: 0, amt: 0, s: new Spring(5, 0.28, 0), landed: false }));
+  // When each structure last shuddered or threw chips (struck), by its index.
+  private struckAt = new Map<number, number>();
+  private tops = new Map<number, number>();
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
@@ -897,6 +916,8 @@ export class Structs {
     this.defs = defs;
     for (const o of this.objs.values()) this.group.remove(o.group);
     this.objs.clear();
+    for (const j of this.jolts) j.i = -1;
+    this.struckAt.clear();
     this.version = -1;
   }
 
@@ -1022,7 +1043,7 @@ export class Structs {
       g.add(tb, new THREE.Mesh(this.extra(`lamps${tier}`, () => merge(tp.lamps)), this.lampMat));
     }
     const aim = Math.random() * 6.28;
-    return { kind, x: f.sX[i], y: f.sY[i], level: f.sLevel[i], owner: f.sOwner[i], evo, tier, group: g, head, spin, glow, dmg, spinA: 0, aim, aimGoal: aim, recoil: 0, lastShot: -1e9, gun, laser };
+    return { kind, x: f.sX[i], y: f.sY[i], level: f.sLevel[i], owner: f.sOwner[i], evo, tier, group: g, head, spin, glow, dmg, spinA: 0, bx: g.position.x, bz: g.position.z, aim, aimGoal: aim, recoil: 0, lastShot: -1e9, gun, laser };
   }
 
   private extra(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
@@ -1153,6 +1174,82 @@ export class Structs {
     L.dot.forEach((m, n) => { m.position.copy(to).addScaledVector(d, -rad * 0.5); m.scale.setScalar(n ? 0.24 : 0.08); });
   }
 
+  // How tall a kind stands, in tiles, from its body.
+  top(kind: number): number {
+    let h = this.tops.get(kind);
+    if (h === undefined) {
+      if (kind === K_WALL || kind === K_GATE) h = 1.2;
+      else { const b = this.buildKind(kind).body; b.computeBoundingBox(); h = Math.max(0.4, b.boundingBox?.max.y ?? 1); }
+      this.tops.set(kind, h);
+    }
+    return h;
+  }
+
+  // struck says whether structure i may shudder and throw chips now, and counts it if so: once
+  // every STRUCK_GAP ms each, however often it is hit.
+  struck(i: number, now: number): boolean {
+    const was = this.struckAt.get(i);
+    if (was !== undefined && now - was < STRUCK_GAP) return false;
+    this.struckAt.set(i, now);
+    return true;
+  }
+
+  // jolt starts a landing, a pop or a shudder on structure i, amt its strength (0..1.5). Walls
+  // and gates, drawn by region, do not jolt.
+  jolt(game: Game, i: number, kind: number, amt: number, now: number): void {
+    if (i < 0 || i >= game.cur.nStructs || amt <= 0) return;
+    const k = game.cur.sKind[i];
+    if (k === K_WALL || k === K_GATE) return;
+    let j: Jolt | null = null, old: Jolt | null = null;
+    for (const c of this.jolts) {
+      if (c.i === i) { j = c; break; }
+      if (!j && c.i < 0) j = c;
+      if (!old || c.at < old.at) old = c;
+    }
+    j ??= old!;
+    // A shudder does not cut a landing or a pop short.
+    if (j.i === i && kind === JOLT_SHUDDER && j.kind !== JOLT_SHUDDER) return;
+    if (j.i >= 0 && j.i !== i) this.settle(j.i);
+    j.i = i; j.kind = kind; j.at = now; j.amt = amt; j.landed = false;
+    j.s.reset(0);
+    if (kind === JOLT_POP) j.s.kick(POP_V * amt);
+  }
+
+  // A structure's group back where and as it stands.
+  private settle(i: number): void {
+    const o = this.objs.get(i);
+    if (!o) return;
+    o.group.scale.set(1, 1, 1);
+    o.group.position.set(o.bx, 0, o.bz);
+  }
+
+  // The jolts under way, each frame: the fall and the squash on the spring, or the shudder.
+  private joltStep(now: number, dt: number): void {
+    for (const j of this.jolts) {
+      if (j.i < 0) continue;
+      const age = (now - j.at) / 1000, o = this.objs.get(j.i);
+      // Not drawn yet (a build comes a frame before its model) or gone: wait a little, then drop it.
+      if (!o) { if (age > 0.5) j.i = -1; continue; }
+      let sy = 1, dx = 0, dy = 0, dz = 0, done = false;
+      if (j.kind === JOLT_SHUDDER) {
+        if (age >= SHUDDER) done = true;
+        else { const a = SHUDDER_A * j.amt * (1 - age / SHUDDER); dx = Math.sin(age * 113) * a; dz = Math.cos(age * 89) * a * 0.6; }
+      } else if (j.kind === JOLT_LAND && age < DROP) {
+        const u = age / DROP;
+        dy = DROP_H * j.amt * (1 - u * u);
+      } else {
+        if (j.kind === JOLT_LAND && !j.landed) { j.landed = true; j.s.kick(-LAND_V * j.amt); }
+        const y = Math.max(-0.35, Math.min(0.35, j.s.update(dt, 0)));
+        sy = 1 + y;
+        done = age > 0.2 && Math.abs(j.s.y) < 0.003 && Math.abs(j.s.v) < 0.05;
+      }
+      if (done) { this.settle(j.i); j.i = -1; continue; }
+      const sx = 1 / Math.sqrt(sy);
+      o.group.scale.set(sx, sy, sx);
+      o.group.position.set(o.bx + dx, dy, o.bz + dz);
+    }
+  }
+
   setHover(id: number, on: boolean): void {
     const o = this.objs.get(id);
     if (o) o.group.traverse((c) => { c.userData.hl = on ? 1 : 0; });
@@ -1207,6 +1304,7 @@ export class Structs {
       }
       if (o.spin) o.spin.rotation.y = t * 0.8;
     }
+    this.joltStep(now, dt);
   }
 
   // A translucent copy of a struct for build placement, turned to facing; with band, a

@@ -98,6 +98,14 @@ button, .btn { font: 500 16px/1.2 var(--font); color: var(--bone); background: v
   box-shadow: inset 0 2px 0 var(--drab-hi), inset 0 -2px 0 rgba(0, 0, 0, 0.45); }
 button:hover:not(:disabled) { color: #fff; background: var(--drab-hi); box-shadow: inset 0 2px 0 #50573f, inset 0 -2px 0 rgba(0, 0, 0, 0.45), 0 0 0 2px var(--tape-dk); }
 button:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.45); }
+/* The HUD's presses (docs/game-feel.md, "The HUD"): down 2px at once, back on a spring that
+   stays on whole pixels (--ease-press, juice.ts). A press on the top edge
+   does not move (--press-y, hud.ts), or the release would miss the button and lose the click. A press
+   the HUD refuses shakes instead (juice.ts refuse). */
+.hud button, .hud .slot, .hud .wslot { transition: transform 200ms var(--ease-press, ease-out); }
+.hud button:active:not(:disabled):not(.off), .hud .slot:active:not(.locked), .hud .wslot:active { transform: translateY(var(--press-y, 2px)); transition: none; }
+.hud.still button, .hud.still .slot, .hud.still .wslot { transition: none; }
+.hud.still .announce div { animation-name: annstill; }
 button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 button:disabled { opacity: 0.42; cursor: default; filter: saturate(0.4); }
 button.primary { background: var(--tape); color: #1f1c12; box-shadow: inset 0 2px 0 #d8c690, inset 0 -2px 0 var(--tape-dk); font-weight: 700; }
@@ -133,6 +141,8 @@ kbd { display: inline-block; min-width: 15px; text-align: center; font: 13px/12p
 .top .chip.base svg { display: block; }
 .top .chip.base .lbl { font: 700 14px/1 var(--small); color: var(--khaki); text-transform: uppercase; letter-spacing: 0.06em; }
 .top .chip.base .bbar { position: relative; width: 96px; height: 10px; background: #2a1810; box-shadow: 0 0 0 2px var(--black); }
+/* The generator's lost segment is the alarm's red: its fill turns pale itself while it is hit. */
+.top .chip.base .bbar b.lost { position: absolute; inset: 0; transform-origin: left; background: #d0583a; }
 .top .chip.base .bbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--moss); box-shadow: inset 0 2px 0 rgba(255, 245, 200, 0.2); transition: width 0.25s steps(4); }
 /* Segments, like every other bar in the kit. */
 .top .chip.base .bbar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 11px, rgba(0, 0, 0, 0.5) 11px 12px); }
@@ -152,7 +162,7 @@ kbd { display: inline-block; min-width: 15px; text-align: center; font: 13px/12p
 .top .chip.link { font: 700 14px/1 var(--small); color: var(--amber); cursor: help; }
 .top .spacer { flex: 1; }
 .top .kills { font: 16px/1 var(--crt); color: var(--khaki); white-space: nowrap; }
-.top .kills b { color: var(--bone); font-weight: 400; }
+.top .kills b { display: inline-block; transform-origin: right center; color: var(--bone); font-weight: 400; }
 .top .readies { display: flex; gap: 3px; }
 .top .readies span { width: 10px; height: 14px; border: 2px solid var(--black); opacity: 0.3; }
 .top .readies span.on { opacity: 1; box-shadow: 0 -3px 0 -1px var(--moss); }
@@ -223,6 +233,7 @@ kbd { display: inline-block; min-width: 15px; text-align: center; font: 13px/12p
 .announce div { font: 700 26px/1.25 var(--font); color: var(--bone); text-shadow: 3px 3px 0 var(--black), -1px -1px 0 var(--black); animation: ann 4s steps(24) forwards; }
 .announce div.good { color: #b4cc72; }
 .announce div.bad { color: #f0886a; }
+.announce div.boss { color: #e8c060; }
 .opening { position: absolute; top: 112px; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; width: max-content; max-width: calc(100% - 32px); }
 .opening .oh { font: 700 22px/1.25 var(--font); color: var(--bone); text-shadow: 3px 3px 0 var(--black), -1px -1px 0 var(--black); }
 .opening .oh b { color: var(--amber); }
@@ -233,6 +244,7 @@ kbd { display: inline-block; min-width: 15px; text-align: center; font: 13px/12p
 .countdown .cn.tick { animation: cdn 1s steps(10) forwards; }
 @keyframes cdn { 0% { transform: scale(1.35); opacity: 0.4; } 15% { transform: scale(1); opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0.55; } }
 @keyframes ann { 0% { opacity: 0; transform: translateY(-6px); } 8% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes annstill { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 .toasts { position: absolute; bottom: calc(var(--bottom-h) + 16px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; z-index: var(--z-toasts); }
 .toasts div { padding: 3px 12px 4px; background: var(--grain), #5a2214; border: 2px solid var(--black); box-shadow: inset 0 2px 0 #7a3220; color: #f4dcc8; animation: toast 3s steps(18) forwards; }
 .toasts div.info { background: var(--grain), #204a40; box-shadow: inset 0 2px 0 #2f6a5a; color: #dcece4; }
@@ -269,9 +281,15 @@ kbd { display: inline-block; min-width: 15px; text-align: center; font: 13px/12p
 .hero { width: var(--hero-w); flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .hero .name { font: 700 17px/1.15 var(--font); text-shadow: var(--hard); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero .goldline { font: 17px/1 var(--crt); }
+/* The text is the true value; while it counts, the count is drawn over it with no text of its
+   own for a screen reader (the alt after the slash), and the value is see-through beneath. */
+.hero .goldline .v { display: inline-block; position: relative; transform-origin: left center; }
+.hero .goldline .v.counting { color: transparent; }
+.hero .goldline .v.counting::after { content: attr(data-n); content: attr(data-n) / ""; position: absolute; left: 0; top: 0; color: var(--amber); }
 .hero .goldline::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: var(--amber); box-shadow: 0 0 0 2px var(--black); vertical-align: 2px; }
 
 .bar { position: relative; height: 14px; background: #2a1810; border: 2px solid var(--black); overflow: hidden; }
+.bar .lost { position: absolute; inset: 0; transform-origin: left; background: #f0d4b8; }
 .bar .fill { position: absolute; inset: 0; transform-origin: left; background: var(--moss); box-shadow: inset 0 2px 0 rgba(255, 245, 200, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.25); }
 .bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 7px, rgba(0, 0, 0, 0.42) 7px 9px); pointer-events: none; }
 .bar.ammo .fill { background: var(--amber); }
@@ -475,11 +493,14 @@ b.legend { color: #e8c060; }
 .help table { border-collapse: collapse; }
 .help table td { padding: 4px 12px 4px 0; vertical-align: top; border-bottom: 2px dotted rgba(147, 138, 102, 0.16); }
 .help table td:first-child { white-space: nowrap; text-align: right; color: var(--bone); }
-.menu { width: 300px; display: flex; flex-direction: column; gap: 8px; }
+.menu { width: 340px; display: flex; flex-direction: column; gap: 8px; }
 .menu button { padding: 8px; }
 .menu .volume { display: flex; align-items: center; gap: 10px; padding: 4px 2px; }
 .menu .volume input { flex: 1; accent-color: #e0b030; }
 .menu .volume b { width: 3ch; text-align: right; }
+/* The settings' names are one column, on one line each, so every slider and switch starts at
+   the same place. */
+.menu .volume > span { flex: 0 0 7.6em; white-space: nowrap; }
 .menu .volume input[type=checkbox] { flex: 0 0 auto; margin-right: auto; }
 
 /* ---------- game over: the field report ---------- */
@@ -563,6 +584,10 @@ canvas, .hud img, .hud svg { image-rendering: pixelated; }
 
 /* The screen's edge: red while health is low, a flash from the side a hit came from. */
 .hud > .hurt { position: absolute; inset: 0; pointer-events: none; }
+/* A large flash (feel/hud.ts): two hard bands round the screen's edge, never over the fight. */
+.hud > .edgeflash { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 4px var(--fc, var(--amber)), inset 0 0 0 10px color-mix(in srgb, var(--fc, var(--amber)) 45%, transparent); }
+/* An upgrade's pop: a ring drawn over what was raised, springing out and fading (juice.ts pop). */
+.hud > .popring { position: fixed; box-sizing: border-box; border: 2px solid var(--amber); pointer-events: none; z-index: var(--z-tip); }
 .hurt::before, .hurt::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s; }
 .hurt::before { box-shadow: inset 0 0 0 6px rgba(168, 50, 30, 0.35), inset 0 0 0 3px rgba(184, 56, 31, 0.7); }
 .hurt::after { box-shadow: inset 0 0 0 8px rgba(168, 50, 30, 0.5); transition: opacity 0.5s; }
@@ -698,4 +723,7 @@ canvas, .hud img, .hud svg { image-rendering: pixelated; }
   /* The in-game warnings hold still: the hatching, words and edge still say them. */
   .hurt.low::before, .hero .gun .ammo.low, .mate.dead, .slot.full, .slot.ready-flash, .bar .stam.winded, .countdown .cn.tick { animation: none; }
   .hurt::before, .hurt::after, .top .chip.base .bbar i, .mate .mbar i, .chat .log div { transition: none; }
+  .hud button, .hud .slot, .hud .wslot { transition: none; }
+  /* An announcement fades in and out where it stands. */
+  .announce div { animation-name: annstill; }
 }

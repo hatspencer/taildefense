@@ -54,6 +54,9 @@ func TestDefaultsWithNoFile(t *testing.T) {
 	if !p.Reticle() || p.ReticleSize() != DefaultReticleSize {
 		t.Errorf("defaults: reticle %v size %d", p.Reticle(), p.ReticleSize())
 	}
+	if p.ScreenShake() != DefaultScreenShake || DefaultScreenShake != 100 || !p.Flashes() {
+		t.Errorf("defaults: screen shake %d flashes %v, want 100 and on", p.ScreenShake(), p.Flashes())
+	}
 	for _, v := range p.All() {
 		if v.Source != SourceDefault {
 			t.Errorf("%s from %s, want default", v.Key.Name, v.Source)
@@ -126,13 +129,16 @@ func TestTheRetiredAutoupdateKeyIsReadQuietlyAndDropped(t *testing.T) {
 func TestATypoKeepsTheDefault(t *testing.T) {
 	cfg := isolate(t)
 	os.MkdirAll(cfg, 0o755)
-	os.WriteFile(filepath.Join(cfg, File), []byte("PORT=http\nRETICLE=of\nRETICLE_SIZE=1000\n"), 0o644)
+	os.WriteFile(filepath.Join(cfg, File), []byte("PORT=http\nRETICLE=of\nRETICLE_SIZE=1000\nSCREEN_SHAKE=lots\nFLASHES=maybe\n"), 0o644)
 	p := Load()
 	if p.Port() != DefaultPort {
 		t.Errorf("typos changed values: port %d", p.Port())
 	}
 	if !p.Reticle() || p.ReticleSize() != DefaultReticleSize {
 		t.Errorf("typos changed values: reticle %v size %d", p.Reticle(), p.ReticleSize())
+	}
+	if p.ScreenShake() != DefaultScreenShake || !p.Flashes() {
+		t.Errorf("typos changed values: screen shake %d flashes %v", p.ScreenShake(), p.Flashes())
 	}
 }
 
@@ -157,7 +163,7 @@ func TestSetWritesAndKeepsOtherKeys(t *testing.T) {
 	if _, err := Set("browser", "a\nb"); err == nil {
 		t.Error("a two-line browser accepted")
 	}
-	if _, err := Set("colour", "red"); err == nil || !strings.Contains(err.Error(), "name, port, difficulty, fog, waves, mode, wipe, evac, volume, music, end_sound, reticle, reticle_size, taunts, browser, slack_token, slack_channel") {
+	if _, err := Set("colour", "red"); err == nil || !strings.Contains(err.Error(), "name, port, difficulty, fog, waves, mode, wipe, evac, volume, music, end_sound, reticle, reticle_size, screen_shake, flashes, taunts, browser, slack_token, slack_channel") {
 		t.Errorf("unknown key: %v", err)
 	}
 	if v, err := Set("difficulty", "HARD"); err != nil || v != "hard" {
@@ -201,6 +207,24 @@ func TestSetWritesAndKeepsOtherKeys(t *testing.T) {
 		if _, err := Set("reticle_size", in); err == nil {
 			t.Errorf("reticle_size %q accepted", in)
 		}
+	}
+	for in, want := range map[string]string{"0": "0", " 50% ": "50", "100": "100", "off": "0", "on": "100"} {
+		if v, err := Set("screen_shake", in); err != nil || v != want {
+			t.Errorf("screen_shake %q: %q %v, want %q", in, v, err, want)
+		}
+	}
+	for _, in := range []string{"-1", "101", "lots"} {
+		if _, err := Set("screen_shake", in); err == nil {
+			t.Errorf("screen_shake %q accepted", in)
+		}
+	}
+	for in, want := range map[string]string{"off": "off", "NO": "off", "on": "on", "1": "on"} {
+		if v, err := Set("flashes", in); err != nil || v != want {
+			t.Errorf("flashes %q: %q %v, want %q", in, v, err, want)
+		}
+	}
+	if _, err := Set("flashes", "bright"); err == nil {
+		t.Error("flashes \"bright\" accepted")
 	}
 	if _, err := Set("name", "  Grace   Hopper "); err != nil {
 		t.Fatal(err)

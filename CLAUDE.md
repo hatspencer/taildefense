@@ -54,6 +54,8 @@ three.js browser client embedded from `internal/web/dist`.
     sub-pixel parts) and reports triangles before and after: a model built or reworked is not
     done, whoever built it, until that pass is in the report, also when it is under budget.
   - `animator` (Opus): how one family of figures moves, judged on frame strips.
+  - `feel-designer` (Opus): how a moment or family of moments feels (camera, scene, HUD, sound)
+    through the recipes in `web/src/feel`, judged on feel strips; `docs/game-feel.md`.
   - `art-critic` (Sonnet): holds screenshots beside the picture and lists the differences; a
     read that is not the author's. Edits nothing. Run it on a model-builder's or animator's
     shot list as soon as that agent reports, and send its findings back to the same agent for
@@ -65,6 +67,8 @@ three.js browser client embedded from `internal/web/dist`.
   - `sound-engineer` (Opus): designs or redesigns sounds in `web/src/sound`, judged by
     render, measurement and spectrogram; the owner's ear is the last judge.
   - `docs-sync` (Sonnet): updates the docs after a verified change.
+- A new weapon, ability, structure or event the player should feel gets a moment and a recipe
+  in `web/src/feel` (`docs/game-feel.md`), not a one-off effect.
 - `tools/shot.py '<hash>' screenshots/<name>.png` screenshots the built client from a headless
   Chrome of its own (`&webgl` in the hash: WebGPU loses its device headless). This machine
   holds two shots at once (more come out blank), and the tool queues every agent's shots to
@@ -97,6 +101,8 @@ three.js browser client embedded from `internal/web/dist`.
   - `docs/art-direction.md`: the look, after `docs/artdirection.png`: what to take from the
     picture, the palette, the sizes agreed.
   - `docs/game-design.md`: design decisions and their reasons; update it with the code.
+  - `docs/game-feel.md`: the client's feedback system (`web/src/feel/`): moments, recipes,
+    shake, kick, hold and flashes, their limits and settings; update it with the code.
   - `docs/weapons.md`: the armory's weapons, their stats, upgrade tracks and costs, the
     ultimates and the blades (crits, mastery, arts, evolutions); update it with
     `internal/game/defs.go`.

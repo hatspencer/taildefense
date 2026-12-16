@@ -28,6 +28,8 @@ How to work here:
   is used by a playtest (the bots, a kit, the fuzzers) before it is done.
 - A scratch test (`TestZZ…`) to measure or to find something out is fine; delete it before the
   commit, and put the numbers it gave in your report.
+- A new player-facing event in the client gets a moment and a recipe in `web/src/feel`
+  (`docs/game-feel.md`), with a case in `web/test/feelmoments.mts`, not a one-off effect.
 - Update the document that describes what you changed, in the same commit.
 - Commit on the branch the brief names. No attribution lines in the message. Do not push and do
   not touch `main` unless the brief says so.

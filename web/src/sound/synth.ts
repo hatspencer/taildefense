@@ -43,6 +43,9 @@ const PRIO_OF: Record<string, Prio> = {
   death3: Prio.Heavy, death5: Prio.Heavy, death7: Prio.Heavy, death9: Prio.Heavy, death10: Prio.Heavy,
   sirenWave: Prio.Cue, sirenBoss: Prio.Cue, sirenClear: Prio.Cue, sirenOver: Prio.Cue, klaxon: Prio.Cue, beep: Prio.Cue, beepGo: Prio.Cue,
   tinnitus: Prio.Cue, kill: Prio.Cue, ultReady: Prio.Cue, heart: Prio.Cue,
+  // The feedback system's: the HUD's presses are cues (their own bus, never muffled by a pause),
+  // a boss's fall heavy, a structure's knock and a teammate's build settling texture.
+  uiClick: Prio.Cue, uiRefused: Prio.Cue, bossFall: Prio.Heavy, ultCast: Prio.Own, knockWood: Prio.Texture, knockMetal: Prio.Texture, settle: Prio.Texture,
 };
 function prioOf(name: string): Prio {
   return PRIO_OF[name] ?? (name.startsWith('groan') ? Prio.Texture : name.startsWith('radio_') ? Prio.Cue : Prio.Normal);
@@ -55,6 +58,9 @@ function prioOf(name: string): Prio {
 // a recording's pitch spread is its set's, at least REC_JITTER.
 const JITTER = 0.15, VOICE_JITTER = 0.05, VOL_JITTER = 0.25, VOICE_VOL_JITTER = 0.1, REC_JITTER = 0.05;
 const VOICES = /^(shout|hurt|down|revived)_/;
+// Sounds that vary by their own spread, [pitch, level], whatever their bus: the boss's fall is
+// tuned to the boss music's D and keeps it; the HUD's presses are cues that still vary a little.
+const JITTER_OF: Record<string, [number, number]> = { bossFall: [0.02, 0.15], uiClick: [0.06, 0.15], uiRefused: [0.05, 0.15] };
 // The loops that play a recording of their own when one is registered (see loop).
 const REC_LOOPS = new Set(['rain', 'wind', 'crickets', 'horde']);
 // Rendered first in the idle warm-up: what is heard in the first seconds of a fight.
@@ -282,8 +288,9 @@ export class Synth {
     // Pitch and level are varied apart, so no two plays of a sound are the same. A recording
     // keeps its set's pitch spread (a real shot pitched far sounds wrong) but never less than
     // REC_JITTER, and its level varies as a recipe's does.
-    const j = cue ? 0 : set?.jitter !== undefined ? Math.max(REC_JITTER, set.jitter) : voice ? VOICE_JITTER : JITTER;
-    const jv = cue ? 0 : voice ? VOICE_VOL_JITTER : VOL_JITTER;
+    const own = JITTER_OF[name];
+    const j = own ? own[0] : cue ? 0 : set?.jitter !== undefined ? Math.max(REC_JITTER, set.jitter) : voice ? VOICE_JITTER : JITTER;
+    const jv = own ? own[1] : cue ? 0 : voice ? VOICE_VOL_JITTER : VOL_JITTER;
     const at = Math.max(now, t);
     const r = rate * jitter(j);
     const vol = p.vol * jitter(jv);

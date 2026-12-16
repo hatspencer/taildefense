@@ -2103,6 +2103,26 @@ about -29, ambience -32 to -42, footsteps under -45.
   start on a hit and sit at the same loudness, so any of them fits the same place under the
   siren: the boss encounter's drums, a dark string entry, a drummed march coming in, a low
   piano strike.
+- **The feedback system fills the gaps, and only them** (`docs/game-feel.md`, "Sound"). Most
+  moments already had a sound, so the feel player's sound channel answers six:
+  - A boss falls with a low hit under its recorded death, whose recordings hold almost nothing
+    below 100 Hz. The hit falls from D2 to D1, the boss music's key. A rumble under 250 Hz
+    dies in about a second, so the music carries on over it.
+  - A crit has its own short, dry accent: a snap of steel and a bar's ring near 2 kHz, gone in
+    a tenth of a second. It used to borrow the moon cut pitched up. Played as often as it can
+    (11 a second), a run of crits sits about 5 dB under a pistol firing four a second.
+  - A structure taking a blow answers in its material, a log knocked or a plate housing
+    clanked, quietly under the creep's own strike. At most one every 0.35 s, 0.75 s in a crowd.
+    Both are gone in under 0.3 s so a run of blows never holds a tone.
+  - A teammate's build settles into the dirt under their hammer.
+  - Fifty gold or more at once drops one coin in the pocket, never within 0.6 s of coins or a
+    find and at most once every 1.5 s, so a wave's bounties never chatter.
+  - An ultimate's cast pushes a short sub, 70 to 32 Hz with its octave for small speakers.
+
+  A weapon's evolution, which made no sound, now plays the armory's upgrade. Every HUD, menu
+  and armory button clicks softly when pressed, from one listener on the document, on the cue
+  bus so a pause does not muffle it. A button that is disabled or marked off answers with a dead
+  thock instead.
 - **Footsteps, barely there.** Survivors and creeps step once per step's length of ground
   covered (a survivor's lengthening with speed, a creep's with its size), some 30 dB under a
   pistol shot: enough to hear something coming in a quiet build phase, nothing in a fight.
