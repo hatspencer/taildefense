@@ -2,7 +2,7 @@
 // with (internal/game/loot.go and the places' searches): each kind of find its own sound, the
 // most telling thing in it first, notes that are no find skipped, a chat line never read.
 // Run by `npm run check`.
-import { findSound, findSounds } from '../src/sound/finds.ts';
+import { findSound, findSounds, findTiers } from '../src/sound/finds.ts';
 
 let bad = 0;
 const GUNS = ['Pistol', 'Shotgun', 'SMG', 'Rifle', 'Minigun', 'Rocket launcher', 'Crowbar', 'Railgun', 'Katana', 'Greatsword'];
@@ -50,6 +50,19 @@ const got = findSounds([
   { level: 0, text: 'ann found 20 gold in a ruined house' },
 ], GUNS);
 if (got.join() !== 'lootGun,lootGold') { console.error(`finds: a frame's notes are ${got.join()}`); bad++; }
+
+// How good each find was, for its reveal: in the same order, the crate's landing no find.
+const tiers = findTiers([
+  { level: 0, text: 'ann found 20 gold in a ruined house' },
+  { level: 1, text: 'bo found a Shotgun and 40 gold in a school bus' },
+  { level: 2, text: 'bo woke a nest in a school bus' },
+  { level: 1, text: 'ann found 412 gold in a armoured cash van  ·  rare' },
+  { level: 0, text: 'the supply crate is down by the old mill' },
+  { level: 1, text: 'ann found a Rocket launcher in a lair  ·  jackpot' },
+  { level: 3, text: 'ann: jackpot' },
+  { level: 1, text: "ann took what lay on the shrine's altar: a Katana and 300 gold  ·  legendary" },
+]);
+if (tiers.join() !== '0,1,2,-1,3,3') { console.error(`finds: a frame's tiers are ${tiers.join()}`); bad++; }
 
 if (bad) process.exit(1);
 console.log('finds: ok');

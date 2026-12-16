@@ -46,7 +46,7 @@ const AT_CORE = 7;
 // The report's story in one line: what broke through and what stood at the generator when it
 // fell, or when the Huey left and who was left behind. Read off the last frame the page has,
 // so the creeps are the ones it saw there.
-export function ending(wd: Welcome, f: Frame): string {
+function story(wd: Welcome, f: Frame): string {
   const v = verdict(f, wd);
   if (v.evac && evacUncalled(wd, f)) return `Nobody radioed the evac in time after wave ${f.best}: the army gave up, and nobody got out.`;
   if (v.evac) {
@@ -80,6 +80,13 @@ export function ending(wd: Welcome, f: Frame): string {
   const kinds = [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([k, c]) => `${c} ${plural(wd.creeps[k]?.name ?? 'creep', c)}`);
   return `${head} At the generator when it fell: ${list(kinds)}.`;
+}
+
+// The story, and the game's closest call when the generator came near falling in a wave the
+// team held (the frame's closePct, closeWave).
+export function ending(wd: Welcome, f: Frame): string {
+  const s = story(wd, f);
+  return f.closeWave ? `${s} Closest call: the generator at ${f.closePct}% in wave ${f.closeWave}.` : s;
 }
 
 function plural(s: string, n: number): string { return n === 1 || s.endsWith('s') ? s : `${s}s`; }

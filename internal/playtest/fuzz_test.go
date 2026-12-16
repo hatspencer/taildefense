@@ -290,6 +290,15 @@ func randomCommands(t *testing.T, seed uint64) {
 		case netplay.OpAbility:
 			c.A %= game.NumAbilities
 			p.Ult = 1
+		case netplay.OpPickWeapon:
+			// One of the two when a choice is up, most of the time; else whatever A was.
+			if p.Offering() && r.IntN(4) > 0 {
+				c.A = uint8(p.Offer[r.IntN(2)])
+			}
+		case netplay.OpPushLuck:
+			if p.PushSite > 0 && r.IntN(4) > 0 {
+				c.T = uint16(p.PushSite - 1)
+			}
 		case netplay.OpFixAll:
 			// Something knocked down first, most of the time, so there is a ghost to put back
 			// in the wave, a creep perhaps on its ground.

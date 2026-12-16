@@ -48,6 +48,8 @@ const STRIDE = 28;
 const MARKS = 2048;
 // The dead lie a while, then sink away.
 const CORPSES = 1024, LIE = 3.4, SINK = 1.3, FALL = 0.7;
+// How long a boss's corpse stands before it falls, ms: the kill's hit-stop.
+export const BOSS_STOP = 120;
 // How much of its fold a body lets go of as it comes to lie on the ground: the trunk and legs,
 // the arms.
 const SETTLE = 0.7, SETTLE_ARM = 0.3;
@@ -298,6 +300,12 @@ export class Creeps {
   private py = new Float32Array(MAX_CREEPS);
   private mv = new Float32Array(MAX_CREEPS);
   private fl = new Uint8Array(MAX_CREEPS);
+  // Hit-stop (the screen shake setting, hitStops): a creep struck hard holds its pose a moment,
+  // the sim going on underneath. Each stop is a spot, its reach and when it lets go
+  // (performance.now()), and the creep it holds, the nearest there on the next frame drawn (-1
+  // until then); a boss's corpse holds before it falls (BOSS_STOP).
+  hitStops = true;
+  private stops: { x: number; y: number; r: number; until: number; id: number }[] = [];
   private kindOf = new Uint8Array(MAX_CREEPS);
   private armless = new Uint8Array(MAX_CREEPS);
   private stamp = new Uint32Array(MAX_CREEPS);
@@ -425,8 +433,37 @@ export class Creeps {
   }
 
 
+  // The creep nearest (x, y), within r, holds its pose until `until` (performance.now()).
+  hitStop(x: number, y: number, r: number, until: number): void {
+    if (!this.hitStops) return;
+    if (this.stops.length >= 16) this.stops.shift();
+    this.stops.push({ x, y, r, until, id: -1 });
+  }
+
+  // Drops the stops that are over and binds each new one to the creep nearest its spot.
+  private bindStops(game: Game, now: number): void {
+    this.stops = this.stops.filter((s) => now < s.until);
+    const f = game.cur;
+    for (const s of this.stops) {
+      if (s.id >= 0) continue;
+      let bd = s.r * s.r;
+      for (let i = 0; i < f.nCreeps; i++) {
+        const d = (game.rx[i] - s.x) ** 2 + (game.ry[i] - s.y) ** 2;
+        if (d <= bd) { bd = d; s.id = f.cId[i]; }
+      }
+      // Nobody there: the stop holds nothing.
+      if (s.id < 0) s.until = 0;
+    }
+  }
+
+  private stopped(id: number): boolean {
+    for (const s of this.stops) if (s.id === id) return true;
+    return false;
+  }
+
   update(game: Game, now: number, dt: number, cam?: THREE.Camera): void {
     const f = game.cur;
+    if (this.stops.length) this.bindStops(game, now);
     const kinds = this.kinds;
     for (const k of kinds) { k.near.n = 0; k.far.n = 0; k.heat.n = 0; }
     const sec = now / 1000;
@@ -476,6 +513,10 @@ export class Creeps {
         this.armless[id] = kind <= 1 && hash(id, 3) < 0.08 ? 1 : 0;
         this.airT[id] = -1; this.landT[id] = -1;
       }
+      // Held by a hit-stop, its pose does not move on: the gait, the blow, the flinch. The
+      // catapult's arc keeps the host's time.
+      const held = this.stops.length > 0 && this.stopped(id);
+      const adt = held ? 0 : dt;
       // A catapult's throw, kept up off screen too, so the arc and the landing go by the time
       // the host gave them.
       const air = (f.cFx[i] & CX_AIR) !== 0;
@@ -490,10 +531,10 @@ export class Creeps {
       const dx = x - this.px[id], dy = y - this.py[id];
       const dist = Math.hypot(dx, dy);
       this.px[id] = x; this.py[id] = y;
-      this.phase[id] = (this.phase[id] + dist / (r.stride * km.scale) * Math.PI * 2) % 6283.18;
+      if (!held) this.phase[id] = (this.phase[id] + dist / (r.stride * km.scale) * Math.PI * 2) % 6283.18;
       const speed = dt > 0 ? dist / dt : 0;
       const goalMv = Math.min(1.2, speed / Math.max(0.3, d.speed * 0.6));
-      this.mv[id] += (goalMv - this.mv[id]) * Math.min(1, dt * 7);
+      this.mv[id] += (goalMv - this.mv[id]) * Math.min(1, adt * 7);
 
       // Blows: the windup builds while the host says one is coming, the strike snaps in on
       // the tick it lands (or, should that frame be missed, as the windup lets go).
@@ -504,16 +545,18 @@ export class Creeps {
         this.lead[id] = -this.lead[id];
       }
       this.fl[id] = fl;
-      this.since[id] += dt;
+      this.since[id] += adt;
       const t = this.since[id];
       const hitIn = Math.min(0.09, windup * 0.4), recover = Math.min(0.45, 0.75 / rate);
       const strike = t < hitIn ? t / hitIn : Math.max(0, 1 - (t - hitIn) / recover) ** 2;
-      if (t >= hitIn && t - dt < hitIn && this.onBlow && !heat) this.onBlow(x, y, kind, this.yaw[id], d.radius);
+      if (t >= hitIn && t - adt < hitIn && adt > 0 && this.onBlow && !heat) this.onBlow(x, y, kind, this.yaw[id], d.radius);
       const winding = fl & CF_WINDUP && t > hitIn;
-      this.wind[id] += ((winding ? 1 : 0) - this.wind[id]) * Math.min(1, dt * (winding ? 2.2 / windup : 14));
+      this.wind[id] += ((winding ? 1 : 0) - this.wind[id]) * Math.min(1, adt * (winding ? 2.2 / windup : 14));
       // Hit: a flinch away from it.
       if (game.flashUntil[id] !== this.hitAt[id] && game.flashUntil[id] > now) { this.hitAt[id] = game.flashUntil[id]; this.hitT[id] = 0; }
-      this.hitT[id] += dt;
+      // Held, it holds the flinch near its deepest, the blow's frame.
+      if (held) this.hitT[id] = Math.max(this.hitT[id], 0.07);
+      else this.hitT[id] += dt;
       const h = this.hitT[id] / 0.28;
       const flinch = h < 1 ? Math.sin(h * Math.PI) * (1 - h) * 1.6 * r.flinch : 0;
       // Down to its last hits, a walker or runner can lose the arm.
@@ -530,7 +573,7 @@ export class Creeps {
         const p = f.player(tg);
         if (p && p.flags & PF_ALIVE) goal = Math.atan2(game.pry[tg] - y, game.prx[tg] - x);
       } else if (tg >= 128 && tg < 255) goal = (tg - 128) / 127 * Math.PI * 2;
-      this.yaw[id] = turnTowards(this.yaw[id], goal, dt * r.turn);
+      this.yaw[id] = turnTowards(this.yaw[id], goal, adt * r.turn);
       if (!seen(km, x, y)) continue;
 
       const far = this.farId[id] = this.farAt((x - ex) ** 2 + ey * ey + (y - ez) ** 2, this.farId[id]);
@@ -621,7 +664,8 @@ export class Creeps {
     let live = 0;
     for (let c = 0; c < this.nCorpse; c++) {
       const s = (this.headCorpse - this.nCorpse + c + CORPSES) % CORPSES;
-      const age = (now - this.cT[s]) / 1000;
+      // A boss's corpse is made ahead of its fall (hit-stop): it stands until then.
+      const age = Math.max(0, (now - this.cT[s]) / 1000);
       if (age > LIE + SINK) continue;
       live++;
       const km = kinds[this.cK[s]];
@@ -693,7 +737,9 @@ export class Creeps {
     this.nCorpse = Math.min(CORPSES, this.nCorpse + 1);
     this.cK[s] = this.kindOf[id]; this.cId[s] = id;
     this.cX[s] = this.px[id]; this.cY[s] = this.py[id]; this.cYaw[s] = this.yaw[id];
-    this.cT[s] = now;
+    // A boss goes down a beat late: the kill's hit-stop.
+    const name = this.kinds[this.kindOf[id]]?.def.name;
+    this.cT[s] = now + (this.hitStops && (name === 'abomination' || name === 'broodmother' || name === 'goliath') ? BOSS_STOP : 0);
     // Most go down on their faces, the way they were going; some topple back.
     this.cDir[s] = hash(id, 13) < 0.7 ? 1 : -1;
     this.cThrown[s] = thrown ? 0.6 + Math.random() * 0.5 : 0;

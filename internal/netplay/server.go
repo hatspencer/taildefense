@@ -1117,6 +1117,10 @@ func Exec(w *game.World, pl *game.Player, c Cmd) (string, error) {
 		err = w.EvolveWeapon(pl, game.WeaponKind(c.A), c.B)
 	case OpPickBlade:
 		err = w.PickBlade(pl, game.WeaponKind(c.A))
+	case OpPickWeapon:
+		err = w.PickOffer(pl, game.WeaponKind(c.A))
+	case OpPushLuck:
+		err = w.PushLuck(pl, int(c.T))
 	case OpDropWeapon:
 		err = w.DropWeapon(pl, game.WeaponKind(c.A))
 	case OpPickup:
@@ -1451,6 +1455,8 @@ const (
 	OpEvolveWeapon // A a legendary's weapon kind, B branch 1 or 2
 	OpPickBlade    // A the weapon kind a blades game's survivor starts with
 	OpExtendWaves  // the last wave one step up the ladder; the host only
+	OpPickWeapon   // A the weapon kind taken from a choice of two found (game.World.PickOffer)
+	OpPushLuck     // T the site just searched: search it again, loud and luckier (game.World.PushLuck)
 
 	// NumOps is one past the last op, not an op: keep it last, and the fuzzers in
 	// internal/playtest send every op there is.

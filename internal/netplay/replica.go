@@ -28,6 +28,7 @@ type GunView struct {
 	Lv   [game.NumTracks]uint8
 	Evo  uint8 // a legendary's evolution
 	By   uint8 // who dropped it
+	Left uint8 // 1 + the finder who left it from a choice of two, and may not take it; 0 none
 }
 
 // PlayerView is a player as a client sees them.
@@ -57,9 +58,16 @@ type PlayerView struct {
 	Look                                       uint32  // see game.dealLook
 	TauntLines                                 uint16  // the lines their taunts shout, a bit a line (game.TauntLines)
 	Sprinting, Winded, Goggles, Shielded       bool
-	Aboard                                     bool // got aboard the evac Huey
-	Picking                                    bool // a blades game's survivor yet to pick their blade
-	Stunned, Held, Airborne                    bool // stunned; in a creep's hands; thrown
+	Aboard                                     bool     // got aboard the evac Huey
+	Picking                                    bool     // a blades game's survivor yet to pick their blade
+	Offer                                      [2]uint8 // a choice of two weapons found: each kind + 1, 0 none
+	OfferLv                                    uint8    // the levels on them
+	OfferLeft                                  float32  // seconds left to choose
+	PushSite                                   uint16   // the site that may be pushed + 1, 0 none
+	PushLeft                                   float32  // seconds left to push it
+	PushGood, PushRare                         uint8    // the push's odds of a good-or-better and a rare-or-better find, percent
+	Pushing                                    bool     // pushing their luck now
+	Stunned, Held, Airborne                    bool     // stunned; in a creep's hands; thrown
 	Cur                                        game.WeaponKind
 	Ammo                                       uint16
 	ReloadFrac                                 float32 // 1 just started, 0 done
@@ -177,6 +185,11 @@ type Replica struct {
 	Guns     []GunView // weapons on the ground
 	Evac     EvacView  // the evac Huey, once called
 	Seen     game.Seen // the ground the team has found, at night; nil otherwise
+
+	// Once the game is over, its closest call (World.ClosestCall): the generator's lowest in
+	// percent in a wave held, and that wave; 0, 0 for none.
+	ClosePct  uint8
+	CloseWave int
 
 	Alive  bitset
 	CX, CY [game.MaxCreeps]float32 // current position
@@ -537,6 +550,10 @@ func (r *Replica) header(d *dec) {
 	r.WaitingOn = d.u8()
 	r.People = d.u8()
 	r.FixWait = float32(d.u16()) / 10
+	r.ClosePct, r.CloseWave = 0, 0
+	if r.Phase == game.PhaseOver {
+		r.ClosePct, r.CloseWave = d.u8(), int(d.u16())
+	}
 	nsv := d.uv()
 	if nsv > 4096 {
 		d.err = fmt.Errorf("%d loot sites", nsv)
@@ -573,6 +590,7 @@ func (r *Replica) header(d *dec) {
 		}
 		g.Evo = d.u8()
 		g.By = d.u8()
+		g.Left = d.u8()
 		r.Guns = append(r.Guns, g)
 	}
 	r.Evac = EvacView{Stage: game.EvacStage(d.u8())}
@@ -696,6 +714,13 @@ func (p *PlayerView) group(d *dec, g int) {
 		for g := range p.Gear {
 			p.Gear[g] = d.u8()
 		}
+	case pgFinds:
+		p.Offer[0], p.Offer[1], p.OfferLv = d.u8(), d.u8(), d.u8()
+		p.OfferLeft = float32(d.u8()) / 10
+		p.PushSite = d.u16()
+		p.PushLeft = float32(d.u8()) / 10
+		p.PushGood, p.PushRare = d.u8(), d.u8()
+		p.Pushing = d.u8() != 0
 	}
 }
 

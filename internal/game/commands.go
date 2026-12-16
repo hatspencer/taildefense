@@ -175,6 +175,7 @@ func (w *World) resetPlayer(p *Player) {
 	p.Weapons[p.Cur] = WeaponState{Owned: true, Ammo: Weapons[p.Cur].Mag}
 	p.Gear = [NumGear]uint8{}
 	p.Medkits, p.Heal = 1, 0
+	p.Offer, p.OfferLeft, p.PushSite, p.PushLeft = [2]WeaponKind{}, 0, 0, 0
 	p.Goggles = false
 	p.MaxHP = p.baseHP()
 	p.Kills, p.Damage, p.Tally = 0, 0, Tally{}

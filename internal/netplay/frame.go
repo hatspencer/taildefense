@@ -483,6 +483,12 @@ func (e *Encoder) header(b *enc, w *game.World, atArmory func(*game.Player) bool
 	b.u8(w.People())
 	// How long the team waits for Rebuild all, in tenths of a second, rounded up.
 	b.u16(uint16(min(math.Ceil(float64(w.FixWait()*10)), 65535)))
+	// The game's closest call, for the field report: sent once it is over.
+	if w.Phase == game.PhaseOver {
+		pct, wave := w.ClosestCall()
+		b.u8(pct)
+		b.u16(uint16(min(wave, 65535)))
+	}
 	// Per loot site: searched in bit 7, living guards below; small enough to send whole.
 	b.uv(uint64(len(w.Sites)))
 	for i := range w.Sites {
@@ -508,6 +514,7 @@ func (e *Encoder) header(b *enc, w *game.World, atArmory func(*game.Player) bool
 		b.b = append(b.b, g.Lv[:]...)
 		b.u8(g.Evo)
 		b.u8(g.By)
+		b.u8(g.Left)
 	}
 	// The evac Huey, once it is called.
 	ev := &w.Evac
@@ -551,6 +558,7 @@ const (
 	pgLook           // the look and the taunt lines
 	pgArsenal        // weapons owned, their levels and evolutions
 	pgGear           // gear levels
+	pgFinds          // a choice of two weapons found, and the window to push one's luck
 	numGroups
 )
 
@@ -786,7 +794,39 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 		b.u32(evo)
 	case pgGear:
 		b.b = append(b.b, p.Gear[:]...)
+	case pgFinds:
+		// The two weapons offered, each kind + 1 (0 none), their levels and the deciseconds
+		// left to choose; then the site that may be pushed + 1, the deciseconds left to push
+		// it, the push's real odds of a good-or-better and of a rare-or-better find in
+		// percent, and 1 while a push is under way.
+		var o0, o1, lv uint8
+		if p.Offering() {
+			o0, o1, lv = uint8(p.Offer[0])+1, uint8(p.Offer[1])+1, p.OfferLevels()
+		}
+		b.u8(o0)
+		b.u8(o1)
+		b.u8(lv)
+		b.u8(deci(p.OfferLeft))
+		b.u16(uint16(p.PushSite))
+		b.u8(deci(p.PushLeft))
+		var good, rare uint8
+		if p.PushSite > 0 && p.PushSite <= len(w.Sites) {
+			good, rare = pushOdds(w.PushOdds(p, p.PushSite-1))
+		}
+		b.u8(good)
+		b.u8(rare)
+		var pushing uint8
+		if p.Order.Kind == game.OrderLoot && p.Order.Push {
+			pushing = 1
+		}
+		b.u8(pushing)
 	}
+}
+
+// pushOdds is a push's odds of a good-or-better and a rare-or-better find, in whole percent.
+func pushOdds(o [game.NumRarities]float64) (good, rare uint8) {
+	pct := func(v float64) uint8 { return uint8(min(max(math.Round(v*100), 0), 100)) }
+	return pct(o[game.Good] + o[game.Rare] + o[game.Jackpot]), pct(o[game.Rare] + o[game.Jackpot])
 }
 
 // deci is seconds as deciseconds in a byte, rounded up so a running timer never reads 0.

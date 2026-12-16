@@ -208,6 +208,7 @@ view faces, however the camera is turned, and the camera follows while you walk.
 | Enter | chat with the team. In the chat, Tab adds where you are ("NE of the base, 40 m") |
 | Tab (hold) | scoreboard: everyone's class and its passive, gold, kills and kit. Give a teammate gold there |
 | F1 (or ?) | help |
+| F2 | screen shake on or off |
 | F3 | performance readout |
 | F4 | the pixel view on or off |
 | F11 | full screen |
@@ -226,6 +227,8 @@ E uses what is under the cursor, or else the nearest thing:
 - once the evac Huey is down, get aboard
 
 Tap E twice to walk to the nearest loot site in sight and search it.
+Press E again within 4 s of a search to push your luck: one more find, luckier but loud.
+A find of two weapons waits for 1 or 2. The other one stays on the ground for the team.
 
 ### The build bar
 

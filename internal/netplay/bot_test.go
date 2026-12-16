@@ -234,6 +234,51 @@ func TestABotPicksUpADroppedWeapon(t *testing.T) {
 	}
 }
 
+// A bot offered a choice of two takes the later kind, as it ranks guns, and leaves the other
+// on the ground, not for itself; right after a search, with nothing awake near, it pushes its
+// luck there.
+func TestABotChoosesAWeaponAndPushesItsLuck(t *testing.T) {
+	w := game.NewGame(9, game.DiffNormal)
+	w.Join("me", "me@x")
+	pl, _ := w.Join("bot-1", "bot-1@bots")
+	b := NewBot(pl.ID, 9)
+	b.Live = true
+	pl.Offer, pl.OfferLeft = [2]game.WeaponKind{game.WRifle, game.WShotgun}, game.OfferTime()
+	for i := 0; i < 2*game.TickRate && pl.Offering(); i++ {
+		b.Act(w, func(c Cmd) { _, _ = Exec(w, pl, c) })
+		w.Step()
+	}
+	if pl.Offering() || !pl.Weapons[game.WRifle].Owned || pl.Weapons[game.WShotgun].Owned || len(w.Guns) != 1 || w.CanTakeGun(pl, 0) {
+		t.Fatalf("offering %v, rifle %v, shotgun %v, %d on the ground", pl.Offering(), pl.Weapons[game.WRifle].Owned, pl.Weapons[game.WShotgun].Owned, len(w.Guns))
+	}
+	// A searched site the bot stands at, its window to push open, the creeps all gone.
+	for i := range w.Creeps {
+		w.Creeps[i].HP = 0
+	}
+	w.Step()
+	si := -1
+	for i := range w.Sites {
+		if s := &w.Sites[i]; s.Kind == game.SiteHouse {
+			si = i
+			s.Searched = true
+			pl.X, pl.Y = s.SX, s.SY
+			break
+		}
+	}
+	pushed := false
+	for try := 0; try < 20 && !pushed; try++ {
+		pl.PushSite, pl.PushLeft = si+1, game.PushWindow()
+		for i := 0; i < int(game.PushWindow()*game.TickRate)-2 && !pushed; i++ {
+			b.Act(w, func(c Cmd) { _, _ = Exec(w, pl, c) })
+			pushed = pl.Order.Kind == game.OrderLoot && pl.Order.Push
+			w.Step()
+		}
+	}
+	if !pushed {
+		t.Fatal("the bot never pushed its luck")
+	}
+}
+
 // Three bots and a teammate down: one revives, the others guard, and the teammate gets up.
 func TestOneBotRevivesAndTheOthersGuard(t *testing.T) {
 	w := game.NewGame(9, game.DiffNormal)

@@ -77,6 +77,8 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 	e.u8(r.WaitingOn)
 	e.u8(r.People)
 	e.u16(deci16(r.FixWait))
+	e.u8(r.ClosePct)
+	e.u16(uint16(min(r.CloseWave, 65535)))
 
 	e.u8(uint8(len(r.Players)))
 	for i := range r.Players {
@@ -199,6 +201,20 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		e.u8(uint8(min(math.Ceil(float64(p.SlowLeft*100)), 255)))
 		e.u8(p.Taunts)
 		e.u16(p.TauntLines)
+		// A choice of two weapons found, and the window to push one's luck (web/PROTOCOL.md).
+		e.u8(p.Offer[0])
+		e.u8(p.Offer[1])
+		e.u8(p.OfferLv)
+		e.u8(deci8(p.OfferLeft))
+		e.u16(p.PushSite)
+		e.u8(deci8(p.PushLeft))
+		e.u8(p.PushGood)
+		e.u8(p.PushRare)
+		var pushing uint8
+		if p.Pushing {
+			pushing = 1
+		}
+		e.u8(pushing)
 		s := &p.Stats
 		for _, v := range [...]uint64{s.Downs, s.Revives, s.Built, s.Searched, s.Bosses} {
 			e.u16(uint16(min(v, math.MaxUint16)))
@@ -236,6 +252,7 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		e.b = append(e.b, g.Lv[:]...)
 		e.u8(g.Evo)
 		e.u8(g.By)
+		e.u8(g.Left)
 	}
 	ev := &r.Evac
 	e.u8(uint8(ev.Stage))

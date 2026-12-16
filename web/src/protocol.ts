@@ -257,6 +257,8 @@ export interface CreepDef { name: string; hp: number; speed: number; radius: num
 interface UltDef { name: string; desc: string; time: number; range: number; radius: number; target: string }
 export interface WeaponDef {
   name: string; short: string; price: number; range: number; fire: string; special: string;
+  // What it is good for, in a line: the choice of two shows it.
+  goodFor: string;
   costs: number[][]; values: string[][]; ult: UltDef;
   // A legendary blade: found, never sold. The blades have a weapon art on F; every weapon has
   // two evolutions, for evoCost.
@@ -476,6 +478,10 @@ export type Command = (
   | { op: 'evolveWeapon'; w: number; branch: number }
   // A blades game's survivor choosing the blade they start with: one of startBlades.
   | { op: 'pickBlade'; w: number }
+  // Takes weapon kind w of the two a find offers (frame offer); the other goes on the ground.
+  | { op: 'pickWeapon'; w: number }
+  // Searches site again right after its search, loud and luckier (frame pushSite).
+  | { op: 'push'; site: number }
   | { op: 'gear'; g: number }
   | { op: 'buyAbility'; slot: number }
   | { op: 'ready'; on: boolean }
@@ -531,6 +537,13 @@ export class Player {
   tauntLines = DEFAULT_TAUNT_LINES;
   // Seconds left walking at half speed after a creep's blow.
   slow = 0;
+  // A choice of two weapons found: offer[i] is a weapon kind + 1 (0 none), offerLv the levels
+  // on one track of each, offerLeft the seconds left to pick (pickWeapon) before the first is
+  // taken. pushSite: 1 + the site just searched that may be searched again (push), for
+  // pushLeft seconds; pushGood and pushRare its real odds, percent, of a good-or-better and a
+  // rare-or-better find; pushing while that search runs.
+  offer = new Uint8Array(2); offerLv = 0; offerLeft = 0;
+  pushSite = 0; pushLeft = 0; pushGood = 0; pushRare = 0; pushing = false;
   // The game so far: times down, teammates revived, structures built, sites searched, bosses
   // finished, damage taken, damage their turrets dealt (part of damage).
   downs = 0; revives = 0; built = 0; searched = 0; bosses = 0; taken = 0; turret = 0;
@@ -560,8 +573,17 @@ function grow<T extends Uint8Array | Uint16Array | Int8Array | Float32Array>(a: 
   return b;
 }
 
+// The seconds a choice of two weapons waits before the first is taken, and the window after a
+// search to push your luck there (game.offerTime, game.pushWindow).
+export const OFFER_TIME = 5, PUSH_WINDOW = 4;
+
 // A weapon on the ground, upgrades and all; id names it in a pickup.
-export interface Gun { id: number; kind: number; x: number; y: number; lv: number[]; evo: number; by: number }
+// left: 1 + the id of the finder who left it from a choice of two, who may not take it; 0 none.
+export interface Gun { id: number; kind: number; x: number; y: number; lv: number[]; evo: number; by: number; left: number }
+
+// takeGun reports whether survivor me can pick up weapon g on the ground: a hand free for its
+// kind, and not one they left for the team from a choice of two.
+export function takeGun(me: { id: number; owned: number }, g: Gun): boolean { return g.left !== me.id + 1 && canTake(me.owned, g.kind); }
 
 export class Frame {
   tick = 0; phase = 0; wave = 0; phaseLeft = 0; left = 0; totalKills = 0; best = 0;
@@ -583,6 +605,9 @@ export class Frame {
   people = 0;
   // The seconds the team waits before Rebuild all can be used again, 0 when it can.
   fixWait = 0;
+  // Once the game is over, its closest call: the generator's lowest in percent in a wave the
+  // team held, and that wave; 0, 0 for none.
+  closePct = 0; closeWave = 0;
 
   nPlayers = 0;
   players: Player[] = [];
@@ -678,6 +703,7 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
   f.affix = bytes[o]; f.nextAffix = bytes[o + 1]; f.nextFrom = bytes[o + 2]; o += 3;
   f.tier = bytes[o]; f.tierPaid = d.getUint16(o + 1, true); f.tierCost = d.getUint16(o + 3, true); f.overloadReady = (bytes[o + 5] & 1) !== 0; o += 6;
   f.waitingOn = bytes[o]; f.people = bytes[o + 1]; f.fixWait = d.getUint16(o + 2, true) / 10; o += 4;
+  f.closePct = bytes[o]; f.closeWave = d.getUint16(o + 1, true); o += 3;
 
   const np = d.getUint8(o); o += 1;
   f.nPlayers = np;
@@ -707,6 +733,9 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
     }
     p.medkits = d.getUint8(o); p.heal = d.getUint8(o + 1) / 10; p.reloading = d.getUint16(o + 2, true);
     p.swings = bytes[o + 4]; const art = bytes[o + 5]; p.art = art >> 5; p.artFrac = (art & 31) / 31; p.artCool = d.getUint16(o + 6, true) / 10; p.slow = bytes[o + 8] / 100; p.taunts = bytes[o + 9]; p.tauntLines = d.getUint16(o + 10, true); o += 12;
+    p.offer[0] = bytes[o]; p.offer[1] = bytes[o + 1]; p.offerLv = bytes[o + 2]; p.offerLeft = bytes[o + 3] / 10;
+    p.pushSite = d.getUint16(o + 4, true); p.pushLeft = bytes[o + 6] / 10; p.pushGood = bytes[o + 7]; p.pushRare = bytes[o + 8];
+    p.pushing = bytes[o + 9] !== 0; o += 10;
     p.downs = d.getUint16(o, true); p.revives = d.getUint16(o + 2, true); p.built = d.getUint16(o + 4, true);
     p.searched = d.getUint16(o + 6, true); p.bosses = d.getUint16(o + 8, true);
     p.taken = d.getUint32(o + 10, true); p.turret = d.getUint32(o + 14, true); o += 18;
@@ -723,9 +752,9 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
   for (let i = 0; i < ncr; i++, o += 5) f.crates.push({ x: d.getUint16(o, true) * Q, y: d.getUint16(o + 2, true) * Q, open: bytes[o + 4] / 255 });
   const ngun = bytes[o]; o += 1;
   f.guns.length = 0;
-  for (let i = 0; i < ngun; i++, o += 13) {
+  for (let i = 0; i < ngun; i++, o += 14) {
     f.guns.push({ id: d.getUint16(o, true), kind: bytes[o + 2], x: d.getUint16(o + 3, true) * Q, y: d.getUint16(o + 5, true) * Q,
-      lv: [bytes[o + 7], bytes[o + 8], bytes[o + 9], bytes[o + 10]], evo: bytes[o + 11], by: bytes[o + 12] });
+      lv: [bytes[o + 7], bytes[o + 8], bytes[o + 9], bytes[o + 10]], evo: bytes[o + 11], by: bytes[o + 12], left: bytes[o + 13] });
   }
   f.evac = bytes[o]; o += 1;
   if (f.evac !== EvacStage.None) {

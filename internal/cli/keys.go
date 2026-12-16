@@ -38,6 +38,8 @@ var GameKeys = []GameKey{
 	{"fighting", "J", "taunt: every creep nearby comes for you"},
 
 	{"using", "E", "revive, pick up, search, repair, shop or board"},
+	{"using", "E after a search", "push your luck: search again, luckier but loud"},
+	{"using", "1 2", "a find of two weapons: take one, leave one"},
 	{"using", "G hold", "drop the weapon in hand for a teammate"},
 	{"using", "C", "armory: weapons, gear, abilities"},
 

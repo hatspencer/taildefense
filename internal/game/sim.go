@@ -83,6 +83,7 @@ func (w *World) Step() {
 	w.grid.build(w.Creeps)
 	w.indexCreeps()
 	w.stepPlayers()
+	w.stepFinds()
 	w.stepTurrets()
 	w.stepGates()
 	w.stepTraps()
@@ -99,6 +100,7 @@ func (w *World) Step() {
 	w.stepBrood()
 	w.keepIn()
 	w.reap()
+	w.watchClutch()
 	// Reaping moves creeps about in the slice; commands run between ticks query the grid
 	// and find creeps by id too, so both must match what is left.
 	w.grid.build(w.Creeps)
@@ -174,6 +176,7 @@ func (w *World) startWave() {
 	w.QueueHead = 0
 	w.stall, w.aliveLast = 0, 0
 	w.frenzied = false
+	w.waveDip = 0
 	if w.Wave%rushEvery == 0 {
 		w.rushAt = rushFrom + w.rng.Float32()*rushSpread
 	}
@@ -245,6 +248,7 @@ func (w *World) endWave() {
 			p.Respawn = 0
 		}
 	}
+	held := w.coreHeld()
 	if w.lastWave() && !w.RadioEvac() {
 		w.startEvac()
 		return
@@ -256,7 +260,7 @@ func (w *World) endWave() {
 	}
 	w.rollWeather()
 	defer w.forecast()
-	w.note(1, "wave %d cleared  ·  +%d gold each  ·  wave %d in %.0fs", w.Wave, bonus, w.Wave+1, w.PhaseLeft)
+	w.note(1, "wave %d cleared%s  ·  +%d gold each  ·  wave %d in %.0fs", w.Wave, held, bonus, w.Wave+1, w.PhaseLeft)
 	if w.longBreak() {
 		w.note(1, "long break: %.0fs to explore and loot before wave %d", w.PhaseLeft, w.Wave+1)
 	}
@@ -1828,7 +1832,9 @@ func (w *World) reap() {
 			p.Kills++
 			if c.Kind.Boss() {
 				p.Tally.Bosses++
+				w.bossClutch(c, p)
 			}
+			w.foughtOn(p)
 		}
 		w.TotalKills++
 		w.freed = append(w.freed, c.ID)

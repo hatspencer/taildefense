@@ -16,6 +16,9 @@ func (w *World) Check() error {
 	if !finite(w.PhaseLeft) || !finite(w.WaveTime) {
 		return fmt.Errorf("phase left %v, wave time %v", w.PhaseLeft, w.WaveTime)
 	}
+	if c := w.Closest; c.Wave != 0 && (c.Wave > w.Wave || !(c.Low >= 0 && c.Low < 1)) || !(w.waveDip >= 0 && w.waveDip <= 1) {
+		return fmt.Errorf("closest call %+v in wave %d, the generator down %v this wave", c, w.Wave, w.waveDip)
+	}
 	if most := maxFix(); w.FixWait() > most {
 		return fmt.Errorf("rebuild all waits %vs, longer than any difficulty's %vs", w.FixWait(), most)
 	}
@@ -126,6 +129,9 @@ func (w *World) Check() error {
 				return fmt.Errorf("%s weapon %d ammo %d reload %v cool %v", p.Name, k, ws.Ammo, ws.Reload, ws.Cool)
 			}
 		}
+		if err := w.checkFinds(p); err != nil {
+			return err
+		}
 		if p.Alive && !CanStand(w, p.X, p.Y) {
 			return fmt.Errorf("%s stands inside something at %.2f,%.2f (tile %v, structure %s)", p.Name, p.X, p.Y,
 				w.At(int(p.X), int(p.Y)), Structs[w.StructKindAt(int(p.X), int(p.Y))].Name)
@@ -136,8 +142,8 @@ func (w *World) Check() error {
 		return fmt.Errorf("%d weapons on the ground, more than %d", len(w.Guns), gunMax)
 	}
 	for _, g := range w.Guns {
-		if g.Kind >= NumWeapons || !w.inside(g.X, g.Y) || g.Ammo < 0 {
-			return fmt.Errorf("weapon %d on the ground: kind %d at %v,%v ammo %d", g.ID, g.Kind, g.X, g.Y, g.Ammo)
+		if g.Kind >= NumWeapons || !w.inside(g.X, g.Y) || g.Ammo < 0 || int(g.Left) > len(w.Players) {
+			return fmt.Errorf("weapon %d on the ground: kind %d at %v,%v ammo %d, left by %d", g.ID, g.Kind, g.X, g.Y, g.Ammo, g.Left)
 		}
 		for _, l := range g.Lv {
 			if l > MaxLevel {
@@ -285,6 +291,9 @@ func (w *World) Hash() uint64 {
 		u(uint64(p.Order.Kind))
 		if p.Aboard {
 			u(1)
+		}
+		if p.Offering() || p.PushSite > 0 {
+			u(uint64(p.Offer[0])<<40 | uint64(p.Offer[1])<<32 | uint64(p.PushSite))
 		}
 	}
 	for _, e := range w.Effects {

@@ -164,13 +164,17 @@ func TestSoak(t *testing.T) {
 	// The longest first, so none starts late and plays on alone at the end.
 	slices.SortStableFunc(games, func(a, b setup) int { return b.length() - a.length() })
 	var mu sync.Mutex
-	var used [len(Blades)]Tally // what the armed set's survivors given each blade did with their kit
+	var used [len(Blades)]Tally    // what the armed set's survivors given each blade did with their kit
+	var picked, pushed, lapsed int // the choices of two made and run out, and the pushes, in every game
 	t.Run("games", func(t *testing.T) {
 		for _, g := range games {
 			t.Run(g.String(), func(t *testing.T) {
 				t.Parallel()
 				res, s := play(t, g)
-				t.Logf("%d waves in %ds, %d kills", res.Waves, res.Ticks/game.TickRate, res.Kills)
+				t.Logf("%d waves in %ds, %d kills; %d choices of two picked, %d run out; %d pushes", res.Waves, res.Ticks/game.TickRate, res.Kills, s.Picked, s.Lapsed, s.Pushed)
+				mu.Lock()
+				picked, pushed, lapsed = picked+s.Picked, pushed+s.Pushed, lapsed+s.Lapsed
+				mu.Unlock()
 				if g.evac == game.EvacModeRadio {
 					radioOut(t, g, s, res)
 				} else if res.Waves < g.waves && res.Over && res.Out == 0 {
@@ -201,6 +205,10 @@ func TestSoak(t *testing.T) {
 	})
 	if t.Failed() || testing.Short() || one != "" {
 		return
+	}
+	// The bots met both rules of the finds: a choice of two picked and one run out, and a push.
+	if picked == 0 || lapsed == 0 || pushed == 0 {
+		t.Errorf("in every game: %d choices of two picked, %d run out, %d pushes", picked, lapsed, pushed)
 	}
 	// The armed set used what it was armed with: every blade swung evolved, its ultimate fired
 	// and its art used, Worldbreaker's ultimate fired, and every gun fought with evolved.

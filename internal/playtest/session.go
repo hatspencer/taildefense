@@ -41,6 +41,9 @@ type Session struct {
 	// NoHash spares Play hashing the world after every tick (Result.Hashes): only the last
 	// tick is hashed. A long soak game spent a tenth of its time on hashes nobody reads.
 	NoHash bool
+	// Picked and Pushed count the choices of two made and the pushes begun, by command; Lapsed
+	// the choices that ran out and took the first. The soak checks the bots meet all three.
+	Picked, Pushed, Lapsed int
 
 	rng     *rand.Rand      // the kit's nudges
 	planted map[uint16]bool // the heavies the kit set down that are still alive, by id
@@ -111,6 +114,12 @@ func (s *Session) Do(pl uint8, c netplay.Cmd) error {
 	default:
 		_, err = netplay.Exec(w, p, c)
 	}
+	if err == nil && c.Op == netplay.OpPickWeapon {
+		s.Picked++
+	}
+	if err == nil && c.Op == netplay.OpPushLuck {
+		s.Pushed++
+	}
 	if s.Tally != nil && err == nil && c.Op == netplay.OpAbility {
 		t := &s.Tally[pl]
 		switch {
@@ -139,7 +148,16 @@ func (s *Session) Step() error {
 	}
 	s.charge()
 	s.heavies()
+	var offering [game.MaxPlayers]bool
+	for i, p := range s.W.Players {
+		offering[i] = p.Offering()
+	}
 	s.W.Step()
+	for i, p := range s.W.Players {
+		if offering[i] && !p.Offering() {
+			s.Lapsed++ // a pick is a command, between ticks: in a tick a choice only runs out
+		}
+	}
 	s.forget()
 	if err := s.W.Check(); err != nil {
 		return fmt.Errorf("tick %d, wave %d: %w", s.W.Tick, s.W.Wave, err)
@@ -163,6 +181,9 @@ func agree(w *game.World, r *netplay.Replica) error {
 	}
 	if r.WaitingOn != w.WaitingOn() {
 		return fmt.Errorf("waiting on %b, world %b", r.WaitingOn, w.WaitingOn())
+	}
+	if pct, wave := w.ClosestCall(); w.Phase == game.PhaseOver && (r.ClosePct != pct || r.CloseWave != wave) {
+		return fmt.Errorf("closest call %d%% in wave %d, world %d%% in wave %d", r.ClosePct, r.CloseWave, pct, wave)
 	}
 	if r.Evac.Stage != w.Evac.Stage || far(r.Evac.X, w.Evac.X) || far(r.Evac.Y, w.Evac.Y) {
 		return fmt.Errorf("evac %+v, world %+v", r.Evac, w.Evac)
@@ -224,6 +245,13 @@ func agreeKit(p *game.Player, v *netplay.PlayerView) error {
 		if v.Owned[k] != ws.Owned || (ws.Owned && v.Lv[k] != ws.Lv) {
 			return fmt.Errorf("weapon %d owned %v levels %v, world %v %v", k, v.Owned[k], v.Lv[k], ws.Owned, ws.Lv)
 		}
+	}
+	var offer [2]uint8
+	if p.Offering() {
+		offer = [2]uint8{uint8(p.Offer[0]) + 1, uint8(p.Offer[1]) + 1}
+	}
+	if v.Offer != offer || int(v.PushSite) != p.PushSite || v.Pushing != (p.Order.Kind == game.OrderLoot && p.Order.Push) {
+		return fmt.Errorf("offer %v push site %d pushing %v, world %v %d %v", v.Offer, v.PushSite, v.Pushing, offer, p.PushSite, p.Order.Push)
 	}
 	for a := range p.Abil {
 		if v.Abil[a].Lv != p.Abil[a].Lv {

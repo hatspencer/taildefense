@@ -85,6 +85,16 @@ func (b *Bot) Act(w *game.World, do func(Cmd)) {
 	if p.HP < p.MaxHP*.4 && p.Medkits > 0 && p.Heal == 0 {
 		do(Cmd{Op: OpMedkit})
 	}
+	// A find's choice of two: the better weapon, as the bot ranks them in shop (the later kind),
+	// after a look at it, so the time-out is met now and then too (one time in 15). The other
+	// is the team's.
+	if p.Offering() && b.rng.IntN(8) == 0 {
+		do(Cmd{Op: OpPickWeapon, A: uint8(max(p.Offer[0], p.Offer[1]))})
+	}
+	// Right after a search: push its luck now and then, with nothing awake near to hear it.
+	if b.push(w, p, do) {
+		return
+	}
 	// A weapon found or picked up is not put in hand for anyone; a bot switches to it, as a
 	// person would.
 	var owned uint32
@@ -713,7 +723,7 @@ func (b *Bot) pickup(w *game.World, p *game.Player, do func(Cmd)) bool {
 	best, bi := walk*walk, -1
 	for i := range w.Guns {
 		g := &w.Guns[i]
-		if b.noGun[g.ID] || !w.CanTake(p, g.Kind) || b.claimed(w, p, g.ID) {
+		if b.noGun[g.ID] || !w.CanTakeGun(p, i) || b.claimed(w, p, g.ID) {
 			continue
 		}
 		if d := d2(p.X, p.Y, g.X, g.Y); d < best {
@@ -729,6 +739,24 @@ func (b *Bot) pickup(w *game.World, p *game.Player, do func(Cmd)) bool {
 	}
 	b.gun = w.Guns[bi].ID
 	return true
+}
+
+// pushNear is how far a bot looks for a creep awake before it pushes its luck: further than
+// the push is heard, so nothing it would bring is already at hand.
+const pushNear = 18
+
+// push pushes the bot's luck on the site it just searched, one time in three, when nothing
+// awake is within pushNear, and reports whether it did. A push under way is seen through.
+func (b *Bot) push(w *game.World, p *game.Player, do func(Cmd)) bool {
+	if p.Order.Kind == game.OrderLoot && p.Order.Push {
+		return true
+	}
+	si := p.PushSite - 1
+	if si < 0 || !w.CanPush(p, si) || b.nearest(w, p, pushNear) >= 0 || p.HP < p.MaxHP*.7 || b.rng.IntN(3) > 0 {
+		return false
+	}
+	do(Cmd{Op: OpPushLuck, T: uint16(si)})
+	return p.Order.Kind == game.OrderLoot
 }
 
 // lying reports whether weapon id is still on the ground.

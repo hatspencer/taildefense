@@ -116,6 +116,14 @@ there.
 music off and leaves the sound. It is this machine's own too, with its own slider under the
 volume's in the menu.
 
+Screen shake is a setting of the game page, not of td. It is on by default. With it on, big
+blasts, a slam that hits you, a hard hit on the generator and a boss's death shake the view.
+Your own critical blows with a blade and a boss's death also hold for a moment (hit-stop).
+
+- Press F2 in the game to turn screen shake and hit-stop off or on.
+- The page saves your choice in the browser, so the next game keeps it.
+- Add `&shake=0` to the page's address to start one game without it.
+
 `END_SOUND` is your soundbite: the path of an MP3 that every player hears when a game ends with you
 as its MVP. The MVP is the field report's, with the most kills. The soundbite plays whether the
 game was won or lost, in place of the music cue the game ends on. It is empty by default, which

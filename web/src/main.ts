@@ -159,6 +159,7 @@ async function main(): Promise<void> {
   world.haze = fow.hazed;
   creeps.onBlow = (x, y, k, h, r) => effects.blow(x, y, k, h, r);
   creeps.onGib = (x, y) => effects.gib(x, y);
+  effects.onHitStop = (x, y, r, ms) => creeps.hitStop(x, y, r, performance.now() + ms);
   const weather = new Weather(world.scene);
   world.look = weather.look;
   const overlays = new Overlays(world.scene, structs);
@@ -315,6 +316,7 @@ async function main(): Promise<void> {
       gateOpen: P.has('gateopen'),
       churn: P.has('churn'),
       fixWait: Number(P.get('fixwait') ?? 0) || 0,
+      offer: P.has('offer'),
       waiting: P.has('waiting'),
       dark: Number(P.get('dark') ?? 0) || 0,
       cone: Number(P.get('cone') ?? 0) || 0,
@@ -400,7 +402,21 @@ async function main(): Promise<void> {
       }
     }
   };
-  (window as unknown as { td: unknown }).td = { game, ctl, rig, hud, world, heroes, helis, sound, creeps, detail, wasteland, get transport() { return transport; } };
+  (window as unknown as { td: unknown }).td = { game, ctl, rig, hud, world, heroes, helis, sound, creeps, effects, detail, wasteland, get transport() { return transport; } };
+
+  // Screen shake and hit-stop, one setting: on unless the saved choice or #shake=0 says off;
+  // F2 toggles and saves it.
+  effects.onShake = (tier, x, y, own) => rig.shake(tier, x, y, own);
+  let shakeOn = true;
+  try { shakeOn = localStorage.getItem('td.shake') !== 'off'; } catch { /* storage blocked */ }
+  if (P.has('shake')) shakeOn = P.get('shake') !== '0' && P.get('shake') !== 'off';
+  const setShake = (on: boolean) => { shakeOn = rig.shakeOn = effects.juice = creeps.hitStops = on; };
+  setShake(shakeOn);
+  input.onShakeToggle = () => {
+    setShake(!shakeOn);
+    try { localStorage.setItem('td.shake', shakeOn ? 'on' : 'off'); } catch { /* storage blocked */ }
+    hud.toast(shakeOn ? 'Screen shake on (F2)' : 'Screen shake off (F2)', 0);
+  };
 
   // The 8-bit view: #px=N or the saved choice sets the block size, 0 turns it off, F4 toggles.
   let pixelPref = 'auto';
@@ -551,7 +567,9 @@ async function main(): Promise<void> {
     }
     // Before the game arrives only the empty world shows, and not behind the splash: drawing it
     // there would only build its shaders while the page waits.
-    if (warm === 2 || (!wd && !covered)) world.render();
+    // The shake moves only the camera the frame is drawn with (and its labels), after the
+    // frame's picking, and is taken back before the minimap and the next frame read it.
+    if (warm === 2 || (!wd && !covered)) { rig.beginShake(viewDt, H / (world.pixel || 2)); world.render(); }
     if (wd) {
       const sel = ctl.sel;
       labels.draw(game, world.camera, {
@@ -563,6 +581,9 @@ async function main(): Promise<void> {
         hoverGun: hovered('gun'), gunHint: ctl.hover?.t === 'gun' ? ctl.gunHint(ctl.hover.id) : '',
         creepTop: (k) => creeps.top(k),
       }, now, rig.dist, (x, z) => fow.clarity(x, z));
+    }
+    rig.endShake();
+    if (wd) {
       hud.minimap.draw(now, W, H);
       hud.update(now);
     }

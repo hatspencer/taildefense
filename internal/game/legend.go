@@ -949,10 +949,10 @@ func (w *World) refillShrines() {
 	}
 	for _, si := range w.shrineIdx() {
 		s := &w.Sites[si]
-		if !s.Searched || s.refill == 0 || w.Wave < s.refill {
+		if !s.Searched || s.refill == 0 || w.Wave < s.refill || w.beingPushed(si) {
 			continue
 		}
-		s.Searched, s.Sprung, s.refill = false, 0, 0
+		s.Searched, s.Sprung, s.refill, s.pushed = false, 0, 0, false
 		if s.Guards == 0 {
 			w.spawnGuards(si)
 		}
