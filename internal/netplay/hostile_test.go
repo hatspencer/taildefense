@@ -41,6 +41,7 @@ func frameHead(flags uint8, sites uint64) *enc {
 	e.u8(0)     // waiting on
 	e.u8(0)     // people
 	e.u16(0)    // rebuild all's wait
+	e.u16(0)    // the generator's repair wait
 	e.uv(sites) // loot sites
 	e.uv(0)     // crates
 	e.uv(0)     // guns

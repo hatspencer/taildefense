@@ -516,6 +516,20 @@ them under the guns is the team's plan, and keeping it honest is the game.
   returns. A wall's hit points are cheap new (20 gold for 320), and at the flat rate alone a
   wall below about half health was cheaper sold and put back than mended; turrets, whose hit
   points are dear, keep the flat rate.
+- **The generator is not repaired while it is hit.** A survivor mends 80 hit points a second,
+  more than a wave's creeps take off the generator, so a team that kept pressing Repair on it
+  could not lose it: the owner met that in a game. Now every hit on the generator, from any
+  creep, burst, slam, bile or acid, stops its repair for 5 s (`CoreRepairWait`, the same on every
+  difficulty, waves and evac alike), and the next hit starts the 5 s over. An order to repair
+  it is refused meanwhile, with the seconds left; one already running or on its way ends at the
+  hit, with one toast, so the survivor is free to fight. Rebuild all leaves the generator out
+  while it waits, mends the rest and says so; with only the generator to mend it is refused and
+  starts no cooldown. Walls, gates and turrets are repaired under fire as before: they are what
+  the fight is about, and losing them is not losing the game. Paying the generator up a tier
+  still adds the tier's hit points to both its current and its most, so it is no mend: what it
+  lacks stays what it lacked. The bots leave the generator for later while it waits, and the
+  playtests check after every command and tick that it gained nothing while it could not be
+  repaired.
 - **The destroyed leave ghosts, and one key puts the base back.** After a bad wave the break
   went on clicking every wall back in place. A destroyed building leaves a ghost, and H (or the
   top bar's button) rebuilds every ghost at its first level and repairs everything damaged,

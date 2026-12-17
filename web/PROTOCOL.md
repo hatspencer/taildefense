@@ -584,6 +584,8 @@ u8   people           bit id set for each connected player who is a person, not 
                       waitingOn, out of people
 u16  fixWait          deciseconds until the team can use fixAll again, rounded up; 0 when it can.
                       Anyone's fixAll that rebuilds or repairs something starts it for everyone
+u16  coreWait         deciseconds until the generator can be repaired again, rounded up; 0 when it
+                      can. Every hit on the generator starts it at 5 s again
 
 u8   nPlayers
   u8   id
@@ -896,10 +898,13 @@ The demo host acks numbered commands too. The page cannot send a command while i
 {"op": "hold"}                               // stand still, fight what comes in range
 {"op": "fixAll"}                             // rebuild every ghost, repair all damaged; in a wave too
                                              // refused (toast) while the frame's fixWait runs
+                                             // leaves the generator out while coreWait runs
 {"op": "ability", "slot": 1, "x": 150, "y": 98}  // cast Q Shift F V (slot 0..3) at a point
 {"op": "build",   "kind": 5, "tx": 150, "ty": 96}  // walk to the tile and build there
                                                 // a kind whose def has "facing" takes "facing": 0..7, as the frame
 {"op": "repair",  "s": 12}                   // walk to struct 12 and repair it (costs gold)
+                                             // the generator: refused (toast) while coreWait runs,
+                                             // and a hit ends a repair of it (one toast)
 {"op": "loot",    "site": 3}                 // walk to site 3 and search it (refused before wave 1)
 {"op": "upgradeStruct", "s": 12, "track": 1} // anywhere; track: a turret's (turretTracks), 0 for a wall
 {"op": "sell",    "s": 12}                   // anywhere, anyone's, not the core or armory

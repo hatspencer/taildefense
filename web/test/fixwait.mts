@@ -1,7 +1,7 @@
 // Rebuild all's team-wide wait as the page says it (src/hud/fixwait.ts): the seconds rounded
 // up as the host rounds them, a refusal while it runs and none once it is over. Run by
 // `npm run check`.
-import { fixClock, fixLeft, fixRefusal, fixWaitSecs, fixWaitTitle } from '../src/hud/fixwait.ts';
+import { coreRefusal, coreWaitTitle, fixClock, fixLeft, fixRefusal, fixWaitSecs, fixWaitTitle } from '../src/hud/fixwait.ts';
 
 let bad = 0;
 function want(what: string, ok: boolean): void {
@@ -28,6 +28,11 @@ want(`never below 0: ${fixLeft(0.2, 3)}`, fixLeft(0.2, 3) === 0);
 // must not turn ready back into a countdown, nor lengthen one.
 want(`ready stays ready a frame early: ${fixLeft(0, -0.016)}`, fixLeft(0, -0.016) === 0 && fixWaitSecs(fixLeft(0, -0.016)) === 0);
 want(`a countdown does not grow a frame early: ${fixLeft(10, -0.5)}`, fixLeft(10, -0.5) === 10);
+// The generator's repair wait after a hit, said as the host says it.
+want('the generator is ready at 0', coreRefusal(0) === null);
+want(`the generator's refusal, as the host's: ${coreRefusal(3.2)}`, coreRefusal(3.2) === 'the generator is under attack: repair in 4s');
+want(`the generator's whole wait: ${coreRefusal(5)}`, coreRefusal(5) === 'the generator is under attack: repair in 5s');
+want(`its title names the wait: ${coreWaitTitle(0.4)}`, coreWaitTitle(0.4).includes(' 1s '));
 
 if (bad) process.exit(1);
 console.log('fixwait: ok');

@@ -127,7 +127,7 @@ func (w *World) structsIn(x, y, r, dmg float32) {
 		dx := x - min(max(x, float32(st.X)), float32(st.X)+float32(st.W))
 		dy := y - min(max(y, float32(st.Y)), float32(st.Y)+float32(st.H))
 		if dx*dx+dy*dy <= r*r {
-			st.HP -= dmg
+			w.hurtStruct(i, dmg)
 		}
 	}
 }

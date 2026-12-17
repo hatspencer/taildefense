@@ -858,7 +858,7 @@ func (w *World) attackStruct(c *Creep, d *CreepDef, si int) {
 	if c.Frenzy {
 		dmg *= frenzyStruct
 	}
-	s.HP -= dmg
+	w.hurtStruct(si, dmg)
 	if d.Ranged {
 		kind := uint8(TracerSpit)
 		if c.Kind == CHurler {
@@ -960,6 +960,31 @@ func (w *World) respawn(p *Player) {
 			p.Weapons[i].Ammo = p.Weapons[i].Stats(WeaponKind(i)).Mag
 		}
 	}
+}
+
+// hurtStruct takes dmg hit points off structure si. Every hit on the generator, by whatever
+// deals it, starts its repair wait over (CoreRepairWait): every structure's damage goes
+// through here so none is missed.
+func (w *World) hurtStruct(si int, dmg float32) {
+	w.Structs[si].HP -= dmg
+	if si == w.Core && dmg > 0 {
+		w.CoreFixAt = w.Tick + CoreRepairWait*TickRate
+	}
+}
+
+// CoreFixWait is how many seconds are left before the generator can be repaired again; 0 when
+// it can.
+func (w *World) CoreFixWait() float32 {
+	if w.CoreFixAt <= w.Tick {
+		return 0
+	}
+	return float32(w.CoreFixAt-w.Tick) / TickRate
+}
+
+// errCoreHit is the refusal to repair the generator while it waits for its last hit to be
+// CoreRepairWait seconds old, saying how long is left, rounded up.
+func (w *World) errCoreHit() error {
+	return fmt.Errorf("the generator is under attack: repair in %ds", int(math.Ceil(float64(w.CoreFixWait()))))
 }
 
 // repair heals a structure for one tick, paid for as it goes; false when the gold ran out.

@@ -12,6 +12,7 @@ import {
 import { ABILITY_RADIUS, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, bladesWelcome, demoWelcome, dmgLevel, rateLevel, turretStats } from './defs';
 import { Writer } from './encode';
 import { nextLastWave } from '../hud/extend';
+import { coreRefusal } from '../hud/fixwait';
 import { type Blocker, type Fence, Wrecks, canStand, fenceStep, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
 import { type DemoMap, generateMap, rng } from './map';
 import { BASE_PLAN, basePadAt } from '../scene/places';
@@ -56,6 +57,9 @@ export interface DemoOptions {
   // #demo&fixwait=42: the team starts waiting that many seconds for Rebuild all, as if someone
   // had just used it, so the top bar's rebuild section and the buttons can be looked at.
   fixWait?: number;
+  // #demo&corewait=3: the generator was just hit and cannot be repaired for that many seconds,
+  // so its card's Repair button can be looked at waiting (with corehp below 1 to show it).
+  coreWait?: number;
   // #lab=places: one of each place on plain grass, cut out of the map with its ground
   // (demo/places.ts), nothing else out there.
   places?: boolean;
@@ -86,6 +90,8 @@ const boss = (k: number) => k === 5 || k === 7;
 // A tick in seconds and in ms.
 // Rebuild all's team-wide wait by difficulty, Easy to Brutal, in seconds (DifficultyDef.Fix).
 const FIX_WAIT = [30, 60, 120, 180];
+// The seconds the generator cannot be repaired after it was last hit (game.CoreRepairWait).
+const CORE_REPAIR_WAIT = 5;
 const W = 640, H = 400, DT = 1 / DEMO_TICK_RATE, TICK_MS = 1000 / DEMO_TICK_RATE, DTF = Math.fround(DT);
 // The helipad and the evac Huey's timing, as internal/game/evac.go has them.
 const EVAC = { half: 3, reach: 4, board: 1, inbound: 60, flight: 16, settle: 3, wait: 90, last: 30, depart: 10, climb: 2.5 };
@@ -182,6 +188,8 @@ export class DemoHost implements Transport {
   private paused = -1;
   // The tick Rebuild all can be used again, by anyone, as on the host (World.FixAt).
   private fixAt = 0;
+  // The tick the generator can be repaired again after its last hit (World.CoreFixAt).
+  private coreFixAt = 0;
   // #demo&evac: the last wave over and the Huey coming in to the helipad, as evac.go flies it.
   private evac = { stage: EvacStage.None, left: 0, x: 0, y: 0, alt: 0, yaw: 0, fx: 0, fy: 0, uncalled: false };
   private weather = 0; private weatherAmt = 0; private nextWeather = 0; private weatherT = 0; private boltT = 2;
@@ -263,6 +271,7 @@ export class DemoHost implements Transport {
     if (opt.blades) bladesWelcome(this.welcome);
     this.lag = Math.max(0, opt.lag ?? 0);
     if (opt.fixWait && opt.fixWait > 0) this.fixAt = Math.round(opt.fixWait * DEMO_TICK_RATE);
+    if (opt.coreWait && opt.coreWait > 0) this.coreFixAt = Math.round(opt.coreWait * DEMO_TICK_RATE);
     this.wrecks = new Wrecks(this.sites, W, H);
     if (opt.evac) this.placePad();
     else this.welcome.lastWave = [15, 20, 30, 40].find((n) => n > opt.wave) ?? 0; // the shortest game past its wave
@@ -1181,6 +1190,7 @@ export class DemoHost implements Transport {
     if (!this.swing(id)) return true;
     const core = s === this.structs[0];
     s.hp = Math.max(core ? 1 : Math.round(s.maxHp * 0.3), s.hp - (core ? (boss(k) ? 40 : 2) : SDMG[k]));
+    if (core) this.coreFixAt = this.tick + CORE_REPAIR_WAIT * DEMO_TICK_RATE;
     if (++this.cBlows[id] >= 3) {
       if (core) this.kill(id, null, false);
       else { this.cBlows[id] = 0; this.cCalm[id] = 4; }
@@ -1262,6 +1272,11 @@ export class DemoHost implements Transport {
       if (kind === 1) this.cSlow[ids[i]] = 1.6;
       this.hurt(ids[i], dmg, by);
     }
+  }
+
+  // Why the generator cannot be repaired now, as the host says it, or null when it can.
+  private coreRefusal(): string | null {
+    return this.coreFixAt > this.tick ? coreRefusal((this.coreFixAt - this.tick) / DEMO_TICK_RATE) : null;
   }
 
   private toast(text: string): void { dispatch(this.h, JSON.stringify({ t: 'toast', level: 2, text })); }
@@ -1414,6 +1429,8 @@ export class DemoHost implements Transport {
       case Order.Repair: {
         const s = this.structs[p.repairId];
         if (!s || !s.alive || s.hp >= s.maxHp) { p.order = Order.Idle; break; }
+        // A hit on the generator ends a repair of it, as on the host.
+        if (s === this.structs[0] && this.coreRefusal()) { this.toast(this.coreRefusal()!); p.order = Order.Idle; break; }
         if (this.walk(p, s.x + s.w / 2, s.y + s.h / 2, 1.6 + s.w / 2)) {
           const hp = Math.min(s.maxHp - s.hp, 60 * DT), cost = hp * this.welcome.repairCostPerHP;
           if (p.gold < cost) { this.toast('not enough gold to repair'); p.order = Order.Idle; break; }
@@ -1979,6 +1996,7 @@ export class DemoHost implements Transport {
     for (const p of this.players) if (!p.bot) people |= 1 << p.id;
     w.u8(people);
     w.u16(Math.ceil(Math.max(0, this.fixAt - this.tick) / DEMO_TICK_RATE * 10)); // Rebuild all's wait, in tenths
+    w.u16(Math.ceil(Math.max(0, this.coreFixAt - this.tick) / DEMO_TICK_RATE * 10)); // the generator's repair wait
     w.u8(this.players.length);
     for (const p of this.players) {
       const alive = p.hp > 0 && !p.aboard;
@@ -2127,16 +2145,27 @@ export class DemoHost implements Transport {
         p.order = Order.Build; p.buildKind = cmd.kind; p.buildFacing = cmd.facing ?? 0; p.tx = cmd.tx; p.ty = cmd.ty;
         break;
       }
-      case 'repair': p.order = Order.Repair; p.repairId = cmd.s; break;
+      case 'repair': {
+        const why = cmd.s === 0 ? this.coreRefusal() : null;
+        if (why) { this.toast(why); break; }
+        p.order = Order.Repair; p.repairId = cmd.s;
+        break;
+      }
       // The demo keeps no ghosts: it mends what stands, free, and then the team waits the
       // difficulty's FIX_WAIT seconds for the next, as on the host.
       case 'fixAll': {
         if (this.fixAt > this.tick) { this.toast(`rebuild all is ready in ${Math.ceil((this.fixAt - this.tick) / DEMO_TICK_RATE)}s`); break; }
-        let n = 0;
-        for (const st of this.structs) if (st.alive && st.hp < st.maxHp) { st.hp = st.maxHp; n++; }
-        if (!n) { this.toast('nothing to rebuild or repair'); break; }
+        // The generator is left while it waits for its last hit to be old enough, as on the host.
+        let n = 0, held = false;
+        for (const st of this.structs) {
+          if (!st.alive || st.hp >= st.maxHp) continue;
+          if (st === this.structs[0] && this.coreRefusal()) { held = true; continue; }
+          st.hp = st.maxHp; n++;
+        }
+        if (!n) { this.toast(held ? this.coreRefusal()! : 'nothing to rebuild or repair'); break; }
         this.fixAt = this.tick + (FIX_WAIT[this.welcome.difficulty.id] ?? 60) * DEMO_TICK_RATE;
         this.toast(`repaired ${n}`);
+        if (held) this.toast('the generator is under attack: not repaired');
         break;
       }
       case 'loot':

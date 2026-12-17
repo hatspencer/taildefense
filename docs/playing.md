@@ -130,11 +130,13 @@ B opens the build bar. You build between waves and during them.
   branches. Needs the generator at tier III.
 - **Sell:** Delete twice. You get half of what went in, less if it is damaged. Anyone can sell
   anything but the generator and the armory.
-- **Repair:** E on a damaged building. Always cheaper than selling and building again.
+- **Repair:** E on a damaged building. Always cheaper than selling and building again. The
+  generator cannot be repaired until 5 s after its last hit. A hit ends a repair of it.
 - **Rebuild:** a destroyed building leaves a ghost. H shows the price of rebuilding and
   repairing everything, between waves or in one; H again pays it. A ghost a creep stands on
-  stays a ghost. After a rebuild the whole team waits to use it again: 30 s on easy, 60 normal,
-  120 hard, 180 brutal. The top bar counts it down.
+  stays a ghost. The generator is left out until 5 s after its last hit. After a rebuild the
+  whole team waits to use it again: 30 s on easy, 60 normal, 120 hard, 180 brutal. The top bar
+  counts it down.
 
 **Traps** lie flat: everyone walks over them, nothing breaks them, and they go off by
 themselves. Put a bait pit under a cannon, a battery or a tesla coil. Neither trap moves a
