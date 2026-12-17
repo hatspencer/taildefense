@@ -306,6 +306,7 @@ during the break.
 
 - Waves are fought at night. You see a few tiles round you; on brutal, a flashlight's beam.
 - What you can't see you can't shoot, and the map starts black.
+- A Huey's searchlight lights the ground under it for everyone: a drop or the evac is a place to see.
 - The sun comes up in every break, and the breaks are longer: 30 s, and 75 s after every fifth
   wave. Use the day to walk out and find the map.
 

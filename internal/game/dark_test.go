@@ -1,6 +1,8 @@
 package game
 
 import (
+	"fmt"
+	"math"
 	"slices"
 	"testing"
 )
@@ -278,4 +280,103 @@ func TestDarkBreaks(t *testing.T) {
 			t.Fatalf("%s: breaks of %vs and %vs", d, b, r)
 		}
 	}
+}
+
+// At night a Huey's searchlight puts the ground under it in sight, hueyLight round, a creep
+// on it too: a drop's while it flies (at night the radio mast's), and the evac's in sight, on the pad and lifting
+// off. Not in a break, not inside a walled room under it, and not before the evac comes into
+// sight or after it is gone.
+func TestHueyLightsAtNight(t *testing.T) {
+	w := NewGame(5, DiffHard)
+	w.Phase = PhaseWave
+	w.Weather, w.WeatherAmt = WClear, 0
+	lit := func(x, y float32) bool {
+		c := Creep{X: x, Y: y}
+		return !w.hidden(&c)
+	}
+	// Open ground out of the base's and the turrets' sight, nothing walled within the pool.
+	w.discover()
+	rooms := w.roomGrid()
+	var x, y float32
+	for a := 0; a < 64 && x == 0; a++ {
+		for d := BuildRadius + 20; d < BuildRadius+60 && x == 0; d += 4 {
+			cx := w.CoreX + float32(d)*float32(math.Cos(float64(a)*math.Pi/32))
+			cy := w.CoreY + float32(d)*float32(math.Sin(float64(a)*math.Pi/32))
+			open := cx > hueyLight+2 && cy > hueyLight+2 && cx < float32(w.W)-hueyLight-2 && cy < float32(w.H)-hueyLight-2
+			for oy := -hueyLight - 2; open && oy <= hueyLight+2; oy++ {
+				for ox := -hueyLight - 2; open && ox <= hueyLight+2; ox++ {
+					open = rooms[(int(cy)+oy)*w.W+int(cx)+ox] < 0 && !lit(cx+float32(ox), cy+float32(oy))
+				}
+			}
+			if open {
+				x, y = float32(int(cx))+.5, float32(int(cy))+.5
+			}
+		}
+	}
+	if x == 0 {
+		t.Fatal("no open ground out in the dark to try the light on")
+	}
+	look := func(what string, want bool) {
+		t.Helper()
+		w.discover()
+		for _, c := range []struct {
+			dx, dy float32
+			want   bool
+		}{{0, 0, want}, {hueyLight - 1, 0, want}, {0, -(hueyLight - 1), want}, {hueyLight + 1, 0, false}, {0, hueyLight + 1, false}} {
+			if lit(x+c.dx, y+c.dy) != c.want {
+				t.Fatalf("%s: %+.0f,%+.0f from under the Huey in sight %v", what, c.dx, c.dy, !c.want)
+			}
+		}
+	}
+
+	// A supply drop hanging over the zone, then flying in towards it.
+	w.Effects = append(w.Effects, Effect{Kind: EffDrop, X0: x + 40, Y0: y, X: x, Y: y, Left: 1, Total: dropFlight, Owner: -1})
+	look("a supply Huey over the zone", true)
+	w.Effects[0].Left = dropFlight
+	w.Effects[0].X0, w.Effects[0].X = x, x-40
+	look("a supply Huey flying in", true)
+	w.Phase = PhaseBuild
+	look("a supply Huey by day", false)
+	w.Phase = PhaseWave
+	w.Effects = w.Effects[:0]
+	look("no Huey", false)
+
+	// The evac Huey: in from the edge, on the pad, lifting off; not before it is in sight, and
+	// not once it is gone.
+	for _, c := range []struct {
+		st   EvacStage
+		left float32
+		want bool
+	}{
+		{EvacInbound, evacFlight + 1, false}, {EvacInbound, evacFlight - 1, true}, {EvacLanded, 10, true},
+		{EvacDeparting, 5, true}, {EvacGone, 0, false},
+	} {
+		w.Phase = PhaseEvac
+		w.Evac = Evac{Stage: c.st, Left: c.left, X: x, Y: y, Alt: 1}
+		look(fmt.Sprintf("the evac Huey at stage %d, %.0fs left", c.st, c.left), c.want)
+	}
+	w.Evac = Evac{}
+
+	// Over a walled room the light stops at its walls, as any light from outside does.
+	w.Phase = PhaseWave
+	for i, s := range w.Sites {
+		if !s.Kind.Walled() || s.W < 4 || s.H < 4 {
+			continue
+		}
+		cx, cy := float32(s.X)+float32(s.W)/2, float32(s.Y)+float32(s.H)/2
+		if lit(cx, cy) || w.roomAt(cx, cy) != i {
+			continue
+		}
+		w.Effects = append(w.Effects[:0], Effect{Kind: EffDrop, X0: cx, Y0: cy, X: cx, Y: cy, Left: 1, Total: dropFlight, Owner: -1})
+		w.discover()
+		if lit(cx, cy) {
+			t.Fatalf("a supply Huey over %v lit the room inside its walls", s.Kind)
+		}
+		// The ground just outside its walls is lit.
+		if r := float32(s.W)/2 + 1; r < hueyLight-1 && !lit(cx-r, cy) {
+			t.Fatalf("a supply Huey over %v lit nothing round it", s.Kind)
+		}
+		return
+	}
+	t.Fatal("no walled site out in the dark to try the light over")
 }
