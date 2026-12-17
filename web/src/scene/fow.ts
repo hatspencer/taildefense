@@ -84,8 +84,8 @@ export class FogOfWar {
     // it before each render.
     const color = uniform(new THREE.Color()).setGroup(renderGroup).onRenderUpdate(() => f.color);
     const near = uniform(0).setGroup(renderGroup).onRenderUpdate(() => f.near), far = uniform(0).setGroup(renderGroup).onRenderUpdate(() => f.far);
-    // Past the map's edge the texture holds its edge tile for ever: at night (hard and brutal) a
-    // Huey crossing the edge would light a strip on out to the horizon, so there sight and
+    // Past the map's edge the texture holds its edge tile for ever: at night (hard and brutal) an
+    // edge tile in sight or found would show a strip on out to the horizon, so there sight and
     // memory fade out over OFF_MAP tiles. By day, and on easy and normal, the edge tile holds.
     const past = max(max(positionWorld.xz.negate(), positionWorld.xz.sub(this.uSize)), 0).length();
     const t = this.node.sample(positionWorld.xz.div(this.uSize))

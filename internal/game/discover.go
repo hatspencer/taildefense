@@ -68,7 +68,6 @@ func (w *World) discover() {
 		}
 		w.lightDisc(s.CX(), s.CY(), r, -1)
 	}
-	w.hueyLights(see)
 	w.thermal(mul)
 	w.revealRadio()
 	slices.Sort(w.Found)
@@ -105,32 +104,6 @@ func (w *World) scoped(owner int8, c *Creep) bool {
 	e := w.scopes[owner]
 	dx, dy := c.X-e.x, c.Y-e.y
 	return dx*dx+dy*dy <= w.scopeR2
-}
-
-// hueyLight is how far round the ground under it a Huey's searchlight lights, in tiles: the
-// page's HUEY_LIGHT (web/src/sight.ts), as far as its pool of light on screen reaches.
-const hueyLight = 8
-
-// hueyLights puts the ground under each Huey in the air in sight at night, hueyLight round as
-// the weather shortens sight (see, sightMul): a drop's while it flies in and hangs over the
-// zone (at night the radio mast's: the supply drop every dropEvery waves comes in the break,
-// by day), the evac's from when it comes into sight to when it is gone, on the pad too. Like
-// any light from outside, it stops at the walls of a room. What looks lit on screen is in
-// sight; the page lights the same discs from the frames (web/src/vision.ts).
-func (w *World) hueyLights(see float32) {
-	if !w.Night() {
-		return
-	}
-	r := hueyLight * see
-	for i := range w.Effects {
-		if e := &w.Effects[i]; e.Kind == EffDrop {
-			x, y := heliAt(e)
-			w.lightDisc(x, y, r, -1)
-		}
-	}
-	if e := &w.Evac; e.Stage == EvacInbound && e.Left <= evacFlight || e.Stage == EvacLanded || e.Stage == EvacDeparting {
-		w.lightDisc(e.X, e.Y, r, -1)
-	}
 }
 
 // rifleSight is how much further a survivor with a rifle in hand sees: the scope.
