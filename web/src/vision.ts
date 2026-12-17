@@ -1,9 +1,8 @@
-import { EffectKind, EvacStage, K_ARMORY, K_CORE, FLASH_CONE, HUEY_LIGHT, PF_ALIVE, RIFLE, type Frame, TTrack, TURRET_TRACKS, type Welcome, Weather, sightMul, turretRange, walled } from './protocol';
-import { dropHeliAt, survivorSight } from './sight';
+import { K_ARMORY, K_CORE, FLASH_CONE, PF_ALIVE, RIFLE, type Frame, TTrack, TURRET_TRACKS, type Welcome, Weather, sightMul, turretRange, walled } from './protocol';
+import { survivorSight } from './sight';
 
 // Fog of war: what the team sees right now, and what it has ever seen, per tile. Vision is
-// shared: every survivor and every structure lights a disc around itself, and at dusk so does
-// a Huey's searchlight. The host sends
+// shared: every survivor and every structure lights a disc around itself. The host sends
 // every creep; this is what decides which of them the client shows.
 //
 // Walled sites, the houses and outposts with guards inside, are dark rooms: no sight from
@@ -71,9 +70,9 @@ export class Vision {
   knows(i: number): boolean { return !(this.rooms[i]?.w > 0) || this.entered[i] === 1; }
 
   // fogged: thick fog, when only your own survivor and the structures light the minimap.
-  // dusk: a wave, the evac or the end of the game, every break being day; night: dusk on hard
-  // and brutal (Game.night, the host's World.Night).
-  update(f: Frame, wd: Welcome, fogged: boolean, night: boolean, dusk = night): void {
+  // night: it is night now (Game.night, the host's World.Night): on hard and brutal, every
+  // break is day.
+  update(f: Frame, wd: Welcome, fogged: boolean, night: boolean): void {
     this.now.fill(0);
     this.ownNow.fill(0);
     // Fog shortens the guns, and it and rain shorten a survivor's sight more (weather.go).
@@ -103,25 +102,7 @@ export class Vision {
         : f.sKind[i] === K_ARMORY ? (hard ? 7 : 9) : hard ? 2 : 3;
       this.disc(f.sX[i] + f.sW[i] / 2, f.sY[i] + f.sH[i] / 2, r, -1, true);
     }
-    if (dusk) this.hueys(f, wd, HUEY_LIGHT * see);
     this.version++;
-  }
-
-  // The ground under each Huey in the air, r round, as discover.go's hueyLights: a supply
-  // drop's while it flies in and hangs over the zone, the evac's from when it comes into sight
-  // to when it is gone, on the pad too. Shared, as a structure's sight is; stopped by walls.
-  // On hard and brutal this is the host's rule, which a shot goes by; on easy and normal with
-  // fog of war only what the page shows, so the dead in the pool on screen are drawn.
-  private hueys(f: Frame, wd: Welcome, r: number): void {
-    for (let i = 0; i < f.nEffects; i++) {
-      if (f.eKind[i] !== EffectKind.Drop) continue;
-      const [x, y] = dropHeliAt(f.eX0[i], f.eY0[i], f.eX[i], f.eY[i], f.eLeft[i] / 10, f.eTotal[i] / 10);
-      this.disc(x, y, r, -1, true);
-    }
-    const ev = wd.evac, st = f.evac;
-    if (ev && (st === EvacStage.Inbound && f.evacLeft <= ev.flight || st === EvacStage.Landed || st === EvacStage.Departing)) {
-      this.disc(f.evacX, f.evacY, r, -1, true);
-    }
   }
 
   // Whether a point is in sight now; own: by what lights the minimap.

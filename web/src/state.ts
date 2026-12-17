@@ -515,8 +515,7 @@ export class Game {
   private hideUnseen(f: Frame, serial: number): void {
     const v = this.vision!, wd = this.welcome!;
     // The frame's own phase, as night() has it once this frame is the current one.
-    const dusk = this.alwaysNight || f.phase !== Phase.Build;
-    v.update(f, wd, this.fogged(), !!wd.dark && dusk, dusk);
+    v.update(f, wd, this.fogged(), !!wd.dark && (this.alwaysNight || f.phase !== Phase.Build));
     // Who has thermal vision: a living survivor, not aboard the Huey, with an evolved rifle
     // (either branch) in hand, out to the rifle's reach as the host has it this tick (fog
     // shortens the guns). Neither evolution changes the rifle's reach (gunevo.go). The host's

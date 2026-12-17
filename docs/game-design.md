@@ -81,23 +81,11 @@ it here along with the code.
   dark ahead. The minimap keeps the
   team's map, which is the one thing brutal leaves you to find your way back by. By day the
   flashlight is off and found ground shows as on hard's day.
-- **A Huey's searchlight is sight.** At night on hard and brutal the ground under a Huey in
-  the air is in sight, 8 tiles round (weather shortens it as it does a survivor's sight):
-  a drop's from its call to its last second over the zone, the evac's from when it comes
-  into view until it is gone, on the pad too. At night the drop is the radio mast's, its switch
-  thrown in a wave: the supply drop every tenth wave is called with the break and flies by
-  day. The light is the team's, as a
-  structure's sight is, so it shows on everyone's minimap; walls stop it, so a house's
-  rooms stay dark under it. The owner asked for a light under a Huey at dusk, and a light
-  that lit the dead without letting anyone shoot them would read as a lie: the drop and
-  the evac are where the team gathers in the dark, and the light is what they come to. On
-  easy and normal with fog of war the page counts the pool as seen too, so the dead in it
-  are drawn; there it changes only what the page draws, not what the host lets a shot find.
-  The view's pool fades in with the dusk, the sight switches with the wave, so the two part
-  for the few seconds of a fade. Past the map's edge the fog of war reads the edge tile, so a
-  Huey crossing the edge at night lit a strip out to the horizon: at night on hard and
-  brutal, sight and memory fade out over 4 tiles past the edge, and the pool alone lights
-  the forest there.
+- **A Huey's searchlight is only a look.** It lights the ground on screen, but puts nothing in
+  sight: it finds no part of the map, shows no dead and gives no shot, and the minimap stays as
+  it was. It did count as the team's sight for a moment; the owner wanted the light, not a free
+  scout. Past the map's edge the fog of war reads the edge tile, so at night on hard and brutal
+  sight and memory fade out over 4 tiles there, and the pool alone lights the forest.
 - **Brutal starts in melee.** Survivors begin with a crowbar and no gun: a short swing that
   hits up to four creeps in front, never runs dry, and is quiet. Its ultimate, Berserk, doubles
   the swings, heals by the hit and can't be slowed or stunned. Guns are bought or found as usual; the crowbar is
