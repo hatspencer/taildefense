@@ -24,6 +24,8 @@ const DAWN_RATE = 1.5;
 // Pools of a Huey's searchlight the fog lights, at most (world.ts's HUEY_SLOTS), and how wide
 // their dithered edge is, in tiles.
 const POOLS = 2, POOL_EDGE = 2;
+// How far past the map's edge sight fades out at night, in tiles.
+const OFF_MAP = 4;
 
 // Every uniform the fog node reads is in the render group, uploaded once a render and shared by
 // every object drawn. One in three's default object group is uploaded only when that object's
@@ -82,7 +84,12 @@ export class FogOfWar {
     // it before each render.
     const color = uniform(new THREE.Color()).setGroup(renderGroup).onRenderUpdate(() => f.color);
     const near = uniform(0).setGroup(renderGroup).onRenderUpdate(() => f.near), far = uniform(0).setGroup(renderGroup).onRenderUpdate(() => f.far);
-    const t = this.node.sample(positionWorld.xz.div(this.uSize));
+    // Past the map's edge the texture holds its edge tile for ever: at night (hard and brutal) a
+    // Huey crossing the edge would light a strip on out to the horizon, so there sight and
+    // memory fade out over OFF_MAP tiles. By day, and on easy and normal, the edge tile holds.
+    const past = max(max(positionWorld.xz.negate(), positionWorld.xz.sub(this.uSize)), 0).length();
+    const t = this.node.sample(positionWorld.xz.div(this.uSize))
+      .mul(float(1).sub(smoothstep(0, OFF_MAP, past).mul(this.uBlind).mul(float(1).sub(this.uDay))));
     // Distance first, so far ground the team has never seen is dark, not haze.
     const dist = rangeFogFactor(near, far);
     // The weather's haze gathers with distance from your survivor (or the view), heavier in
