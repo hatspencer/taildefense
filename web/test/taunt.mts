@@ -2,7 +2,8 @@
 // frames shout the same line in the same voice; the taunter's own page, which shouts on the
 // key, does not shout again when the frame shows it; a survivor first seen, or a taunt seen
 // too late, is not shouted; a listener out of earshot (src/sound/earshot.ts) does not hear it;
-// and the lines come up evenly, never the same twice running. A survivor shouts only the lines
+// and the lines come up evenly, never the same twice running. A line chosen on the wheel is
+// that line on every page, once on the taunter's, unless their player has it off. A survivor shouts only the lines
 // their player left on (TAUNTS): with every line on the walk is the one before there was a
 // choice, with the default the two left off never come up, and with none a taunt is silent,
 // on the taunter's own key too. Run by `npm run check`.
@@ -15,9 +16,10 @@ function want(what: string, ok: boolean): void {
 }
 
 const survivor = (id: number, look: number, x: number, y: number): Taunter =>
-  ({ id, x, y, look, emote: 0, emoteLeft: 0, taunts: 0, tauntLines: ALL_TAUNT_LINES });
-// The frame of the tick a taunt went off in: the count up, the emote fresh.
-const taunt = (p: Taunter) => { p.taunts = (p.taunts + 1) & 255; p.emote = 1; p.emoteLeft = 1.6; };
+  ({ id, x, y, look, emote: 0, emoteLeft: 0, taunts: 0, tauntLines: ALL_TAUNT_LINES, tauntLine: 0 });
+// The frame of the tick a taunt went off in: the count up, the emote fresh, the line chosen
+// (i+1 for line i, 0 for the walk) as the host keeps it.
+const taunt = (p: Taunter, chosen = 0) => { p.taunts = (p.taunts + 1) & 255; p.emote = 1; p.emoteLeft = 1.6; p.tauntLine = chosen; };
 const calm = (p: Taunter) => { p.emote = 0; p.emoteLeft = 0; };
 
 // Two survivors, a man (body 0) and a woman (body 1), and two pages, one each.
@@ -100,7 +102,7 @@ for (let id = 0; id < 32; id++) {
     if (n > 1) { runs++; if (l === tauntLine(id, n - 1, ALL_TAUNT_LINES)) twice++; }
   }
 }
-// Fifteen lines take more than 32 survivors to show every start: 64 do.
+// Fourteen lines take more than 32 survivors to show every start: 64 do.
 for (let id = 32; id < 64; id++) first.add(tauntLine(id, 1, ALL_TAUNT_LINES));
 const total = count.reduce((s, c) => s + c, 0);
 want(`each line about 1 in ${TAUNT_LINES}: ${count.join(' ')}`, count.every((c) => Math.abs(c / total - 1 / TAUNT_LINES) < 0.03));
@@ -181,6 +183,39 @@ taunt(mute);
 const heardOne = otherEar.read(both, 2, 5, now + 50);
 want(`one line on is that line: ${one?.line} and ${heardOne[0]?.line}`, one?.line === 13 && heardOne.length === 1 && heardOne[0].line === 13);
 calm(mute);
+
+// A line chosen on the wheel: the taunter's page shouts it on the key, once, and the other page
+// the same line from the frame, whatever the walk would have picked. Then a taunt with no
+// choice is the walk again on both.
+{
+  const c = survivor(6, 0, 60, 60), d = survivor(7, 1 << 7, 62, 60);
+  const two = [c, d], cEar = new TauntEar(), dEar = new TauntEar();
+  cEar.remember(two, 2); dEar.remember(two, 2);
+  for (const line of [11, 3, 11]) {
+    now += 13000;
+    const mine = cEar.local(c, now, line);
+    taunt(c, line + 1);
+    const again = cEar.read(two, 2, 6, now + 50), heard = dEar.read(two, 2, 7, now + 50);
+    want(`a chosen line ${line} on the key: ${mine?.line}`, mine?.line === line && mine.mine);
+    want(`the chosen line is not shouted again on the taunter's page: ${again.length}`, again.length === 0);
+    want(`the other page shouts the chosen line ${line}: ${heard[0]?.line}`, heard.length === 1 && heard[0].line === line);
+    calm(c);
+  }
+  now += 13000;
+  const walk = cEar.local(c, now);
+  taunt(c, 0);
+  const heard = dEar.read(two, 2, 7, now + 50);
+  want(`no choice after a chosen line is the walk on both: ${walk?.line}, ${heard[0]?.line}, walk ${tauntLine(6, c.taunts, c.tauntLines)}`,
+    walk?.line === tauntLine(6, c.taunts, c.tauntLines) && heard[0]?.line === walk?.line);
+  calm(c);
+  // A chosen line the frame says is off in the mask (an older page's choice): the walk.
+  c.tauntLines = DEFAULT_TAUNT_LINES;
+  now += 13000;
+  taunt(c, 1);
+  const off = dEar.read(two, 2, 7, now + 50);
+  want(`a chosen line off in the mask is the walk: ${off[0]?.line}`, off.length === 1 && off[0].line === tauntLine(6, c.taunts, c.tauntLines));
+  calm(c);
+}
 
 if (bad) process.exit(1);
 console.log(`taunt: every page the same line, the taunter's once, none out of earshot; lines ${count.join('/')} of ${total}, none twice running`);

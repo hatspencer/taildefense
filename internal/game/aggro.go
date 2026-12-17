@@ -68,7 +68,10 @@ var (
 // taunts are the shout only, heard on every page: no creep is pulled and no ring drawn. Only
 // a survivor standing on the ground before the game is over pulls, as ever. A game over any
 // other way refuses.
-func (w *World) Taunt(p *Player) error {
+//
+// line is the line the player chose on the page's wheel, i+1 for line i, or 0 for the walk
+// over their lines (TauntChoice); it is kept for the pages to shout and changes nothing else.
+func (w *World) Taunt(p *Player, line uint8) error {
 	over, shout := w.Phase == PhaseOver, w.LastWord(p)
 	if !p.Alive && !shout {
 		return errors.New("you are down")
@@ -81,6 +84,7 @@ func (w *World) Taunt(p *Player) error {
 	}
 	p.TauntCool = w.TauntCooldown()
 	p.Taunts++
+	p.TauntLine = TauntChoice(p.TauntLines, line)
 	if shout {
 		// The shout only. A survivor aboard shows it in the HUD while the Huey is still about;
 		// the downed keep lying still, and once the game is over nothing ticks an emote down.

@@ -117,7 +117,9 @@ same ones `--bots` puts in a hosted game. They shop, build, loot, fight, rebuild
 wave (H), revive and taunt, also aboard the evac Huey and left behind as it flies off. They do it all through the host's own command path (`netplay.Exec`).
 Each bot and playtest survivor joins with a different taunt setting in turn: the default, every
 line, one line and none. The one line is `loot`, the last, so the mask's highest bit crosses the
-wire. So the replica check covers each.
+wire. So the replica check covers each. A bot's taunt picks one of its own lines two times in
+three, as the taunt wheel does, and the random line otherwise. The pick takes no draw from the
+bot's dice. The fuzzers also send lines that are off and lines past the last.
 After every tick the playtest:
 
 - checks the world's invariants (`game.World.Check`);
@@ -336,6 +338,11 @@ More of the demo's hash:
   radio mast's beacons are on. The crane's hulk lies dropped and the log pile is let go.
 - `#demo&route` holds L until a real L comes up: the creeps' way in drawn on the ground, and its
   line over the action bar.
+- `#demo&wheel` holds J until a real J comes up: the taunt wheel open in the middle, with the
+  pointer at `&mouse`. `#demo&wheel=168` also moves the pointer 120 px, 168 degrees clockwise
+  from the top, so a slice is lit.
+- `#demo&taunts=all` gives your survivor every taunt line. It takes `all`, `none` or a mask in
+  hex, such as `3fff`. The default is the default lines, 12 of 14.
 - `#demo&gateopen` opens the base's east gates in the frames, so the route has a way in: orange
   dots and the tiles walked. The demo's creeps walk as before.
 - `#demo&waiting` starts before wave 1 as a real host does, with no clock until you ready. The

@@ -15,10 +15,10 @@
             2-7               pistol, shotgun, SMG, rifle, minigun, launcher
             0 8 9             crowbar, katana, greatsword, once you have them
             right-click       on a creep: focus fire on it
-            J                 taunt: every creep nearby comes for you
+            J twice           taunt, random line: nearby creeps come for you
+            J hold            taunt with the line you point at on the wheel
   using     E                 revive, pick up, search, repair, shop or board
             G hold            drop the weapon in hand for a teammate
             C                 armory: weapons, gear, abilities
-  building  B                 build bar: 1-0 and [ pick what to place
-  1–20 of 47
+  1–20 of 48
   ↑↓ pgup pgdn scroll · esc back · ? help

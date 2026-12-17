@@ -295,6 +295,10 @@ func randomCommands(t *testing.T, seed uint64) {
 			continue // refused in a playtest (Session.Do): a draw wasted
 		case netplay.OpDifficulty:
 			c.A %= uint8(game.NumDifficulties)
+		case netplay.OpTaunt:
+			// A line from the dice already drawn, 0 to 19: the walk, lines on and off in the
+			// survivor's mask, and past the last line (game.TauntChoice).
+			c.A = c.A*2 + c.B%2
 		case netplay.OpAbility:
 			c.A %= game.NumAbilities
 			p.Ult = 1

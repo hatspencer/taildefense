@@ -184,7 +184,8 @@ view faces, however the camera is turned, and the camera follows while you walk.
 | 0 | equip the crowbar (on brutal and in blades games) |
 | 8, 9 | equip the katana (8) or the greatsword (9), once found |
 | G (hold) | hold a second to drop the weapon in hand for a teammate, upgrades and all. You keep at least one |
-| J | taunt: flip them off and shout. Every creep around you comes for you for 5 s, sleeping guards too |
+| J (hold) | taunt with a line you pick: the taunt wheel opens in the middle of the screen. Move the mouse toward a line and let go to shout it. Every creep around you comes for you for 5 s, sleeping guards too |
+| J twice | taunt with a random line |
 | B | build bar ([below](#the-build-bar)) |
 | X | while placing the catapult pit, turn it an eighth of a turn ([below](#the-build-bar)) |
 | H twice | rebuild every destroyed building (its ghost stays where it stood) and repair everything damaged. The first press shows the cost. The team then waits 30 to 180 s, by difficulty |

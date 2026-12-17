@@ -34,3 +34,20 @@ const (
 	AllTauntLines     uint16 = 1<<NumTauntLines - 1
 	DefaultTauntLines uint16 = AllTauntLines &^ (1<<0 | 1<<4)
 )
+
+// TauntChoice is the line a taunt shouts as the frame carries it (Player.TauntLine): line,
+// i+1 for line i, when line i is on in mask, else 0, the pages' own walk over the lines on.
+// A line the player has off, or past the last, is not refused: their TAUNTS stays the limit.
+func TauntChoice(mask uint16, line uint8) uint8 {
+	if line == 0 || line > NumTauntLines || mask&(1<<(line-1)) == 0 {
+		return 0
+	}
+	return line
+}
+
+// SetTauntLines gives p the lines their TAUNTS has now (a join brings it), and forgets a
+// chosen line that is no longer among them.
+func (p *Player) SetTauntLines(m uint16) {
+	p.TauntLines = m
+	p.TauntLine = TauntChoice(m, p.TauntLine)
+}

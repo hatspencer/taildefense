@@ -163,10 +163,13 @@ top of that. It has its own slider in the menu, under the reticle's switch. The 
 as you drag and saves it when you let go.
 
 `TAUNTS` is the taunt lines your survivor may shout on J. It is this machine's own. Everyone in
-the game hears your choice. A change applies from your next join. The values:
+the game hears your choice. A change applies from your next join. The taunt wheel (J held)
+shows only these lines, by their names below. A double tap of J picks one of them at random. The
+values:
 
 - `all` turns every line on.
-- `none` turns every line off: your taunt is silent but still pulls the creeps.
+- `none` turns every line off. J and the taunt slot then send no taunt and say where to turn
+  lines on.
 - `default` turns on every line but `fuck-you` and `starwarz`. This is the default.
 - A comma list names the lines that are on: `fuck-you`, `turtles`, `name`, `creep`, `starwarz`,
   `brother`, `scum`, `bankruptcy`, `cookie`, `britney`, `christmas`, `english`, `lobby` and

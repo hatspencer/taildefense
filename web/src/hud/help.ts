@@ -19,7 +19,8 @@ const help = (): { title: string; rows: Row[] }[] => [
       [k('R'), 'reload now'],
       [k('1'), 'medkit: heals over a few seconds unless a hit cuts it short'],
       ['Right-click', 'focus fire on a creep'],
-      [k('J'), 'taunt: every creep nearby comes for you'],
+      [`${k('J')} twice`, 'taunt with a random line: every creep nearby comes for you'],
+      [`${k('J')} hold`, 'taunt with the line you point at on the wheel, when you let go'],
     ],
   },
   {

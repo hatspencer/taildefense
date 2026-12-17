@@ -1142,6 +1142,30 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
   hero out looting searches the wreck at hand whatever is selected. Otherwise it uses what is
   under the cursor, or else the nearest usable thing (a damaged structure, the armory); on a
   creep it focuses fire. R reloads. The taunt is J: a reach, but seldom needed in a split second.
+  J held opens the taunt wheel in the middle of the screen, the lines the player has on as
+  equal slices, the first at the top; the way the pointer moves from then on lights one, with
+  no click, like a slice of pizza, and letting go shouts it. The owner chose the middle: the
+  wheel is always in the same place, so a line's direction is learnt once and a flick finds it
+  without looking. So the pick is the pointer's move, not where it is: the vector from an
+  origin that starts where the pointer was and trails 90 px behind it, so changing one's mind
+  to the other side is a short flick, not the whole way back. A pointer against an edge cannot
+  move further out, so the origin starts at least 60 px inside the window and a nudge picks
+  outward; there is no pointer lock, whose banner and Esc would fight the wheel's. The real
+  pointer is hidden while the wheel is open, and a needle in the hub shows the move. The camera
+  keeps the survivor in the middle, so the hub is open and they show in it; the full words
+  go on a caption plate under the ring. A double tap is a random line at once, on the
+  second press: the taunt is still a pull first, and a pull must not wait on a choice. A single
+  tap only says so, once a second tap can no longer come, since a tap that taunted would leave
+  a held J nothing to add. Only the direction counts, so a flick is enough and the wheel
+  can stay small and see-through; a move inside the dead zone and a pointer not yet moved pick
+  nothing, and letting go there, Esc or a right click shout nothing. While the wheel
+  is open the aim, the hover and a cast stay where the pointer was when it opened, so picking a line does not swing
+  the gun; walking, sprinting and the rest go on. The open wheel takes the left and right
+  presses made on it, with their releases and clicks, also after it closes; a press begun
+  before it stays the page's, so a drag on the minimap ends, but its click does nothing. A new
+  press after it closes is a click again at once. While the taunt cools no wheel opens (the owner's word): J
+  says in how many seconds it is ready. The HUD's taunt slot
+  stays a click for a random line.
   Attack-move went away with click-to-move; Stop is a button on the orders card, and hold
   position came off the keys, since the hero standing still already holds.
 - **Building is a bar of numbers behind B.** 1–8 pick wall, gate, gun, cannon, frost, tesla,
@@ -2017,17 +2041,26 @@ about -29, ambience -32 to -42, footsteps under -45.
   motherfucker, do you speak it?", "Back to the lobby, Bobby!" or "Loot or shoot, that is the
   question.", heard by everyone in earshot of the taunter, placed and fading with distance like
   their gunfire, and the same line in the same voice on every page as on the taunter's own:
-  the host only counts each survivor's taunts (a byte of the frame) and every page picks the
+  the host counts each survivor's taunts (a byte of the frame) and keeps the line their last
+  taunt chose on the wheel (a byte beside it, 0 for none, so the two always come together);
+  a chosen line is shouted as chosen, and otherwise every page picks the
   line from the survivor's id, that count and the lines the survivor has on (a 16-bit mask beside
   the count), by a walk over the lines that are on that moves one or two on at each taunt, so
   with three or more on it is never the same twice running, two take turns, one is that line,
   and none is silent, the taunter's own key too, while the emote, the cooldown and the creeps'
-  pull stay. No page has to be told what was said. Each player chooses their own survivor's
+  pull stay. The page itself sends no taunt with none on (J, its double tap and the HUD's slot
+  say where to turn lines on instead, and no wheel opens): a pull nobody hears would spend the
+  cooldown on a key that seemed to do nothing. The host's rule is unchanged, so a bot or an old
+  page with none on still pulls in silence. The wheel shows only the lines on, never a greyed
+  one; with one on it is a whole ring, so any way past the dead zone picks it. No page has to be told what was said on the walk; a chosen line is one byte. The
+  host takes a line off in the taunter's mask, or past the last, as the walk rather than
+  refusing the taunt, so `TAUNTS` stays the limit and an old page's taunt still pulls. Each player chooses their own survivor's
   lines (the `TAUNTS` setting, sent in the join), and everyone hears that choice: a local mute
   would leave the taunter's line heard by some and not others, and a host setting would take
   the choice from the player whose voice it is. "Fuck you!" and "Star Warz is overrated!" are
   off by default, the owner's choice; `td config taunts all` turns them on. A change applies
-  from the next join. The mask is cosmetic: the sim never reads it and `World.Hash` leaves it out. The
+  from the next join. The mask and the chosen line are cosmetic: the sim never reads them and
+  `World.Hash` leaves them out; `World.Check` holds the line to the mask. The
   taunter's page shouts on the key with the line the next count will bring and stands down
   for the frame that shows it; a taunt is shouted only when the count moves while the shout is
   fresh, never on first seeing a survivor (a join, a rejoin) or after a stall. Each page used

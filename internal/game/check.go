@@ -115,6 +115,9 @@ func (w *World) Check() error {
 		if !finite(p.TauntCool) || p.TauntCool < 0 || p.TauntCool > w.TauntCooldown() {
 			return fmt.Errorf("%s taunt cooldown %v of %v", p.Name, p.TauntCool, w.TauntCooldown())
 		}
+		if p.TauntLine != TauntChoice(p.TauntLines, p.TauntLine) {
+			return fmt.Errorf("%s's last taunt chose line %d, not one of theirs %015b", p.Name, p.TauntLine, p.TauntLines)
+		}
 		if p.Gold < 0 {
 			return fmt.Errorf("%s has %d gold", p.Name, p.Gold)
 		}

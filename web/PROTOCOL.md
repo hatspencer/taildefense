@@ -653,13 +653,18 @@ u8   nPlayers
   u8   slow           centiseconds left walking at half speed after a creep's blow (the
                       page's own walk prediction needs it)
   u8   taunts         the survivor's taunts so far, counting up and wrapping: each change is a
-                      taunt, and every page picks the line shouted and its voice from the id
-                      and this count, so all of them hear the same one
+                      taunt. With no line chosen, every page picks the line shouted from the
+                      id and this count. The voice comes from the look. All pages hear the
+                      same line
+  u8   tauntLine      the line the last taunt chose on the taunt wheel: i+1 for line i, 0 for
+                      none (a random taunt). It comes in the same record as taunts. The host
+                      sets it on each taunt. A line off in tauntLines arrives as 0
   u16  tauntLines     the lines the survivor's taunts may shout, one bit a line: bit i is line i,
                       from 0 "Fuck you!" to 13 "Loot or shoot, that is the question.". It is
-                      the player's TAUNTS setting, given when they joined. With no bit set,
-                      the taunt is silent. Every page walks only the lines that are set.
-                      0x3FEE is the default. Bits 14 and 15 are always clear
+                      the player's TAUNTS setting, given when they joined. With no bit set, the taunt is silent.
+                      The page sends no taunt then, but the host still takes one.
+                      Every page walks only the lines that are set. 0x3FEE is the default.
+                      Bits 14 and 15 are always clear
   u16  downs, revives, built, searched, bosses    this game's tallies, capped at 65535
   u32  taken          damage taken
   u32  turret         damage their turrets dealt, part of damage
@@ -916,6 +921,8 @@ The demo host acks numbered commands too. The page cannot send a command while i
 {"op": "reload"}                             // reload the equipped weapon now
 {"op": "taunt"}                              // pull every creep within taunt.radius onto you;
                                              // at the evac's end the shout only (see below)
+{"op": "taunt",   "line": 11}                // the same, shouting line 11 (from 0), picked on the
+                                             // wheel; a line off or past the last is a random one
 {"op": "revive",  "p": 2}                    // walk to downed player 2 and revive them
 {"op": "drop",    "w": 3}                    // put owned weapon 3 on the ground, upgrades and all
                                              // (refused for the last weapon carried)

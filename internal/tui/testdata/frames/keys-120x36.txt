@@ -15,7 +15,8 @@
             2-7               pistol, shotgun, SMG, rifle, minigun, launcher
             0 8 9             crowbar, katana, greatsword, once you have them
             right-click       on a creep: focus fire on it
-            J                 taunt: every creep nearby comes for you
+            J twice           taunt, random line: nearby creeps come for you
+            J hold            taunt with the line you point at on the wheel
   using     E                 revive, pick up, search, repair, shop or board
             G hold            drop the weapon in hand for a teammate
             C                 armory: weapons, gear, abilities
@@ -31,6 +32,5 @@
             middle-drag       rotate the view
             Alt+wheel         rotate the view
             arrows            look around; a new WASD press brings the view back
-            Space tap         back to your hero; twice locks the view to it
-  1–32 of 47
+  1–32 of 48
   ↑↓ pgup pgdn scroll · esc back · ? help
