@@ -61,26 +61,26 @@ func TestTauntLinesTravelFromTheJoin(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	one := uint16(1<<6 | 1<<14) // a line in each byte, the last line among them
+	one := uint16(1<<6 | 1<<13) // a line in each byte, the last line among them
 	got := tauntLinesSeen(t, s, Hello{Name: "tester", Version: "test", TauntLines: &one}, 4)
 	want := map[string]uint16{"tester": one, "bot-1": BotTauntLines(0), "bot-2": BotTauntLines(1), "bot-3": BotTauntLines(2)}
 	for name, w := range want {
 		if got[name] != w {
-			t.Errorf("%s's taunt lines on the replica: %015b, want %015b", name, got[name], w)
+			t.Errorf("%s's taunt lines on the replica: %014b, want %014b", name, got[name], w)
 		}
 	}
 	if BotTauntLines(0) != game.DefaultTauntLines || BotTauntLines(1) != game.AllTauntLines || BotTauntLines(3) != 0 {
-		t.Errorf("the bots' masks are not the default, all, one and none: %015b", botTauntLines)
+		t.Errorf("the bots' masks are not the default, all, one and none: %014b", botTauntLines)
 	}
 	if l := BotTauntLines(2); l != 1<<(game.NumTauntLines-1) {
-		t.Errorf("the one-line bot's mask %015b is not the last line alone", l)
+		t.Errorf("the one-line bot's mask %014b is not the last line alone", l)
 	}
 	waitLeft(t, s, "tester")
 
 	// Back without a mask: the default.
 	got = tauntLinesSeen(t, s, Hello{Name: "tester", Version: "test"}, 4)
 	if got["tester"] != game.DefaultTauntLines {
-		t.Errorf("a hello without taunt lines: %015b, want the default %015b", got["tester"], game.DefaultTauntLines)
+		t.Errorf("a hello without taunt lines: %014b, want the default %014b", got["tester"], game.DefaultTauntLines)
 	}
 	waitLeft(t, s, "tester")
 
@@ -88,12 +88,13 @@ func TestTauntLinesTravelFromTheJoin(t *testing.T) {
 	none := uint16(0)
 	got = tauntLinesSeen(t, s, Hello{Name: "tester", Version: "test", TauntLines: &none}, 4)
 	if got["tester"] != 0 {
-		t.Errorf("a hello with no taunt lines: %015b", got["tester"])
+		t.Errorf("a hello with no taunt lines: %014b", got["tester"])
 	}
 	waitLeft(t, s, "tester")
 
-	// Back with bits past the last line: the host keeps only the lines.
-	odd := uint16(0x8000 | 1<<9)
+	// Back with bits past the last line, such as a td from before headshot was dropped sends:
+	// the host keeps only the lines.
+	odd := uint16(0x8000 | 1<<14 | 1<<9)
 	got = tauntLinesSeen(t, s, Hello{Name: "tester", Version: "test", TauntLines: &odd}, 4)
 	if got["tester"] != 1<<9 {
 		t.Errorf("a hello with bits past the lines: %016b", got["tester"])

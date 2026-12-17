@@ -41,7 +41,7 @@ func (m *Model) tauntsKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 // comes from under them, the line playing, and what the last flip or play said. In fewer than
 // room rows, the hint that a change waits for the next join goes first, then the blank rows
 // under the lines, then the one under the title, so the notice stays in view: 80x24 under a
-// short header holds all fifteen lines and the notice. Past that the lines scroll as Settings
+// short header holds all fourteen lines and the notice. Past that the lines scroll as Settings
 // does, a row each way saying there is more, with the cursor's line between.
 func (m *Model) tauntsView(room int) []string {
 	out := []string{gutter + ui.StyleBold.Render("Taunts") + "  " + ui.StyleDim.Render("the lines your survivor shouts on J; everyone hears them"), ""}

@@ -1197,7 +1197,7 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
   weirdo...", "Star Warz is overrated!", "Brother, eww!", "Stop right there, criminal
   scum!", "I declare bankruptcy!", "Put that cookie down!", "It's Britney, bitch!", "Merry
   Christmas, you filthy animal!", "English, motherfucker, do you speak it?", "Back to the
-  lobby, Bobby!", "Loot or shoot, that is the question." or "Boom, headshot!"). It's the
+  lobby, Bobby!" or "Loot or shoot, that is the question."). It's the
   funniest thing in the
   game to do to a brute, and it reads at a glance.
 - **The browser stays out of the game.** A Ctrl+S meant for a slip of the hand, a print dialog,
@@ -1994,12 +1994,12 @@ about -29, ambience -32 to -42, footsteps under -45.
   second, rising a little with each in quick succession), a Zippo flicked open and struck when
   your ultimate is full, your heart once your health is under a quarter, and the countdown's
   last blow on the alarm iron a full swing that rings on after two firm ones. A survivor's
-  taunt is one of fifteen lines shouted at the dead, "Fuck you!", "I like turtles!", "What is
+  taunt is one of fourteen lines shouted at the dead, "Fuck you!", "I like turtles!", "What is
   your name?", "'Cause I'm a creep, I'm a weirdo...", "Star Warz is overrated!", "Brother,
   eww!", "Stop right there, criminal scum!", "I declare bankruptcy!", "Put that cookie
   down!", "It's Britney, bitch!", "Merry Christmas, you filthy animal!", "English,
-  motherfucker, do you speak it?", "Back to the lobby, Bobby!", "Loot or shoot, that is the
-  question." or "Boom, headshot!", heard by everyone in earshot of the taunter, placed and fading with distance like
+  motherfucker, do you speak it?", "Back to the lobby, Bobby!" or "Loot or shoot, that is the
+  question.", heard by everyone in earshot of the taunter, placed and fading with distance like
   their gunfire, and the same line in the same voice on every page as on the taunter's own:
   the host only counts each survivor's taunts (a byte of the frame) and every page picks the
   line from the survivor's id, that count and the lines the survivor has on (a 16-bit mask beside
@@ -2067,10 +2067,11 @@ about -29, ambience -32 to -42, footsteps under -45.
   the levels and the chain were guessed. Piper says some words respelt ("Merree", "Britt-nee",
   "yoo"), where its own reading left a vowel too short to stretch or was heard as another
   word. They run 1.3 to 2.5 s at the others' level.
-  Three newer ones are made the same way: "Back to the lobby, Bobby!" opens on a hum with the
+  Two newer ones are made the same way: "Back to the lobby, Bobby!" opens on a hum with the
   lips closed and lands on "Bobby"; "Loot or shoot, that is the question." is said, not shouted,
-  with the clip's pause before "that", its loudest word; and "Boom, headshot!" is screamed in one
-  breath, with no pause at the comma. They run 1.3 to 2.4 s at the others' level.
+  with the clip's pause before "that", its loudest word. They run at the others' level. "Boom,
+  headshot!" was a fifteenth line, dropped at the owner's word; a saved `TAUNTS` naming
+  `headshot` still parses, without it.
   "I like turtles!" was Piper's own reading shouted; it now follows the child's clip the owner
   chose, said rather than shouted, on the lighter chain: not flat but a sing-song in two
   halves, "I" climbing half an octave into "like" and falling off it, "tur" rising a little and

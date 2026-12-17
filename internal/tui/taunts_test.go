@@ -17,7 +17,7 @@ func TestTheTauntsRowOpensItsScreen(t *testing.T) {
 		m := settingsModel(t, config.KeyTaunts)
 		m.width, m.height = 100, 40
 		f := ansi.Strip(m.frame())
-		if !strings.Contains(f, "taunts         13 of 15 on ▸  (default)") {
+		if !strings.Contains(f, "taunts         12 of 14 on ▸  (default)") {
 			t.Errorf("the taunts row:\n%s", f)
 		}
 		if strings.Contains(f, "turtles,name") {
@@ -31,7 +31,7 @@ func TestTheTauntsRowOpensItsScreen(t *testing.T) {
 	// ← does nothing there, and saves nothing.
 	m := settingsModel(t, config.KeyTaunts)
 	send(m, keyLeft)
-	if m.screen != screenSettings || saved(t, config.KeyTaunts) != "(default) turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english,lobby,loot,headshot" {
+	if m.screen != screenSettings || saved(t, config.KeyTaunts) != "(default) turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english,lobby,loot" {
 		t.Errorf("← on the taunts row: screen %v, %q", m.screen, saved(t, config.KeyTaunts))
 	}
 }
@@ -63,10 +63,10 @@ func TestTheTauntsScreenFlipsAndSaves(t *testing.T) {
 	}
 	// The first line, Fuck you!, is off by default: enter turns it on.
 	send(m, keyEnter)
-	if got := saved(t, config.KeyTaunts); got != "fuck-you,turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english,lobby,loot,headshot" {
+	if got := saved(t, config.KeyTaunts); got != "fuck-you,turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,english,lobby,loot" {
 		t.Errorf("enter on fuck-you: %q", got)
 	}
-	// Down to starwarz, space: all fifteen.
+	// Down to starwarz, space: all fourteen.
 	for range 4 {
 		send(m, keyDown)
 	}
@@ -89,8 +89,8 @@ func TestTheTauntsScreenFlipsAndSaves(t *testing.T) {
 	if m.tcursor != game.NumTauntLines-1 {
 		t.Errorf("up from the first line: line %d", m.tcursor)
 	}
-	if got := saved(t, config.KeyTaunts); got != "fuck-you,turtles,name,creep,starwarz,brother,scum,bankruptcy,cookie,britney,christmas,english,lobby,loot" {
-		t.Errorf("← on headshot: %q", got)
+	if got := saved(t, config.KeyTaunts); got != "fuck-you,turtles,name,creep,starwarz,brother,scum,bankruptcy,cookie,britney,christmas,english,lobby" {
+		t.Errorf("← on loot: %q", got)
 	}
 	// Every line off is a choice too.
 	for i := range game.NumTauntLines {
@@ -106,7 +106,7 @@ func TestTheTauntsScreenFlipsAndSaves(t *testing.T) {
 	if m.screen != screenSettings {
 		t.Errorf("esc: screen %v", m.screen)
 	}
-	if f := ansi.Strip(m.frame()); !strings.Contains(f, "0 of 15 on") {
+	if f := ansi.Strip(m.frame()); !strings.Contains(f, "0 of 14 on") {
 		t.Errorf("back on Settings:\n%s", f)
 	}
 	if got := ansi.Strip(strings.Join(m.footer(), "")); !strings.Contains(got, "→ enter open") {
@@ -121,7 +121,7 @@ func TestTheTauntsScreenSaysTheEnvironmentOverrides(t *testing.T) {
 	t.Setenv("TAILDEFENSE_TAUNTS", "scum")
 	m.prefs.Reload()
 	m.width, m.height = 100, 40
-	if f := ansi.Strip(m.frame()); !strings.Contains(f, "1 of 15 on ▸  (TAILDEFENSE_TAUNTS overrides)") {
+	if f := ansi.Strip(m.frame()); !strings.Contains(f, "1 of 14 on ▸  (TAILDEFENSE_TAUNTS overrides)") {
 		t.Errorf("no override on Settings:\n%s", f)
 	}
 	send(m, keyEnter)

@@ -892,8 +892,13 @@ func TauntNames() []string {
 	return out
 }
 
+// retiredTaunts are the names of lines td no longer has. A TAUNTS saved before one was
+// dropped still parses: ParseTaunts skips the name and keeps the rest of the choice.
+var retiredTaunts = map[string]bool{"headshot": true}
+
 // ParseTaunts reads TAUNTS as a mask, bit i for line i: all, none, default, or the names of
 // the lines on, separated by commas or spaces, in any case and order, a name twice as once.
+// A retired line's name is skipped.
 func ParseTaunts(s string) (uint16, error) {
 	words := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
 	if len(words) == 1 {
@@ -911,6 +916,9 @@ func ParseTaunts(s string) (uint16, error) {
 	}
 	var m uint16
 	for _, w := range words {
+		if retiredTaunts[w] {
+			continue
+		}
 		i := -1
 		for k, l := range game.TauntLines {
 			if l.Name == w {

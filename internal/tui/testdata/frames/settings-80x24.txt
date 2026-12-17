@@ -15,7 +15,7 @@
     end_sound      —  (default)
     reticle        ━━● on  (default)
     reticle_size   ████░░░░░░░░░░░░░░░░ 100%  (default)
-    taunts         13 of 15 on ▸  (default)
+    taunts         12 of 14 on ▸  (default)
     browser        ◂ auto ▸  (default)
 
 

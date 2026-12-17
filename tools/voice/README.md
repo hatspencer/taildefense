@@ -124,7 +124,6 @@ When the measurement and a brief's description of the clip disagree, the measure
 | 9 to 11 | Lost | | Their sessions' scripts were not kept. |
 | 12, "Back to the lobby, Bobby!" | `lines/lobby.py` | `lines/lobby.json` | Byte for byte. |
 | 13, "Loot or shoot, that is the question." | `lines/loot.py` | `lines/loot.json` | Byte for byte. |
-| 14, "Boom, headshot!" | `lines/headshot.py` | `lines/headshot.json` | Byte for byte. |
 | 0, 2, 4 to 7 | None | | No script in the checkout. `CREDITS-sfx.md` has the method. |
 
 A line made or remade from now on gets its script here. The script must:
