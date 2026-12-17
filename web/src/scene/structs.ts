@@ -1021,6 +1021,9 @@ export class Structs {
       tb.castShadow = true;
       g.add(tb, new THREE.Mesh(this.extra(`lamps${tier}`, () => merge(tp.lamps)), this.lampMat));
     }
+    // The generator throws no shadow in its own lamp's light, which stands among its parts
+    // (world.ts, LampShadow).
+    if (kind === K_CORE) g.traverse((o) => { o.userData.lampless = true; });
     const aim = Math.random() * 6.28;
     return { kind, x: f.sX[i], y: f.sY[i], level: f.sLevel[i], owner: f.sOwner[i], evo, tier, group: g, head, spin, glow, dmg, spinA: 0, aim, aimGoal: aim, recoil: 0, lastShot: -1e9, gun, laser };
   }

@@ -26,6 +26,8 @@ export class Retro {
   // The size of a scene pixel in the world, at the ground the camera looks at.
   private uPx = uniform(0.04);
   readonly uNight = uniform(0);
+  // How far into a wave's night it is, 0 by day: the moonlit darks go cold (world.ts).
+  readonly uMoon = uniform(0);
   private uLevels = uniform(40);
   px = 3;
   // The camera's distance from the ground it looks at, kept up by the world.
@@ -94,10 +96,13 @@ export class Retro {
     // shadows), the lights a touch warmer.
     const l = luminance(c);
     c = mix(vec3(l), c, 0.9);
-    c = c.mul(mix(vec3(1.0, 0.97, 0.88), vec3(1.01, 1.0, 0.97), smoothstep(0.03, 0.4, l)));
+    // At night neither: the darks are moonlit and go cold instead, only the darkest (what the
+    // beams and the lamp do not reach), so those stay warm against a blue dark.
+    c = c.mul(mix(mix(vec3(1.0, 0.97, 0.88), vec3(1), this.uMoon), vec3(1.01, 1.0, 0.97), smoothstep(0.03, 0.4, l)));
     // Dust in the air: the darks lifted a little towards a pale dun, so shade is hazy, not
-    // inky, without washing out the lights.
-    c = mix(c, vec3(0.31, 0.28, 0.22), float(0.06).mul(float(1).sub(smoothstep(0.05, 0.5, l))));
+    // inky, without washing out the lights. Not by moonlight.
+    c = mix(c, vec3(0.31, 0.28, 0.22), float(0.06).mul(float(1).sub(smoothstep(0.05, 0.5, l))).mul(float(1).sub(this.uMoon)));
+    c = mix(c, c.mul(vec3(0.8, 0.95, 1.5)), this.uMoon.mul(float(1).sub(smoothstep(0.04, 0.2, l))));
     // Dusk during waves, and wet weather: cold and dark.
     c = mix(c, c.mul(vec3(0.5, 0.6, 0.86)), this.uNight);
     // A faint vignette.

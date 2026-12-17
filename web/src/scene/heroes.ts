@@ -5,6 +5,7 @@ import { Art, ART_TIME, dualIn, Emote, GREAT, KATANA, Order, PF_ALIVE, PF_FIRING
 import type { Game } from '../state';
 import { AWM_HELD, AWM_HELD_MUZZLE, awmParts } from './awm';
 import { litMaterial } from './structs';
+import { nightShadowsOnly } from './paint';
 import { Body, type Look, readLook, shade } from './look';
 import { darker, lighter, blend, mute, PAL } from './palette';
 import { AngleSpring, ik2, Spring, turnTowards, wrapAngle } from './rig';
@@ -422,7 +423,8 @@ const HOME_WOUND = [-0.24, 0.14, -0.16, -0.6, 1.1, 2.3], HOME_THROUGH = [0.26, 0
 export class Heroes {
   group = new THREE.Group();
   private heroes = new Map<number, Hero>();
-  private mat = litMaterial();
+  // Shaded by the night's lights' shadows as creeps are (paint.ts), never the sun's.
+  private mat = nightShadowsOnly(litMaterial());
   // Night vision goggles' lenses: a faint green glow, lit or not.
   private lensMat = new THREE.MeshBasicNodeMaterial({ color: 0x8cff6a });
   private lensGeo = merge(LENSES);
@@ -474,7 +476,7 @@ export class Heroes {
     const geo = merge(parts);
     geo.translate(-x, -y, -z);
     const m = new THREE.Mesh(geo, this.mat);
-    m.castShadow = true;
+    m.castShadow = true; m.receiveShadow = true;
     parent.add(m);
     return m;
   }

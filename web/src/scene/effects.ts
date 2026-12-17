@@ -14,6 +14,7 @@ import type { Game } from '../state';
 import { K_ARMORY, K_CORE, K_MISSILE, K_SNIPER, K_TESLA, SNIPER_DECK, SNIPER_MUZZLE } from './structs';
 import { AWM_HELD_MUZZLE } from './awm';
 import { linInto, writeMatrix } from './util';
+import { uMoteLight } from './weather';
 
 // How many cracks Worldsplitter's ground breaks into round the blade.
 const SPLIT_CRACKS = 7;
@@ -125,9 +126,16 @@ class FxPool {
       const lumpy = q.add(noise(p.mul(3.2).add(vec2(seed, seed.mul(0.7)))).sub(0.5).mul(0.55));
       // Solid inside, its edge and its last moments dithered; a thin puff (low alpha) is
       // all edge.
-      cov = clamp(float(1).sub(lumpy).mul(3).mul(pow(float(1).sub(t), 1.1)).sub(float(1).sub(min(float(1), d.w.mul(2.2)))), 0, 1);
+      // Unlit, so at night a puff darkens with the night as the motes do (uMoteLight, 1 by
+      // day), not a pale cloud in the dark, and thins to a fifth, so it does not blot out the
+      // creeps in it or the ground a beam lights; fire, flashes and tracers keep their glow.
+      const thin = float(1).sub(float(1).sub(uMoteLight).mul(0.94));
+      cov = clamp(float(1).sub(lumpy).mul(3).mul(pow(float(1).sub(t), 1.1)).sub(float(1).sub(min(float(1), d.w.mul(2.2)))), 0, 1).mul(thin);
       // The sun stands to the upper right: that side of a puff is lit, the rest in its shade.
-      color = mix(col.mul(0.8), col.mul(1.12), step(0.04, p.x.mul(0.6).add(p.y)));
+      // At night a step darker and warmer too: the retro pass turns the darkest pixels cold,
+      // and a dark puff came out a pale blue-grey dither over the creeps.
+      color = mix(col.mul(0.8), col.mul(1.12), step(0.04, p.x.mul(0.6).add(p.y))).mul(uMoteLight)
+        .mul(mix(vec3(1), vec3(0.95, 0.72, 0.5), float(1).sub(uMoteLight)));
     } else if (style === 'bits') {
       cov = float(1).sub(smoothstep(0.75, 1, t)).mul(d.w);
       color = col;
@@ -158,7 +166,9 @@ class FxPool {
       const left = float(1).sub(smoothstep(0.55, 1, t));
       const dry = step(float(1).sub(left), noise(p.mul(7).add(seed.mul(0.3))).mul(0.9).add(0.08));
       cov = max(blob, drops).mul(dry).mul(min(float(1), d.w.mul(1.4)));
-      color = mix(col, col.mul(0.7), step(q, n2.mul(0.3).add(0.12)));
+      // Unlit like the puffs: at night it sinks to a third, or blood and scorch marks would lie
+      // brighter than the dark ground round them, as if lit.
+      color = mix(col, col.mul(0.7), step(q, n2.mul(0.3).add(0.12))).mul(uMoteLight.mul(0.8).add(0.2));
     }
     mat.colorNode = color;
     // Whole pixels: kept or not, never see-through.

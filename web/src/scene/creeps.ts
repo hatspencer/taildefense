@@ -10,7 +10,7 @@ import { LENS } from '../camera';
 import type { Game } from '../state';
 import { type CreepRig, creepRig } from './creepModels';
 import { FAR } from './detail';
-import { painted } from './paint';
+import { nightShadowsOnly, painted } from './paint';
 import { farParts, indexed, J, JOINTS, mergeRig, turnTowards } from './rig';
 import { box, lin, merge, octa, part, writeMatrix } from './util';
 
@@ -176,7 +176,7 @@ function material(r: CreepRig, scale: number, buf: THREE.InstancedInterleavedBuf
     return turn(p.mul(scale)).add(pl.xyz);
   })();
 
-  const mat = painted(new THREE.MeshLambertNodeMaterial());
+  const mat = nightShadowsOnly(painted(new THREE.MeshLambertNodeMaterial()));
   mat.positionNode = pose;
   let col = vertexColor().rgb;
   const cl = (hex: number) => { const k = lin(hex); return vec3(k.r, k.g, k.b); };
@@ -372,7 +372,9 @@ export class Creeps {
         mesh.visible = false;
         mesh.frustumCulled = false;
         mesh.castShadow = !heat;
-        mesh.receiveShadow = false;
+        // In the night's lights only (paint.ts, nightShadowsOnly): one behind a wall stays dark
+        // in a flashlight's beam.
+        mesh.receiveShadow = !heat;
         // Named for the lab's triangle count and feet (debug.ts), which pose the same tables.
         mesh.name = 'creep'; mesh.userData.kind = i; mesh.userData.lod = heat ? 'heat' : g === geo ? 'near' : 'far';
         mesh.userData.rig = r; mesh.userData.scale = scale;

@@ -69,6 +69,22 @@ export interface DemoOptions {
   // #demo&taunts=all: your survivor's taunt lines, all, none or a mask in hex (3fff), so the
   // taunt wheel can be looked at with each count of lines; the default lines otherwise.
   taunts?: number;
+  // #demo&outside: you and kofi stand out in the open past the base's south wall, kofi
+  // wandering round there, so the creeps come at you through your flashlights at night.
+  outside?: boolean;
+  // #demo&dawn=8: the wave ends that many seconds in, every creep gone at once, and the break
+  // begins, so night turning to day can be watched and measured.
+  dawn?: number;
+  // #demo&dusk=8: a break that ends that many seconds in, the next wave and its night coming
+  // then, so day turning to night can be watched and measured (with the page loaded by day).
+  dusk?: number;
+  // #demo&pose=dx,dy,deg[,spin[,walk]]: you stand at the base's south wall's middle plus dx, dy
+  // tiles, aiming deg (0 east, 90 south), turning spin degrees a second and walking walk tiles a
+  // second the way you aim (a circle with both), never shooting and never hurt: a flashlight
+  // held as wanted, to look at its light and shadows.
+  pose?: number[];
+  // #demo&goggles: you wear night vision goggles (your flashlight off, daytime sight).
+  goggles?: boolean;
 }
 
 // How much each weather counts as rain, as the host's wetness.
@@ -193,6 +209,7 @@ export class DemoHost implements Transport {
   private fixAt = 0;
   // The tick the generator can be repaired again after its last hit (World.CoreFixAt).
   private coreFixAt = 0;
+  private dawnAt = 0;
   // #demo&evac: the last wave over and the Huey coming in to the helipad, as evac.go flies it.
   private evac = { stage: EvacStage.None, left: 0, x: 0, y: 0, alt: 0, yaw: 0, fx: 0, fy: 0, uncalled: false };
   private weather = 0; private weatherAmt = 0; private nextWeather = 0; private weatherT = 0; private boltT = 2;
@@ -275,6 +292,7 @@ export class DemoHost implements Transport {
     this.lag = Math.max(0, opt.lag ?? 0);
     if (opt.fixWait && opt.fixWait > 0) this.fixAt = Math.round(opt.fixWait * DEMO_TICK_RATE);
     if (opt.coreWait && opt.coreWait > 0) this.coreFixAt = Math.round(opt.coreWait * DEMO_TICK_RATE);
+    if (opt.dawn && opt.dawn > 0) this.dawnAt = Math.round(opt.dawn * DEMO_TICK_RATE);
     this.wrecks = new Wrecks(this.sites, W, H);
     if (opt.evac) this.placePad();
     else this.welcome.lastWave = [15, 20, 30, 40].find((n) => n > opt.wave) ?? 0; // the shortest game past its wave
@@ -349,6 +367,11 @@ export class DemoHost implements Transport {
     this.addPlayer(0, 'you', false, cx + 5, cy + 4, 0);
     this.addPlayer(1, 'mira', true, r.x0 + 3, cy + 1, 2);
     this.addPlayer(2, 'kofi', true, cx + 1, r.y1 - 3, 3);
+    if (this.opt.outside) {
+      const [you, kofi] = [this.players[0], this.players[2]];
+      you.x = you.tx = cx + 3; you.y = you.ty = r.y1 + 9;
+      kofi.x = kofi.tx = cx - 3; kofi.y = kofi.ty = r.y1 + 11;
+    }
     const me = this.players[0];
     me.gold = this.opt.gold; me.owned = 0b100101; me.levels[0] = 2; me.levels[1] = 1; me.levels[8] = 1;
     me.abLevel = [1, 1, 1, 0];
@@ -385,7 +408,10 @@ export class DemoHost implements Transport {
     this.wave = this.opt.wave;
     this.totalKills = 1234;
     this.bosses = 0;
-    if (this.opt.phase === 'build') { this.phase = Phase.Build; this.phaseLeft = 300; this.pending = 0; }
+    if (this.opt.phase === 'build') {
+      this.phase = Phase.Build; this.pending = 0;
+      this.phaseLeft = this.opt.dusk && this.opt.dusk > 0 ? Math.max(1, Math.round(this.opt.dusk * DEMO_TICK_RATE / 2)) : 300;
+    }
     else {
       this.phase = Phase.Wave;
       this.pending = this.target * 2;
@@ -1313,6 +1339,18 @@ export class DemoHost implements Transport {
   }
 
   private stepPlayer(p: DPlayer): void {
+    const pose = this.opt.pose;
+    if (pose && p.id === 0 && !p.bot) {
+      const [dx = 0, dy = 0, deg = 0, spin = 0, walk = 0] = pose, t = this.tick * DT, r = this.ring;
+      p.aim = (deg + spin * t) * Math.PI / 180;
+      if (walk && spin) {
+        // A circle: radius walk / (spin in rad/s), round the pose's spot.
+        const w = spin * Math.PI / 180, rad = walk / w;
+        p.x = W / 2 + dx + rad * Math.sin(p.aim); p.y = r.y1 + dy - rad * Math.cos(p.aim);
+      } else { p.x = W / 2 + dx + walk * t * Math.cos(p.aim); p.y = r.y1 + dy + walk * t * Math.sin(p.aim); }
+      p.tx = p.x; p.ty = p.y; p.moving = walk > 0; p.hp = p.maxHp; p.order = Order.Idle;
+      return;
+    }
     if (p.aboard) {
       p.x = this.evac.x; p.y = this.evac.y; p.moving = false;
       // Aboard, the taunt still cools and shows, and a bot shouts down from the Huey now and then.
@@ -1357,6 +1395,8 @@ export class DemoHost implements Transport {
         const r = this.ring;
         p.order = Order.AMove;
         p.tx = r.x0 + 2 + this.rnd() * (r.x1 - r.x0 - 4); p.ty = r.y0 + 2 + this.rnd() * (r.y1 - r.y0 - 4);
+        // Outside, kofi keeps to the open ground south of the base.
+        if (this.opt.outside && p.id === 2) { p.tx = (r.x0 + r.x1) / 2 - 6 + this.rnd() * 6; p.ty = r.y1 + 8 + this.rnd() * 5; }
       }
     }
     const w = WEAPON_BASE[p.cur];
@@ -1910,6 +1950,11 @@ export class DemoHost implements Transport {
       }
       return;
     }
+    if (this.dawnAt > 0 && this.tick >= this.dawnAt) {
+      this.dawnAt = 0;
+      this.pending = 0;
+      for (let id = 0; id < GUARD_ID0; id++) this.kill(id, null, false);
+    }
     if (this.pending === 0) {
       let any = false;
       for (let id = 0; id < GUARD_ID0; id++) if (this.cAlive[id]) { any = true; break; }
@@ -2029,7 +2074,7 @@ export class DemoHost implements Transport {
       if (!alive) for (const o of this.players) if (o.order === Order.Revive && o.revTarget === p.id) rev = Math.max(rev, o.channel);
       w.u8(Math.min(255, rev * 255));
       w.u8(p.emoteLeft > 0 ? Emote.Taunt : Emote.None); w.u8(Math.ceil(p.emoteLeft * 10)); w.u16(Math.ceil(p.tauntCool * 10));
-      w.u8(p.stamina * 255); w.u8((p.sprint && !p.winded && p.moving ? 1 : 0) | (p.winded ? 2 : 0) | (p.aboard ? 32 : 0)); w.u32(p.look);
+      w.u8(p.stamina * 255); w.u8((p.sprint && !p.winded && p.moving ? 1 : 0) | (p.winded ? 2 : 0) | (this.opt.goggles && p.id === 0 ? 8 : 0) | (p.aboard ? 32 : 0)); w.u32(p.look);
       w.u8(p.buffLeft > 0 ? p.buff : 0); w.u8(Math.max(0, p.buffLeft * 10)); w.u8(Math.min(255, p.ult * 255));
       for (let a = 0; a < 4; a++) { w.u8(p.abLevel[a]); w.u16(p.abCool[a] * 10); }
       w.u8(p.medkits); w.u8(Math.ceil(p.heal * 10));
