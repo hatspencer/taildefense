@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { Fn, clamp, float, floor, luminance, mix, output, positionWorld, rangeFogFactor, renderGroup, smoothstep, step, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, clamp, float, floor, luminance, max, mix, mrt, normalView, output, positionWorld, rangeFogFactor, renderGroup, smoothstep, step, texture, uniform, vec3, vec4 } from 'three/tsl';
 import { bayerAt, noise } from './dither';
 import { uFogAmt, uFogDrift } from './weather';
 import { PF_ALIVE, RIFLE, sightMul } from '../protocol';
 import { survivorSight } from '../sight';
 import type { Game } from '../state';
+import type { HueyPool } from './world';
 
 // Fog of war on screen, and the weather's haze: the scene's fog node, which every lit material runs, darkens what
 // the team cannot see by a per-tile texture (red: in sight now, green: seen before), eased
@@ -20,6 +21,9 @@ const DAY_MEM = 0.85, DAY_SAT = 0.8;
 const NIGHT_MEM = 0.16, FOG_MEM = 0.4;
 // How fast the fog's look follows day and night, per second: over a second or two.
 const DAWN_RATE = 1.5;
+// Pools of a Huey's searchlight the fog lights, at most (world.ts's HUEY_SLOTS), and how wide
+// their dithered edge is, in tiles.
+const POOLS = 2, POOL_EDGE = 2;
 
 // Every uniform the fog node reads is in the render group, uploaded once a render and shared by
 // every object drawn. One in three's default object group is uploaded only when that object's
@@ -52,6 +56,19 @@ export class FogOfWar {
   private uEye = uniform(new THREE.Vector2()).setGroup(renderGroup);
   private uNear = uniform(8).setGroup(renderGroup);
   private uFar = uniform(14).setGroup(renderGroup);
+  // The Hueys' searchlights' pools (World.setHueys): x, z the point under the lamp, its radius
+  // and how strong, 0 by day. What they light shows as in sight, worked out here and not read
+  // from the tile texture, which holds the map's edge tile past it: the evac Huey flies out
+  // over the forest beyond the edge, and its light goes with it.
+  private uPools = Array.from({ length: POOLS }, () => uniform(new THREE.Vector4()).setGroup(renderGroup));
+  // 1 while a Huey's searchlight is on: what flies with it (its hull, rotor, gunner and the
+  // crate on its sling, exempt()) is never cut by the fog of war, only hazed by distance and
+  // weather. The fog node reads the tile under a surface, and the nose and tail of a Huey
+  // whose pool the weather has shrunk hung out over the dark, black with a dithered cut.
+  private uAir = uniform(0).setGroup(renderGroup);
+  // The fog node and the haze for the outline pass, for what exempt() was given.
+  private airFog: THREE.Node<'vec4'>;
+  private airHazed: THREE.Node<'float'>;
 
   // How far a surface has gone into the haze, 0..1: the distance fog and the weather's
   // together, as the fog node mixes them, and at night the dark the team has never seen. The
@@ -84,15 +101,23 @@ export class FogOfWar {
     // shared map, green) keeps its lines, a silhouette of what stands there, lit or not. The
     // same eased, narrowed tile value as the fill's, without its dither: the line fades out over
     // the half tile the fill's dithered edge spans, so none is left drawn past it.
-    const never = float(1).sub(smoothstep(0.2, 0.8, t.g)).mul(this.uBlind);
+    // A Huey's pool: 1 inside, falling to 0 over its last POOL_EDGE tiles, as strong as dusk is.
+    let pool: THREE.Node<'float'> = float(0);
+    for (const u of this.uPools) {
+      const d = positionWorld.xz.sub(u.xy).length();
+      pool = max(pool, float(1).sub(smoothstep(u.z.sub(POOL_EDGE), u.z, d)).mul(u.w));
+    }
+    const never = float(1).sub(smoothstep(0.2, 0.8, t.g)).mul(this.uBlind).mul(float(1).sub(pool));
     this.hazed = float(1).sub(float(1).sub(dist).mul(float(1).sub(amt)).mul(float(1).sub(never)));
-    scene.fogNode = Fn(() => {
+    this.airHazed = float(1).sub(float(1).sub(dist).mul(float(1).sub(amt)).mul(float(1).sub(never.mul(float(1).sub(this.uAir)))));
+    // free: how far the fog of war leaves a surface alone, 0 for the ground and all on it.
+    const fog = (free: THREE.Node<'float'> | number) => Fn(() => {
       // The edge of sight is a band of dithered pixels, not a blur: the eased, filtered tile
       // values are narrowed to half a tile and cut against a dither laid on the ground in
       // cells of about two scene pixels, so it stays put as the view moves. (The fog node
       // cannot read the screen coordinate; a pattern on the screen would swim anyway.)
       const b = bayerAt(floor(positionWorld.xz.mul(11)));
-      const lit = step(b, smoothstep(0.2, 0.8, t.r)), mem = step(b, smoothstep(0.2, 0.8, t.g));
+      const lit = step(b, max(smoothstep(0.2, 0.8, t.r), pool)), mem = step(b, smoothstep(0.2, 0.8, t.g));
       // Never seen: near black. Seen before: dim and drained of colour, the way a map
       // remembers ground but not what walks on it; at night, never seen is black and seen nearly so. In sight: as it is.
       // By day on hard and brutal, found ground shows nearly as it is, the edge of sight still
@@ -106,8 +131,30 @@ export class FogOfWar {
       // Out of sight, the ground goes to a dark olive, not grey.
       const dark = mix(vec3(luminance(c)), c, sat).mul(shade).mul(mix(tint, vec3(1), lit))
         .add(vec3(0.02, 0.021, 0.008).mul(float(1).sub(lit)).mul(step(0.01, this.uNever)));
-      return vec4(mix(c, dark, this.uOn), output.a);
+      return vec4(mix(c, dark, this.uOn.mul(float(1).sub(free))), output.a);
     })();
+    scene.fogNode = fog(0);
+    this.airFog = fog(this.uAir);
+  }
+
+  // Materials of what flies with a Huey: out of the fog of war while its light is on (air),
+  // hazed as the rest of the scene. Their outlines keep to the same rule.
+  exempt(...mats: THREE.NodeMaterial[]): void {
+    const node = this.airFog, hazed = this.airHazed;
+    for (const m of mats) {
+      // As NodeMaterial.setupFog does with the scene's fog node, with this one.
+      m.setupFog = (_b, out) => {
+        output.assign(out);
+        return vec4(node.toVar());
+      };
+      // One that writes no normal (a blur, no crease) keeps its own.
+      if (!m.mrtNode) m.mrtNode = mrt({ output, normal: vec4(normalView, hazed) });
+    }
+  }
+
+  // How strong the Hueys' lights are, 0 by day: above a little the Huey is wholly exempt.
+  air(k: number): void {
+    this.uAir.value = Math.min(1, Math.max(0, k * 4));
   }
 
   // Eases the texture towards the team's sight, and the haze towards the weather's; call once
@@ -175,6 +222,15 @@ export class FogOfWar {
       moved = true;
     }
     if (moved) this.tex.needsUpdate = true;
+  }
+
+  // The Hueys' pools this frame, from World.setHueys.
+  pools(p: readonly HueyPool[]): void {
+    for (let i = 0; i < POOLS; i++) {
+      const a = p[i];
+      if (a) this.uPools[i].value.set(a.x, a.y, a.r, a.k);
+      else this.uPools[i].value.w = 0;
+    }
   }
 
   // How clearly x, z shows through the haze right now, 1 clear .. 0 lost in it, as the fog

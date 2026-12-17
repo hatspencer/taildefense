@@ -200,6 +200,30 @@ Built from what a camp would have dragged in, at true size against a 1.8 m perso
   a deep teal one on the left, each held by two dark olive webbing straps to tie-down rings on
   the hull. The supply and evac Huey carry them; the crashed one (its own hull) does not.
   About 2 830 triangles with the gunner and his gun (budget 3 000) (default).
+- **The searchlight**: at dusk every Huey in the air, the evac's and a drop's (at night the
+  radio mast's: the supply drop every tenth wave flies in the break, by day), lights the
+  ground under it on every difficulty, all the way in, over the zone or the pad, and out of
+  sight past the map's edge. The pool is 8 tiles round the point under the Huey (as far as
+  it gives sight on hard and brutal), a warm `#ffe4b5` like a halogen lamp, brightest in the
+  middle and soft at its edge: a spotlight with no falloff with distance (7), shone straight
+  down from the lamp but from no lower than 7 m, so it is as wide and as bright under a Huey
+  on the pad as under one at its cruising height, and a hull or crate near it is lit no harder
+  than the ground. Warm, so the dusk's cold grade leaves lit pines green and crowns brown
+  rather than grey. The fog of war counts the pool as lit, with the dithered edge of sight,
+  worked out from where the Huey is rather than read from the map's tiles, so the forest past
+  the edge is lit under it too. What flies with a lit Huey (hull, rotor, gunner, the crate on
+  its sling) is out of the fog of war, hazed by distance and weather only: the fog node reads
+  the tile under a surface, and with the pool shrunk by fog the nose and tail hung out over
+  the dark, cut black. By day and unlit it is fogged as before. On the Huey a small lamp
+  under the chin, its lens and a glow round it lit with the dusk (the glow's rim shows round
+  the hull from above), and a faint added beam of the pool's colour from the lens down,
+  strongest at the lens, gone at the cone's silhouette and gone before the treetops (4 to
+  7 m), so it reads as light in the air and does not wash out the crowns. Two lights at most
+  (the two Hueys nearest the view), always in the scene at 0 by day, so the dusk never builds
+  a shader. The owner asked for the light and that it go out over the trees; its size,
+  colour, brightness, lamp and beam are defaults. The lamp, its glow and the beam add 52
+  triangles at dusk: 2 818 to 2 870 in `#lab=huey` (2 828 to 2 880 in some frames, both
+  counted alike).
 - **The main rotor is drawn as a blur, not blades** (default): at its speed a blade moves
   several metres between frames, so solid blades would stutter round as two black bars across
   whatever is under them. A faint disc, the yellow tips' thin ring, and each blade as a smear

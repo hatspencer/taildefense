@@ -23,6 +23,13 @@ const RAIN_SKY = new THREE.Color(0x343a40), FOG_SKY = new THREE.Color(0x7a807c),
 const FLASH_SKY = new THREE.Color(0xd8e0ff), COOL_SUN = new THREE.Color(0xa8b8d0), WET_HEMI = new THREE.Color(0x9aa6b4);
 const SNOW_GROUND = new THREE.Color(0xc8ccd2), GROUND = new THREE.Color(HEMI_GROUND);
 
+// The Hueys' searchlights: how many at once (a supply drop's, a radio drop's, the evac's: two
+// in view at once is already rare), their colour, how bright at full dusk, the cone's soft
+// share, how low they shine from at least, and how far past the pool the cone reaches, so its
+// soft edge lies at the pool's.
+const HUEY_SLOTS = 2, HUEY_COLOR = 0xffe4b5, HUEY_BRIGHT = 7, HUEY_PENUMBRA = 0.55, HUEY_LOW = 7, HUEY_REACH = 1.1;
+export interface HueyPool { x: number; y: number; r: number; k: number }
+
 interface Backend { name: 'WebGPU' | 'WebGL2'; }
 const TMP = new THREE.Color();
 
@@ -43,6 +50,10 @@ export class World {
   // always in the scene, so switching mood never recompiles a shader.
   flashlight = new THREE.SpotLight(0xfff0c8, 0, 26, FLASH_CONE, 0.55, 1);
   lamp = new THREE.PointLight(0xffd8a0, 0, 11, 1.4);
+  // The Hueys' searchlights, one a slot (HUEY_SLOTS), always in the scene for the same reason.
+  // No falloff with distance: the pool is as bright under a Huey at its cruising height as
+  // under one on the pad, and a hull or crate near the lamp is lit no harder than the ground.
+  hueys = Array.from({ length: HUEY_SLOTS }, () => new THREE.SpotLight(HUEY_COLOR, 0, 0, 0.6, HUEY_PENUMBRA, 0));
   backend: Backend['name'] = 'WebGL2';
   // Why this is WebGL2 when it is, for F3: forced, no WebGPU in the browser, no adapter, or
   // what failed. Empty on WebGPU.
@@ -81,6 +92,7 @@ export class World {
     const sc = this.sun.shadow.camera;
     sc.near = 1; sc.far = 200;
     this.scene.add(this.sun, this.sun.target, this.fill, this.fill.target, this.hemi, this.flashlight, this.flashlight.target, this.lamp);
+    for (const l of this.hueys) this.scene.add(l, l.target);
   }
 
   // pixel: the size of one scene pixel in CSS pixels, 0 for the plain full-resolution view.
@@ -135,6 +147,28 @@ export class World {
       tint = 0.25 * w.rain + 0.1 * w.fog;
     }
     if (this.retro) this.retro.uNight.value = Math.min(0.5, m * 0.35 + tint);
+  }
+
+  // Lights the ground under the Hueys' lamps at dusk: the HUEY_SLOTS nearest the view target
+  // tx, tz, r tiles round the point under each. Returns the pools lit, for the fog (fow.ts):
+  // x, y the point, r, and how strong, 0..1. Call after setMood.
+  setHueys(lamps: readonly { x: number; y: number; h: number }[], tx: number, tz: number, r: number): HueyPool[] {
+    const near = lamps.length <= HUEY_SLOTS ? lamps
+      : [...lamps].sort((a, b) => Math.hypot(a.x - tx, a.y - tz) - Math.hypot(b.x - tx, b.y - tz)).slice(0, HUEY_SLOTS);
+    const pools: HueyPool[] = [];
+    for (let i = 0; i < HUEY_SLOTS; i++) {
+      const l = this.hueys[i], at = near[i];
+      if (!at || this.night <= 0) { l.intensity = 0; continue; }
+      // Shone from no lower than HUEY_LOW, so a Huey on the pad lights a pool as wide, not a
+      // glare at its skids; its cone just wide enough for r on the ground.
+      const h = Math.max(HUEY_LOW, at.h);
+      l.position.set(at.x, h, at.y);
+      l.target.position.set(at.x, 0, at.y);
+      l.angle = Math.atan(r * HUEY_REACH / h);
+      l.intensity = HUEY_BRIGHT * this.night;
+      pools.push({ x: at.x, y: at.y, r, k: this.night });
+    }
+    return pools;
   }
 
   async init(): Promise<void> {
