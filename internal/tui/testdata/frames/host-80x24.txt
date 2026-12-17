@@ -10,15 +10,15 @@
   ▶ Start hosting
       host on port 7787; the others join with td join box
 
-    difficulty     ◂ normal ▸  (default)
-    fog            ○── off  (default)
-    waves          ◂ 30 ▸  (default)
-    mode           ◂ standard ▸  (default)
-    wipe           ◂ difficulty ▸  (default)
-    evac           ◂ pad ▸  (default)
-    slack_token    —  (default)
-    slack_channel  —  (default)
-
+    difficulty      ◂ normal ▸  (default)
+    fog             ○── off  (default)
+    waves           ◂ 30 ▸  (default)
+    mode            ◂ standard ▸  (default)
+    wipe            ◂ difficulty ▸  (default)
+    evac            ◂ pad ▸  (default)
+    taunt_cooldown  █░░░░░░░░░░░░░░░░░░░  12s  (default)
+    slack_token     —  (default)
+    slack_channel   —  (default)
 
 
   enter host · y copy the join command · ↑↓ move · esc back · ? help

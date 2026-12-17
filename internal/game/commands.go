@@ -704,6 +704,7 @@ func (w *World) Restart(seed uint64) *World {
 	nw.Mode = w.Mode
 	nw.Wipe = w.Wipe
 	nw.LastWave = w.LastWave
+	nw.TauntCool = w.TauntCool
 	for _, p := range w.Players {
 		if !p.Connected {
 			continue

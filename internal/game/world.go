@@ -375,6 +375,9 @@ type World struct {
 	// LastWave is the wave whose end calls the evac Huey and so ends the game (evac.go); 0 for
 	// an endless game, which goes on until the generator falls.
 	LastWave int
+	// TauntCool is the seconds between a survivor's taunts (TauntCooldown), chosen by the host
+	// and kept, like Mode; 0 is DefaultTauntCool.
+	TauntCool float32
 	// PadX, PadY is the middle of the helipad the evac Huey lands on (evac.go), on a tile corner.
 	PadX, PadY float32
 	// PadFound: at night, someone has seen the helipad, or the Huey has come down on it.

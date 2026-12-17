@@ -13,7 +13,7 @@ Host a game, on the menu, opens the host screen:
 
 - Start hosting is first and picked out, so enter, enter hosts.
 - Below it are the settings only a hosted game reads (`DIFFICULTY`, `FOG`, `WAVES`, `MODE`,
-  `WIPE`, `EVAC`, `SLACK_TOKEN`, `SLACK_CHANNEL`). They change there and nowhere else in the launcher.
+  `WIPE`, `EVAC`, `TAUNT_COOLDOWN`, `SLACK_TOKEN`, `SLACK_CHANNEL`). They change there and nowhere else in the launcher.
 - y copies the command the others join with.
 - esc goes back.
 
@@ -25,8 +25,8 @@ There is no Save step and nothing to confirm. The launcher saves every step of a
 switch as it happens. Going back with esc undoes none of them, and drops only a field you are typing
 in.
 
-- Sliders: `VOLUME`, `MUSIC` and `RETICLE_SIZE`. ←/→ (or h/l) move one by 5 (the reticle's size
-  by 10) to the next step, no further than its range. Press enter to type an exact number.
+- Sliders: `VOLUME`, `MUSIC`, `RETICLE_SIZE` and `TAUNT_COOLDOWN`. ←/→ (or h/l) move one by 5
+  (the reticle's size by 10, the taunt cooldown by 1) to the next step, no further than its range. Press enter to type an exact number.
 - Switches: `FOG` and `RETICLE`. ←/→, enter or space flip them.
 - Pickers: `DIFFICULTY`, `WAVES`, `MODE`, `WIPE` and `EVAC`. ←/→ step through their values, round the
   end, and enter or space goes to the next.
@@ -103,6 +103,10 @@ while the radio is open. An endless game has no evac, so `EVAC` changes nothing 
 
 `--evac` sets it for one run. A value other than the default shows in the Slack announcement.
 A restart and a change of difficulty keep it.
+
+`TAUNT_COOLDOWN` is the seconds between a survivor's taunts (J) in the games you host. It takes
+5 to 120 seconds, and the default is 12. Everyone in the game waits the same time.
+`--taunt-cooldown` sets it for one run. A restart and a change of difficulty keep it.
 
 `FOG` is `off` by default. On, the games you host hide whatever the team cannot see, on any
 difficulty. At night (hard and brutal) they always do.

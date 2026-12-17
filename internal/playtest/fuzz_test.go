@@ -134,6 +134,7 @@ func radioHuey(t *testing.T, s *Session) {
 // and fails on the first panic or broken invariant. The seed picks the map, the difficulty
 // (Hard and Brutal are played at night), the kit the survivors are armed with and, one time
 // in four, a radio game: its radio open, or (half of those) its Huey radioed and inbound.
+// One time in two the host has chosen the least taunt cooldown.
 func mess(t *testing.T, seed uint64, data []byte) {
 	nd := uint64(game.NumDifficulties)
 	evac := game.EvacModePad
@@ -142,6 +143,9 @@ func mess(t *testing.T, seed uint64, data []byte) {
 	}
 	s := NewEvac(seed/nd%64, game.Difficulty(seed%nd), 3, evac)
 	w := s.W
+	if seed/nd/256%2 == 1 {
+		w.TauntCool = game.MinTauntCool // the host's TAUNT_COOLDOWN at its least
+	}
 	armForFuzz(t, s, seed)
 	// The third survivor is down, to be revived; the wave is under way, with creeps about.
 	w.Players[2].Alive, w.Players[2].HP = false, 0

@@ -86,6 +86,10 @@ func play(t *testing.T, g setup) (Result, *Session) {
 	s := NewEvac(g.seed, g.diff, g.players, g.evac)
 	s.Hold, s.NoHash = true, true
 	s.W.Wipe = g.wipe
+	if g.seed%4 == 3 {
+		// The host's TAUNT_COOLDOWN at its least, so the bots taunt as often as a game allows.
+		s.W.TauntCool = game.MinTauntCool
+	}
 	if err := s.Arm(g.kit); err != nil {
 		t.Fatalf("%v: %v\n  replay: %s", g, err, g.replay())
 	}

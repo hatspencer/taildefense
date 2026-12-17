@@ -65,7 +65,7 @@ func TestTheHostsSettingsAreOnTheHostScreen(t *testing.T) {
 		}
 		return strings.Join(s, " ")
 	}
-	if got := names(host); got != "DIFFICULTY FOG WAVES MODE WIPE EVAC SLACK_TOKEN SLACK_CHANNEL" {
+	if got := names(host); got != "DIFFICULTY FOG WAVES MODE WIPE EVAC TAUNT_COOLDOWN SLACK_TOKEN SLACK_CHANNEL" {
 		t.Errorf("the host screen: %s", got)
 	}
 	if got := names(set); got != "NAME PORT VOLUME MUSIC END_SOUND RETICLE RETICLE_SIZE TAUNTS BROWSER" {
