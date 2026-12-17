@@ -1,20 +1,28 @@
 import * as THREE from 'three/webgpu';
+import { BasicShadowFilter } from 'three/tsl';
 import { FLASH_CONE } from '../protocol';
+import { FILL_DAY, HEMI_DAY, SUN_DAY, mood } from '../nightlight';
 import { Retro } from './retro';
 import { uMoteLight, type WeatherLook } from './weather';
+import { uRim } from './paint';
 
 // A warm, dusty haze by day: the far edge of the view fades into dry ground, not into gloom.
 // Paler and greyer than the ground, the dust of a dead country hanging in the air.
 export const SKY = 0x655c44;
-const DUSK_SKY = 0x161a20;
+// The night sky and the haze it gives the far ground: darker on hard, near black on brutal.
+const DUSK_SKY = 0x161a20, DEEP_SKY = 0x07080b;
 // The picture's daylight: a warm low sun, and a sky that fills the shade with olive brown, so
 // a cast shadow on lit ground (#5e512a) comes out near #342d1a and never grey.
 // In linear light, on ground facing up: the sun gives 0.75 and the sky and the fill 0.27
 // (a little bluer), so a colour in the sun comes out as painted, a touch warm, and its cast
 // shadow at 0.55 of that on screen. A wall's side gets 0.95 facing the sun, about 0.4 facing
 // the camera and 0.3 turned away: the three tones a figure is shaded in.
-const DAY_SUN = 0xfff8e4, DUSK_SUN = 0xf2d6b8, DAY_HEMI = 0x9fa5c5, DUSK_HEMI = 0x8a9ab8, HEMI_GROUND = 0xd3c7b2;
-const SUN_DAY = 2.48, HEMI_DAY = 1, FILL_DAY = 0.85;
+// At night the sun is a weak cold moon and the sky a dim blue, so the flashlights' and the
+// lamp's warm light is the light of the scene (nightlight.ts has the numbers).
+const DAY_SUN = 0xfff8e4, MOON = 0x7090dc, DAY_HEMI = 0x9fa5c5, NIGHT_HEMI = 0x5c74b4, HEMI_GROUND = 0xd3c7b2;
+// At night the fill from the camera and the light the ground throws back go cold with the moon:
+// the fill is the floor of the night's light, and a warm floor made the dark a neutral grey.
+const DAY_FILL = 0xfff9f0, NIGHT_FILL = 0x6c8ef0, NIGHT_GROUND = 0x3c4c8c;
 // Where the sun stands, seen from the camera: this far round from the screen's right towards
 // its top, and this high. Shadows fall the other way, to the lower left, about as long on
 // screen as what throws them is tall.
@@ -30,8 +38,38 @@ const SNOW_GROUND = new THREE.Color(0xc8ccd2), GROUND = new THREE.Color(HEMI_GRO
 const HUEY_SLOTS = 2, HUEY_COLOR = 0xffe4b5, HUEY_BRIGHT = 7, HUEY_PENUMBRA = 0.55, HUEY_LOW = 7, HUEY_REACH = 1.1;
 export interface HueyPool { x: number; y: number; r: number; k: number }
 
+// A flashlight is held at the chest, a little ahead of the body, and aimed at the ground this
+// far down the aim: low, so what stands in it throws a long shadow away from the holder. Its
+// shadow starts past the holder's own arms and gun (BEAM_NEAR from the lamp).
+const BEAM_UP = 1.3, BEAM_FWD = 0.35, BEAM_AT = 7, BEAM_NEAR = 0.55;
+// The generator's work light on its tripod (structs.ts, tierParts), from the generator's
+// middle, and where it points: down over the generator into the yard.
+const LAMP_AT = [-1.86, 2.3, -1.79] as const, LAMP_ANGLE = 1.2, LAMP_REACH = 15;
+// Every this many frames the lamp's shadow is drawn again: the crowd round the base moves
+// little in between.
+const LAMP_EVERY = 2;
+// The spill round a survivor (their pool of sight, nightlight.ts poolReach): a wide soft light
+// straight down from this high, this far ahead of them, so it lights their feet and joins them
+// to their beam, which first meets the ground two or three tiles out, and fades behind them.
+// Its cone opens as wide as the pool reaches, from 1 m ahead of the holder: the light's own
+// distance ends there too, so it fades out at the edge of the pool on every difficulty.
+const POOL_UP = 2.5, POOL_FWD = 1;
+
+// One flashlight to draw: where its holder stands and aims, how far it reaches (nightlight.ts,
+// beamReach), how far the light round them reaches (poolReach) and how far it is faded in, 0..1.
+export interface Beam { x: number; y: number; aim: number; reach: number; pool: number; w: number }
+
+// The generator lamp's shadow: everything but the generator itself (meshes marked
+// userData.lampless), which stands round the lamp and would swallow its light.
+class LampShadow extends THREE.ShadowNode {
+  override getShadowRenderObjectFunction(renderer: THREE.Renderer, shadow?: THREE.LightShadow): ReturnType<THREE.ShadowNode['getShadowRenderObjectFunction']> {
+    const base = super.getShadowRenderObjectFunction(renderer, shadow);
+    return (o, ...a) => { if (!o.userData.lampless) base(o, ...a); };
+  }
+}
+
 interface Backend { name: 'WebGPU' | 'WebGL2'; }
-const TMP = new THREE.Color();
+const TMP = new THREE.Color(), TMP2 = new THREE.Color();
 
 // The renderer, scene, camera and lights. The sun's shadow camera follows the view target
 // so the shadow map only covers what is on screen and stays crisp.
@@ -45,11 +83,22 @@ export class World {
   hemi = new THREE.HemisphereLight(DAY_HEMI, HEMI_GROUND, HEMI_DAY);
   // A weak light from the camera's left, with no shadow: it tells the side that faces the
   // camera from the side turned away from the sun, which the sky alone lights the same.
-  fill = new THREE.DirectionalLight(0xfff9f0, FILL_DAY);
-  // Lights that matter at dusk: the player's flashlight and the generator's lamp. They are
-  // always in the scene, so switching mood never recompiles a shader.
-  flashlight = new THREE.SpotLight(0xfff0c8, 0, 26, FLASH_CONE, 0.55, 1);
-  lamp = new THREE.PointLight(0xffd8a0, 0, 11, 1.4);
+  fill = new THREE.DirectionalLight(DAY_FILL, FILL_DAY);
+  // Lights that matter at night: the flashlights (your own first, then the nearest two
+  // teammates') and the generator's lamp, each throwing shadows. They are all in the scene
+  // from the start and cast always, so night falling or a beam moving to another teammate never
+  // recompiles a shader; one that is off has no light, no shadow and no shadow pass.
+  beams = [0, 1, 2].map(() => new THREE.SpotLight(0xffe2b0, 0, 20, FLASH_CONE, 0.25, 0.4));
+  lamp = new THREE.SpotLight(0xffd29a, 0, LAMP_REACH, LAMP_ANGLE, 0.5, 0.4);
+  // The faint spill round each beam's holder, no shadow: a creep beside or behind them shows,
+  // and so do they. In the scene from the start like the rest, off by day.
+  pools = [0, 1, 2].map(() => new THREE.SpotLight(0xffe2b0, 0, 1, 1, 1, 1));
+  // How dark the night is (nightlight.ts, nightDepth), eased.
+  depth = 0;
+  // What the detail governor leaves of the night's shadows: the teammates' beams' and the
+  // lamp's, and your own beam's map size.
+  private mateShadows = true; private lampShadow = true;
+  private lampFrame = 0;
   // The Hueys' searchlights, one a slot (HUEY_SLOTS), always in the scene for the same reason.
   // No falloff with distance: the pool is as bright under a Huey at its cruising height as
   // under one on the pad, and a hull or crate near the lamp is lit no harder than the ground.
@@ -91,8 +140,49 @@ export class World {
     this.sun.shadow.normalBias = 0.03;
     const sc = this.sun.shadow.camera;
     sc.near = 1; sc.far = 200;
-    this.scene.add(this.sun, this.sun.target, this.fill, this.fill.target, this.hemi, this.flashlight, this.flashlight.target, this.lamp);
+    this.scene.add(this.sun, this.sun.target, this.fill, this.fill.target, this.hemi);
+    // The night's lights: shadows crisp (the scene's pixels are chunky) and their maps sized to
+    // what each covers: your beam the most, the teammates' less, the lamp's spread over the
+    // yard. normalBias keeps a figure lit in its own light from shading itself. One compared
+    // sample each, not the sun's five: as crisp, with no per-pixel noise to shimmer as the beam
+    // sways, and the shaders build behind the splash in a quarter of the time.
+    const crisp = (l: THREE.SpotLight) => { (l.shadow as THREE.LightShadow & { filterNode?: unknown }).filterNode = BasicShadowFilter; };
+    this.beams.forEach((b, i) => {
+      b.castShadow = true;
+      crisp(b);
+      b.shadow.mapSize.set(i ? 512 : 1024, i ? 512 : 1024);
+      b.shadow.bias = -0.0004; b.shadow.normalBias = 0.08;
+      b.shadow.camera.near = BEAM_NEAR;
+      this.off(b);
+      this.scene.add(b, b.target);
+    });
+    this.lamp.castShadow = true;
+    crisp(this.lamp);
+    this.lamp.shadow.mapSize.set(1024, 1024);
+    this.lamp.shadow.bias = -0.0006; this.lamp.shadow.normalBias = 0.05;
+    this.lamp.shadow.camera.near = 0.3;
+    this.lamp.shadow.shadowNode = new LampShadow(this.lamp, this.lamp.shadow);
+    this.off(this.lamp);
+    this.scene.add(this.lamp, this.lamp.target);
+    for (const p of this.pools) this.scene.add(p, p.target);
     for (const l of this.hueys) this.scene.add(l, l.target);
+  }
+
+  // A night light switched off: no light, and its shadow neither drawn nor sampled. The lamp's
+  // count starts afresh, so its map is drawn on the first frame it is back.
+  private off(l: THREE.SpotLight): void {
+    if (l === this.lamp) this.lampFrame = 0;
+    l.intensity = 0;
+    l.shadow.intensity = 0;
+    l.shadow.autoUpdate = false;
+    l.shadow.needsUpdate = false;
+  }
+
+  // What the detail governor leaves of the night's shadows (detail.ts).
+  setNightShadows(mates: boolean, lamp: boolean, beamMap: number): void {
+    this.mateShadows = mates; this.lampShadow = lamp;
+    const s = this.beams[0].shadow.mapSize;
+    if (s.x !== beamMap) s.set(beamMap, beamMap);
   }
 
   // pixel: the size of one scene pixel in CSS pixels, 0 for the plain full-resolution view.
@@ -109,23 +199,49 @@ export class World {
   // any window.
   static autoPixel(cssH: number): number { return Math.max(2, Math.round(cssH / 500)); }
 
-  // m: 0 in daylight, 1 at dusk. hx/hy/aim place the flashlight; the lamp sits on the generator.
-  setMood(m: number, hx: number, hy: number, aim: number, hero: boolean, cx: number, cy: number): void {
-    this.night = m;
-    this.sun.color.setHex(DAY_SUN).lerp(TMP.setHex(DUSK_SUN), m);
-    this.sun.intensity = SUN_DAY * (1 - 0.42 * m);
-    this.hemi.intensity = HEMI_DAY * (1 - 0.3 * m);
-    this.hemi.color.setHex(DAY_HEMI).lerp(TMP.setHex(DUSK_HEMI), m);
-    this.fill.intensity = FILL_DAY * (1 - 0.5 * m);
+  // m: 0 in daylight, 1 a wave's night; depth: how dark that night is (nightDepth, eased by
+  // the caller). beams: your flashlight first (w 0 for none), then the teammates'. core: the
+  // generator's middle, where the lamp stands, or null for none.
+  setMood(m: number, depth: number, beams: readonly Beam[], core: { x: number; y: number } | null): void {
+    this.night = m; this.depth = depth;
+    const mo = mood(m, depth);
+    this.sun.color.setHex(DAY_SUN).lerp(TMP.setHex(MOON), m);
+    this.sun.intensity = mo.sun;
+    this.hemi.intensity = mo.hemi;
+    this.hemi.color.setHex(DAY_HEMI).lerp(TMP.setHex(NIGHT_HEMI), m);
+    this.fill.intensity = mo.fill;
+    this.fill.color.setHex(DAY_FILL).lerp(TMP.setHex(NIGHT_FILL), m);
+    this.hemi.groundColor.copy(GROUND).lerp(TMP.setHex(NIGHT_GROUND), m);
     const bg = this.scene.background as THREE.Color;
-    bg.setHex(SKY).lerp(TMP.setHex(DUSK_SKY), m);
+    bg.setHex(SKY).lerp(TMP.setHex(DUSK_SKY).lerp(TMP2.setHex(DEEP_SKY), Math.min(1, depth / 2)), m);
     (this.scene.fog as THREE.Fog).color.copy(bg);
-    this.flashlight.intensity = hero ? 70 * m : 0;
-    this.flashlight.position.set(hx - Math.cos(aim) * 0.5, 3, hy - Math.sin(aim) * 0.5);
-    this.flashlight.target.position.set(hx + Math.cos(aim) * 5, 0, hy + Math.sin(aim) * 5);
-    this.lamp.intensity = 12 * m;
+    this.beams.forEach((l, i) => {
+      const b = beams[i], w = b ? b.w * mo.flash : 0, pool = this.pools[i];
+      if (!b || w <= 0) { this.off(l); pool.intensity = 0; return; }
+      const c = Math.cos(b.aim), s = Math.sin(b.aim);
+      pool.intensity = b.w * mo.pool;
+      pool.distance = Math.hypot(b.pool + POOL_FWD, POOL_UP);
+      pool.angle = Math.atan2(b.pool + POOL_FWD, POOL_UP);
+      pool.position.set(b.x + c * POOL_FWD, POOL_UP, b.y + s * POOL_FWD);
+      pool.target.position.set(b.x + c * POOL_FWD, 0, b.y + s * POOL_FWD);
+      l.intensity = w;
+      l.distance = b.reach + 1;
+      l.position.set(b.x + c * BEAM_FWD, BEAM_UP, b.y + s * BEAM_FWD);
+      l.target.position.set(b.x + c * BEAM_AT, 0, b.y + s * BEAM_AT);
+      const cast = i === 0 || this.mateShadows;
+      l.shadow.intensity = cast ? 1 : 0;
+      l.shadow.autoUpdate = cast;
+    });
     uMoteLight.value = 1 - 0.85 * m;
-    this.lamp.position.set(cx, 3.2, cy);
+    uRim.value = mo.rim;
+    if (core && mo.lamp > 0) {
+      this.lamp.intensity = mo.lamp;
+      this.lamp.position.set(core.x + LAMP_AT[0], LAMP_AT[1], core.y + LAMP_AT[2]);
+      this.lamp.target.position.set(core.x, 0, core.y);
+      this.lamp.shadow.intensity = this.lampShadow ? 1 : 0;
+      if (!this.lampShadow) this.lampFrame = 0;
+      this.lamp.shadow.needsUpdate = this.lampShadow && this.lampFrame++ % LAMP_EVERY === 0;
+    } else this.off(this.lamp);
     let tint = 0;
     const w = this.look;
     if (w) {
@@ -136,7 +252,7 @@ export class World {
       this.sun.color.lerp(COOL_SUN, 0.6 * w.rain);
       this.hemi.color.lerp(WET_HEMI, 0.6 * w.rain);
       this.hemi.intensity *= 1 - 0.2 * w.rain + 0.1 * w.snow;
-      this.hemi.groundColor.copy(GROUND).lerp(SNOW_GROUND, 0.4 * w.snow);
+      this.hemi.groundColor.lerp(SNOW_GROUND, 0.4 * w.snow);
       bg.lerp(RAIN_SKY, 0.7 * w.rain * (1 - m * 0.5)).lerp(FOG_SKY, 0.75 * w.fog * (1 - m * 0.6)).lerp(SNOW_SKY, 0.55 * w.snow * (1 - m * 0.5));
       if (w.flash > 0) {
         this.hemi.intensity += 4 * w.flash;
@@ -146,7 +262,7 @@ export class World {
       (this.scene.fog as THREE.Fog).color.copy(bg);
       tint = 0.25 * w.rain + 0.1 * w.fog;
     }
-    if (this.retro) this.retro.uNight.value = Math.min(0.5, m * 0.35 + tint);
+    if (this.retro) { this.retro.uNight.value = Math.min(0.5, mo.grade + tint); this.retro.uMoon.value = m; }
   }
 
   // Lights the ground under the Hueys' lamps at dusk: the HUEY_SLOTS nearest the view target
@@ -285,6 +401,11 @@ export class World {
     const frame = () => new Promise<void>((ok) => { requestAnimationFrame(() => ok()); setTimeout(ok, 100); });
     // As many objects per frame as fit in about 10 ms of building.
     let batch = 4;
+    // The night's shadow passes too: by day each night light is off and draws none, so the
+    // first nightfall would build every caster's shader for a spot's map with the game
+    // running. Each batch is drawn into your beam's map and the lamp's as well, switched on
+    // just for that draw: the game's frames in between (setMood) switch them off again.
+    const nightLights = [this.beams[0], this.lamp];
     try {
       for (let i = 0; i < reps.length;) {
         // A few pipelines compiling at a time: a long queue of them holds up the GPU, and
@@ -293,7 +414,9 @@ export class World {
         const t0 = performance.now();
         for (const [o] of drawn) { o.visible = false; o.frustumCulled = false; }
         for (const o of reps.slice(i, i + batch)) o.visible = true;
+        for (const l of nightLights) l.shadow.autoUpdate = true;
         this.render();
+        for (const l of nightLights) { l.shadow.autoUpdate = false; l.shadow.needsUpdate = false; }
         i += batch;
         const dt = performance.now() - t0;
         batch = dt > 14 ? Math.max(1, batch >> 1) : dt < 6 ? Math.min(32, batch * 2) : batch;

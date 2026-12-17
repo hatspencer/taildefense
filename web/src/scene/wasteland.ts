@@ -904,8 +904,8 @@ function crop(): THREE.BufferGeometry {
 
 // ---- Instancing ----
 
-// Kinds below this share of the props drawn at each detail level (the governor's 0..5). The
-// set pieces (poles, wires, signs, fences, checkpoints) always stay.
+// Kinds below this share of the props drawn at each props step (detail.ts Settings.props,
+// 0..5). The set pieces (poles, wires, signs, fences, checkpoints) always stay.
 const KEEP = [1, 1, 0.8, 0.65, 0.5, 0.4];
 // How far from its spot each of the army's wrecks and the windmill reaches, solid box and looks
 // together, in tiles: nothing is laid inside it.
@@ -921,8 +921,6 @@ const ARMY_REACH: Partial<Record<number, number>> = { [SiteKind.APC]: 1.6, [Site
   // The deck's later big places (bigplaces.ts): each yard keeps its whole ground, a tile past its
   // fence, by its middle and half its diagonal (internal/game/bigsites.go).
   [SiteKind.Scrapyard]: 9.5, [SiteKind.Fairground]: 9.6, [SiteKind.Sawmill]: 8.9 };
-// From this level on, the props that only throw a shadow at full detail throw none.
-const NO_SHADOW_FROM = 3;
 const BLOCK = 16;
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -999,12 +997,13 @@ class Kind {
 
   dispose(): void { this.mesh?.geometry.dispose(); this.mesh?.dispose(); this.geo.dispose(); }
 
-  cull(fr: THREE.Frustum, frame: number, level: number): void {
+  // shadows: whether the kinds that throw a shadow only at full detail throw one.
+  cull(fr: THREE.Frustum, frame: number, level: number, shadows: boolean): void {
     const m = this.mesh;
     if (!m) return;
     const lv = Math.max(0, Math.min(KEEP.length - 1, level));
     const on = this.on;
-    let nb = 0, same = lv === this.lv;
+    let nb = 0, same = lv === this.lv && (this.shadow !== 1 || m.castShadow === shadows);
     for (let b = 0; b < this.blocks.length; b++) {
       if (!cellSeen(this.blocks[b].cell, fr, frame)) continue;
       if (on[nb] !== b) { on[nb] = b; same = false; }
@@ -1012,7 +1011,7 @@ class Kind {
     }
     if (same && nb === this.nOn) return;
     this.nOn = nb; this.lv = lv;
-    if (this.shadow === 1) m.castShadow = lv < NO_SHADOW_FROM;
+    if (this.shadow === 1) m.castShadow = shadows;
     const a = m.instanceMatrix.array as Float32Array, c = m.instanceColor!.array as Float32Array;
     let n = 0;
     for (let i = 0; i < nb; i++) {
@@ -1252,7 +1251,7 @@ export class Wasteland {
   // The blocks' boxes, by block and height; the cull's frame count, the level it was at, and
   // whether the kinds built last have had a first cull.
   private cells = new Map<string, Cell>();
-  private frame = 0; private lastLevel = -1; private fresh = true;
+  private frame = 0; private lastLevel = -1; private lastShadows = true; private fresh = true;
   // The instances each detail level draws, for F3 and the docs.
   levels: number[] = KEEP.map(() => 0);
 
@@ -1288,17 +1287,18 @@ export class Wasteland {
     this.group.clear();
   }
 
-  // Per frame: the props in view (and those that shadow it) at the detail level, and the crows.
-  update(cam: THREE.Camera, level: number, game: Game, dt: number, tx: number, tz: number): void {
+  // Per frame: the props in view (and those that shadow it) at the detail governor's props step
+  // and shadows (detail.ts Settings), and the crows.
+  update(cam: THREE.Camera, level: number, shadows: boolean, game: Game, dt: number, tx: number, tz: number): void {
     cam.updateMatrixWorld();
     this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     // Each block tested once for all the kinds as tall in it, and none while the view and the
     // level hold still.
-    if (this.fresh || level !== this.lastLevel || !this.pv.equals(this.lastPv)) {
-      this.fresh = false; this.lastLevel = level; this.lastPv.copy(this.pv);
+    if (this.fresh || level !== this.lastLevel || shadows !== this.lastShadows || !this.pv.equals(this.lastPv)) {
+      this.fresh = false; this.lastLevel = level; this.lastShadows = shadows; this.lastPv.copy(this.pv);
       this.frustum.setFromProjectionMatrix(this.pv);
       this.frame++;
-      for (const k of this.kinds.values()) k.cull(this.frustum, this.frame, level);
+      for (const k of this.kinds.values()) k.cull(this.frustum, this.frame, level, shadows);
     }
     this.crows?.update(game, dt, tx, tz, this.frustum);
   }

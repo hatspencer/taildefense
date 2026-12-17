@@ -10,7 +10,9 @@ import { DROP_HOLD, Input } from './input';
 import { Kiosk } from './kiosk';
 import type { Lab } from './lab';
 import { type Handlers, sendNumbered, type Transport, WsTransport } from './net';
-import { EvacStage, HUEY_LIGHT, opening, PF_ALIVE, PF_ARMORY, Phase, PingKind, SiteKind, sightMul, siteX, siteY, TTrack, TURRET_TRACKS, turretRange, type PathMsg, type Welcome, wreck } from './protocol';
+import { EvacStage, HUEY_LIGHT, opening, PF_ALIVE, PF_ARMORY, Phase, PingKind, type Player, RIFLE, SiteKind, sightMul, siteX, siteY, TTrack, TURRET_TRACKS, turretRange, type PathMsg, type Welcome, wreck } from './protocol';
+import { BeamPicker, beamReach, ease, fade, type Holder, nightDepth, poolReach } from './nightlight';
+import { survivorSight } from './sight';
 import { Creeps } from './scene/creeps';
 import { Detail } from './scene/detail';
 import { Wasteland } from './scene/wasteland';
@@ -28,13 +30,13 @@ import { Terrain } from './scene/terrain';
 import { Weather } from './scene/weather';
 import { playerColor } from './scene/util';
 import { Sound } from './sound/sound';
-import { World } from './scene/world';
+import { type Beam, World } from './scene/world';
 import { Game } from './state';
 import { keyboard } from './keys';
 import { showRoute } from './routehold';
 import { ALL_TAUNT_LINES } from './sound/taunt';
 
-// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&gateopen&route&churn&fixwait=42&corewait=3&webgl
+// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&gateopen&route&churn&fixwait=42&corewait=3&outside&dusk=8&dawn=8&pose=dx,dy,deg,spin,walk&goggles&beams=1&webgl
 // A malformed escape is left as typed rather than failing the start.
 function unescape(v: string): string {
   try { return decodeURIComponent(v); } catch { return v; }
@@ -297,7 +299,7 @@ async function main(): Promise<void> {
   if (demo) {
     const opt: DemoOptions = {
       creeps: labMode ? 0 : Math.max(0, Math.min(16000, Number(P.get('creeps') ?? 3000) || 0)),
-      phase: labMode ? 'build' : (P.get('phase') as DemoOptions['phase']) || 'wave',
+      phase: labMode ? 'build' : P.has('dusk') ? 'build' : (P.get('phase') as DemoOptions['phase']) || 'wave',
       wave: Number(P.get('wave') ?? 7) || 7,
       gold: Number(P.get('gold') ?? 2400) || 0,
       weather: P.has('weather') ? Number(P.get('weather')) : -1,
@@ -319,6 +321,11 @@ async function main(): Promise<void> {
       fixWait: Number(P.get('fixwait') ?? 0) || 0,
       coreWait: Number(P.get('corewait') ?? 0) || 0,
       waiting: P.has('waiting'),
+      outside: P.has('outside'),
+      dawn: Number(P.get('dawn') ?? 0) || 0,
+      dusk: Number(P.get('dusk') ?? 0) || 0,
+      pose: P.get('pose')?.split(',').map(Number),
+      goggles: P.has('goggles'),
       dark: Number(P.get('dark') ?? 0) || 0,
       cone: Number(P.get('cone') ?? 0) || 0,
       found: P.get('found') ?? undefined,
@@ -435,6 +442,11 @@ async function main(): Promise<void> {
 
   let last = performance.now();
   let fpsAvg = 60, msAvg = 16;
+  // #demo&beams=1 draws one teammate's beam, not two, so a beam can be watched handed over.
+  const beamPicker = new BeamPicker(demo && P.has('beams') ? Number(P.get('beams')) : undefined), mateHolders: Holder[] = [], holders: Holder[] = [];
+  // Your beam and the teammates' drawn, the same objects every frame.
+  const beams: Beam[] = [0, 1, 2].map(() => ({ x: 0, y: 0, aim: 0, reach: 0, pool: 0, w: 0 }));
+  let ownBeam = 0;
   let hoverStruct = -1, hoverHero = -1, hoverLoot = false, hoverRevive = false;
   // A green "+" over a downed teammate (body.cur-revive too, should app.css want to style it).
   const REVIVE_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M12 4h8v8h8v8h-8v8h-8v-8H4v-8h8z' fill='%2350ff80' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") 16 16, pointer`;
@@ -495,21 +507,49 @@ async function main(): Promise<void> {
     sound.listen(game, world.camera, ride ? ride.x : rig.tx, ride ? ride.y : rig.tz, rig.dist);
     world.followSun(rig.tx, rig.tz, rig.span(), rig.yaw);
     // Not while the shaders warm: every prop has to be drawn once for that.
-    if (warm === 2) { terrain.cull(world.camera); wasteland.update(world.camera, detail.level, game, dt, rig.tx, rig.tz); }
+    if (warm === 2) { terrain.cull(world.camera); wasteland.update(world.camera, detail.current.props, detail.current.propShadows, game, dt, rig.tx, rig.tz); }
     weather.update(game, dt, world.camera, rig.tx, rig.tz, rig.dist);
     world.setFog(rig.reach);
     if (wd) {
       // Waves are fought at dusk.
       const me = game.me();
       // A lab view or the demo with &night is at dusk too.
-      // The evac Huey's flight out of sight, past the end of the game, is still at dusk, its
+      // The evac Huey's flight out of sight, past the end of the game, is still at night, its
       // searchlight on over the trees.
       const goal = game.cur.phase === Phase.Wave || game.cur.phase === Phase.Evac || helis.leaving(game) || (demo && P.has('night')) ? 1 : 0;
-      // &night is dusk from the first frame, not a fade into it, so a held lab view (&still) and
+      // &night is night from the first frame, not a fade into it, so a held lab view (&still) and
       // the day shot beside it differ only in the light.
-      const m = demo && P.has('night') ? 1 : world.night + (goal - world.night) * Math.min(1, dt * 0.6);
-      const alive = !!me && (me.flags & PF_ALIVE) !== 0;
-      world.setMood(m, me ? game.prx[me.id] : 0, me ? game.pry[me.id] : 0, me ? game.paim[me.id] : 0, alive && !me!.goggles, wd.core.x, wd.core.y);
+      const m = demo && P.has('night') ? 1 : ease(world.night, goal, dt);
+      // How dark: by difficulty, eased like the dusk so a change of difficulty in play fades.
+      const goalDepth = nightDepth(wd.dark ?? 0, wd.cone ?? 0);
+      const depth = demo && P.has('night') ? goalDepth : ease(world.depth, goalDepth, dt);
+      // The flashlights: yours while you are up, on foot and not in goggles, and the nearest two
+      // teammates' that can reach the view (nightlight.ts).
+      const f = game.cur, see = sightMul(f.weather, f.weatherAmt), dark = wd.dark ?? 0, cone = wd.cone ?? 0;
+      const lit = (p: Player) => (p.flags & PF_ALIVE) !== 0 && !p.aboard && !p.goggles;
+      const sight = (p: Player) => survivorSight(dark, cone, true, false, p.cur === RIFLE);
+      const reach = (p: Player) => beamReach(dark, sight(p), see);
+      const pool = (p: Player) => poolReach(dark, sight(p), see);
+      mateHolders.length = 0;
+      for (let i = 0; i < f.nPlayers; i++) {
+        const p = f.players[i];
+        if (p.id === wd.you) continue;
+        const h = holders[mateHolders.length] ??= { id: 0, x: 0, y: 0, ok: false, reach: 0 };
+        h.id = p.id; h.x = game.prx[p.id]; h.y = game.pry[p.id]; h.ok = lit(p); h.reach = reach(p);
+        mateHolders.push(h);
+      }
+      const up = !!me && lit(me);
+      const near = me && (me.flags & PF_ALIVE) ? { x: game.prx[me.id], y: game.pry[me.id] } : { x: rig.tx, y: rig.tz };
+      beamPicker.update(mateHolders, near, { x: rig.tx, y: rig.tz, r: rig.span() }, m > 0 ? viewDt : 1);
+      ownBeam = fade(ownBeam, up, m > 0 ? viewDt : 1);
+      const put = (b: Beam, p: Player | null | undefined, w: number) => {
+        b.w = p ? w : 0;
+        if (!p) return;
+        b.x = game.prx[p.id]; b.y = game.pry[p.id]; b.aim = game.paim[p.id]; b.reach = reach(p); b.pool = pool(p);
+      };
+      put(beams[0], me, ownBeam);
+      beamPicker.slots.forEach((s, i) => put(beams[i + 1], s.id >= 0 ? f.player(s.id) : null, s.w));
+      world.setMood(m, depth, beams, wd.core);
       effects.dark = Math.min(1, Math.max(m, weather.look.dark));
     }
     ctl.updateMouse(W, H);

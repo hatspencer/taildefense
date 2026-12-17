@@ -319,6 +319,22 @@ The night:
   map. `#demo&dark=3&cone=11&found=190,150,14&cam=183,145,0,40` shows found ground as
   silhouettes beside ground nobody has seen.
 - `#demo&fog&dark=6&evo=3.1` shows the rifle's thermal vision once you walk out of the lit base.
+- `&outside` puts you and kofi out in the open past the base's south wall. Kofi wanders there,
+  and the creeps come at both of you. `#demo&outside&night` shows creeps and a teammate in
+  the flashlights, with their long shadows.
+- `&dawn=8` ends the wave after 8 seconds: the demo kills its creeps and starts a break. It
+  shows the night lift to the day.
+- `&dusk=8` starts the demo in a break that ends after 8 seconds. The next wave and its night
+  come then, with the page loaded by day, as in a real game. It shows the night fall.
+- `&pose=dx,dy,deg,spin,walk` holds you at tile dx, dy from the middle of the base's south
+  wall, aimed at deg degrees. You do not shoot and take no harm.
+  - `spin` turns your aim that many degrees a second.
+  - `walk` with `spin` walks you round a circle at that many tiles a second. Without `spin`
+    you walk straight.
+  - `#demo&outside&night&pose=3,1.4,270` aims you at the base's south fence from outside it.
+- `&goggles` gives you night vision goggles, so your flashlight is off.
+- `&beams=1` draws only one teammate's flashlight. `#demo&outside&night&beams=1` shows the
+  beam go to another teammate when kofi is down.
 
 The demo starts in a wave, so this is night. With `&phase=build` it is a break: the day hard and
 brutal have between waves (found ground daylit, never seen black). `&night` keeps it night from
@@ -377,12 +393,31 @@ F3's lines:
   - `no adapter`: it has, but gives none (turned off or a blocklisted GPU);
   - `WebGPU failed: …`.
 - `draws` and `tris` count every pass of the frame, the sun's shadow included.
-- `detail` is the detail governor: its level of 5, `auto` or `pinned`, and what its last step
+- `detail` is the detail governor: its level of 8, `auto` or `pinned`, and what its last step
   did. It also gives the creeps drawn in the near and the far model, and where the far one
   starts. `#demo&detail=N` pins a level (0 is full detail). `#demo&creeps=8000&cam=a,a,a,60` is a
   big horde from far up to measure with.
 - `sound` shows the voices playing and the most at once, and the sounds dropped and taken over
   since the last frame. It also shows the output's peak in dBFS and the compressor's pull in dB.
+
+The governor's steps, each level keeping the ones before it:
+
+1. `no mates' shadows`: the teammates' flashlights throw no shadow. Their light stays.
+2. `no lamp shadow`: the generator's lamp throws no shadow.
+3. `beam map 512`: your own flashlight's shadow map at 512.
+4. `far creeps`: the far model from 22, and far creeps throw no shadow.
+5. `dpr 1.5`: the drawing buffer at 1.5 pixels a CSS pixel.
+6. `no creep shadows`: the far model from 20, and no creep throws a shadow.
+7. `dpr 1`: one drawing-buffer pixel to a CSS pixel.
+8. `shadow map 1024`: the sun's shadow map at 1024.
+
+Steps 4 to 8 also thin the map's props one step each. From step 6, the low props throw no
+shadow.
+
+A step that changes nothing on this screen is passed by. Steps 1 to 3 do nothing by day, so
+by day the governor starts at step 4. At night it tries the night's shadows first. At dawn
+the level drops to the lowest level that looks the same by day. A step taken just before
+nightfall or dawn is not judged on the frames after it.
 
 The demo leaves the sound engine at `window.tdSound`, for a browser test to read. Its
 `synth.plays`, `drops` and `steals` count every sound by name. A musical cue counts as
@@ -510,7 +545,7 @@ name in `SITE_NAMES` (`web/src/demo/places.ts`: `base`, `plane`, `substation`, `
 `logpile`, ...). It can also be one of `train`, `quarry`, `farm`, `radio`, `tank`, `armoury`. On `#demo` the haze then centres on the
 view, not on the survivor back at the base.
 
-`&night` lights any lab view (places too) and the demo at dusk from the first frame, as in a wave.
+`&night` lights any lab view (places too) and the demo at night from the first frame, as in a wave.
 It shows the mast's beacons and the bunker's stairwell. The camera stays where the day shot has it. Every
 lab view takes these:
 

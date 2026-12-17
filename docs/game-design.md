@@ -81,6 +81,17 @@ it here along with the code.
   dark ahead. The minimap keeps the
   team's map, which is the one thing brutal leaves you to find your way back by. By day the
   flashlight is off and found ground shows as on hard's day.
+- **The night looks like horror, on every difficulty.** A wave is fought under a weak cold
+  moon by the warm light of the flashlights and the generator's lamp, and what stands in them
+  throws long shadows away from the light: the dead come at you with their shadows reaching
+  ahead of them, and loom across the yard round the generator. Easy and normal are darker than
+  the old dusk, hard much darker, brutal near black outside the lights. It is a look only: a
+  creep in sight keeps enough light to be told from the ground, and a flashlight on hard and
+  brutal lights no further than its holder sees, so it shows nothing the team's sight does
+  not. Your own beam and the nearest two teammates' are drawn (`docs/art-direction.md`,
+  "Night"); goggles, being down or aboard the Huey put a beam out. A faint spill round the
+  holder joins them to their beam and shows the pool they see in, no further. By day nothing
+  of it shows.
 - **A Huey's searchlight is only a look.** It lights the ground on screen, but puts nothing in
   sight: it finds no part of the map, shows no dead and gives no shot, and the minimap stays as
   it was. It did count as the team's sight for a moment; the owner wanted the light, not a free
