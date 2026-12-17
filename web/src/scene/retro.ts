@@ -10,6 +10,8 @@ import {
 const LINE = 0.24, INNER = 0.46, FOLD = 0.74;
 // The deepest dark a line falls towards (#18150f): a shade of its colour, never flat black.
 const INK = vec3(0.094, 0.082, 0.059);
+// How much lighter or darker the grain makes a pixel, from its darkest to its lightest.
+const GRAIN = 0.13;
 
 // The pixel look: the scene renders into a small target that is shown with nearest filtering,
 // so each scene pixel is a block of screen pixels. One pass over it then draws the outlines
@@ -103,6 +105,9 @@ export class Retro {
     // A faint vignette.
     const q = uv().sub(0.5);
     c = c.mul(float(1).sub(smoothstep(0.55, 1.1, length(q).mul(1.414)).mul(0.16)));
+    // A fine grain, a shade lighter or darker from pixel to pixel: in the light, not the dark.
+    const grain = fract(sin(dot(lp, vec2(39.3461, 11.1351))).mul(24634.6345));
+    c = c.mul(grain.sub(0.5).mul(GRAIN).add(1));
     // Quantized behind a little noise that differs from pixel to pixel with no pattern to it.
     const noise = fract(sin(dot(lp, vec2(12.9898, 78.233))).mul(43758.5453));
     const n = this.uLevels.sub(1);
