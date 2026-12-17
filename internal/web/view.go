@@ -77,6 +77,7 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 	e.u8(r.WaitingOn)
 	e.u8(r.People)
 	e.u16(deci16(r.FixWait))
+	e.u16(deci16(r.CoreWait))
 
 	e.u8(uint8(len(r.Players)))
 	for i := range r.Players {

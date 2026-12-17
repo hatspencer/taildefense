@@ -12,7 +12,7 @@ import { abilityIcon, TAUNT_ICON, weatherIcon } from './icons';
 import { ExtendButton } from './extend';
 import { awards, ending, scoreRows, verdict } from './score';
 import { giveAmounts, giveRefusal } from './give';
-import { fixClock, fixLeft, fixWaitSecs, fixWaitTitle } from './fixwait';
+import { coreWaitTitle, fixClock, fixLeft, fixWaitSecs, fixWaitTitle } from './fixwait';
 import { drawReport } from './shot';
 import { Compass, where } from './compass';
 import { Minimap } from './minimap';
@@ -1193,7 +1193,7 @@ export class Hud {
     let key: string;
     const s = ctl.sel;
     if (this.buildCard) key = `b:${ctl.mode.k === 'build' ? ctl.mode.kind : -1}:${me ? Math.floor(me.gold) : 0}`;
-    else if (s?.t === 'struct') key = `s:${s.id}:${f.sKind[s.id]}:${f.sOwner[s.id]}:${f.sHp[s.id]}:${f.sMaxHp[s.id]}:${f.sLevel[s.id]}:${f.sOpen[s.id]}:${f.sEvo[s.id]}:${f.tier}:${f.tierPaid}:${f.tierCost}:${f.overloadReady}:${f.sLv.subarray(s.id * TURRET_TRACKS, (s.id + 1) * TURRET_TRACKS).join(',')}:${me ? Math.floor(me.gold) : 0}`;
+    else if (s?.t === 'struct') key = `s:${s.id}:${f.sKind[s.id]}:${f.sOwner[s.id]}:${f.sHp[s.id]}:${f.sMaxHp[s.id]}:${f.sLevel[s.id]}:${f.sOpen[s.id]}:${f.sEvo[s.id]}:${f.tier}:${f.tierPaid}:${f.tierCost}:${f.overloadReady}:${f.sLv.subarray(s.id * TURRET_TRACKS, (s.id + 1) * TURRET_TRACKS).join(',')}:${me ? Math.floor(me.gold) : 0}:${f.sKind[s.id] === K_CORE ? fixWaitSecs(f.coreWait) : 0}`;
     else if (s?.t === 'creep') { const i = g.indexById[s.id]; key = `c:${s.id}:${i >= 0 ? f.cHp[i] + ':' + f.cFlags[i] : ''}`; }
     else if (s?.t === 'hero') { const p = f.player(s.id); key = `h:${s.id}:${p?.hp}:${p?.maxHp}:${p?.cur}:${p?.kills}:${Math.floor(p?.damage ?? 0)}:${p?.order}:${p?.flags}:${p?.respawn}`; }
     else { const fc = ctl.fixCost(); key = `none:${f.phase}:${fc.gold}:${fc.ghosts + fc.damaged}:${me ? Math.floor(me.gold) : 0}`; }
@@ -1317,7 +1317,12 @@ export class Hud {
       }
       if (f.sHp[id] < f.sMaxHp[id]) {
         const cost = d ? repairCost(d, f, id, wd.repairCostPerHP, wd.repairShare) : Math.ceil((f.sMaxHp[id] - f.sHp[id]) * wd.repairCostPerHP);
-        const rp = el('button', '', btns); rp.innerHTML = `Repair <span class="gold">~${cost}g</span> ${kbd('E')}`;
+        // The generator, hit within the last few seconds, waits: the button counts it down.
+        const wait = f.sKind[id] === K_CORE ? fixWaitSecs(f.coreWait) : 0;
+        const rp = el('button', '', btns);
+        rp.innerHTML = wait ? `Repair <span class="wait">${wait}s</span> ${kbd('E')}` : `Repair <span class="gold">~${cost}g</span> ${kbd('E')}`;
+        rp.disabled = wait > 0;
+        if (wait) rp.title = coreWaitTitle(f.coreWait);
         rp.onclick = () => ctl.repairSel();
       }
       if (f.sKind[id] > K_ARMORY) {

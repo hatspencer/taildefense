@@ -113,7 +113,8 @@ func (w *World) OrderBuildFacing(p *Player, k StructKind, x, y int, facing uint8
 	return nil
 }
 
-// OrderRepair sends the player to repair a structure.
+// OrderRepair sends the player to repair a structure; the generator not while it waits for
+// its last hit to be CoreRepairWait seconds old.
 func (w *World) OrderRepair(p *Player, si int) error {
 	if si < 0 || si >= len(w.Structs) || !w.Structs[si].Alive {
 		return errors.New("nothing to repair there")
@@ -121,6 +122,9 @@ func (w *World) OrderRepair(p *Player, si int) error {
 	s := &w.Structs[si]
 	if s.mended() {
 		return errors.New("it is not damaged")
+	}
+	if si == w.Core && w.CoreFixWait() > 0 {
+		return w.errCoreHit()
 	}
 	w.order(p, Order{Kind: OrderRepair, Struct: si, X: s.CX(), Y: s.CY()})
 	return nil
@@ -536,6 +540,13 @@ func (w *World) act(p *Player, st Stats) int32 {
 		}
 		s := &w.Structs[o.Struct]
 		if !s.Alive || s.mended() {
+			o.Kind = OrderIdle
+			return -1
+		}
+		// A hit on the generator ends a repair of it, running or on the way: the survivor is
+		// free to fight, and told once why.
+		if o.Struct == w.Core && w.CoreFixWait() > 0 {
+			w.toast(p, 2, "%v", w.errCoreHit())
 			o.Kind = OrderIdle
 			return -1
 		}

@@ -483,6 +483,8 @@ func (e *Encoder) header(b *enc, w *game.World, atArmory func(*game.Player) bool
 	b.u8(w.People())
 	// How long the team waits for Rebuild all, in tenths of a second, rounded up.
 	b.u16(uint16(min(math.Ceil(float64(w.FixWait()*10)), 65535)))
+	// How long before the generator can be repaired again after its last hit, the same way.
+	b.u16(uint16(min(math.Ceil(float64(w.CoreFixWait()*10)), 65535)))
 	// Per loot site: searched in bit 7, living guards below; small enough to send whole.
 	b.uv(uint64(len(w.Sites)))
 	for i := range w.Sites {

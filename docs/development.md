@@ -344,6 +344,8 @@ More of the demo's hash:
 - `#demo&firstrun` opens the first steps (a real game shows them once per machine).
 - `#demo&phase=over` opens the field report.
 - `#demo&fixwait=42` starts with the team waiting 42 s for Rebuild all, as after a rebuild.
+- `#demo&corewait=3&corehp=0.5&sel=struct:0` starts with the generator just hit. Its Repair
+  button waits 3 s. The demo's creeps start the wait again with each hit.
 - `#demo&help`, `#demo&menu` and `#demo&score` open the windows.
 - `#demo&score&churn` keeps the standing changing. Every second the teammate with the fewest
   kills goes past the one with the most. A give pressed meanwhile shows whether the Tab window's

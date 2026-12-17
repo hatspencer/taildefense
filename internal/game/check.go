@@ -19,6 +19,9 @@ func (w *World) Check() error {
 	if most := maxFix(); w.FixWait() > most {
 		return fmt.Errorf("rebuild all waits %vs, longer than any difficulty's %vs", w.FixWait(), most)
 	}
+	if w.CoreFixWait() > CoreRepairWait {
+		return fmt.Errorf("the generator's repair waits %vs, longer than %vs", w.CoreFixWait(), CoreRepairWait)
+	}
 	if n := len(w.Creeps) + len(w.freeIDs) + len(w.freed); n != MaxCreeps {
 		return fmt.Errorf("%d creeps and %d+%d free ids do not make %d", len(w.Creeps), len(w.freeIDs), len(w.freed), MaxCreeps)
 	}
@@ -261,6 +264,9 @@ func (w *World) Hash() uint64 {
 	}
 	if w.FixAt > w.Tick {
 		u(uint64(w.FixAt))
+	}
+	if w.CoreFixAt > w.Tick {
+		u(uint64(w.CoreFixAt))
 	}
 	for i := range w.Creeps {
 		c := &w.Creeps[i]

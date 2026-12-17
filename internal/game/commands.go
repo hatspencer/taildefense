@@ -500,7 +500,9 @@ func repairCost(s *Structure) int32 {
 // survivor, stays a ghost. It is refused only when the game is over, where building is, and to
 // a survivor who is down, and while the team waits for it: one that rebuilt or mended anything,
 // short of gold for the rest or not, makes everyone wait the difficulty's Fix seconds, in a wave,
-// a break or the evac alike (FixWait). It returns how many were rebuilt and mended.
+// a break or the evac alike (FixWait). The generator is left unmended while it waits for its
+// last hit to be CoreRepairWait seconds old; a press with only that to do is refused, and
+// starts no wait. It returns how many were rebuilt and mended.
 func (w *World) FixAll(p *Player) (rebuilt, mended int, err error) {
 	if w.Phase == PhaseOver {
 		return 0, 0, errOver
@@ -528,9 +530,14 @@ func (w *World) FixAll(p *Player) (rebuilt, mended int, err error) {
 		p.Tally.Built++
 		rebuilt++
 	}
+	held := false // the generator was left unmended, hit too lately to repair
 	for i := range w.Structs {
 		s := &w.Structs[i]
 		if !s.Alive || s.mended() {
+			continue
+		}
+		if i == w.Core && w.CoreFixWait() > 0 {
+			held = true
 			continue
 		}
 		c := repairCost(s)
@@ -546,10 +553,16 @@ func (w *World) FixAll(p *Player) (rebuilt, mended int, err error) {
 		if short {
 			return 0, 0, fmt.Errorf("%w to rebuild or repair anything", errBroke)
 		}
+		if held {
+			return 0, 0, w.errCoreHit()
+		}
 		return 0, 0, errors.New("nothing to rebuild or repair")
 	}
 	if short {
 		w.toast(p, 2, "not enough gold for the rest")
+	}
+	if held {
+		w.toast(p, 2, "the generator is under attack: not repaired")
 	}
 	w.FixAt = w.Tick + uint32(math.Round(float64(w.diff().Fix*TickRate)))
 	return rebuilt, mended, nil
@@ -566,14 +579,15 @@ func (w *World) FixWait() float32 {
 
 // FixCost is what FixAll would cost p now, the gold allowing: every ghost rebuilt and every
 // damaged structure mended, at the price building and repairing them one by one would take.
-// A ghost whose ground is taken is counted, though FixAll would leave it.
+// A ghost whose ground is taken is counted, though FixAll would leave it; the generator is not
+// while FixAll would leave it (CoreFixWait).
 func (w *World) FixCost(p *Player) int32 {
 	var cost int32
 	for i := range w.Structs {
 		s := &w.Structs[i]
 		if s.Ghost {
 			cost += p.Price(s.Kind)
-		} else if s.Alive && !s.mended() {
+		} else if s.Alive && !s.mended() && (i != w.Core || w.CoreFixWait() == 0) {
 			cost += repairCost(s)
 		}
 	}

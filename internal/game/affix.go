@@ -153,7 +153,7 @@ func (w *World) sap(c *Creep) {
 			continue
 		}
 		if dx, dy := clampf(c.X, float32(s.X), float32(s.X)+float32(s.W))-c.X, clampf(c.Y, float32(s.Y), float32(s.Y)+float32(s.H))-c.Y; dx*dx+dy*dy <= sapperReach*sapperReach {
-			s.HP -= sapperDamage
+			w.hurtStruct(i, sapperDamage)
 		}
 	}
 	c.HP, c.LastHit = 0, -1

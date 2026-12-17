@@ -913,9 +913,13 @@ func (b *Bot) nearestShown(w *game.World, p *game.Player, x, y, r float32) int {
 	return bi
 }
 
-// damaged is a structure below two thirds, or -1.
+// damaged is a structure below two thirds, or -1; not the generator while it cannot be
+// repaired (game.World.CoreFixWait).
 func (b *Bot) damaged(w *game.World) int {
 	for i := range w.Structs {
+		if i == w.Core && w.CoreFixWait() > 0 {
+			continue
+		}
 		if st := &w.Structs[i]; st.Alive && st.HP < st.MaxHP*.66 {
 			return i
 		}

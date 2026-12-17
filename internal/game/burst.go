@@ -78,7 +78,7 @@ func (w *World) burst(c *Creep, by int8) {
 			continue
 		}
 		if dx, dy := clampf(x, float32(s.X), float32(s.X)+float32(s.W))-x, clampf(y, float32(s.Y), float32(s.Y)+float32(s.H))-y; dx*dx+dy*dy <= burstReach*burstReach {
-			s.HP -= burstStruct
+			w.hurtStruct(i, burstStruct)
 		}
 	}
 	w.pumpsIn(x, y, burstReach, by, pumpChain)

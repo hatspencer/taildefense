@@ -42,6 +42,10 @@ type Session struct {
 	// tick is hashed. A long soak game spent a tenth of its time on hashes nobody reads.
 	NoHash bool
 
+	// broke is the first broken rule a command met between ticks (coreHeld), which the next
+	// Step returns: Do's own error is a refusal, which callers rightly ignore.
+	broke error
+
 	rng     *rand.Rand      // the kit's nudges
 	planted map[uint16]bool // the heavies the kit set down that are still alive, by id
 	enc     netplay.Encoder
@@ -109,7 +113,11 @@ func (s *Session) Do(pl uint8, c netplay.Cmd) error {
 			err = w.ExtendWaves(p)
 		}
 	default:
+		held := s.coreHeld()
 		_, err = netplay.Exec(w, p, c)
+		if e := held(); e != nil && s.broke == nil {
+			s.broke = fmt.Errorf("tick %d: %w, by %+v", w.Tick, e, c)
+		}
 	}
 	if s.Tally != nil && err == nil && c.Op == netplay.OpAbility {
 		t := &s.Tally[pl]
@@ -128,6 +136,9 @@ func (s *Session) Do(pl uint8, c netplay.Cmd) error {
 
 // Step plays one tick, then checks the world and the replica the wire builds of it.
 func (s *Session) Step() error {
+	if s.broke != nil {
+		return s.broke
+	}
 	if s.Hold {
 		c := &s.W.Structs[s.W.Core]
 		c.HP = c.MaxHP
@@ -139,7 +150,11 @@ func (s *Session) Step() error {
 	}
 	s.charge()
 	s.heavies()
+	held := s.coreHeld()
 	s.W.Step()
+	if err := held(); err != nil {
+		return fmt.Errorf("tick %d, wave %d: %w", s.W.Tick, s.W.Wave, err)
+	}
 	s.forget()
 	if err := s.W.Check(); err != nil {
 		return fmt.Errorf("tick %d, wave %d: %w", s.W.Tick, s.W.Wave, err)
@@ -151,6 +166,26 @@ func (s *Session) Step() error {
 		return fmt.Errorf("tick %d, wave %d: replica: %w", s.W.Tick, s.W.Wave, err)
 	}
 	return nil
+}
+
+// coreHeld notes the generator's hit points now, and returns a check for later that it was not
+// mended meanwhile while it could not be repaired (game.World.CoreFixWait). What it lacks of its
+// most is what is compared, so a tier paid in, which raises both, is no mend.
+func (s *Session) coreHeld() func() error {
+	w := s.W
+	core := &w.Structs[w.Core]
+	at, short := w.CoreFixAt, core.MaxHP-core.HP
+	return func() error {
+		// A tick is counted before survivors act in it, so a wait that ran out with it held
+		// for none of it.
+		if at <= w.Tick || w.Phase == game.PhaseOver {
+			return nil
+		}
+		if now := core.MaxHP - core.HP; now < short-.01 {
+			return fmt.Errorf("the generator was mended from %.2f short to %.2f short while it could not be repaired", short, now)
+		}
+		return nil
+	}
 }
 
 // agree reports where a replica differs from the world beyond the wire's rounding.

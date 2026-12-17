@@ -249,11 +249,15 @@ func randomCommands(t *testing.T, seed uint64) {
 	for _, p := range w.Players {
 		p.Gold = 1 << 20
 	}
-	// Rebuild all is met done and refused while the team waits for it.
-	fixes, waits := 0, 0
+	// Rebuild all is met done and refused while the team waits for it, and the generator's
+	// repair ordered and refused while it waits after a hit.
+	fixes, waits, mends, held := 0, 0, 0, 0
 	defer func() {
 		if !t.Failed() && (fixes == 0 || waits == 0) {
 			t.Errorf("seed %d: rebuild all done %d times, refused for the wait %d", seed, fixes, waits)
+		}
+		if !t.Failed() && (mends == 0 || held == 0) {
+			t.Errorf("seed %d: the generator's repair ordered %d times, refused after a hit %d", seed, mends, held)
 		}
 	}()
 	for i := 0; i < 2000; i++ {
@@ -294,6 +298,20 @@ func randomCommands(t *testing.T, seed uint64) {
 		case netplay.OpAbility:
 			c.A %= game.NumAbilities
 			p.Ult = 1
+		case netplay.OpRepair:
+			// The generator half the time, hurt if it is not, and now and then a brute set on
+			// it to keep hitting it while the survivors try to mend it.
+			if r.IntN(2) == 0 {
+				c.T = uint16(w.Core)
+				core := &w.Structs[w.Core]
+				if core.HP > core.MaxHP*.9 {
+					core.HP = core.MaxHP * .7
+				}
+				if r.IntN(3) == 0 && w.Phase != game.PhaseOver && w.SpawnCreep(game.CBrute, float32(core.X)-1, core.CY()) {
+					b := &w.Creeps[len(w.Creeps)-1]
+					b.Siege, b.SiegeLeft = int16(w.Core), 10
+				}
+			}
 		case netplay.OpFixAll:
 			// Something knocked down first, most of the time, so there is a ghost to put back
 			// in the wave, a creep perhaps on its ground.
@@ -304,7 +322,7 @@ func randomCommands(t *testing.T, seed uint64) {
 				}
 			}
 		}
-		waited := w.FixWait() > 0
+		waited, hit := w.FixWait() > 0, w.CoreFixWait() > 0
 		err := s.Do(pl, c)
 		if c.Op == netplay.OpFixAll {
 			switch {
@@ -312,6 +330,14 @@ func randomCommands(t *testing.T, seed uint64) {
 				fixes++
 			case waited:
 				waits++
+			}
+		}
+		if c.Op == netplay.OpRepair && int(c.T) == w.Core && p.Alive {
+			switch {
+			case err == nil:
+				mends++
+			case hit:
+				held++
 			}
 		}
 		if err := s.W.Check(); err != nil {

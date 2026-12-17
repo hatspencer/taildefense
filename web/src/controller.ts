@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { CameraRig } from './camera';
-import { artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, radioEvac, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_GATE, K_SNIPER } from './protocol';
+import { artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, radioEvac, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_CORE, K_GATE, K_SNIPER } from './protocol';
 import type { Effects } from './scene/effects';
 import { keyboard } from './keys';
-import { fixRefusal } from './hud/fixwait';
+import { coreRefusal, fixRefusal } from './hud/fixwait';
 import { mapWalk, REFUSED } from './mapwalk';
 import { structOnRay } from './pick';
 import { RouteHold } from './routehold';
@@ -446,6 +446,7 @@ export class Controller {
       if (kind === K_GATE) { this.swingGate(s); return true; }
       const mine = f.sOwner[s] === me.id || f.sOwner[s] === -1;
       if (!mine || f.sHp[s] >= f.sMaxHp[s]) return false;
+      if (this.repairRefused(s)) return true;
       this.send({ op: 'repair', s });
       this.fx.ping(f.sX[s] + f.sW[s] / 2, f.sY[s] + f.sH[s] / 2, 0x40c0ff);
       return true;
@@ -746,11 +747,21 @@ export class Controller {
 
   repairSel(): void {
     const s = this.selectedStruct();
-    if (s >= 0) this.send({ op: 'repair', s });
+    if (s >= 0 && !this.repairRefused(s)) this.send({ op: 'repair', s });
+  }
+
+  // Whether structure s is the generator, hit too lately to repair (the frame's coreWait): if
+  // so the host would refuse, and the page says why without asking it.
+  repairRefused(s: number): boolean {
+    const f = this.game.cur;
+    const why = f.sKind[s] === K_CORE ? coreRefusal(f.coreWait) : null;
+    if (why) this.onToast(why, 2);
+    return why !== null;
   }
 
   // What rebuilding every ghost and mending every damaged structure costs, as the host
-  // reckons it (FixAll), and how many of each there are.
+  // reckons it (FixAll), and how many of each there are. The generator is left out while it
+  // waits for its last hit to be old enough (coreWait), as FixAll leaves it.
   fixCost(): { gold: number; ghosts: number; damaged: number } {
     const f = this.game.cur, wd = this.game.welcome;
     let gold = 0, ghosts = 0, damaged = 0;
@@ -759,6 +770,7 @@ export class Controller {
       const d = wd.structs[f.sKind[i]];
       if (f.sGhost[i]) { gold += d?.price ?? 0; ghosts++; continue; }
       if (!d || !f.sAlive[i] || f.sHp[i] > f.sMaxHp[i] - 0.5) continue;
+      if (f.sKind[i] === K_CORE && f.coreWait > 0) continue;
       gold += repairCost(d, f, i, wd.repairCostPerHP, wd.repairShare);
       damaged++;
     }
@@ -775,8 +787,18 @@ export class Controller {
     const wait = fixRefusal(this.game.cur.fixWait);
     if (wait) { this.onToast(wait, 1); return; }
     const c = this.fixCost();
-    if (!c.ghosts && !c.damaged) { this.onToast('nothing to rebuild or repair', 1); return; }
+    if (!c.ghosts && !c.damaged) { this.onToast(this.coreHeld() ?? 'nothing to rebuild or repair', 1); return; }
     this.send({ op: 'fixAll' });
+  }
+
+  // Why the generator, damaged, cannot be repaired now (coreRefusal), or null: it is whole, or
+  // its wait is over.
+  coreHeld(): string | null {
+    const f = this.game.cur;
+    for (let i = 0; i < f.nStructs; i++) {
+      if (f.sKind[i] === K_CORE && f.sAlive[i] && f.sHp[i] <= f.sMaxHp[i] - 0.5) return coreRefusal(f.coreWait);
+    }
+    return null;
   }
 
   toggleReady(): void {

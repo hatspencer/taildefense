@@ -98,7 +98,7 @@ func (w *World) slamLands(e *Effect) {
 		dx := e.X - min(max(e.X, float32(st.X)), float32(st.X)+float32(st.W))
 		dy := e.Y - min(max(e.Y, float32(st.Y)), float32(st.Y)+float32(st.H))
 		if dd := dx*dx + dy*dy; dd <= e.R*e.R {
-			st.HP -= e.Damage * (1 - .5*sqrt32(dd)/e.R)
+			w.hurtStruct(i, e.Damage*(1-.5*sqrt32(dd)/e.R))
 		}
 	}
 	w.Blasts = append(w.Blasts, Blast{e.X, e.Y, e.R, 3})

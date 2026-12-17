@@ -591,6 +591,12 @@ func RepairRate(s *Structure) float32 {
 	return min(RepairCostPerHP, RepairShare*float32(spent)/s.MaxHP)
 }
 
+// CoreRepairWait is the seconds the generator cannot be repaired after it was last hit, on every
+// difficulty, and every hit starts it over. Survivors mend at 80 hit points a second each, more
+// than a wave's creeps take off it: a team repairing the generator while it is hit could not
+// lose it. Repair is for after the fight, not instead of it.
+const CoreRepairWait = 5
+
 // BuildRadius is how far from the generator's centre building is allowed.
 const BuildRadius = 40
 
