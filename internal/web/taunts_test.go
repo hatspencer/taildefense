@@ -35,10 +35,10 @@ func TestThePageHasTheHostsTauntLines(t *testing.T) {
 		t.Errorf("the page has %d taunt lines, the host %d", n, game.NumTauntLines)
 	}
 	if m := num("ALL_TAUNT_LINES"); m != uint64(game.AllTauntLines) {
-		t.Errorf("the page's every line is %015b, the host's %015b", m, game.AllTauntLines)
+		t.Errorf("the page's every line is %014b, the host's %014b", m, game.AllTauntLines)
 	}
 	if m := num("DEFAULT_TAUNT_LINES"); m != uint64(game.DefaultTauntLines) {
-		t.Errorf("the page's default lines are %015b, the host's %015b", m, game.DefaultTauntLines)
+		t.Errorf("the page's default lines are %014b, the host's %014b", m, game.DefaultTauntLines)
 	}
 	for i, l := range game.TauntLines {
 		if want := fmt.Sprintf("//   %d %q", i, l.Text); !strings.Contains(src, want) {

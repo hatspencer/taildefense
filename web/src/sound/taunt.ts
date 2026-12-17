@@ -10,7 +10,7 @@
 // everywhere, the taunter's own page included, though the emote still plays.
 // Nothing here touches the audio: sound.ts plays what it says. Checked by test/taunt.mts.
 
-// The lines, fifteen, one take of shout_m / shout_f each (samples/impacts.ts), in file order, as
+// The lines, fourteen, one take of shout_m / shout_f each (samples/impacts.ts), in file order, as
 // internal/game/taunts.go has them (internal/web/taunts_test.go holds the two the same):
 //   0 "Fuck you!"
 //   1 "I like turtles!"
@@ -26,12 +26,11 @@
 //   11 "English, motherfucker, do you speak it?"
 //   12 "Back to the lobby, Bobby!"
 //   13 "Loot or shoot, that is the question."
-//   14 "Boom, headshot!"
-export const TAUNT_LINES = 15;
+export const TAUNT_LINES = 14;
 // A mask of lines, bit i for line i: every line, and the lines of a survivor whose player chose
 // none (all but "Fuck you!" and "Star Warz is overrated!"), game.DefaultTauntLines.
-export const ALL_TAUNT_LINES = 0x7fff;
-export const DEFAULT_TAUNT_LINES = 0x7fee;
+export const ALL_TAUNT_LINES = 0x3fff;
+export const DEFAULT_TAUNT_LINES = 0x3fee;
 // The seconds left of the taunt's emote (1.6 at the start) below which it is too old to shout.
 export const TAUNT_FRESH = 1;
 // How long a shout played on the key stands in for the frame's, in ms: past it the host most

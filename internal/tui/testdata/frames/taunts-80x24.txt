@@ -19,6 +19,6 @@
     christmas   ━━● on   Merry Christmas, you filthy animal!
     english     ━━● on   English, motherfucker, do you speak it?
     lobby       ━━● on   Back to the lobby, Bobby!
-    ↓ more
+    loot        ━━● on   Loot or shoot, that is the question.
   taunts = turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,…
   ↑↓ move · ←→ enter flip · p play · esc back · ? help
