@@ -136,3 +136,24 @@ func TestTheHelloCarriesTauntLinesOnlyWhenSet(t *testing.T) {
 		t.Errorf("none on did not travel: %s", b)
 	}
 }
+
+// The host's TAUNT_COOLDOWN reaches the world and the welcome; none chosen is the default.
+func TestTheWelcomeCarriesTheTauntCooldown(t *testing.T) {
+	for _, c := range []struct{ set, want int }{{0, game.DefaultTauntCool}, {game.MinTauntCool, game.MinTauntCool}, {45, 45}} {
+		s, err := Listen(ServerConfig{Addrs: []string{"127.0.0.1:0"}, Seed: 3, Version: "test", Host: "box", LocalLogin: "me", LocalName: "me", Owner: "me", TauntCool: c.set})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		cl, wel, err := Dial(ctx, s.Addrs()[0], Hello{Name: "tester", Version: "test"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if wel.TauntCool != float32(c.want) || s.world.TauntCooldown() != float32(c.want) {
+			t.Errorf("TauntCool %d: welcomed with %v, the world's %v, want %d", c.set, wel.TauntCool, s.world.TauntCooldown(), c.want)
+		}
+		cl.Close()
+		cancel()
+		s.Close()
+	}
+}

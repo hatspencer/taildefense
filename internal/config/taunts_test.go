@@ -77,3 +77,25 @@ func TestTauntsMask(t *testing.T) {
 		t.Errorf("env: %+v mask %014b", v, p.Taunts())
 	}
 }
+
+// TAUNT_COOLDOWN is whole seconds, MinTauntCool to MaxTauntCool, a trailing s allowed.
+func TestTauntCooldown(t *testing.T) {
+	isolate(t)
+	p := Load()
+	if p.TauntCool() != game.DefaultTauntCool {
+		t.Errorf("default: %d", p.TauntCool())
+	}
+	for in, want := range map[string]string{"5": "5", " 30s ": "30", "120": "120"} {
+		if v, err := Set(KeyTauntCool, in); err != nil || v != want {
+			t.Errorf("taunt cooldown %q: %q %v, want %q", in, v, err, want)
+		}
+	}
+	for _, in := range []string{"", "4", "0", "121", "-5", "ten"} {
+		if _, err := Set(KeyTauntCool, in); err == nil {
+			t.Errorf("taunt cooldown %q accepted", in)
+		}
+	}
+	if k, _ := Lookup(KeyTauntCool); !k.Host || !k.Ranged() || k.Min != game.MinTauntCool {
+		t.Errorf("TAUNT_COOLDOWN is not a host setting slid from %d: %+v", game.MinTauntCool, k)
+	}
+}

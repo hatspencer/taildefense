@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
 	"math/bits"
 	"strconv"
@@ -330,7 +331,7 @@ func (m *Model) settingValue(k config.Key, v config.Value, picked bool) string {
 		bar := progress.New(progress.WithoutPercentage(), progress.WithWidth(m.sliderWidth()),
 			progress.WithFillCharacters('█', '░'), progress.WithColors(ui.StyleAccent.GetForeground()))
 		bar.EmptyColor = ui.StyleDim.GetForeground()
-		return bar.ViewAs(float64(n-k.Min)/float64(k.Max-k.Min)) + " " + ui.StyleCyan.Render(fmt.Sprintf("%3d%%", n))
+		return bar.ViewAs(float64(n-k.Min)/float64(k.Max-k.Min)) + " " + ui.StyleCyan.Render(fmt.Sprintf("%3d%s", n, cmp.Or(k.Unit, "%")))
 	case controlLines:
 		mask, err := config.ParseTaunts(v.Value)
 		if err != nil {

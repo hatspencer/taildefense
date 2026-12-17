@@ -323,7 +323,7 @@ func shoutOnly(t *testing.T, w *World, p *Player, when string) {
 	if err := w.Taunt(p); err != nil {
 		t.Fatalf("%s: %s: %v", when, p.Name, err)
 	}
-	if p.Taunts != taunts+1 || p.TauntCool != tauntCool {
+	if p.Taunts != taunts+1 || p.TauntCool != DefaultTauntCool {
 		t.Errorf("%s: %s taunts %d→%d, cooldown %v", when, p.Name, taunts, p.Taunts, p.TauntCool)
 	}
 	if emote := p.Aboard && w.Phase != PhaseOver; (p.Emote == 1) != emote {

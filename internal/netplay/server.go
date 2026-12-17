@@ -68,6 +68,7 @@ type ServerConfig struct {
 	Wipe       game.Wipe     // what every survivor down at once does: the difficulty's rule, over or respawn
 	Evac       game.EvacMode // how the game is got out of: the Huey to the pad by the generator, or radioed for from the mast
 	LastWave   int           // the wave that ends the game with the evac; 0 endless
+	TauntCool  int           // the seconds between a survivor's taunts; 0 is game.DefaultTauntCool
 	Version    string
 	Host       string // this machine's name, for the join list
 	Owner      string // the hosting login
@@ -253,6 +254,7 @@ func Listen(cfg ServerConfig) (*Server, error) {
 	s.world.Mode = cfg.Mode
 	s.world.Wipe = cfg.Wipe
 	s.world.LastWave = cfg.LastWave
+	s.world.TauntCool = float32(cfg.TauntCool)
 	for _, a := range cfg.Addrs {
 		ln, err := net.Listen("tcp", a)
 		if err != nil {
@@ -789,6 +791,8 @@ func (s *Server) welcome(p *peer) outMsg {
 	for _, t := range [...]float32{call, inbound, wait} {
 		b.u16(uint16(min(max(math.Round(float64(t)*10), 0), 65535)))
 	}
+	// The seconds between a survivor's taunts in this game, for the HUD's sweep.
+	b.u8(uint8(w.TauntCooldown()))
 	t := make([]byte, len(w.Terrain))
 	for i, v := range w.Terrain {
 		t[i] = byte(v)

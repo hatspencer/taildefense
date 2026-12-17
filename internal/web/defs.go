@@ -438,7 +438,11 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 	for _, d := range game.Weathers {
 		m.Weathers = append(m.Weathers, weatherDef{d.Name, d.Info})
 	}
-	cool, radius, t := game.TauntInfo()
+	radius, t := game.TauntInfo()
+	cool := wel.TauntCool
+	if cool <= 0 {
+		cool = game.DefaultTauntCool
+	}
 	m.Taunt = tauntDef{cool, radius, t}
 	reach, rt, hp := game.ReviveInfo()
 	m.Revive = reviveDef{reach, rt, hp}

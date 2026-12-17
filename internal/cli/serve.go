@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"taildefense/internal/config"
+	"taildefense/internal/game"
 	"taildefense/internal/netplay"
 	"taildefense/internal/ui"
 )
@@ -30,6 +32,7 @@ func serveRows(addrs []string, plan HostPlan, version string) [][2]string {
 		{"mode", plan.Config.Mode.String()},
 		{"everyone down", plan.Config.Wipe.String()},
 		{"evac", plan.Config.Evac.String()},
+		{"taunt cooldown", fmt.Sprintf("%ds", cmp.Or(plan.Config.TauntCool, game.DefaultTauntCool))},
 		{"bots", fmt.Sprint(plan.Config.Bots)},
 		{"version", version},
 	}

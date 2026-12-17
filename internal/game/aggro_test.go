@@ -623,3 +623,35 @@ func TestCreepsLeftCountsWhatHoldsTheWave(t *testing.T) {
 		t.Fatalf("phase %d with %d left once the wave is done", w.Phase, w.CreepsLeft)
 	}
 }
+
+// The host's TAUNT_COOLDOWN is the wait after a taunt, held to its range, and a new game on
+// the same host keeps it.
+func TestTauntCooldownIsTheGames(t *testing.T) {
+	w := newBare(7)
+	p, _ := w.Join("ana", "ana@example")
+	if got := w.TauntCooldown(); got != DefaultTauntCool {
+		t.Fatalf("no choice: %v, want %v", got, DefaultTauntCool)
+	}
+	for _, c := range []struct{ set, want float32 }{{MinTauntCool, MinTauntCool}, {30, 30}, {1, MinTauntCool}, {500, MaxTauntCool}} {
+		w.TauntCool, p.TauntCool = c.set, 0
+		if err := w.Taunt(p); err != nil {
+			t.Fatal(err)
+		}
+		if p.TauntCool != c.want {
+			t.Errorf("TauntCool %v: waits %v, want %v", c.set, p.TauntCool, c.want)
+		}
+	}
+	w.TauntCool, p.TauntCool = MinTauntCool, 0
+	if err := w.Taunt(p); err != nil {
+		t.Fatal(err)
+	}
+	for range MinTauntCool*TickRate + 1 {
+		w.Step()
+	}
+	if err := w.Taunt(p); err != nil {
+		t.Errorf("after %ds: %v", MinTauntCool, err)
+	}
+	if nw := w.Restart(8); nw.TauntCool != MinTauntCool {
+		t.Errorf("a restart's taunt cooldown: %v", nw.TauntCool)
+	}
+}

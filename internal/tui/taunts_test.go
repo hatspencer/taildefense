@@ -17,7 +17,7 @@ func TestTheTauntsRowOpensItsScreen(t *testing.T) {
 		m := settingsModel(t, config.KeyTaunts)
 		m.width, m.height = 100, 40
 		f := ansi.Strip(m.frame())
-		if !strings.Contains(f, "taunts         12 of 14 on ▸  (default)") {
+		if !strings.Contains(f, "taunts          12 of 14 on ▸  (default)") {
 			t.Errorf("the taunts row:\n%s", f)
 		}
 		if strings.Contains(f, "turtles,name") {

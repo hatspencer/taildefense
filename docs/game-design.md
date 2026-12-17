@@ -1095,7 +1095,9 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
 - Gunfire wakes guards nearby and pulls wave creeps in earshot. Rain and storms muffle it.
   Going out loud has a cost.
 - Shooting a creep may turn it on you, and a taunt (J) pulls everything nearby for 5 s. Teammates
-  can save each other this way.
+  can save each other this way. The taunt comes back after 12 s by default; the host may set
+  5 to 120 (`TAUNT_COOLDOWN`), the owner's ask: a table that taunts for the fun of it wants
+  it often, one that plays it straight wants it rare. Under 5 the pull would be always on.
 - Creeps sometimes take against a turret, wall or far-off survivor by themselves, so the waves
   aren't perfectly predictable.
 

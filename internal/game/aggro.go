@@ -14,8 +14,15 @@ import (
 // its own: a turret or wall nearby, or a survivor further off than it would normally notice.
 // Loot guards sleep at their site until woken, and give up and go home when led too far.
 
+// DefaultTauntCool is the seconds between a survivor's taunts in a game whose host chose
+// nothing (World.TauntCool 0). MinTauntCool and MaxTauntCool bound the host's choice.
 const (
-	tauntCool   = 12
+	DefaultTauntCool = 12
+	MinTauntCool     = 5
+	MaxTauntCool     = 120
+)
+
+const (
 	tauntRadius = 12
 	tauntTime   = 5
 
@@ -29,8 +36,18 @@ const (
 	guardLeash = 18 // a guard this far from home gives up and goes back
 )
 
-// TauntInfo is the taunt's numbers, for the client.
-func TauntInfo() (cool, radius, time float32) { return tauntCool, tauntRadius, tauntTime }
+// TauntInfo is the taunt's reach and how long it holds the creeps, for the client. Its
+// cooldown is the game's own: World.TauntCooldown.
+func TauntInfo() (radius, time float32) { return tauntRadius, tauntTime }
+
+// TauntCooldown is the seconds between a survivor's taunts in this game: the host's choice,
+// held to MinTauntCool..MaxTauntCool, or DefaultTauntCool with none.
+func (w *World) TauntCooldown() float32 {
+	if w.TauntCool <= 0 {
+		return DefaultTauntCool
+	}
+	return min(max(w.TauntCool, MinTauntCool), MaxTauntCool)
+}
 
 // ReviveInfo is reviving's numbers, for the client.
 func ReviveInfo() (reach, time, hp float32) { return reviveReach, reviveTime, reviveHP }
@@ -62,7 +79,7 @@ func (w *World) Taunt(p *Player) error {
 	if p.TauntCool > 0 {
 		return fmt.Errorf("taunt is ready in %.0fs", math.Ceil(float64(p.TauntCool)))
 	}
-	p.TauntCool = tauntCool
+	p.TauntCool = w.TauntCooldown()
 	p.Taunts++
 	if shout {
 		// The shout only. A survivor aboard shows it in the HUD while the Huey is still about;

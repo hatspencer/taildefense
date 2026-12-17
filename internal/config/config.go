@@ -57,6 +57,7 @@ const (
 	KeyReticle      = "RETICLE"
 	KeyReticleSize  = "RETICLE_SIZE"
 	KeyTaunts       = "TAUNTS"
+	KeyTauntCool    = "TAUNT_COOLDOWN"
 )
 
 // DefaultVolume is VOLUME with nothing set: loud enough to hear, not so loud it startles.
@@ -132,6 +133,8 @@ type Key struct {
 	// Min, Max and Step make a number in a range, which the settings screen slides Step at a
 	// time; zero for a key that is not one.
 	Min, Max, Step int
+	// Unit follows a ranged key's number on the settings screen; empty is %.
+	Unit string
 	// Lines marks TAUNTS, a set of switches: the settings screen opens a screen of its own for
 	// it, a switch a line, rather than a field to type the list in.
 	Lines bool
@@ -172,6 +175,9 @@ var Keys = []Key{
 		Parse: parseWipe, Choices: wipeChoices, Default: func() string { return game.WipeDifficulty.String() }},
 	{Name: KeyEvac, Host: true, Env: "TAILDEFENSE_EVAC", Help: "how the games you host are got out of after the last wave: pad (the Huey comes to a helipad by the generator) or radio (someone calls it from the radio mast before a deadline, and it lands at the military base)",
 		Parse: parseEvac, Choices: evacChoices, Default: func() string { return game.EvacModePad.String() }},
+	{Name: KeyTauntCool, Host: true, Env: "TAILDEFENSE_TAUNT_COOLDOWN", Help: "the seconds between a survivor's taunts (J) in the games you host, " + strconv.Itoa(game.MinTauntCool) + " to " + strconv.Itoa(game.MaxTauntCool),
+		Parse: parseTauntCool, Default: func() string { return strconv.Itoa(game.DefaultTauntCool) },
+		Min: game.MinTauntCool, Max: game.MaxTauntCool, Step: 1, Unit: "s"},
 	{Name: KeyVolume, Env: "TAILDEFENSE_VOLUME", Help: "sound in the game, 0 to 100; 0 turns it off",
 		Parse: parseVolume, Default: func() string { return strconv.Itoa(DefaultVolume) }, Min: 0, Max: 100, Step: 5},
 	{Name: KeyMusic, Env: "TAILDEFENSE_MUSIC", Help: "music in the game, 0 to 100 of the volume; 0 turns it off",
@@ -439,6 +445,15 @@ func (p *Prefs) Waves() int {
 	n, err := ParseWaves(p.Get(KeyWaves).Value)
 	if err != nil {
 		return game.DefaultLastWave
+	}
+	return n
+}
+
+// TauntCool is the seconds between a survivor's taunts in the games hosted.
+func (p *Prefs) TauntCool() int {
+	n, err := strconv.Atoi(p.Get(KeyTauntCool).Value)
+	if err != nil {
+		return game.DefaultTauntCool
 	}
 	return n
 }
@@ -879,6 +894,15 @@ func parseReticleSize(s string) (string, error) {
 	n, err := strconv.Atoi(v)
 	if err != nil || n < MinReticleSize || n > MaxReticleSize {
 		return "", fmt.Errorf("%q is not a reticle size: %d to %d percent", s, MinReticleSize, MaxReticleSize)
+	}
+	return strconv.Itoa(n), nil
+}
+
+func parseTauntCool(s string) (string, error) {
+	v := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(s), "s"))
+	n, err := strconv.Atoi(v)
+	if err != nil || n < game.MinTauntCool || n > game.MaxTauntCool {
+		return "", fmt.Errorf("%q is not a taunt cooldown: %d to %d seconds", s, game.MinTauntCool, game.MaxTauntCool)
 	}
 	return strconv.Itoa(n), nil
 }

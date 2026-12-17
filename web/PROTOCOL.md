@@ -65,7 +65,7 @@ the same one. The page resets everything it knows, and a terrain message follows
 ```jsonc
 {
   "t": "welcome",
-  "proto": 41,
+  "proto": 42,
   "version": "a1b2c3d",
   "you": 0,                    // your player id; a restart's welcome may say another (below)
   "w": 480, "h": 300,          // map size in tiles
@@ -90,7 +90,7 @@ the same one. The page resets everything it knows, and a terrain message follows
     {"name": "Clear", "info": ""},
     {"name": "Fog", "info": "everyone sees and shoots 25% less far; creeps notice you later"}
   ],
-  "taunt": {"cool": 12, "radius": 12, "time": 5},  // the taunt command: cooldown s, pull radius, s hunted
+  "taunt": {"cool": 12, "radius": 12, "time": 5},  // the taunt command: cooldown s (the host's TAUNT_COOLDOWN), pull radius, s hunted
   "revive": {"reach": 1.6, "time": 2.5, "hp": 0.4}, // stand within reach for time seconds; up with hp*maxHp
   "medkit": {"heal": 0.4, "time": 3, "max": 3, "cost": 60}, // one heals heal*maxHp over time s; carry max; cost gold (a nurse: heal 0.5, max 4)
   "goggles": 3000,             // night vision goggles' price: daytime sight at night, instead of the flashlight
@@ -296,6 +296,9 @@ the `difficulty` op. Every page then gets a `difficulty` message. Difficulty sca
 The welcome's weapon prices, track and evolution costs, gear and ability costs are the game's
 difficulty's (the host's own, `game.Difficulty.Price`). The `difficulty` message carries the
 new ones in `prices`, for the page to put in place of the welcome's.
+
+The taunt's `cool` is the host's `TAUNT_COOLDOWN` setting, 5 to 120 seconds. A restart and a
+change of difficulty keep it.
 
 The evac's `mode` is the host's `EVAC` setting. A restart and a change of difficulty keep it.
 

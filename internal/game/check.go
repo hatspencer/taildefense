@@ -109,6 +109,9 @@ func (w *World) Check() error {
 		if p.Alive && p.HP <= 0 {
 			return fmt.Errorf("%s alive on %v hp", p.Name, p.HP)
 		}
+		if !finite(p.TauntCool) || p.TauntCool < 0 || p.TauntCool > w.TauntCooldown() {
+			return fmt.Errorf("%s taunt cooldown %v of %v", p.Name, p.TauntCool, w.TauntCooldown())
+		}
 		if p.Gold < 0 {
 			return fmt.Errorf("%s has %d gold", p.Name, p.Gold)
 		}
