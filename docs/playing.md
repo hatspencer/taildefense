@@ -238,6 +238,7 @@ to search.
   guards back. From wave 20 its champion is a goliath, also one still asleep at its post.
 - **Supply crate:** after every tenth wave one comes down outside the walls under green smoke.
   Stand by it a few seconds, unhurt: gold and full medkits for everyone, a rare find for you.
+  From 14 to 26 December it comes wrapped as a Christmas present.
 - **Fuel pumps and plane engines** blow up when shot. The fireball hurts you too.
 
 ## The dead

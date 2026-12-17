@@ -207,6 +207,12 @@ Built from what a camp would have dragged in, at true size against a 1.8 m perso
   stabilizer bar, which throw the shadow. The tail rotor, small, keeps solid blades over a disc.
 - **The crate** comes in on a 3 m sling under the belly, then down under an olive and white
   chute; the helipad is square concrete slabs a shade each, oil stains, a worn ring and H.
+  From 14 to 26 December, by the player's own clock, it is a Christmas present on the same
+  pallet and of the same size: medical red paper with a few cream dots scattered unevenly, a
+  lid, a hard-hat gold ribbon round both ways, and a gold bow. The bow is a knot, two wide flat
+  loops a little askew of the ribbon with dark insides, and two tails in a V across the lid; the
+  sling and the chute's lines tie to its knot. It is the one festive accent, read from the grass
+  by day and at dusk. 186 triangles, the olive crate 204 (default).
 - **The traps** (`scene/traps.ts`): the bait pit is dug earth, spoil heaped round its rim with
   two sandbags, the floor wet and dark, four rough posts hanging haunches on chains; the
   catapult pit is a plank-lined pit edged in steel angle with yellow corner pegs, a banded timber

@@ -9,6 +9,7 @@ import { litMaterial } from './structs';
 import { onBasePad } from './places';
 import { box, cyl, merge, part, type Part } from './util';
 import { dropClock, HueyFlight } from './hueyflight';
+import { xmasNow } from '../xmas';
 
 // Supply drops: the Huey gunship that flies the crate in on a sling, with a surfboard
 // strapped to each skid (a nod to Kilgore in Apocalypse Now), the crate coming down under a
@@ -48,6 +49,7 @@ interface Flight {
   x0: number; y0: number; x: number; y: number;
   heading: number; seen: number; landedAt: number; // landedAt: seconds, 0 while still in flight
   left: number; // a drop's own clock: seconds until its crate is down, NaN before its first frame
+  present: boolean; // a Christmas present instead of the olive crate (xmas.ts)
 }
 
 // The door gunner and his minigun: the gun turns on its pintle (yaw) and tips in its cradle
@@ -459,6 +461,57 @@ function crateGeo(): THREE.BufferGeometry {
   return merge(p);
 }
 
+// From 14 to 26 December the crate is a Christmas present on the same pallet, about the same
+// size: red paper with cream dots, a lid, a gold ribbon crossing over the top and down all four
+// sides, and a big gold bow of two wide loops and two tails on top, its knot where the sling and
+// the chute's lines meet.
+const BOW_KNOT = 0.94; // the top of the bow's knot, where the sling and the chute's lines tie on
+function presentGeo(): THREE.BufferGeometry {
+  const p: Part[] = [];
+  // Only the faces named show (px nx py ny pz nz): a camera always above never sees an
+  // underside, and the rest lie inside or on another part.
+  const add = (w: number, h: number, d: number, keep: string, c: number, x: number, y: number, z = 0) => p.push(part(openBox(w, h, d, keep), c, x, y, z));
+  const PAPER = PAL.medRed, LID = lighter(PAL.medRed, 0.06), RIBBON = PAL.hardHat, RIB_DARK = darker(RIBBON, 0.6), DOT = blend(PAL.medWhite, PAL.packYellow, 0.3);
+  add(1.1, 0.07, 1.0, 'px nx py pz nz', PAL.woodDark, 0, 0.11);
+  for (const z of [-0.4, 0, 0.4]) add(1.1, 0.08, 0.1, 'px nx pz nz', PAL.wood, 0, 0.04, z);
+  add(0.92, 0.58, 0.82, 'px nx pz nz', darker(PAPER, 0.8), 0, 0.435);
+  add(0.97, 0.13, 0.87, 'px nx py pz nz', LID, 0, 0.775);
+  // The ribbon both ways round, over the lid and down to the pallet: its top and its two ends.
+  add(0.99, 0.71, 0.13, 'px nx py', RIBBON, 0, 0.495);
+  add(0.13, 0.71, 0.89, 'py pz nz', RIBBON, 0, 0.495);
+  // Cream dots scattered on the paper, three a side, clear of the ribbon: each side's are
+  // placed by hand (across, up, size), so no two sides repeat.
+  const DOTS: [number, number, number][][] = [
+    [[-0.27, 0.6, 0.07], [0.15, 0.42, 0.055], [0.31, 0.24, 0.065]],
+    [[-0.33, 0.33, 0.06], [-0.16, 0.6, 0.065], [0.24, 0.5, 0.07]],
+    [[-0.2, 0.25, 0.07], [0.3, 0.62, 0.06], [0.17, 0.33, 0.05]],
+    [[-0.36, 0.52, 0.065], [-0.14, 0.27, 0.06], [0.27, 0.4, 0.07]],
+  ];
+  DOTS.forEach((side, i) => {
+    const ry = (i * Math.PI) / 2, nx = Math.sin(ry), nz = Math.cos(ry), out = i % 2 ? 0.461 : 0.411;
+    for (const [t, y, d] of side) p.push(part(new THREE.PlaneGeometry(d, d), DOT, nx * out + nz * t, y, nz * out - nx * t, 0, ry, Math.PI / 4));
+  });
+  // The bow: a knot, two wide loops lying out a little askew of the ribbon, so they show
+  // against the paper, and lifting a little, their insides dark, and two tails in a V across the lid.
+  add(0.12, 0.1, 0.14, 'px nx py pz nz', lighter(RIBBON, 0.2), 0, BOW_KNOT - 0.04);
+  for (const a of [0.3, Math.PI + 0.3]) {
+    const at = (g: THREE.BufferGeometry) => g.scale(1.2, 1, 0.62).translate(0.2, 0, 0).rotateZ(0.32).rotateY(a);
+    p.push(part(at(new THREE.TorusGeometry(0.15, 0.028, 3, 6).rotateX(Math.PI / 2).scale(1, 2.2, 1)), lighter(RIBBON, 0.1), 0, BOW_KNOT - 0.04, 0));
+    p.push(part(at(new THREE.CircleGeometry(0.135, 6).rotateX(-Math.PI / 2)), RIB_DARK, 0, BOW_KNOT - 0.06, 0));
+  }
+  for (const a of [Math.PI / 2 - 0.45, Math.PI / 2 + 0.45]) {
+    p.push(part(new THREE.PlaneGeometry(0.42, 0.085).rotateX(-Math.PI / 2), darker(RIBBON, 0.86), Math.cos(a) * 0.23, 0.862, Math.sin(a) * 0.23, 0, -a, 0));
+  }
+  return merge(p);
+}
+
+// A box with only the faces in keep, by BoxGeometry's order: px nx py ny pz nz.
+function openBox(w: number, h: number, d: number, keep: string): THREE.BufferGeometry {
+  const g = box(w, h, d), idx = g.index!.array, out: number[] = [];
+  ['px', 'nx', 'py', 'ny', 'pz', 'nz'].forEach((f, i) => { if (keep.includes(f)) out.push(...idx.slice(i * 6, i * 6 + 6)); });
+  return g.setIndex(out);
+}
+
 // The chute: a canopy of olive and off-white gores, and the rigging lines down to the crate.
 function canopyGeo(): THREE.BufferGeometry {
   const n = 10, rings: [number, number][] = [[0.15, 3.65], [0.8, 3.52], [1.35, 3.2], [1.6, 2.8]];
@@ -476,11 +529,12 @@ function canopyGeo(): THREE.BufferGeometry {
   }
   return merge(p);
 }
-function linesGeo(): THREE.BufferGeometry {
+// The lines meet at r from the middle, y up: on the crate's straps, or on the present's bow.
+function linesGeo(r = 0.25, y = 0.86): THREE.BufferGeometry {
   const p: Part[] = [];
   for (let k = 0; k < 5; k++) {
     const a = (k / 5) * Math.PI * 2;
-    p.push(tube(Math.cos(a) * 1.55, 2.8, Math.sin(a) * 1.55, Math.cos(a) * 0.25, 0.86, Math.sin(a) * 0.25, 0.012, 0x2a2a22, 3));
+    p.push(tube(Math.cos(a) * 1.55, 2.8, Math.sin(a) * 1.55, Math.cos(a) * r, y, Math.sin(a) * r, 0.012, 0x2a2a22, 3));
   }
   return merge(p);
 }
@@ -602,6 +656,8 @@ export class Helis {
   private crateG = crateGeo();
   private canopyG = canopyGeo();
   private linesG = linesGeo();
+  private presentG = presentGeo();
+  private presentLinesG = linesGeo(0.06, BOW_KNOT);
   private slingG = merge([tube(0, 0, 0, 0, 1, 0, 0.02, 0x2a2a22, 4)]);
   private barrelsG = barrelsGeo();
   private gunG = gunGeo();
@@ -622,6 +678,9 @@ export class Helis {
   private tailDiscGeo = new THREE.CircleGeometry(TAIL_R, 12);
   private flights = new Map<string, Flight>();
   private grounded: THREE.Group[] = [];
+  // Whether the crates on the ground are presents, all of them alike: as the last drop to come
+  // down was, or by the clock for crates found already down; null while there are none.
+  private groundPresent: boolean | null = null;
   private serial = 0;
   private lastPuff = 0;
   // The evac Huey, made when it first shows, and how it flies (hueyflight.ts); and the
@@ -638,7 +697,7 @@ export class Helis {
     fx.heliMuzzle = (x, y, out) => this.muzzle(x, y, out);
   }
 
-  private make(x0: number, y0: number, x: number, y: number): Flight {
+  private make(x0: number, y0: number, x: number, y: number, present = false): Flight {
     const root = new THREE.Group(), body = new THREE.Group();
     root.add(body);
     const hull = new THREE.Mesh(this.bodyGeo, this.mat);
@@ -664,18 +723,18 @@ export class Helis {
     body.add(tail, tailDisc);
     const gun = this.makeGun(body);
     const crate = new THREE.Group();
-    const cm = new THREE.Mesh(this.crateG, this.mat);
+    const cm = new THREE.Mesh(present ? this.presentG : this.crateG, this.mat);
     cm.castShadow = true;
     const chute = new THREE.Group();
-    chute.add(new THREE.Mesh(this.canopyG, this.mat), new THREE.Mesh(this.linesG, this.mat));
+    chute.add(new THREE.Mesh(this.canopyG, this.mat), new THREE.Mesh(present ? this.presentLinesG : this.linesG, this.mat));
     chute.visible = false;
-    // The sling from the crate's straps up to the Huey's belly hook.
-    const sling = new THREE.Mesh(this.slingG, this.mat);
-    sling.position.y = 0.86;
-    sling.scale.y = SLING + 0.56 - 0.86;
+    // The sling from the crate's straps (the present's bow) up to the Huey's belly hook.
+    const sling = new THREE.Mesh(this.slingG, this.mat), tie = present ? BOW_KNOT : 0.86;
+    sling.position.y = tie;
+    sling.scale.y = SLING + 0.56 - tie;
     crate.add(cm, chute, sling);
     this.group.add(root, crate);
-    return { root, body, rotor, tail, crate, chute, sling, gun, x0, y0, x, y, heading: -Math.atan2(y - y0, x - x0), seen: 0, landedAt: 0, left: NaN };
+    return { root, body, rotor, tail, crate, chute, sling, gun, x0, y0, x, y, heading: -Math.atan2(y - y0, x - x0), seen: 0, landedAt: 0, left: NaN, present };
   }
 
   private makeGun(body: THREE.Object3D): Gun {
@@ -783,7 +842,8 @@ export class Helis {
       const x0 = f.eX0[i], y0 = f.eY0[i], x = f.eX[i], y = f.eY[i];
       const key = `${x0.toFixed(1)},${y0.toFixed(1)},${x.toFixed(1)},${y.toFixed(1)}`;
       let fl = this.flights.get(key);
-      if (!fl) { fl = this.make(x0, y0, x, y); this.flights.set(key, fl); }
+      // The date is read as each drop starts: a page may stay open for days.
+      if (!fl) { fl = this.make(x0, y0, x, y, xmasNow(location.hash)); this.flights.set(key, fl); }
       fl.seen = serial;
       const left = fl.left = dropClock(fl.left, f.eLeft[i] / 10, sinceFrame, dt), total = Math.max(HOVER_TIME + 1, f.eTotal[i] / 10);
       const k0 = Math.min(1, Math.max(0, (total - left) / (total - HOVER_TIME)));
@@ -809,7 +869,7 @@ export class Helis {
     // Gone from the frame: the crate is down; the Huey climbs away along its heading.
     for (const [key, fl] of this.flights) {
       if (fl.seen === serial) continue;
-      if (!fl.landedAt) { fl.landedAt = t; this.group.remove(fl.crate); }
+      if (!fl.landedAt) { fl.landedAt = t; this.group.remove(fl.crate); this.groundPresent = fl.present; }
       const s = t - fl.landedAt;
       if (s > DEPART) { this.group.remove(fl.root); this.flights.delete(key); continue; }
       const dx = Math.cos(-fl.heading), dz = Math.sin(-fl.heading);
@@ -831,10 +891,14 @@ export class Helis {
       this.group.add(g);
       this.grounded.push(g);
     }
+    if (!f.crates.length) this.groundPresent = null;
+    else this.groundPresent ??= xmasNow(location.hash);
+    const geo = this.groundPresent ? this.presentG : this.crateG;
     for (let i = 0; i < this.grounded.length; i++) {
       const g = this.grounded[i], c = f.crates[i];
       g.visible = !!c;
       if (!c) continue;
+      (g.children[0] as THREE.Mesh).geometry = geo;
       g.position.set(c.x, 0.02, c.y);
       g.rotation.y = i * 1.3;
       if (puff) this.fx.crateSmoke(c.x, c.y);

@@ -343,6 +343,10 @@ More of the demo's hash:
   opening's fence, and you walk into it as on a host.
 - `#demo&firstrun` opens the first steps (a real game shows them once per machine).
 - `#demo&phase=over` opens the field report.
+- `#demo&drop` calls a supply Huey at the start. Its crate lands east of you about 14 seconds
+  later.
+- `&xmas` makes every supply crate a Christmas present, on `#demo` and in `#lab=huey`. `&xmas=0`
+  keeps the olive crate. Without the flag, the player's date decides: 14 to 26 December.
 - `#demo&fixwait=42` starts with the team waiting 42 s for Rebuild all, as after a rebuild.
 - `#demo&corewait=3&corehp=0.5&sel=struct:0` starts with the generator just hit. Its Repair
   button waits 3 s. The demo's creeps start the wait again with each hit.
@@ -417,6 +421,8 @@ dying, beside the survivors' poses. Its views:
   at one.
 - `#lab=huey` looks at a supply Huey hovering over open ground, its door gunner sweeping round
   it. The gunner pauses each lap, to see the gun go back to rest.
+- `#lab=huey&crate=chute` holds the supply crate halfway down under its chute.
+  `#lab=huey&crate=down` shows the crate on the ground, with no Huey and no smoke.
 - `#lab=traps` looks at a bait pit and a catapult pit going off on a loop over a stream of
   creeps. It shows the knot and its hold, and the catapult turned to face south-west. Its plank
   snaps up that way, and the throw's arc runs along its facing. It throws three creeps, and each

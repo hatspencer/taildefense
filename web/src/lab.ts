@@ -232,7 +232,7 @@ export class Lab {
       const [x, y] = this.evoAt(0, 1);
       return [x + 12, y + 8.75];
     }
-    if (at === 'huey') { const [x, y] = this.hueyAt(); return [x, y - 4.5]; } // north of it, as the Huey is up in the air
+    if (at === 'huey') { const [x, y] = this.hueyAt(); return this.crateView ? [x, y] : [x, y - 4.5]; } // north of it, as the Huey is up in the air
     if (at === 'structs') {
       // &fig=0..6 a turret, 7 the walls, 8 the generator, 9 the armory.
       const sx = Math.floor(this.x0), sy = Math.floor(this.y0) - 18, i = this.fig;
@@ -786,11 +786,15 @@ export class Lab {
   // A supply Huey held in its hover, its door gunner firing every other frame at a mark that
   // walks round it (a pause in each lap, to see the gun go back to rest), out on its right
   // side and round under its nose and tail.
+  // &crate=chute holds the crate halfway down under its chute; &crate=down has no Huey, only
+  // the crate waiting on the ground (the lab draws no smoke). Both look at the drop point.
+  private crateView = new URLSearchParams(location.hash.slice(1)).get('crate');
   private huey(t: number, fresh: boolean): void {
     const f = this.game.cur, [x, y] = this.hueyAt();
+    if (this.crateView === 'down') { f.crates.length = 0; f.crates.push({ x, y, open: 0 }); return; }
     const e = f.nEffects++;
     f.eKind[e] = EffectKind.Drop; f.eX0[e] = x - 1; f.eY0[e] = y; f.eX[e] = x; f.eY[e] = y; f.eR[e] = 0;
-    f.eLeft[e] = 30; f.eTotal[e] = 250;
+    f.eLeft[e] = this.crateView === 'chute' ? 8 : 30; f.eTotal[e] = 250;
     const lap = t % 9;
     if (!fresh || this.tick % 2 || lap > 7) return;
     const a = -2.6 + lap * 0.75, r = 6 + Math.sin(t * 1.7) * 2.5;
