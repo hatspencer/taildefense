@@ -445,7 +445,8 @@ The demo has no link: those lines show `-`.
 dying, beside the survivors' poses. Its views:
 
 - `#lab=0`…`#lab=11` looks at one creep row.
-- `#lab=h` looks at the survivors, and `#lab=h0`…`#lab=h19` at one of them.
+- `#lab=h` looks at the survivors, and `#lab=h0`…`#lab=h20` at one of them.
+  `#lab=h19` is the AWM and `#lab=h20` the grenade thrower.
 - `#lab=legend` looks at the legendary blades. It shows the katana's combo, a pair of katanas and
   Flash Draw. It then shows the greatsword's combo with its follow-through, Skyfall,
   Worldsplitter and Worldbreaker, and the evolved blades.
@@ -559,6 +560,8 @@ lab view takes these:
 | `&arch=N` | every survivor in archetype N's outfit (the archetypes are below) |
 | `&gun=N` | weapon N in every survivor's hands (`#lab=h8&gun=2`: dual SMGs in place of dual pistols) |
 | `&px=N` | the scene pixel's size on screen |
+| `&alone` | on `#lab=hN`: survivor N alone as the player, out in the open, with the camera following |
+| `&slow=F` | on any lab view: the page's clock at F of its speed. `&slow=0.1` slows a swing tenfold |
 
 The archetypes for `&arch`: 0 paramedic, 1 mechanic, 2 hunter, 3 student, 4 builder, 5 nurse, 6
 biker, 7 farmer, 8 ex-soldier, 9 office worker.

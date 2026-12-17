@@ -107,7 +107,9 @@ is settled, with the file that holds it; "default" marks a choice the owner has 
 - **Grade** (`scene/retro.ts`): nearly none, since colours are painted from the palette and lit
   to show as painted: saturation at 0.9, the darks lifted 6% towards a pale dun (`#4f4738`) for
   the dust in the air, blue taken out of the darks (to 0.88 at black), a
-  vignette of 16% in the very corners, 40 levels a channel behind unpatterned noise. Dusk and
+  vignette of 16% in the very corners, a very fine grain at the owner's request
+  (each pixel up to 6.5% lighter or darker), 40 levels a channel behind unpatterned noise.
+  Dusk and
   rain multiply by a cold `(0.5, 0.6, 0.86)`: a wave's night by 0.24 to 0.3 (deeper the
   harder the difficulty), rain by up to 0.25 more, half way at most. Held back from the old
   dusk's 0.35 so it does not cool the flashlights with the rest. At night (`uMoon`) the dun
@@ -341,8 +343,10 @@ Effects are drawn in the scene's own pixels, in the palette, as things rather th
 A survivor is a real person, 1.8 m tall and seven heads high, sturdy as the picture's people:
 broad shoulders, thick forearms, hands and boots a good deal large so they read at game zoom. The head is drawn 1.08 times true
 size about the neck, for the face's sake. The body is built in metres in `figure()`
-(`web/src/scene/heroes.ts`) from many small tapered boxes hung on the same joints the poses
-use, so every animation and hold still fits it; `K` turns metres into the group's units.
+(`web/src/scene/heroFigure.ts`) from many small tapered boxes hung on the same joints the poses
+use, so every animation and hold still fits it; `K` (`heroKit.ts`) turns metres into the group's
+units. The poses are in `heroes.ts` and `heroMoves.ts`, the guns in `heroGuns.ts`, the blades in
+`heroBlades.ts`.
 
 - **Archetypes** (`web/src/scene/look.ts`) are the picture's people: the paramedic (collar shirt,
   cap with a cross, medic belt, daypack, knee pads), the mechanic (white tee under overalls,
@@ -354,7 +358,7 @@ use, so every animation and hold still fits it; `K` turns metres into the group'
 - **Detail** is in many parts rather than texture: collars, rolled sleeves, belts with
   buckles, pockets, straps, boot soles, a brow shadow and a nose, eyes no bigger than a pixel.
   Every colour is muted from `PAL`. The player's colour stays on the main garment through
-  `garment()` in `heroes.ts`: muted to 0.6 saturation and then darkened to 0.66, as deep as the
+  `garment()` in `heroFigure.ts`: muted to 0.6 saturation and then darkened to 0.66, as deep as the
   picture's teal shirt and denim, so a figure has a clear lit and shaded side and the skin and
   accents stand out against it (default). Kit stands at least 4 cm proud so the outline pass
   draws it: pack straps, belt pouches, knee pads, the medkit, the armband.
@@ -366,9 +370,16 @@ use, so every animation and hold still fits it; `K` turns metres into the group'
   turned a little aside, and carries the gun low (across the hips, or hanging in one hand); it
   comes up to the chest only to fire (`docs/game-design.md`, "Puppets").
 - **Held weapons** are at true size, in wood and steel with a sling or magazine where the real
-  thing has one (`gunParts`). The held AWM is 1.2 m long.
-- **Budget**: at most 2500 triangles per survivor with the held weapon; they come to about
-  1500-2200.
+  thing has one (`gunParts`), and with flat details laid on them: ports, vents, screws, wear,
+  checkering. The held AWM is 1.2 m long.
+- **The katana** is a long one, in the manner of a nagakiba, at the owner's request: a blade of
+  about 1.15 m on one even curve, with a long scabbard (`sayaParts`) to match.
+- **Hands** close round what they hold, on a wrist (`heroHands.ts`), in every hold and
+  animation. `web/test/hands.mts` poses every weapon and checks that each holding hand stays on
+  it.
+- **Budget** (triangles, agreed): a survivor without a gun 6000 (hard limit 6500); a gun 1200
+  (the minigun, the launcher and the AWM 1600); a melee weapon 1000. The finished bodies run
+  from 3974 to 5408.
 
 ## The ground and what grows on it
 
@@ -733,4 +744,4 @@ above and searched below, with survivors among it for scale.
 - **Not here.** The ruins' walls and the shrine's court are `web/src/scene/terrain.ts` (the
   shrine's plan is shared from `shrine.ts`); the airdropped crate on its way down and the Huey
   are the helicopter's and the effects'. A dropped weapon is the model the survivor carries
-  (`gunParts` in `heroes.ts`), lying on its side on the ground, drawn at 1.3 where the hand holds it at 1.15.
+  (`gunParts` in `heroGuns.ts`), lying on its side on the ground, drawn at 1.3 where the hand holds it at 1.15.

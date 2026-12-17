@@ -33,7 +33,7 @@ export type Over = 'overalls' | 'jacket' | 'vest' | 'hivis' | 'carrier';
 // What hangs on the belt.
 export type Belt = 'plain' | 'medic' | 'tools' | 'hunter' | 'chain' | 'thin' | 'fanny';
 // What is carried on the back or at the side.
-export type Back = 'none' | 'daypack' | 'rucksack' | 'bigpack' | 'satchel' | 'assault';
+export type Back = 'none' | 'daypack' | 'rucksack' | 'bigpack' | 'satchel' | 'assault' | 'coil';
 export type Neck = 'none' | 'scarf' | 'stethoscope' | 'tie' | 'bandana';
 
 export interface Archetype {
@@ -65,22 +65,22 @@ export interface Archetype {
 // with as much on them. The player's colour is the shirt, the overalls or the jacket: the
 // biggest piece of cloth.
 const ARCHETYPES: Archetype[] = [
-  { name: 'paramedic', shirt: 'collar', sleeve: 'long', legs: PAL.denimDark, cargo: true, knees: 0x2a2a24, shoes: 'boot', shoeColor: PAL.leather, sole: PAL.leatherDark,
+  { name: 'paramedic', shirt: 'collar', sleeve: 'long', legs: 0x3a4450, cargo: true, knees: 0x2a2a24, shoes: 'boot', shoeColor: PAL.leather, sole: PAL.leatherDark,
     gloves: 0x2e2a24, hat: 'cap', hatColor: 0x353d4e, hatMark: PAL.medWhite, sleeveMark: true, stripe: 0xa8a48a, belt: 'medic', beltColor: PAL.webbing, back: 'daypack', backColor: PAL.olive, neck: 'none' },
-  { name: 'mechanic', shirt: 'tee', sleeve: 'rolled', shirtColor: PAL.shirtWhite, over: 'overalls', knees: 0x2e2a22, shoes: 'boot', shoeColor: PAL.leatherDark, sole: PAL.ink,
+  { name: 'mechanic', shirt: 'tee', sleeve: 'rolled', shirtColor: PAL.bone, over: 'overalls', cargo: true, knees: 0x2e2a22, shoes: 'boot', shoeColor: PAL.leatherDark, sole: PAL.ink,
     gloves: PAL.leather, hat: 'cap', hatColor: PAL.capOrange, hatPatch: 0xd0c8a8, belt: 'tools', beltColor: PAL.leather, back: 'none', backColor: 0, neck: 'none' },
-  { name: 'hunter', shirt: 'collar', sleeve: 'long', shirtColor: PAL.wool, over: 'jacket', lining: PAL.plaid, legs: PAL.denimDark, knees: PAL.leatherDark, shoes: 'boot', shoeColor: PAL.leather, sole: PAL.leatherDark,
-    hat: 'beanie', hatColor: 0x47453e, belt: 'hunter', beltColor: PAL.leather, back: 'rucksack', backColor: 0x5a4630, neck: 'scarf', neckColor: PAL.khaki },
-  { name: 'student', shirt: 'hoodie', sleeve: 'long', legs: 0x55603e, knees: 0x4a4a32, shoes: 'boot', shoeColor: 0x6e4c2a, sole: PAL.leatherDark,
-    hat: 'beanie', hatColor: 0x66303a, belt: 'thin', beltColor: PAL.leatherDark, back: 'bigpack', backColor: 0xc8a03a, neck: 'none' },
+  { name: 'hunter', shirt: 'collar', sleeve: 'long', shirtColor: PAL.wool, over: 'jacket', lining: PAL.plaid, legs: 0x3e4246, cargo: true, knees: PAL.leatherDark, shoes: 'boot', shoeColor: PAL.leather, sole: PAL.leatherDark,
+    hat: 'beanie', hatColor: 0x47453e, belt: 'hunter', beltColor: PAL.leather, back: 'rucksack', backColor: 0x5a4630, neck: 'scarf', neckColor: 0xb0a482 },
+  { name: 'student', shirt: 'hoodie', sleeve: 'long', legs: 0x55603e, cargo: true, knees: 0x4a4a32, shoes: 'boot', shoeColor: 0x6e4c2a, sole: PAL.leatherDark,
+    hat: 'beanie', hatColor: 0x66303a, belt: 'thin', beltColor: PAL.leatherDark, back: 'bigpack', backColor: PAL.packYellow, neck: 'none' },
   { name: 'builder', shirt: 'tee', sleeve: 'short', over: 'hivis', overColor: PAL.hiVis, legs: PAL.denim, shoes: 'boot', shoeColor: 0x7a5a32, sole: PAL.leatherDark,
     gloves: 0x8a7a50, hat: 'hardhat', hatColor: PAL.hardHat, belt: 'tools', beltColor: PAL.leather, back: 'none', backColor: 0, neck: 'none' },
-  { name: 'nurse', shirt: 'vneck', sleeve: 'short', shoes: 'sneaker', shoeColor: PAL.medWhite, sole: 0xa8a290,
+  { name: 'nurse', shirt: 'vneck', sleeve: 'short', shoes: 'sneaker', shoeColor: 0xb0aa94, sole: 0x8a8474,
     hat: 'scrubcap', hatColor: 0, belt: 'fanny', beltColor: 0x2e3238, back: 'none', backColor: 0, neck: 'stethoscope' },
   { name: 'biker', shirt: 'tee', sleeve: 'long', over: 'vest', overColor: PAL.leatherDark, legs: PAL.denim, shoes: 'boot', shoeColor: PAL.rubber, sole: PAL.ink,
     gloves: PAL.leatherDark, hat: 'bandana', hatColor: 0x2a2626, belt: 'chain', beltColor: PAL.leatherDark, back: 'none', backColor: 0, neck: 'none' },
   { name: 'farmer', shirt: 'collar', sleeve: 'rolled', over: 'overalls', overColor: PAL.denim, legs: PAL.denim, knees: PAL.denimDark, shoes: 'wellie', shoeColor: 0x3e4630, sole: PAL.rubber,
-    hat: 'straw', hatColor: 0xa8905a, belt: 'plain', beltColor: PAL.leather, back: 'none', backColor: 0, neck: 'bandana', neckColor: 0x8a3424 },
+    gloves: 0x7a6a48, hat: 'straw', hatColor: 0xa8905a, belt: 'plain', beltColor: PAL.leather, back: 'coil', backColor: 0x8a7a52, neck: 'bandana', neckColor: 0x8a3424 },
   { name: 'ex-soldier', shirt: 'collar', sleeve: 'rolled', over: 'carrier', overColor: PAL.olive, legs: PAL.khaki, cargo: true, knees: PAL.oliveDark, shoes: 'boot', shoeColor: 0x3a2e20, sole: PAL.ink,
     gloves: PAL.oliveDark, hat: 'helmet', hatColor: PAL.olive, belt: 'plain', beltColor: PAL.webbing, back: 'assault', backColor: PAL.oliveDark, neck: 'none' },
   { name: 'office worker', shirt: 'collar', sleeve: 'rolled', legs: 0x2e3036, shoes: 'shoe', shoeColor: 0x2a1c14, sole: PAL.ink,
