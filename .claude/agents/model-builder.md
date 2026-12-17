@@ -28,8 +28,9 @@ world at game zoom. Stop when it is good, not at the first build.
 - Detail is one- and two-pixel things at game zoom: straps, pouches, cuffs, soles, a buckle,
   stains. Add many small parts, but check they survive at the default zoom; what does not
   show there is wasted vertices.
-- Budgets (triangles, default): a survivor ≤ 2500; a creep's near model ≤ 900 for the common
-  kinds and ≤ 1600 for bosses, its far model ≤ 250; a turret or prop ≤ 1500; a wreck or
+- Budgets (triangles, default): a survivor without a gun ≤ 6000 (hard limit 6500), a
+  gun ≤ 1200 (minigun, launcher and AWM ≤ 1600), a melee weapon ≤ 1000; a creep's near model
+  ≤ 900 for the common kinds and ≤ 1600 for bosses, its far model ≤ 250; a turret or prop ≤ 1500; a wreck or
   building ≤ 3000. Measure, never estimate: `tools/shot.py '<hash>' <png> --tris [FILTER]`
   prints each model's triangles by name (`site:mast`, `base:armoury`, `creep:brute:near`,
   `hero:3`, `struct:...`, `frame`); a count in your report is one this printed. Creeps are

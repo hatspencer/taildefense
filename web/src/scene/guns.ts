@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { color, positionWorld, sin, time } from 'three/tsl';
 import type { Gun } from '../protocol';
 import type { Game } from '../state';
-import { gunParts } from './heroes';
+import { gunParts } from './heroGuns';
 import { litMaterial } from './structs';
 import { merge, octa, playerColor, writeMatrix } from './util';
 

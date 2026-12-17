@@ -129,6 +129,11 @@ async function main(): Promise<void> {
   const splash = P.has('nosplash') || P.has('nohud') || P.get('lab') === 'art' ? null : new Splash(document.body, P.has('splash') ? Number(P.get('splash')) || 0 : -1);
   // #lab poses every creep and survivor animation side by side on the demo's world.
   const labMode = P.has('lab');
+  // #lab&slow=F: the whole page's clock at F of its speed, to look at a move frame by frame.
+  if (labMode && Number(P.get('slow')) > 0) {
+    const real = performance.now.bind(performance), t0 = real(), f = Number(P.get('slow'));
+    performance.now = () => t0 + (real() - t0) * f;
+  }
   let lab: Lab | null = null;
   // #lab=art is the reference line-up, held beside docs/artdirection.png: on plain ground,
   // still, with no HUD. &plain, &still and &nohud give any other lab view the same.
@@ -436,7 +441,7 @@ async function main(): Promise<void> {
   try { pixelPref = localStorage.getItem('td.pixel') ?? 'auto'; } catch { /* storage blocked */ }
   if (P.has('px')) pixelPref = P.get('px') || 'auto';
   // A lab close-up's own block size (see where the lab is made), 0 otherwise.
-  let labPixel = 0, labAt = 0;
+  let labPixel = 0, labAt = 0, labLift = 0, labYaw = 0;
   // A still #lab=fogglow settles in GATHER frames of half a second each, however long those take to
   // draw: the weather fog has gathered and drifted the same on a slow machine and a fast one.
   const GATHER = 24, gathers = still && P.get('lab') === 'fogglow';
@@ -501,6 +506,7 @@ async function main(): Promise<void> {
         // A close-up looks at a figure's middle, not its feet: the ground point behind it
         // that the camera sees there.
         const yaw = (Number(P.get('yaw')) || 0) * Math.PI / 180, lift = d <= 8 && !(artLab && !P.has('fig')) ? 0.9 : 0;
+        labLift = lift; labYaw = yaw;
         rig.follow = false; rig.center(lx - Math.sin(yaw) * lift, ly - Math.cos(yaw) * lift); rig.setDist(d, true);
         rig.setYaw(yaw);
         labAt = now;
@@ -512,6 +518,8 @@ async function main(): Promise<void> {
       } else game.interpolate(now);
       const me = game.me();
       if (me && (me.flags & PF_ALIVE) && !lab) rig.track(game.prx[me.id], game.pry[me.id]);
+      // #lab=hN&alone: the camera goes with the one survivor, through a dash too.
+      if (lab && lab.alone >= 0) rig.center(lab.aloneAt[0] - Math.sin(labYaw) * labLift, lab.aloneAt[1] - Math.cos(labYaw) * labLift);
       // Aboard the evac Huey, and for everyone as it lifts off and flies out of sight, the
       // camera rides with it in the middle of the picture, panned away or not.
       ride = me?.aboard || game.cur.evac === EvacStage.Departing || hud.leaving() ? helis.evacAt() : null;
