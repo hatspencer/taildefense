@@ -10,7 +10,7 @@ import { DROP_HOLD, Input } from './input';
 import { Kiosk } from './kiosk';
 import type { Lab } from './lab';
 import { type Handlers, sendNumbered, type Transport, WsTransport } from './net';
-import { EvacStage, opening, PF_ALIVE, PF_ARMORY, Phase, PingKind, SiteKind, siteX, siteY, TTrack, TURRET_TRACKS, turretRange, type PathMsg, type Welcome, wreck } from './protocol';
+import { EvacStage, HUEY_LIGHT, opening, PF_ALIVE, PF_ARMORY, Phase, PingKind, SiteKind, sightMul, siteX, siteY, TTrack, TURRET_TRACKS, turretRange, type PathMsg, type Welcome, wreck } from './protocol';
 import { Creeps } from './scene/creeps';
 import { Detail } from './scene/detail';
 import { Wasteland } from './scene/wasteland';
@@ -158,6 +158,7 @@ async function main(): Promise<void> {
   const helis = new Helis(world.scene, effects);
   const fow = new FogOfWar(world.scene);
   world.haze = fow.hazed;
+  fow.exempt(...helis.airMaterials());
   creeps.onBlow = (x, y, k, h, r) => effects.blow(x, y, k, h, r);
   creeps.onGib = (x, y) => effects.gib(x, y);
   const weather = new Weather(world.scene);
@@ -501,7 +502,9 @@ async function main(): Promise<void> {
       // Waves are fought at dusk.
       const me = game.me();
       // A lab view or the demo with &night is at dusk too.
-      const goal = game.cur.phase === Phase.Wave || game.cur.phase === Phase.Evac || (demo && P.has('night')) ? 1 : 0;
+      // The evac Huey's flight out of sight, past the end of the game, is still at dusk, its
+      // searchlight on over the trees.
+      const goal = game.cur.phase === Phase.Wave || game.cur.phase === Phase.Evac || helis.leaving(game) || (demo && P.has('night')) ? 1 : 0;
       // &night is dusk from the first frame, not a fade into it, so a held lab view (&still) and
       // the day shot beside it differ only in the light.
       const m = demo && P.has('night') ? 1 : world.night + (goal - world.night) * Math.min(1, dt * 0.6);
@@ -531,6 +534,11 @@ async function main(): Promise<void> {
       guns.update(game, now);
       effects.update(game, world.camera, dt);
       helis.update(game, now, dt);
+      // The Hueys' searchlights, as far round as a survivor's sight is cut by the weather.
+      helis.dark = world.night;
+      const hr = HUEY_LIGHT * sightMul(game.cur.weather, game.cur.weatherAmt);
+      fow.pools(world.setHueys(helis.lamps(hr), rig.tx, rig.tz, hr));
+      fow.air(world.night);
       // The Huey has moved on this frame: the ride catches up with it before the frame is
       // drawn, or it trails a frame behind, the further the faster it flies.
       if (ride) {

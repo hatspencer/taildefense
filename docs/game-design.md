@@ -322,7 +322,10 @@ default, by the owner's decision (it was 40).
   in, and the wheel leaves it alone until the report gives back the player's own zoom. The
   camera stands back as far as the Huey climbs towards it, so it keeps one size. The weather's
   haze clears round the middle of the picture and out past the Huey, so neither it nor the
-  trees under its rotor are fogged. The HUD is put away for the scene, all of it but the chat,
+  trees under its rotor are fogged. The dusk holds until the Huey is out of sight, and its
+  searchlight goes with it over the forest past the edge of the map: at dusk, on every
+  difficulty, both Hueys light a pool round the ground under them (`docs/art-direction.md`).
+  The HUD is put away for the scene, all of it but the chat,
   which stays to be read and typed in, as do the menu and the help when opened on purpose; the
   cursor and every mark that follows the pointer go with it. It is stamped Extracted, or Left
   behind if the Huey left empty, and every survivor's card says whether they got out.

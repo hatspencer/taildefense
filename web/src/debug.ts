@@ -6,7 +6,8 @@
 //                           (base:<piece>, measured from their builders, since the yard draws
 //                           them merged; base:yard is the whole yard as drawn), the creeps'
 //                           models (creep:<name>:near|far), each survivor as drawn
-//                           (hero:<player>, gun in hand) and each building (struct:<name>);
+//                           (hero:<player>, gun in hand), each building (struct:<name>) and
+//                           a Huey as drawn, its lamp and rotor too (huey);
 //                           frame: the whole frame, F3's tris. filter keeps names containing it.
 //   tdDebug.feet(fig?, s?)  each foot's lowest point above the ground (y 0) over a gait cycle
 //                           for a lab figure ('h0', 'k3'; the #lab view's by default): a
@@ -88,6 +89,7 @@ function tris(filter = ''): Record<string, number> {
     else if (o.name === 'baseYard' && o.geometry) put('base:yard', geoTris(o.geometry));
     else if (o.name === 'fair' && o.geometry) put(`fair:${u.key}`, geoTris(o.geometry));
     else if (o.name === 'hero') { put(`hero:${u.id}`, visibleTris(o)); return false; }
+    else if (o.name === 'heli') { put('huey', visibleTris(o)); return false; }
     else if (o.name === 'struct') { put(`struct:${wd?.structs[u.kind as number]?.name ?? u.kind}`, visibleTris(o)); return false; }
   });
   Object.assign(out, baseTris());

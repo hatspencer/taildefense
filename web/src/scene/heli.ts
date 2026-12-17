@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { mrt, output, vec4 } from 'three/tsl';
+import { abs, clamp, float, length, mrt, normalView, output, positionWorld, pow, smoothstep, uniform, uv, vec2, vec4 } from 'three/tsl';
 import { EffectKind, EvacStage, TRACER_HELI } from '../protocol';
 import type { Game } from '../state';
 import type { Effects } from './effects';
@@ -39,6 +39,15 @@ const LIFT = 1.1; // a flight's height is taken this far above the skids
 // The middle of a Huey's fuselage and tail boom in its body's frame, what a camera riding with
 // it looks at: forward of the root, as the boom runs out behind, and up at the cabin's middle.
 const BODY_MID = new THREE.Vector3(0.7, 1.4, 0);
+// The searchlight under the chin, in the body's frame, and its lens's colour unlit and lit.
+const LAMP_AT = new THREE.Vector3(3.5, 0.42, 0);
+const LENS_OFF = new THREE.Color(0x3a3d33), LENS_ON = new THREE.Color(0xfff6dc);
+// How bright the beam is at the lamp, at full dusk: a faint warm haze, no more, the pool's
+// colour. It fades out between BEAM_LOW and 3 m above it, over the treetops (3.6 m at most).
+const BEAM = 0.1, BEAM_COLOR = 0xffe4b5, BEAM_LOW = 4;
+// The glow round the lens, a flat disc under it this wide: the hull hides its middle from the
+// camera above, and its rim shows round the chin, the lamp lit under the belly.
+const GLOW_R = 1, GLOW = 1;
 const SLING = 3; // the crate hangs this far under the skids on its sling
 const ROTOR_Y = 3.95, ROTOR_R = 7.3; // the main rotor's hub height and radius
 const TAIL_AT = new THREE.Vector3(-8.32, 3.12, 0.22), TAIL_R = 1.3; // the tail rotor's hub, on the fin's right
@@ -47,6 +56,7 @@ interface Flight {
   root: THREE.Group; body: THREE.Group; rotor: THREE.Object3D; tail: THREE.Object3D; crate: THREE.Group; chute: THREE.Object3D; sling: THREE.Object3D;
   gun: Gun;
   x0: number; y0: number; x: number; y: number;
+  lamp: THREE.Object3D; beam: THREE.Mesh; // the searchlight's lens, and its beam to the ground
   heading: number; seen: number; landedAt: number; // landedAt: seconds, 0 while still in flight
   left: number; // a drop's own clock: seconds until its crate is down, NaN before its first frame
   present: boolean; // a Christmas present instead of the olive crate (xmas.ts)
@@ -640,6 +650,34 @@ function flashGeo(): THREE.BufferGeometry {
     part(new THREE.CircleGeometry(0.15, 6), 0xffffff, 0, 0, 0.02)]);
 }
 
+// The searchlight's beam: added to what is behind it, strongest at the lens and gone by the
+// ground, and gone at the cone's silhouette, so it reads as light in the air and not a cone.
+// No line round it, no fog on it.
+function beamMaterial(k: THREE.UniformNode<'float', number>): THREE.MeshBasicNodeMaterial {
+  const m = new THREE.MeshBasicNodeMaterial({ color: BEAM_COLOR, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+  // Gone before it reaches the treetops: added light over the crowns washed their green out.
+  m.opacityNode = k.mul(pow(uv().y, float(1.6))).mul(pow(abs(normalView.z), float(1.5))).mul(smoothstep(BEAM_LOW, BEAM_LOW + 3, positionWorld.y));
+  m.mrtNode = mrt({ output, normal: vec4(0, 0, 0, 0) });
+  return m;
+}
+
+// The lamp's glow: added, brightest at the lens and gone at the disc's rim.
+function glowMaterial(k: THREE.UniformNode<'float', number>): THREE.MeshBasicNodeMaterial {
+  const m = new THREE.MeshBasicNodeMaterial({ color: 0xfff4d8, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+  m.opacityNode = k.mul(pow(clamp(float(1).sub(length(uv().sub(vec2(0.5))).mul(2)), 0, 1), float(2.5)));
+  m.mrtNode = mrt({ output, normal: vec4(0, 0, 0, 0) });
+  return m;
+}
+
+// Lays beam (a unit cone: apex at 0, its base of radius 1 at y -1) from lamp, world, to a disc
+// of radius r on the ground round x, y; in root's frame, which it hangs in.
+const beamM = new THREE.Matrix4(), rootInv = new THREE.Matrix4();
+function beamTo(beam: THREE.Mesh, root: THREE.Object3D, lamp: THREE.Vector3, x: number, y: number, r: number): void {
+  beamM.set(r, lamp.x - x, 0, lamp.x, 0, lamp.y, 0, lamp.y, 0, lamp.z - y, r, lamp.z, 0, 0, 0, 1);
+  beam.matrix.copy(rootInv.copy(root.matrixWorld).invert()).multiply(beamM);
+  beam.matrixWorldNeedsUpdate = true;
+}
+
 // A see-through material for the rotor's blur: no line drawn round it, no shadow.
 function blurMaterial(color: number, opacity: number): THREE.MeshBasicNodeMaterial {
   const m = new THREE.MeshBasicNodeMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
@@ -649,7 +687,10 @@ function blurMaterial(color: number, opacity: number): THREE.MeshBasicNodeMateri
 
 export class Helis {
   group = new THREE.Group();
+  // What flies (the fog of war leaves it alone while the searchlight is on, airMaterials) and
+  // what stands on the ground, the pad and the crates set down, fogged as the ground is.
   private mat = litMaterial();
+  private groundMat = litMaterial();
   private bodyGeo = hueyBody();
   private hubG = hubGeo();
   private tailG = tailRotorGeo();
@@ -676,6 +717,25 @@ export class Helis {
   private tipGeo = new THREE.RingGeometry(ROTOR_R - 0.22, ROTOR_R, 32).rotateX(-Math.PI / 2);
   private smearG = smearGeo();
   private tailDiscGeo = new THREE.CircleGeometry(TAIL_R, 12);
+  // The searchlight: its housing, its lens lit at dusk, and the beam, a cone from the lens to
+  // the pool under the Huey, sheared to it each frame (beamTo), faint and fading to the ground.
+  // Its housing's top is up in the hull, and the lens closes its bottom.
+  private lampG = merge([part(cyl(0.2, 0.17, 0.16, 8, 'none'), STEEL_DARK, 0, 0.02, 0)]);
+  private lensG = new THREE.CircleGeometry(0.17, 8).rotateX(Math.PI / 2);
+  private lensMat = new THREE.MeshBasicNodeMaterial({ color: LENS_OFF.getHex(), fog: false });
+  private beamG = new THREE.CylinderGeometry(0, 1, 1, 16, 1, true).translate(0, -0.5, 0);
+  private uBeam = uniform(0);
+  private beamMat = beamMaterial(this.uBeam);
+  private glowG = new THREE.CircleGeometry(GLOW_R, 12).rotateX(-Math.PI / 2);
+  private uGlow = uniform(0);
+  private glowMat = glowMaterial(this.uGlow);
+  // How dark it is, 0 by day to 1 at dusk, for the lamps: World.night, set before lamps().
+  dark = 0;
+  // What flies with a Huey, hull to crate on the sling, rotor blur and muzzle flash: for
+  // FogOfWar.exempt.
+  airMaterials(): THREE.NodeMaterial[] {
+    return [this.mat, this.discMat, this.smearMat, this.tipMat, this.flashMat];
+  }
   private flights = new Map<string, Flight>();
   private grounded: THREE.Group[] = [];
   // Whether the crates on the ground are presents, all of them alike: as the last drop to come
@@ -699,6 +759,7 @@ export class Helis {
 
   private make(x0: number, y0: number, x: number, y: number, present = false): Flight {
     const root = new THREE.Group(), body = new THREE.Group();
+    root.name = 'heli'; // tdDebug.tris counts a Huey by it
     root.add(body);
     const hull = new THREE.Mesh(this.bodyGeo, this.mat);
     hull.name = 'huey'; // what the art tools find it by
@@ -722,6 +783,17 @@ export class Helis {
     tailDisc.position.copy(TAIL_AT).setZ(TAIL_AT.z + 0.01);
     body.add(tail, tailDisc);
     const gun = this.makeGun(body);
+    const lamp = new THREE.Group();
+    lamp.position.copy(LAMP_AT);
+    lamp.add(new THREE.Mesh(this.lampG, this.mat), new THREE.Mesh(this.lensG, this.lensMat));
+    lamp.children[1].position.y = -0.06;
+    const glow = new THREE.Mesh(this.glowG, this.glowMat);
+    glow.position.y = -0.09;
+    lamp.add(glow);
+    body.add(lamp);
+    const beam = new THREE.Mesh(this.beamG, this.beamMat);
+    beam.matrixAutoUpdate = false; beam.frustumCulled = false; beam.visible = false;
+    root.add(beam);
     const crate = new THREE.Group();
     const cm = new THREE.Mesh(present ? this.presentG : this.crateG, this.mat);
     cm.castShadow = true;
@@ -734,7 +806,7 @@ export class Helis {
     sling.scale.y = SLING + 0.56 - tie;
     crate.add(cm, chute, sling);
     this.group.add(root, crate);
-    return { root, body, rotor, tail, crate, chute, sling, gun, x0, y0, x, y, heading: -Math.atan2(y - y0, x - x0), seen: 0, landedAt: 0, left: NaN, present };
+    return { root, body, rotor, tail, crate, chute, sling, gun, lamp, beam, x0, y0, x, y, heading: -Math.atan2(y - y0, x - x0), seen: 0, landedAt: 0, left: NaN, present };
   }
 
   private makeGun(body: THREE.Object3D): Gun {
@@ -883,9 +955,9 @@ export class Helis {
     // Crates on the ground, their chutes slumped beside them, with green marker smoke.
     while (this.grounded.length < f.crates.length) {
       const g = new THREE.Group();
-      const m = new THREE.Mesh(this.crateG, this.mat);
+      const m = new THREE.Mesh(this.crateG, this.groundMat);
       m.castShadow = true;
-      const ch = new THREE.Mesh(this.canopyG, this.mat);
+      const ch = new THREE.Mesh(this.canopyG, this.groundMat);
       ch.position.set(1.5, -0.36, 0.2); ch.scale.set(0.85, 0.12, 0.6);
       g.add(m, ch);
       this.group.add(g);
@@ -903,6 +975,24 @@ export class Helis {
       g.rotation.y = i * 1.3;
       if (puff) this.fx.crateSmoke(c.x, c.y);
     }
+  }
+
+  // Where each Huey's searchlight is, the point on the map under the Huey and the lamp's
+  // height, for World.setHueys; and their lenses and beams lit as dark as it is (dark).
+  // Call after update. r: the pool's radius on the ground.
+  lamps(r: number): { x: number; y: number; h: number }[] {
+    const out: { x: number; y: number; h: number }[] = [], on = this.dark > 0.01;
+    this.lensMat.color.copy(LENS_OFF).lerp(LENS_ON, Math.min(1, this.dark * 1.5));
+    this.uBeam.value = BEAM * this.dark;
+    this.uGlow.value = GLOW * this.dark;
+    for (const fl of this.all()) {
+      fl.root.updateMatrixWorld(true);
+      const p = fl.lamp.getWorldPosition(this.mid), x = fl.root.position.x, y = fl.root.position.z;
+      out.push({ x, y, h: p.y });
+      fl.beam.visible = on;
+      if (on) beamTo(fl.beam, fl.root, p, x, y, r);
+    }
+    return out;
   }
 
   // Where the evac Huey's body is drawn, on the map and its height, or null while it is not;
@@ -931,7 +1021,7 @@ export class Helis {
       if (this.pad) { this.group.remove(this.pad); this.pad.geometry.dispose(); this.pad = null; }
       // A radio game's pad on the military base is the base's own helipad, drawn with its yard.
       if (ev && !onBasePad(game.welcome!.sites, ev.pad.x, ev.pad.y)) {
-        this.pad = new THREE.Mesh(padGeo(ev.half), this.mat);
+        this.pad = new THREE.Mesh(padGeo(ev.half), this.groundMat);
         this.pad.receiveShadow = true;
         this.pad.position.set(ev.pad.x, 0, ev.pad.y);
         this.group.add(this.pad);

@@ -10,6 +10,10 @@ export const DAY_SIGHT = 12;
 // Half the flashlight's beam, in radians: discover.go's flashCone.
 export const FLASH_CONE = 0.45;
 
+// How far round the ground under it a Huey's searchlight lights at dusk, in tiles (world.ts,
+// fow.ts).
+export const HUEY_LIGHT = 8;
+
 // What a living survivor sees, before the weather shortens it: all, the radius all round;
 // beam, how far their flashlight reaches down their aim, 0 for none.
 export interface Sight { all: number; beam: number }

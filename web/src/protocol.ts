@@ -12,7 +12,7 @@ export const hasArt = (k: number): boolean => k === CROWBAR || legendary(k);
 // The key that takes weapon k in hand.
 export const weaponKey = (k: number): string => k === CROWBAR ? '0' : k === KATANA ? '8' : k === GREAT ? '9' : String(k + 2);
 // How far a survivor sees, the host's rule (sight.ts).
-export { DAY_SIGHT, FLASH_CONE, RIFLE_SIGHT } from './sight';
+export { DAY_SIGHT, FLASH_CONE, HUEY_LIGHT, RIFLE_SIGHT } from './sight';
 
 export const MAX_CREEPS = 16384;
 
