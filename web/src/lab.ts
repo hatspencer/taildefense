@@ -118,7 +118,7 @@ export class Lab {
   private last = 0;
   // Player poses, by player slot.
   private poses = ['circle', 'sprint', 'loot', 'revive', 'reload', 'taunt', 'down', 'shoot', 'dual', 'thrown',
-    'katana', 'katanas', 'flash', 'great', 'skyfall', 'evolved', 'homerun', 'bonebreaker', 'worldsplitter', 'awm'];
+    'katana', 'katanas', 'flash', 'great', 'skyfall', 'evolved', 'homerun', 'bonebreaker', 'worldsplitter', 'awm', 'throw'];
   // The swing counter each legendary pose last showed, to cut a tracer when it moves.
   private swung: number[] = [];
   // Worldsplitter's moments already sent (the cut, each burst, the detonation), by name, with
@@ -219,6 +219,9 @@ export class Lab {
   // of them ('h0'..'h19'), or the crowbar's Home Run ('crowbar'), or Worldsplitter
   // ('worldsplitter'), or the turret shots ('fx').
   private solo = -1; private mate = -1; // #lab=kN: the one kind drawn, and &with's
+  // #lab=hN&alone: the one survivor drawn, as the player's own, and where it stands now (the
+  // camera follows it).
+  alone = -1; aloneAt: [number, number] = [0, 0];
   center(at = ''): [number, number] {
     if (at === 'places') return this.placesAt();
     if (at === 'fogglow') { this.glowing = true; return this.glowAt(); }
@@ -251,7 +254,12 @@ export class Lab {
     if (at === 'traps' && LAB_WATER) { const { x, y, f } = this.catAt(), a = f * Math.PI / 4; return [x + Math.cos(a) * 5, y + Math.sin(a) * 5]; }
     if (at === 'traps') { const [bx, by] = this.trapsAt(); return [bx + 7, by]; }
     if (at === 'heli') { this.heli = true; return this.heliAt(); }
-    if (/^h\d+$/.test(at)) return this.spot(Number(at.slice(1)));
+    if (/^h\d+$/.test(at)) {
+      // &alone: the bench holds nobody else, neither the other survivors nor the dead.
+      const i = Number(at.slice(1));
+      if (new URLSearchParams(location.hash.slice(1)).has('alone')) this.alone = i;
+      return this.spot(i);
+    }
     if (at === 'crowbar') { const [x, y] = this.spot(16); return [x + 1.7, y]; }
     if (at === 'worldsplitter') return this.spot(18);
     if (at === 'h') return [this.x0 + COLS.length * DX + 4.2, this.y0 + 1.5 * DY];
@@ -262,11 +270,13 @@ export class Lab {
 
   // Where survivor pose i stands: two to a row beside the creeps, and the crowbar's two (16 and
   // 17) out in the open to the right, clear of the trees further down, and Worldsplitter's (18)
-  // below them, its shockwave and cracks all round it.
+  // below them, its shockwave and cracks all round it; the grenade thrower (20) past the AWM (19).
   private spot(i: number): [number, number] {
     const hx = this.x0 + COLS.length * DX + 2.5;
+    if (i === this.alone) i = 16;
     if (i === 18) return [hx + 7.5, this.y0 + 4 * DY];
     if (i === 19) return [hx + 7.5 + 3.4, this.y0 + 3 * DY];
+    if (i === 20) return [hx + 7.5 + 6.8, this.y0 + 3 * DY];
     if (i >= 16) return [hx + 7.5 + (i % 2) * 3.4, this.y0 + 2 * DY];
     return [hx + (i % 2) * 3.4, this.y0 + Math.floor(i / 2) * DY];
   }
@@ -403,7 +413,7 @@ export class Lab {
     }
     n = this.sniperMark(t, n);
     n = this.traps(t, n);
-    f.nCreeps = n;
+    f.nCreeps = this.alone >= 0 ? 0 : n;
     f.nBlasts = 0; f.nTracers = 0; f.nDeaths = 0; f.nEffects = 0;
 
     // The survivors, to the right of the creeps.
@@ -411,17 +421,20 @@ export class Lab {
     f.nPlayers = this.poses.length;
     for (let i = 0; i < this.poses.length; i++) {
       const p = f.players[i], pose = this.still ? 'rest' : this.poses[i];
+      if (this.alone >= 0 && i !== this.alone) { p.flags = 0; p.id = 100 + i; continue; }
       // Health varies so the team list shows every state; the sprinter has a medkit working.
-      p.id = i; p.look = (i * 2654435761) >>> 0;
+      // Alone, the one survivor is the player's own, so the page shows nobody down.
+      p.id = this.alone >= 0 ? g.welcome!.you : i; p.look = (i * 2654435761) >>> 0;
       if (this.arch >= 0) p.look = ((p.look & ~15) | (this.arch & 15)) >>> 0;
-      p.cur = this.gun >= 0 ? this.gun : i % 6; p.hp = [80, 50, 55, 80, 22, 80, 0, 45, 70, 35, 90, 75, 60, 85, 65, 95, 70, 88, 100, 90][i]; p.maxHp = 100;
+      p.cur = this.gun >= 0 ? this.gun : i % 6; p.hp = [80, 50, 55, 80, 22, 80, 0, 45, 70, 35, 90, 75, 60, 85, 65, 95, 70, 88, 100, 90, 80][i]; p.maxHp = 100;
       p.heal = pose === 'sprint' ? 5 : 0;
       p.flags = PF_CONNECTED | PF_ALIVE; p.order = Order.Idle; p.lone = false; p.channel = 0; p.emote = Emote.None; p.emoteLeft = 0; p.sprinting = false;
       p.held = false; p.airborne = false; p.stunned = false; p.owned = 0;
       p.evo.fill(0); p.art = Art.None; p.artFrac = 0; p.artCool = 0;
       let [x, y] = this.spot(i), aim = this.still ? 0.6 : Math.PI / 2;
       switch (pose) {
-        case 'rest': break;
+        // At rest the pair's pose holds its pair, so &still shows how two are carried.
+        case 'rest': if (this.poses[i] === 'dual') { p.cur = this.gun === SMG ? SMG : 0; p.owned |= p.cur === SMG ? OWNED_DUAL_SMG : OWNED_DUAL; } break;
         case 'circle': {
           const a = t * 0.9;
           x += Math.cos(a) * 1.3; y += Math.sin(a) * 1.3; aim = Math.PI / 2;
@@ -443,6 +456,8 @@ export class Lab {
         case 'down': p.flags = PF_CONNECTED; break;
         case 'shoot': aim = t * 0.7; p.flags |= PF_FIRING; if (t % 2.5 < 0.25) p.flags |= PF_HURT; break;
         case 'dual': p.cur = this.gun === SMG ? SMG : 0; p.owned |= p.cur === SMG ? OWNED_DUAL_SMG : OWNED_DUAL; aim = Math.PI / 2 + Math.sin(t) * 0.6; p.flags |= PF_FIRING; break;
+        // A grenade thrown every two seconds: the cooldown starting again is the throw.
+        case 'throw': p.abCool[1] = 8 - (t % 2); break;
         case 'thrown': {
           // Held up for a second, thrown three tiles, then stunned where they land.
           const u = t % 3, hold = 1;
@@ -468,8 +483,9 @@ export class Lab {
         }
         default: [x, y, aim] = this.legend(p, pose, t, x, y, i, fresh); break;
       }
-      g.prx[i] = x; g.pry[i] = y; g.paim[i] = aim;
+      g.prx[p.id] = x; g.pry[p.id] = y; g.paim[p.id] = aim;
       p.x = x; p.y = y; p.aim = aim;
+      if (i === this.alone) this.aloneAt = [x, y];
     }
     if (fresh) { this.shots(); this.splashes(t); }
     if (this.evoOn) this.evos(t, fresh);

@@ -1,6 +1,7 @@
 // The few names of Node the tests use, as narrow as their uses, in place of @types/node: a test
 // that needs another adds it here.
 declare const process: {
+  argv: string[];
   env: Record<string, string | undefined>;
   exit(code?: number): never;
 };
