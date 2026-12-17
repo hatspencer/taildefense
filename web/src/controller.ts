@@ -7,6 +7,7 @@ import { coreRefusal, fixRefusal } from './hud/fixwait';
 import { mapWalk, REFUSED } from './mapwalk';
 import { structOnRay } from './pick';
 import { RouteHold } from './routehold';
+import { TauntKey, tauntCmd } from './tauntkey';
 import { SNIPER_DECK, SNIPER_HEAD_Y } from './scene/structs';
 
 // A sniper tower's silhouette for picking: the lattice and sandbagged deck on its tile, then the
@@ -51,6 +52,9 @@ const BUILD_PENDING = 1000;
 
 // A build sent to the host and not yet in a frame.
 interface PendingBuild { kind: number; tx: number; ty: number; w: number; h: number; facing: number; at: number }
+// What J, the HUD's taunt slot and the taunt wheel say with every taunt line turned off.
+export const NO_TAUNT_LINES = 'no taunt lines on: turn some on in the launcher, Settings, TAUNTS';
+
 // What the player is doing with the mouse, what is selected and hovered, and every action
 // the input handlers and the HUD buttons can trigger.
 export class Controller {
@@ -74,7 +78,8 @@ export class Controller {
   onModeChange: () => void = () => {};
   // The local player's acts are answered on the page at once (a ring, a sound) rather than a
   // round trip later when the frame shows them; the host still decides. onCue plays the sound.
-  onCue: (cue: LocalCue, x: number, y: number, key?: string) => void = () => {};
+  // line: a taunt's line, picked on the wheel.
+  onCue: (cue: LocalCue, x: number, y: number, key?: string, line?: number) => void = () => {};
   // Whether the evac Huey is flying off with the field report still to come (main.ts).
   leaving: () => boolean = () => false;
   pending: PendingBuild[] = [];
@@ -236,18 +241,30 @@ export class Controller {
     return me.order === Order.Revive || this.nearestUsable(me.x, me.y, true)?.t === 'hero';
   }
 
-  // J: a shout that pulls the creeps around.
-  taunt(): void {
+  // Whether a taunt can be sent now: alive before the game is over, or a last word at the
+  // evac (lastWord). Once the field report is up the host would still take one after an
+  // evac: not sent. The taunt wheel neither opens nor stays open without it.
+  canTaunt(): boolean {
     const me = this.me();
-    if (!me) return;
-    // Once the field report is up the host would still take one after an evac: not sent.
+    if (!me) return false;
+    return this.lastWord(me) || (!!(me.flags & PF_ALIVE) && this.game.cur.phase !== Phase.Over);
+  }
+
+  // J: a shout that pulls the creeps around. line is the one picked on the taunt wheel (from
+  // 0), or none for the walk over the lines on (sound/taunt.ts): a double tap, the HUD's slot.
+  // With no line on, nothing is sent (a silent pull would spend the cooldown unheard): a word of
+  // where to turn them on instead.
+  taunt(line?: number): void {
+    const me = this.me();
+    if (!me || !this.canTaunt()) return;
+    const cmd = tauntCmd(me.tauntLines, line);
+    if (!cmd) { this.onToast(NO_TAUNT_LINES, 0); return; }
     const shout = this.lastWord(me);
-    if (!shout && (!(me.flags & PF_ALIVE) || this.game.cur.phase === Phase.Over)) return;
-    this.send({ op: 'taunt' });
+    this.send(cmd);
     // Only when it will come off: a taunt still cooling is the host's to refuse, silently.
     if (me.tauntCool <= 0) {
       if (!shout) this.fx.ping(this.game.prx[me.id], this.game.pry[me.id], 0xff9040);
-      this.onCue('taunt', me.x, me.y);
+      this.onCue('taunt', me.x, me.y, undefined, line);
     }
   }
 
@@ -655,6 +672,8 @@ export class Controller {
   routeNote = '';
   // L held: the creeps' way in shown at any time (routehold.ts).
   readonly routeHold = new RouteHold();
+  // J: the taunt wheel's key (tauntkey.ts), driven by input.ts.
+  readonly tauntKey = new TauntKey();
 
   // Which way the next build of a kind placed facing a way is turned, 0..7 eighths of a turn
   // from +x towards +y: kept for the session, so the next catapult faces as the last did.

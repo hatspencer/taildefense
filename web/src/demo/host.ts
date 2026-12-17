@@ -17,7 +17,7 @@ import { type Blocker, type Fence, Wrecks, canStand, fenceStep, move, stamina, s
 import { type DemoMap, generateMap, rng } from './map';
 import { BASE_PLAN, basePadAt } from '../scene/places';
 import { placesMap } from './places';
-import { DEFAULT_TAUNT_LINES } from '../sound/taunt';
+import { DEFAULT_TAUNT_LINES, TAUNT_LINES, linesOn } from '../sound/taunt';
 import { type Ground, Reach, REFUSED, mapWalk } from '../mapwalk';
 
 // An evolved gun's tracer kind, by weapon * 2 + branch - 1; none where it fires its gun's own
@@ -66,6 +66,9 @@ export interface DemoOptions {
   // #demo&waiting: the opening as a real host plays it, before wave 1 with no clock, waiting
   // for you to ready (Y) and then 3 s.
   waiting?: boolean;
+  // #demo&taunts=all: your survivor's taunt lines, all, none or a mask in hex (3fff), so the
+  // taunt wheel can be looked at with each count of lines; the default lines otherwise.
+  taunts?: number;
 }
 
 // How much each weather counts as rain, as the host's wetness.
@@ -113,7 +116,7 @@ interface DPlayer {
   // buff: the weapon whose ultimate runs + 1, 0 for none; ult its meter, 0..1.
   buildKind: number; buildFacing?: number; repairId: number; buff: number; buffLeft: number; ult: number; abLevel: number[]; abCool: number[];
   ready: boolean; fireCd: number; shot: number; hurt: number; harm: number; moving: boolean; wander: number;
-  site: number; searchT: number; revTarget: number; channel: number; emoteLeft: number; tauntCool: number; taunts: number; downT: number; look: number;
+  site: number; searchT: number; revTarget: number; channel: number; emoteLeft: number; tauntCool: number; taunts: number; tauntLine: number; tauntLines: number; downT: number; look: number;
   medkits: number; heal: number; steerTurns: number; steerLeft: number;
   // Sprint held, and the stamina it spends, as noise.go has them.
   sprint: boolean; stamina: number; winded: boolean;
@@ -411,7 +414,7 @@ export class DemoHost implements Transport {
       gold: 400 + id * 150, kills: 40 + id * 17, damage: 9000 + id * 2100, owned: 1 | (1 << cur),
       levels: new Uint8Array(WEAPON_SLOTS * 4), gear: new Uint8Array(4), order: Order.Idle, tx: x, ty: y, target: -1, buildKind: 0,
       repairId: -1, buff: 0, buffLeft: 0, ult: 0, abLevel: [1, 0, 0, 0], abCool: [0, 0, 0, 0], ready: bot, fireCd: 0, shot: 0, hurt: 0, harm: 0,
-      evo: 0, rounds: 0, moving: false, wander: 2 + id, site: -1, searchT: 0, revTarget: -1, channel: 0, emoteLeft: 0, tauntCool: 0, taunts: 0, downT: 0, medkits: 1, heal: 0, steerTurns: 0, steerLeft: 0, sprint: false, stamina: 1, winded: false, gunId: 0, st: [0, 0, 0, 0, 0, 0],
+      evo: 0, rounds: 0, moving: false, wander: 2 + id, site: -1, searchT: 0, revTarget: -1, channel: 0, emoteLeft: 0, tauntCool: 0, taunts: 0, tauntLine: 0, tauntLines: bot ? DEFAULT_TAUNT_LINES : this.opt.taunts ?? DEFAULT_TAUNT_LINES, downT: 0, medkits: 1, heal: 0, steerTurns: 0, steerLeft: 0, sprint: false, stamina: 1, winded: false, gunId: 0, st: [0, 0, 0, 0, 0, 0],
       // A random survivor, a different outfit for each.
       look: ((Math.floor(this.rnd() * 0x10000000) << 4) | (id * 3 % 10)) >>> 0,
     };
@@ -1469,12 +1472,16 @@ export class DemoHost implements Transport {
   }
 
   // Pulls every creep within the taunt radius onto p; the evac's last word is the shout only
-  // (internal/game World.Taunt).
-  private taunt(p: DPlayer): void {
+  // (internal/game World.Taunt). line is the line chosen on the wheel, from 0, kept as the host
+  // keeps it (game.TauntChoice): one off in p's lines, past the last or none is the walk (0).
+  // A bot chooses one of its lines about half the time.
+  private taunt(p: DPlayer, line?: number): void {
     const tw = this.welcome.taunt, shout = this.lastWord(p);
     if (!shout && (p.hp <= 0 || this.phase === Phase.Over)) return;
     if (p.tauntCool > 0) { if (!p.bot) this.toast(`taunt not ready: ${p.tauntCool.toFixed(1)}s`); return; }
     p.tauntCool = tw.cool; p.taunts = (p.taunts + 1) & 255;
+    if (p.bot && this.rnd() < 0.5) { const on = linesOn(p.tauntLines); line = on.length ? on[Math.floor(this.rnd() * on.length)] : undefined; }
+    p.tauntLine = line !== undefined && line >= 0 && line < TAUNT_LINES && p.tauntLines & (1 << line) ? line + 1 : 0;
     if (shout) { if (p.aboard && this.phase !== Phase.Over) p.emoteLeft = 1.6; return; }
     p.emoteLeft = 1.6;
     this.bl.push(p.x, p.y, tw.radius, BlastKind.Taunt);
@@ -2029,7 +2036,7 @@ export class DemoHost implements Transport {
       w.u16(p.reloadLeft > 0 ? 1 << p.cur : 0);
       w.u8(0); w.u8(0); w.u16(0); // no legendary swings, art or its cooldown
       w.u8(0); // never slowed
-      w.u8(p.taunts); w.u16(DEFAULT_TAUNT_LINES); // every survivor on the default lines
+      w.u8(p.taunts); w.u8(p.tauntLine); w.u16(p.tauntLines);
       for (let k = 0; k < 5; k++) w.u16(p.st[k]);
       w.u32(p.st[5]); w.u32(0);
       w.str8(p.name);
@@ -2276,7 +2283,7 @@ export class DemoHost implements Transport {
         break;
       }
       case 'ready': p.ready = cmd.on; break;
-      case 'taunt': this.taunt(p); break;
+      case 'taunt': this.taunt(p, cmd.line); break;
       case 'revive': {
         const o = this.players[cmd.p];
         if (!o || o === p || o.hp > 0) { this.toast('nobody to revive there'); break; }

@@ -32,6 +32,7 @@ import { World } from './scene/world';
 import { Game } from './state';
 import { keyboard } from './keys';
 import { showRoute } from './routehold';
+import { ALL_TAUNT_LINES } from './sound/taunt';
 
 // #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&gateopen&route&churn&fixwait=42&corewait=3&webgl
 // A malformed escape is left as typed rather than failing the start.
@@ -194,7 +195,7 @@ async function main(): Promise<void> {
   if (demo) (window as unknown as { tdSound: Sound }).tdSound = sound;
   const toast = (t: string, l: number) => { hud.toast(t, l); if (l === 2) sound.ui('radio_error', 0.45, 0.3); };
   ctl.onToast = toast;
-  ctl.onCue = (c, x, y, key) => { const me = game.me(); if (me) sound.local(c, me, x, y, key); };
+  ctl.onCue = (c, x, y, key, line) => { const me = game.me(); if (me) sound.local(c, me, x, y, key, line); };
   hud.onVolume = (v, save) => { sound.synth.setVolume(v); if (save && !demo) send({ op: 'volume', v }); };
   hud.onMusic = (v, save) => { sound.music.setMusic(v); if (save && !demo) send({ op: 'music', v }); };
   hud.onReticle = (on) => { overlays.reticleOn = on; if (!demo) send({ op: 'reticle', on }); };
@@ -321,6 +322,7 @@ async function main(): Promise<void> {
       cone: Number(P.get('cone') ?? 0) || 0,
       found: P.get('found') ?? undefined,
       places: labMode && P.get('lab') === 'places',
+      taunts: P.has('taunts') ? (P.get('taunts') === 'all' ? ALL_TAUNT_LINES : P.get('taunts') === 'none' ? 0 : parseInt(P.get('taunts')!, 16) & ALL_TAUNT_LINES) : undefined,
     };
     demoKit = await loadDemo();
     // #lab=sound: the sound bench over the lab.
@@ -381,6 +383,9 @@ async function main(): Promise<void> {
     if (P.has('f3')) hud.toggleStats();
     // &route: L held, the creeps' way in shown, until a real L comes up.
     if (P.has('route')) ctl.routeHold.down('L', '', false, false);
+    // &wheel=deg: J held and the taunt wheel open in the middle, the pointer (&mouse) then moved
+    // deg clockwise from up (bare: nothing picked), until a real J comes up. &taunts sets the lines.
+    if (P.has('wheel')) input.holdWheel(ctl.mx >= 0 ? ctl.mx : window.innerWidth / 2, ctl.my >= 0 ? ctl.my : window.innerHeight / 2, P.get('wheel') ? Number(P.get('wheel')) : undefined);
     const sel = P.get('sel');
     if (sel) {
       const [t, id] = sel.split(':');

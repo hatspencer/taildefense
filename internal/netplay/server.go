@@ -841,7 +841,7 @@ func (s *Server) join(p *peer) {
 	}
 	// Each join brings the player's TAUNTS as it is now; a change made in a game applies from
 	// the next.
-	pl.TauntLines = p.lines
+	pl.SetTauntLines(p.lines)
 	p.player = pl
 	p.needKey = true
 	p.out <- s.welcome(p)
@@ -1082,7 +1082,7 @@ func Exec(w *game.World, pl *game.Player, c Cmd) (string, error) {
 			err = w.OrderLoot(pl, int(c.T))
 		}
 	case OpTaunt:
-		err = w.Taunt(pl)
+		err = w.Taunt(pl, c.A)
 	case OpSprint:
 		w.SetSprint(pl, c.A == 1)
 	case OpPause:
@@ -1433,13 +1433,13 @@ const (
 	OpAbility    // A slot, X Y
 	OpBuyAbility // A slot
 	OpLoot       // T site index
-	OpTaunt
-	OpRevive // T player id
-	OpSprint // A 1 held, 0 let go
-	OpPause  // toggles
-	OpPing   // A kind, X Y
-	OpSteer  // A angle in 256ths of a turn, B 1 walking, 0 let go
-	OpMedkit // use one
+	OpTaunt      // A the line chosen, i+1 for line i, 0 the pages' walk (game.TauntChoice)
+	OpRevive     // T player id
+	OpSprint     // A 1 held, 0 let go
+	OpPause      // toggles
+	OpPing       // A kind, X Y
+	OpSteer      // A angle in 256ths of a turn, B 1 walking, 0 let go
+	OpMedkit     // use one
 	OpBuyMedkit
 	OpDifficulty // A difficulty; the host only
 	OpDropWeapon // A weapon kind

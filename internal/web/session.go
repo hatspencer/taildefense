@@ -681,6 +681,8 @@ type cmd struct {
 	Map    bool    `json:"map"` // move: picked on the map
 	V      int     `json:"v"`
 	Text   string  `json:"text"`
+	// taunt: the line chosen on the wheel, from 0; absent is the walk over the lines on.
+	Line *int `json:"line"`
 	// The page's own count for the command, echoed in its ack; optional.
 	Seq *float64 `json:"seq"`
 }
@@ -764,6 +766,11 @@ func (s *session) command(p []byte) bool {
 		nc = netplay.Cmd{Op: netplay.OpReload}
 	case "taunt":
 		nc = netplay.Cmd{Op: netplay.OpTaunt}
+		// Line i goes as i+1, so 0 stays the walk; one past the lines the host takes as the
+		// walk too (game.TauntChoice).
+		if c.Line != nil && *c.Line >= 0 && *c.Line < game.NumTauntLines {
+			nc.A = uint8(*c.Line + 1)
+		}
 	case "ping":
 		nc = netplay.Cmd{Op: netplay.OpPing, A: u8(c.Kind), X: c.X, Y: c.Y}
 	case "pause":

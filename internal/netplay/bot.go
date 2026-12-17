@@ -2,6 +2,7 @@ package netplay
 
 import (
 	"math"
+	"math/bits"
 	"math/rand/v2"
 
 	"taildefense/internal/game"
@@ -44,6 +45,28 @@ var botTauntLines = [...]uint16{game.DefaultTauntLines, game.AllTauntLines, 1 <<
 // BotTauntLines is the taunt lines the i-th bot (from 0) joins with.
 func BotTauntLines(i int) uint16 { return botTauntLines[i%len(botTauntLines)] }
 
+// botTauntLine is the line a bot's taunt chooses, as a player's wheel would: one taunt in
+// three the walk (0), else one of its own lines on, i+1 for line i. It draws nothing from the
+// bot's dice, so choosing changes no other decision, and is the walk with no line on.
+func botTauntLine(p *game.Player, tick uint32) uint8 {
+	h := uint32(p.Taunts)*7 + uint32(p.ID)*3 + tick/game.TickRate
+	n := uint32(bits.OnesCount16(p.TauntLines))
+	if n == 0 || h%3 == 0 {
+		return 0
+	}
+	k := h / 3 % n
+	for i := range game.NumTauntLines {
+		if p.TauntLines&(1<<i) == 0 {
+			continue
+		}
+		if k == 0 {
+			return uint8(i + 1)
+		}
+		k--
+	}
+	return 0
+}
+
 // NewBot is a bot for player id.
 func NewBot(id uint8, seed uint64) *Bot {
 	return &Bot{ID: id, rng: rand.New(rand.NewPCG(seed, uint64(id)+1)), shopped: -1}
@@ -71,7 +94,7 @@ func (b *Bot) Act(w *game.World, do func(Cmd)) {
 		// Aboard the Huey, down as it lifts off, or anyone once it is gone: nothing left to do
 		// but shout at the dead now and then (game.World.Taunt).
 		if p.TauntCool <= 0 && b.rng.IntN(8) == 0 {
-			do(Cmd{Op: OpTaunt})
+			do(Cmd{Op: OpTaunt, A: botTauntLine(p, w.Tick)})
 		}
 		return
 	}
@@ -628,7 +651,7 @@ func (b *Bot) fight(w *game.World, p *game.Player, do func(Cmd)) {
 		}
 	}
 	if p.TauntCool <= 0 && p.HP > p.MaxHP*.7 && b.rng.IntN(15) == 0 {
-		do(Cmd{Op: OpTaunt})
+		do(Cmd{Op: OpTaunt, A: botTauntLine(p, w.Tick)})
 	}
 	if ws := &p.Weapons[p.Cur]; ws.Ammo == 0 && ws.Reload == 0 {
 		do(Cmd{Op: OpReload})

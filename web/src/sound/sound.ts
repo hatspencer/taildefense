@@ -292,7 +292,7 @@ export class Sound {
   // round trip later. x, y is where it happens (a build's centre); key tells it from others of
   // its cue (a build's tile). Marked, so the frame-driven sound of the same act is skipped.
   private localAt = new Map<string, number>();
-  local(cue: LocalCue, me: Player, x: number, y: number, key: string = cue): void {
+  local(cue: LocalCue, me: Player, x: number, y: number, key: string = cue, line = -1): void {
     if (!this.synth.ready) return;
     const now = performance.now();
     if (this.localAt.size > 32) for (const [k, at] of this.localAt) if (now - at > LOCAL_HOLD) this.localAt.delete(k);
@@ -308,7 +308,7 @@ export class Sound {
       }
       case 'medkit': this.synth.play('medkit', this.flat(0.55)); break;
       case 'taunt': {
-        const s = this.taunts.local(me, now);
+        const s = this.taunts.local(me, now, line);
         if (s) this.synth.play(s.name, this.flat(TAUNT_LOUD), 0, 1, Prio.Own, 'auto', s.line);
         break;
       }

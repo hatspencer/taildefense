@@ -160,10 +160,10 @@ func TestTauntPullsCreepsOntoTheTaunter(t *testing.T) {
 		w.SpawnCreep(CWalker, x+8, y+float32(i)*.5)
 	}
 	w.Step()
-	if err := w.Taunt(p); err != nil {
+	if err := w.Taunt(p, 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.Taunt(p); err == nil {
+	if err := w.Taunt(p, 0); err == nil {
 		t.Fatal("taunted twice in a row")
 	}
 	// Past the stun the survivor's first shots gave them.
@@ -541,7 +541,7 @@ func TestTauntRightAfterCreepsDieStaysInBounds(t *testing.T) {
 		w.Creeps[i].HP = 0
 	}
 	w.Step()
-	if err := w.Taunt(p); err != nil {
+	if err := w.Taunt(p, 0); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -634,7 +634,7 @@ func TestTauntCooldownIsTheGames(t *testing.T) {
 	}
 	for _, c := range []struct{ set, want float32 }{{MinTauntCool, MinTauntCool}, {30, 30}, {1, MinTauntCool}, {500, MaxTauntCool}} {
 		w.TauntCool, p.TauntCool = c.set, 0
-		if err := w.Taunt(p); err != nil {
+		if err := w.Taunt(p, 0); err != nil {
 			t.Fatal(err)
 		}
 		if p.TauntCool != c.want {
@@ -642,13 +642,13 @@ func TestTauntCooldownIsTheGames(t *testing.T) {
 		}
 	}
 	w.TauntCool, p.TauntCool = MinTauntCool, 0
-	if err := w.Taunt(p); err != nil {
+	if err := w.Taunt(p, 0); err != nil {
 		t.Fatal(err)
 	}
 	for range MinTauntCool*TickRate + 1 {
 		w.Step()
 	}
-	if err := w.Taunt(p); err != nil {
+	if err := w.Taunt(p, 0); err != nil {
 		t.Errorf("after %ds: %v", MinTauntCool, err)
 	}
 	if nw := w.Restart(8); nw.TauntCool != MinTauntCool {

@@ -320,7 +320,7 @@ func shoutOnly(t *testing.T, w *World, p *Player, when string) {
 	ci := creepBeside(t, w, p)
 	p.TauntCool, p.Emote, p.EmoteLeft = 0, 0, 0
 	taunts, blasts, toasts := p.Taunts, len(w.Blasts), len(w.Toasts)
-	if err := w.Taunt(p); err != nil {
+	if err := w.Taunt(p, 0); err != nil {
 		t.Fatalf("%s: %s: %v", when, p.Name, err)
 	}
 	if p.Taunts != taunts+1 || p.TauntCool != DefaultTauntCool {
@@ -335,7 +335,7 @@ func shoutOnly(t *testing.T, w *World, p *Player, when string) {
 	if len(w.Blasts) != blasts || len(w.Toasts) != toasts {
 		t.Errorf("%s: blasts %d→%d, toasts %d→%d", when, blasts, len(w.Blasts), toasts, len(w.Toasts))
 	}
-	if err := w.Taunt(p); err == nil {
+	if err := w.Taunt(p, 0); err == nil {
 		t.Errorf("%s: %s taunted again on the cooldown", when, p.Name)
 	}
 	if err := w.Check(); err != nil {
@@ -361,7 +361,7 @@ func TestTheEvacsEndIsALastWord(t *testing.T) {
 		t.Fatalf("aboard %v alive %v", a.Aboard, a.Alive)
 	}
 	b.Alive, b.HP, b.Respawn = false, 0, 20
-	if err := w.Taunt(b); err == nil || err.Error() != "you are down" {
+	if err := w.Taunt(b, 0); err == nil || err.Error() != "you are down" {
 		t.Errorf("a survivor down on the ground taunted before lift-off: %v", err)
 	}
 	shoutOnly(t, w, a, "landed")
@@ -374,7 +374,7 @@ func TestTheEvacsEndIsALastWord(t *testing.T) {
 	ci := creepBeside(t, w, b)
 	b.TauntCool = 0
 	blasts := len(w.Blasts)
-	if err := w.Taunt(b); err != nil {
+	if err := w.Taunt(b, 0); err != nil {
 		t.Fatalf("departing, left behind standing: %v", err)
 	}
 	if w.Creeps[ci].Hunt != int8(b.ID) || len(w.Blasts) != blasts+1 || b.Emote != 1 {
@@ -402,10 +402,10 @@ func TestAGameLostRefusesATaunt(t *testing.T) {
 			// A radio game nobody called the Huey in: it is gone without ever coming.
 			w.Evac.Stage, w.Evac.Uncalled = EvacGone, true
 		}
-		if err := w.Taunt(a); err != errOver {
+		if err := w.Taunt(a, 0); err != errOver {
 			t.Errorf("uncalled %v: taunted in a game lost: %v", uncalled, err)
 		}
-		if err := w.Taunt(b); err == nil {
+		if err := w.Taunt(b, 0); err == nil {
 			t.Errorf("uncalled %v: taunted down in a game lost", uncalled)
 		}
 		if a.Taunts != 0 || b.Taunts != 0 {

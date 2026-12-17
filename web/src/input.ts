@@ -1,9 +1,12 @@
 import type { CameraRig } from './camera';
-import { type Controller, KEYS } from './controller';
+import { type Controller, KEYS, NO_TAUNT_LINES } from './controller';
 import type { Hud } from './hud/hud';
 import { keyboard } from './keys';
 import { steerDue } from './predict';
 import { CROWBAR, GREAT, KATANA, K_ARMORY, PF_ALIVE, sellValue } from './protocol';
+import { linesOn } from './sound/taunt';
+import { ClickGate, WHEEL_HOLD, wheelRefusal } from './tauntkey';
+import { wheelSize } from './hud/wheel';
 
 // How long G is held to drop the weapon in hand, in ms.
 export const DROP_HOLD = 1000;
@@ -32,12 +35,53 @@ export class Input {
   onRetroToggle: () => void = () => {};
   private dropTimer = 0; // G held: drops the weapon in hand when it fires
   private shiftTap = false; // Shift down while placing or pinging, with no click since
+  // The pointer anywhere in the window, over the HUD too, and whether it is over the page: the
+  // taunt wheel reads how it moves, while the controller's stays where it was when the wheel
+  // opened.
+  private px = 0;
+  private py = 0;
+  private pin = false;
+  private wheelLines: number[] = []; // the lines the open wheel shows, by slice
+  private wheelWins = 0; // the windows open when it opened (Hud.windowsShown)
+  private readonly gate = new ClickGate(); // the clicks the taunt wheel takes
 
-  constructor(canvas: HTMLCanvasElement, private ctl: Controller, private rig: CameraRig, private hud: Hud) {
-    canvas.addEventListener('pointermove', (e) => { ctl.mx = e.clientX; ctl.my = e.clientY; ctl.mouseIn = true; });
-    canvas.addEventListener('pointerleave', () => { ctl.mouseIn = false; });
+  constructor(private canvas: HTMLCanvasElement, private ctl: Controller, private rig: CameraRig, private hud: Hud) {
+    // While the taunt wheel is open the aim, the hover and a cast stay where it opened: the
+    // controller's pointer and whether it is over the view are frozen until it closes.
+    canvas.addEventListener('pointermove', (e) => { if (!ctl.tauntKey.open) { ctl.mx = e.clientX; ctl.my = e.clientY; ctl.mouseIn = true; } });
+    canvas.addEventListener('pointerleave', () => { if (!ctl.tauntKey.open) ctl.mouseIn = false; });
+    // The open wheel takes left and right presses and what follows from them (ClickGate): the
+    // middle button stays the camera's, a press begun before it opened stays the page's.
+    const gate = this.gate, open = () => ctl.tauntKey.open;
+    const stop = (e: Event) => { e.preventDefault(); e.stopPropagation(); };
+    const press = (e: MouseEvent) => {
+      const r = gate.down(e.button, open());
+      if (r === 'pass') return;
+      stop(e);
+      if (r === 'cancel') this.shutWheel();
+    };
+    const release = (e: MouseEvent) => { if (gate.up(e.button, open(), performance.now())) stop(e); };
+    window.addEventListener('pointermove', (e) => {
+      // A wheel due before this move, its frame late, opens first: the move is a pick.
+      if (ctl.tauntKey.due(e.timeStamp)) this.tauntTick(e.timeStamp);
+      this.px = e.clientX; this.py = e.clientY; this.pin = true; ctl.tauntKey.point(e.clientX, e.clientY);
+      // A second button pressed or let go while another is held comes only as a move.
+      if (e.button >= 0) {
+        const bit = e.button === 0 ? 1 : e.button === 1 ? 4 : e.button === 2 ? 2 : 1 << e.button;
+        if (e.buttons & bit) { const r = gate.down(e.button, open()); if (r === 'cancel') this.shutWheel(); }
+        else gate.up(e.button, open(), performance.now());
+      }
+      gate.sync(e.buttons);
+    }, { capture: true, passive: true });
+    window.addEventListener('mouseout', (e) => { if (!e.relatedTarget) this.pin = false; });
+    for (const t of ['pointerdown', 'mousedown']) window.addEventListener(t, (e) => press(e as MouseEvent), { capture: true });
+    for (const t of ['pointerup', 'mouseup']) window.addEventListener(t, (e) => release(e as MouseEvent), { capture: true });
+    for (const t of ['click', 'auxclick', 'contextmenu']) {
+      window.addEventListener(t, (e) => { if (gate.click((e as MouseEvent).button, open(), performance.now())) stop(e); }, { capture: true });
+    }
     canvas.addEventListener('pointerdown', (e) => {
-      ctl.mx = e.clientX; ctl.my = e.clientY; ctl.mouseIn = true; ctl.shift = e.shiftKey;
+      if (!ctl.tauntKey.open) { ctl.mx = e.clientX; ctl.my = e.clientY; ctl.mouseIn = true; }
+      ctl.shift = e.shiftKey;
       this.hud.closeTransient();
       if (e.button === 0) ctl.leftClick(e.altKey);
       else if (e.button === 2) ctl.rightClick();
@@ -68,12 +112,92 @@ export class Input {
       if (up === 'N') this.holdCore(false);
       if (up === 'G') this.holdDrop(false);
       ctl.routeHold.up(up, e.code);
+      this.tauntUp(up, e.code, e.timeStamp);
     });
   }
 
   // Every key and hold let go, as if released.
   private letGo(): void {
-    this.shiftTap = false; this.keys.clear(); this.steer.clear(); this.spaceUp(false); this.holdCore(false); this.holdDrop(false); this.ctl.routeHold.letGo();
+    this.shiftTap = false; this.keys.clear(); this.steer.clear(); this.spaceUp(false); this.holdCore(false); this.holdDrop(false); this.ctl.routeHold.letGo(); this.shutWheel();
+  }
+
+  // J down: the second of a double tap is a taunt on the walk at once; otherwise the taunt key
+  // waits to see whether it is held (the wheel) or tapped.
+  private tauntDown(code: string, at: number): void {
+    if (this.ctl.tauntKey.down('J', code, false, false, at) === 'random') this.ctl.taunt();
+  }
+
+  // J up: let go of the open wheel, the line pointed at shouted; nothing with none pointed at.
+  // at is the key's own time.
+  private tauntUp(name: string, code: string, at: number): void {
+    const k = this.ctl.tauntKey;
+    if (k.due(at)) this.tauntTick(at);
+    if (k.up(name, code) !== 'release') return;
+    const line = this.wheelLines[k.pick(this.wheelLines.length)];
+    this.shutWheel();
+    if (line !== undefined) this.ctl.taunt(line);
+  }
+
+  // Why J opens no wheel now, in words for the player, or '' when it opens.
+  private noWheel(): string {
+    const me = this.ctl.me(), r = me ? wheelRefusal(me.tauntLines, me.tauntCool) : null;
+    return r === 'none' ? NO_TAUNT_LINES : r !== null ? `taunt ready in ${r}s` : '';
+  }
+
+  // Each frame: the wheel opened once J is held, a single tap's hint, and the open wheel fed;
+  // it closes, with no taunt, when none can be sent, it cools after all (a taunt just sent, the
+  // host's word of it a round trip late), or a window, the chat or a menu opens.
+  private tauntTick(now: number): void {
+    const k = this.ctl.tauntKey, hud = this.hud;
+    const act = k.tick(now);
+    // The hint promises a wheel and a random line only when J would give them.
+    if (act === 'hint') hud.flash(this.noWheel() || `${keyboard.label('J')} again for a random taunt, hold to pick one`);
+    if (act === 'open') this.openWheel();
+    if (!k.open) return;
+    if (!this.ctl.canTaunt() || this.noWheel() || hud.windowsShown() & ~this.wheelWins) { this.shutWheel(); return; }
+    hud.wheel.update(k.pick(this.wheelLines.length), k.vec());
+  }
+
+  // The wheel of the lines on, in the middle of the window; with none on or the
+  // taunt cooling, a word of that instead. Not at all while no taunt can be sent.
+  private openWheel(): void {
+    const ctl = this.ctl, k = ctl.tauntKey, me = ctl.me();
+    if (!me || !ctl.canTaunt()) { k.cancel(); return; }
+    const no = this.noWheel();
+    if (no) { k.cancel(); this.hud.flash(no); return; }
+    const lines = linesOn(me.tauntLines);
+    const w = window.innerWidth, h = window.innerHeight, size = wheelSize(w, h);
+    k.start(this.px, this.py, this.pin || ctl.mouseIn, w, h);
+    this.wheelLines = lines;
+    this.wheelWins = this.hud.windowsShown();
+    this.gate.opened();
+    this.hud.wheel.open(lines, w / 2, h / 2, size);
+    this.hud.wheel.update(-1, null);
+  }
+
+  // The wheel closed with no taunt, and the controller's pointer back on the real one.
+  private shutWheel(): void {
+    const k = this.ctl.tauntKey, was = k.open || this.hud.wheel.isOpen;
+    k.cancel();
+    if (!was) return;
+    this.hud.wheel.close();
+    // Back on the real pointer, over the view only when the view is what is under it.
+    if (!this.pin) { this.ctl.mouseIn = false; return; }
+    this.ctl.mx = this.px; this.ctl.my = this.py;
+    this.ctl.mouseIn = document.elementFromPoint(this.px, this.py) === this.canvas;
+  }
+
+  // #demo&wheel: J held with the pointer at x, y and the wheel open, the pointer then moved
+  // 120 px deg clockwise from up if given, for a picture; a real J coming up lets go of it.
+  holdWheel(x: number, y: number, deg?: number): void {
+    const k = this.ctl.tauntKey, now = performance.now();
+    this.px = x; this.py = y; this.pin = true;
+    k.down('J', '', false, false, now - WHEEL_HOLD);
+    this.tauntTick(now);
+    if (deg === undefined || !k.open) return;
+    const a = deg * Math.PI / 180;
+    k.point(x + 120 * Math.sin(a), y - 120 * Math.cos(a));
+    this.tauntTick(now);
   }
 
   // T: the next turret, in the order they stand in the base's list, selected (so its upgrade
@@ -187,6 +311,7 @@ export class Input {
     if (k === 'F4') { e.preventDefault(); this.onRetroToggle(); return; }
     if (k === 'F10') { e.preventDefault(); hud.toggleMenu(); return; }
     if (k === 'Escape') {
+      if (ctl.tauntKey.open) { this.shutWheel(); return; }
       if (ctl.cancel()) { hud.buildCard = false; return; }
       if (hud.buildCard) { hud.buildCard = false; return; }
       if (hud.closeWindows()) return;
@@ -271,7 +396,7 @@ export class Input {
         ctl.interact();
         return;
       }
-      case 'J': ctl.taunt(); return;
+      case 'J': this.tauntDown(e.code, e.timeStamp); return;
     }
   }
 
@@ -280,6 +405,7 @@ export class Input {
   // where it was panned to until the hero is moved again by a fresh WASD press or a Space tap.
   update(dt: number): void {
     this.steerKeys();
+    this.tauntTick(performance.now());
     let dx = 0, dy = 0;
     if (this.keys.has('ArrowLeft')) dx -= 1;
     if (this.keys.has('ArrowRight')) dx += 1;

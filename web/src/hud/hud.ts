@@ -22,6 +22,7 @@ import { FirstRun, firstRunSeen } from './firstrun';
 import { BladePick } from './pick';
 import { helpHTML } from './help';
 import { linkBadge } from './link';
+import { TauntWheel } from './wheel';
 import type { PathMsg } from '../protocol';
 import { Pad, focusFirst, navKey, step } from './nav';
 
@@ -106,6 +107,8 @@ export class Hud {
   };
   private slots: Slot[] = [];
   private taunt: Slot & { cap: HTMLElement };
+  // J held: the taunt wheel (wheel.ts), opened and fed by input.ts.
+  readonly wheel: TauntWheel;
   private med!: HTMLElement;
   private wslots: HTMLElement[] = [];
   private card: HTMLElement;
@@ -142,6 +145,7 @@ export class Hud {
   constructor(parent: HTMLElement, private ctl: Controller) {
     const root = el('div', 'hud', parent);
     this.root = root;
+    this.wheel = new TauntWheel(root);
 
     // Top bar.
     const top = el('div', 'top', root);
@@ -310,6 +314,7 @@ export class Hud {
     const ts = mkSlot('slot taunt', keyboard.label('J'));
     ts.icon.innerHTML = TAUNT_ICON;
     const cap = el('div', 'cap', ts.root, 'taunt');
+    // A click is a taunt on the walk, as a double tap of J is; the wheel is J's alone.
     ts.root.onclick = () => ctl.taunt();
     this.tipOn(ts.root, () => this.tauntTip());
     this.taunt = { ...ts, cap };
@@ -394,7 +399,7 @@ export class Hud {
   private tauntTip(): string {
     const t = this.ctl.game.welcome?.taunt;
     if (!t) return '';
-    return `<b>Taunt</b>${kbd('J')}<br>Shout: every creep within ${t.radius} tiles comes for you for ${t.time}s. Pull them off a teammate or into your turrets.<br><span class="muted">cooldown ${t.cool}s</span>`;
+    return `<b>Taunt</b>${kbd('J')}<br>Shout: every creep within ${t.radius} tiles comes for you for ${t.time}s. Pull them off a teammate or into your turrets.<br>Hold ${kbd('J')} and move the mouse toward a line on the wheel, let go to shout it. Tap it twice, or click here, for a random line.<br><span class="muted">cooldown ${t.cool}s</span>`;
   }
 
   private medkitTip(): string {
@@ -610,6 +615,14 @@ export class Hud {
     if (this.ctl.armoryOpen) { this.ctl.openArmory(false); return true; }
     if (this.minimap.expanded) { this.minimap.toggle(false); return true; }
     return false;
+  }
+
+  // Which windows are open, a bit each: the chat, the menu, help, the first steps, the blade
+  // pick, the field report, the Tab window and the armory. The taunt wheel closes when one opens.
+  windowsShown(): number {
+    let m = 0;
+    [this.chat.input, this.menu, this.help, this.firstRun.root, this.pick.root, this.over, this.score].forEach((w, i) => { if (!w.classList.contains('hidden')) m |= 1 << i; });
+    return this.ctl.armoryOpen ? m | 1 << 7 : m;
   }
 
   // A click in the world closes help and menu.

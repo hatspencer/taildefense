@@ -453,7 +453,7 @@ export type TextMsg = Welcome | Toast | Status | End | DifficultyMsg | LastWaveM
 export type Command = (
   | { op: 'move' | 'amove'; x: number; y: number; map?: boolean }
   | { op: 'attack'; id: number }
-  | { op: 'stop' } | { op: 'hold' } | { op: 'reload' } | { op: 'leave' } | { op: 'taunt' } | { op: 'sprint'; on: boolean } | { op: 'pause' }
+  | { op: 'stop' } | { op: 'hold' } | { op: 'reload' } | { op: 'leave' } | { op: 'taunt'; line?: number } | { op: 'sprint'; on: boolean } | { op: 'pause' }
   // on: the same map again rather than a new one.
   | { op: 'restart'; on: boolean }
   | { op: 'revive'; p: number }
@@ -523,9 +523,13 @@ export class Player {
   // starts a swing's animation when it moves). art: the weapon art under way, artFrac how far
   // along, 0..1; artCool: seconds until it can be used again.
   swings = 0; art = 0; artFrac = 0; artCool = 0;
-  // taunts: a counter of the survivor's taunts, bumped on each, wrapping at 256; the line shouted
-  // is picked from it and the id (sound/taunt.ts), so every page hears the same one.
+  // taunts: a counter of the survivor's taunts, bumped on each, wrapping at 256; with no line
+  // chosen, the line shouted is picked from it and the id (sound/taunt.ts), so every page hears
+  // the same one.
   taunts = 0;
+  // tauntLine: the line the last taunt chose on the wheel, i+1 for line i, 0 for none (the
+  // walk); sent with taunts, so a taunt and its line come in the same frame.
+  tauntLine = 0;
   // tauntLines: the lines the survivor's taunts may shout, a bit a line: their player's TAUNTS,
   // given when they joined (sound/taunt.ts); none on, and their taunts are silent.
   tauntLines = DEFAULT_TAUNT_LINES;
@@ -708,7 +712,7 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
       p.abLevel[a] = d.getUint8(o); p.abCool[a] = d.getUint16(o + 1, true) / 10; o += 3;
     }
     p.medkits = d.getUint8(o); p.heal = d.getUint8(o + 1) / 10; p.reloading = d.getUint16(o + 2, true);
-    p.swings = bytes[o + 4]; const art = bytes[o + 5]; p.art = art >> 5; p.artFrac = (art & 31) / 31; p.artCool = d.getUint16(o + 6, true) / 10; p.slow = bytes[o + 8] / 100; p.taunts = bytes[o + 9]; p.tauntLines = d.getUint16(o + 10, true); o += 12;
+    p.swings = bytes[o + 4]; const art = bytes[o + 5]; p.art = art >> 5; p.artFrac = (art & 31) / 31; p.artCool = d.getUint16(o + 6, true) / 10; p.slow = bytes[o + 8] / 100; p.taunts = bytes[o + 9]; p.tauntLine = bytes[o + 10]; p.tauntLines = d.getUint16(o + 11, true); o += 13;
     p.downs = d.getUint16(o, true); p.revives = d.getUint16(o + 2, true); p.built = d.getUint16(o + 4, true);
     p.searched = d.getUint16(o + 6, true); p.bosses = d.getUint16(o + 8, true);
     p.taken = d.getUint32(o + 10, true); p.turret = d.getUint32(o + 14, true); o += 18;

@@ -272,8 +272,15 @@ The bosses take turns: one at wave 10, two at 20, three at 30.
 **Pulling them**
 
 - Gunfire is loud: it wakes guards and draws wave creeps. Rain and storms muffle it.
-- A taunt (J) pulls everything around you for 5 s. You choose which lines it shouts in Settings.
-  The host chooses how long it takes to come back: 12 s unless they changed it.
+- A taunt pulls everything around you for 5 s. You choose which lines it may shout in Settings.
+  - The host chooses how long it takes to come back: 12 s unless they changed it.
+  - Hold J: the taunt wheel opens in the middle of the screen. Move the mouse toward a line,
+    no click, and let go to shout it.
+  - Tap J twice, or click the taunt slot, for a random line.
+  - While the taunt cools down, no wheel opens: J says when it is ready.
+  - Let go in the middle, or press Esc or right-click, to shout nothing.
+  - With one line on, the whole wheel is that line. With none on, J does nothing but say where
+    to turn lines on.
 - Small packs wander the wastes and come for you if you get close. Every tenth wave they all
   rush the generator, and the wave isn't over until they are dead.
 

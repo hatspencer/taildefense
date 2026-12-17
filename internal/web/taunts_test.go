@@ -9,11 +9,13 @@ import (
 	"testing"
 
 	"taildefense/internal/game"
+	"taildefense/internal/netplay"
 )
 
 // The page's taunt lines (web/src/sound/taunt.ts) are the host's (internal/game/taunts.go):
-// as many, the same words in the same order, and the same default mask, so a TAUNTS name
-// switches the line the page plays and a record without a mask means the same lines on both.
+// as many, the same names and words in the same order, and the same default mask, so a TAUNTS
+// name switches the line the page plays, the wheel names it as the setting does, and a record
+// without a mask means the same lines on both.
 func TestThePageHasTheHostsTauntLines(t *testing.T) {
 	b, err := os.ReadFile("../../web/src/sound/taunt.ts")
 	if err != nil {
@@ -40,10 +42,15 @@ func TestThePageHasTheHostsTauntLines(t *testing.T) {
 	if m := num("DEFAULT_TAUNT_LINES"); m != uint64(game.DefaultTauntLines) {
 		t.Errorf("the page's default lines are %014b, the host's %014b", m, game.DefaultTauntLines)
 	}
+	at := 0
 	for i, l := range game.TauntLines {
-		if want := fmt.Sprintf("//   %d %q", i, l.Text); !strings.Contains(src, want) {
-			t.Errorf("taunt.ts does not list line %d as %s", i, want)
+		want := fmt.Sprintf("{ name: %q, text: %q },", l.Name, l.Text)
+		k := strings.Index(src, want)
+		if k < 0 || k < at {
+			t.Errorf("taunt.ts does not list line %d as %s, after line %d", i, want, i-1)
+			continue
 		}
+		at = k
 	}
 }
 
@@ -71,6 +78,28 @@ func TestThePageRegistersATakeOfEveryTauntLine(t *testing.T) {
 			if name != fmt.Sprintf("shout%s%d", v, i) || !strings.Contains(src, want) {
 				t.Errorf("shout_%s take %d is %s, not shout_%s_%d.mp3", strings.ToLower(v), i, name, strings.ToLower(v), i)
 			}
+		}
+	}
+}
+
+// The page's taunt names its line from 0, or none for the walk; the host gets line i as i+1
+// and the walk as 0, so line 0 and no line never meet. A line past the last goes as the walk.
+func TestThePagesTauntCarriesItsLine(t *testing.T) {
+	s := &session{up: &toHost{cmds: make(chan netplay.Cmd, 8)}, cmds: newCmdLog()}
+	for _, c := range []struct {
+		json string
+		want uint8
+	}{
+		{`{"op":"taunt"}`, 0},
+		{`{"op":"taunt","line":0}`, 1},
+		{`{"op":"taunt","line":13}`, 14},
+		{`{"op":"taunt","line":14}`, 0},
+		{`{"op":"taunt","line":-1}`, 0},
+	} {
+		s.command([]byte(c.json))
+		got := <-s.up.cmds
+		if got.Op != netplay.OpTaunt || got.A != c.want {
+			t.Errorf("%s: op %d line %d, want %d %d", c.json, got.Op, got.A, netplay.OpTaunt, c.want)
 		}
 	}
 }
