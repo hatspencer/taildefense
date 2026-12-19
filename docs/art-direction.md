@@ -108,12 +108,61 @@ is settled, with the file that holds it; "default" marks a choice the owner has 
   to show as painted: saturation at 0.9, the darks lifted 6% towards a pale dun (`#4f4738`) for
   the dust in the air, blue taken out of the darks (to 0.88 at black), a
   vignette of 16% in the very corners, 40 levels a channel behind unpatterned noise. Dusk and
-  rain multiply by a cold `(0.5, 0.6, 0.86)`, up to half way; the sun, sky and fill dim and
-  cool with them from the daylight values. The dusk sun is a pale warm `#f2d6b8`, not orange,
-  and the generator's lamp a small pale pool (12, reaching 11 m), so the wave's ground stays
-  the olive and ochre of the picture, darker, with its mottle (it went a flat rust under an
-  orange sun and a lamp pool that read as a vignette). The low-health warning is the HUD's red
-  edge only (`.hurt` in `web/app.css`), never a tint over the scene (default).
+  rain multiply by a cold `(0.5, 0.6, 0.86)`: a wave's night by 0.24 to 0.3 (deeper the
+  harder the difficulty), rain by up to 0.25 more, half way at most. Held back from the old
+  dusk's 0.35 so it does not cool the flashlights with the rest. At night (`uMoon`) the dun
+  lift and the warm tint of the darks fade out and the darkest go cold instead, by
+  `(0.8, 0.95, 1.5)`, fully below 4% of white and not at all above 20%: unlit ground reads moonlit blue on every
+  difficulty, and the beams stay warm. The low-health warning is the
+  HUD's red edge only (`.hurt` in `web/app.css`), never a tint over the scene (default).
+- **Night** (`scene/world.ts`, numbers in `nightlight.ts`): a wave is fought by the warm light
+  of flashlights and the generator's lamp under a weak cold moon, on every difficulty. By day
+  (every break) none of this shows: the sun, sky and fill are the day's to the number.
+  - *The moon* is the sun turned a cold `#7090dc`, with the sky light `#5c74b4` and its
+    ground colour `#3c4c8c`. The fill from the camera turns from the day's `#fff9f0` to a
+    cold `#6c8ef0`. Sun, sky and fill fall to 0.8, 0.42 and 0.36 on easy and normal, 0.25,
+    0.12 and 0.18 on hard, and 0.05, 0.035 and 0.16 on brutal: moderately darker than the old
+    dusk, much darker, near black. The fill is the floor: a creep in sight keeps a lit side
+    to read against the ground, brutal's too. The sky and the haze go from `#161a20` to
+    `#07080b` on brutal. Night and a change of difficulty in play ease over, as dusk does, and
+    snap to the goal once close, so the day is the day to the number and its lights go off.
+  - *Flashlights*: your own and the nearest two teammates' whose light can reach the view,
+    each a warm `#ffe2b0` spot the width of the sight cone (0.45 rad each side), held at the
+    chest 1.3 m up and 0.35 m ahead, aimed at the ground 7 m out. Held that low, what stands in
+    it throws a long shadow away from the holder, across the ground and up walls. The shadow
+    starts 0.55 m from the lamp, past the holder's own arms and gun. A teammate keeps a beam
+    until another is 4 tiles nearer, and a beam fades out over a quarter second before it
+    moves. Off for anyone down, aboard or in goggles. On easy and normal a beam reaches 20 m;
+    on hard and brutal no further than its holder sees (the pool, brutal's beam, the scope),
+    so it shows nothing the team's sight does not.
+  - *The spill*: each drawn beam's holder also has a soft warm light straight down from
+    2.5 m, 1 m ahead (full penumbra, no shadow), 14, 12 and 10 strong by difficulty. Its cone
+    and its distance both end at the pool of sight, so it fades out there: as far as the
+    holder sees round them at night on hard and brutal (7 and 3), 4 on easy and normal. It
+    joins the holder to the beam, which first meets the ground some 3 tiles out. It is off
+    with the beam (goggles, down, aboard) and casts nothing, so the beam's shadows stay whole.
+  - *Figures at night*: they take a spot's light at 0.6 (`paint.ts` `FIGURE_SPOT`), so a
+    creep close in a beam keeps its shading instead of a flat cream block. They also take a
+    cold blue floor of their own (`uRim`, linear `(0.42, 0.56, 1)`): a moonlit edge where
+    they turn from the camera and a little cold fill, 0.02, 0.06 and 0.08 by difficulty. A
+    creep in sight but outside every light shows as a cold silhouette against the black
+    ground. The ground takes none of it, and a creep the team does not see is not drawn.
+  - *Smoke and dust* puffs darken with the night as the motes do (`uMoteLight`), a step
+    darker and warmer still, and thin out to a fifth, so they neither lie pale over the dark
+    nor hide the creeps in them. Blood and scorch marks, unlit too, sink to a third of their
+    day colour. Fire, flashes and tracers keep their glow.
+  - *The generator's lamp* is a wide warm spot `#ffd29a` from the work light on its tripod
+    (2.3 m up at the generator's back left), aimed down over the generator, 15 m. The
+    generator itself throws no shadow in it, or its canopy would swallow the yard: what stands
+    round it looms out across the yard instead.
+  - *Shadows*: every night light casts, crisp for the chunky pixels: one compared sample, not
+    the sun's five with noise, which would shimmer as a beam sways. Your beam's map
+    is 1024, the teammates' 512, the lamp's 1024, drawn every second frame (and on the first
+    frame it is back, never a stale one). The shader warm-up behind the splash draws every
+    caster into your beam's map and the lamp's, so the first nightfall builds nothing. Creeps and
+    survivors take the night lights' shadows but never the sun's
+    (`paint.ts` `nightShadowsOnly`): one behind a wall stays dark in a beam, and by day
+    figures are shaded as they always were. A light that is off has no shadow pass.
 - **Palette** (`scene/palette.ts`): the table above as `PAL`, with `darker`, `lighter`, `blend`,
   `stained`, and `mute`/`garment` for a player's colour. Models take their colours from it.
 - **Ground**: the terrain's grass is the picture's lit ground, `#5e512a`, and the ground's
@@ -611,9 +660,11 @@ it collides, nothing is searched, and the sim never hears of it.
 - **Cost.** One instanced mesh a kind, 56 in all with the crows, culled by 16-tile block like
   the terrain's scatter. Every prop has a rank: set pieces (poles, wires, boards, checkpoints,
   scarecrows, carts, parachutes) are kept at every detail level, the rest go by rank as the
-  detail governor steps down (all at levels 0-1, then 80%, 65%, 50%, 40% of them), and the low
-  kinds stop casting shadows from level 3. On the demo's 480x300 map: 2912 props at full detail
-  (2782 before the countryside and the army's kinds), 2588 / 2372 / 2105 / 1942 at levels 2-5,
+  detail governor's day steps come (`detail.ts` Settings `props`: all at full detail and after
+  the first, then 80%, 65%, 50%, 40% of them after the second to the fifth), and the low kinds
+  stop casting shadows from the third. The night's shadow steps leave them alone. On the demo's
+  480x300 map: 2912 props at full detail (2782 before the countryside and the army's kinds),
+  2588 / 2372 / 2105 / 1942 after the second to the fifth day step,
   four crop fields and 166 crows (197 before). Kinds run from 72 triangles (a wire) to 832 (the QUARANTINE board); the new
   ones from 80 (ruts) to 357 (the cart) and 337 (the cow), most under 150. F3's `tris` at the
   default zoom moved by under 10k, down rather than up as the fields and their headlands take
