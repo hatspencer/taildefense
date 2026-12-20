@@ -586,6 +586,41 @@ holds more. Give every run sharing the machine the same value.
 
     tools/shot.py --list shots.txt --out screenshots/places- --wait 40
 
+The tool also makes sheets and crops, so a reviewer reads a strip without a script of its own.
+These options need Pillow under the system `python3`. A plain shot does not.
+
+- `--sheet` with `--frames` also writes `<name>-sheet.png`. It holds the frames in reading
+  order, each labelled with its number.
+- `--sheet-cols N` sets the frames a row, 4 by default. A sheet is at most about 2400 px wide.
+- `--crop X,Y,W,H` cuts a box of the shot, in pixels.
+- `--crop-center WxH` cuts a box of that size at the centre, where the lab stands the figure.
+- `--zoom N` enlarges the crop N times, each pixel a block of pixels.
+- A crop goes to `<name>-crop.png`, or `<name>-<i>-crop.png` for each frame. The tool still
+  writes the whole shot.
+- On a sheet, the crop cuts each cell. The zoom drops to the largest whole number that fits.
+- `--sheet-of PREFIX` makes a sheet of `PREFIX-0.png`, `PREFIX-1.png` and on, from the disk.
+  It starts no Chrome.
+- `--pair PREFIX`, with `--sheet` or `--sheet-of`, also writes `<name>-pair.png`. Each cell
+  holds the frame of PREFIX (left, "old") beside this strip's frame (right, "new").
+
+A pair sheet holds half as many pairs a row as `--sheet-cols`. The tool never overwrites a
+sheet, a pair sheet or a crop: it stops before the shot and names the file. The shots
+themselves it overwrites, as before.
+
+    tools/shot.py '#lab=h0&plain&nohud&vol=0&webgl' screenshots/r2-walk.png --wait 40 --frames 8 --every 0.1 --sheet --crop-center 400x400 --zoom 2
+    tools/shot.py --sheet-of screenshots/r2-walk screenshots/r2-cmp.png --pair screenshots/r1-walk
+
+With `--sheet-of`, the second argument names the output: here `r2-cmp-sheet.png` and
+`r2-cmp-pair.png`. Without it, the output goes beside the frames.
+
+A line of a `--list` file can carry `--frames`, `--every`, `--sheet`, `--sheet-cols`, `--crop`,
+`--crop-center`, `--zoom` and `--pair` after its hash. The same options on the run apply to every
+line, and a line's own options win. On the run, `--pair` is a prefix, like `--out`: each line pairs
+with the strip of its own name.
+
+    walk  #lab=h0&plain&nohud&vol=0&webgl --frames 8 --every 0.1 --sheet --crop-center 400x400 --zoom 2
+    tools/shot.py --list walks.txt --out screenshots/r2- --pair screenshots/r1- --wait 40
+
 `window.tdDebug` (`web/src/debug.ts`) is for measuring models. It is in the demo's bundle, so on
 `#demo` and `#lab` only. `tdDebug.tris(filter)` gives every model's triangles by name:
 
@@ -627,7 +662,8 @@ A game has one tab: take its shots one after another, not side by side.
 
     tools/shot.py '#TOKEN&webgl&nosplash&nohud&cam=487,311,0,75' screenshots/base.png --url http://127.0.0.1:PORT/ --wait 60
 
-Read the PNG enlarged with `magick in.png -crop 640x400+160+20 +repage -filter point -resize 200% out.png`.
+Read the PNG enlarged with `--crop 160,20,640,400 --zoom 2`, or with `magick` on a PNG already
+taken (`magick in.png -crop 640x400+160+20 +repage -filter point -resize 200% out.png`).
 
 `#lab=sound` puts the sound bench over it. The bench holds every recipe in the bank and every set
 of recordings. Click one (or press Enter) to play it as the game does. Press s, r or b to play
