@@ -76,7 +76,7 @@ the same one. The page resets everything it knows, and a terrain message follows
   "tickRate": 30,              // ticks a second, and so frames; the demo runs at 20
   "difficulty": {"id": 1, "name": "Normal"},   // chosen by the host before hosting
   "difficulties": ["Easy", "Normal", "Hard", "Brutal"],
-  "fogOfWar": false,           // the host's FOG setting: the client hides what the team cannot see
+  "fogOfWar": false,           // the host's FOG setting (fog of war): the client hides what the team cannot see
   "mode": "standard",          // the host's MODE: "standard", or "blades" (no guns; the armory and
                                // loot hand none over, and each survivor picks a blade to start)
   "startBlades": [6, 7, 8],    // in a blades game, the weapon kinds a survivor picks from (pickBlade)
@@ -557,7 +557,7 @@ u8   phase            0 build (between waves), 1 wave, 2 over (generator destroy
                       Huey gone), 3 evac (the last wave is over: the Huey is coming, waiting or leaving)
 u16  wave             current wave number (0 before the first)
 u16  phaseLeft        deciseconds until the next wave, build phase only; still while waitingOn
-u32  left             creeps holding the wave open: still to spawn, alive anywhere (fog or not),
+u32  left             creeps holding the wave open: still to spawn, alive anywhere (in the fog of war or not),
                       and on a tenth wave the wanderers until they rush, at least 1 while the rush
                       is to come; guards do not count
 u32  totalKills
