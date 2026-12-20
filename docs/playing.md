@@ -97,7 +97,7 @@ Things to know:
 - **Hold G** to drop the weapon in hand, upgrades and all, for a teammate to pick up with E.
 - **Upgrades** are four tracks at the armory: damage, fire rate, handling and a special.
 - **Evolutions:** once a weapon's tracks add up to 12 levels, the armory offers two; you pick
-  one for good. An evolved rifle shows the team creeps hidden in fog or the dark.
+  one for good. An evolved rifle shows the team creeps hidden in the fog of war or the dark.
 - **Blades:** with the crowbar, katana or greatsword in hand, F is its weapon art in place of
   the dash. The katana and greatsword are found only at the [shrine](#places).
 - **Night vision goggles** (hard and brutal, 3000 gold) let you see at night as by day.
@@ -360,7 +360,7 @@ When the host plays with `EVAC radio`, the Huey comes only if someone calls it:
 - On the minimap and the big map (M): left-drag moves the view, a double-click or right-click
   walks you there, Alt+click pings.
 - North is always up on the minimap. Click the compass strip to turn the view north up.
-- A ping shows for 5 s, through fog, with an arrow at the edge of the screen.
+- A ping shows for 5 s, through weather fog, with an arrow at the edge of the screen.
 
 **Windows**
 

@@ -158,7 +158,7 @@ fires the pistol's plain numbers. Under any other ultimate an evolved gun keeps 
 
 **Thermal vision.** A living survivor not aboard the Huey with an evolved rifle in hand, either
 branch, shows the whole team every creep hidden from it (out in the fog of war, or in the dark
-at night) within the rifle's reach as it is that tick (28, less in fog), as a flat red
+at night) within the rifle's reach as it is that tick (28, less in weather fog), as a flat red
 silhouette. The carrier, and only the carrier, may shoot what their own scope shows: their
 gun's auto-aim takes it, they can click or hover it and order an attack on it, as on a creep
 in sight, provided the line of fire is clear by the usual rule (trees, rocks and buildings

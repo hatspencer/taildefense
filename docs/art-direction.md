@@ -69,7 +69,7 @@ is settled, with the file that holds it; "default" marks a choice the owner has 
   through 42°, and 0.58). A wall hides 1.1 times its height of ground behind it. Distances everywhere else
   (`rig.dist`, `#cam=`, `&dist=`, the zoom limits 12 to 75) still mean what a 42° lens would
   need for the same view; the real camera stands 3.65 times further (`LENS`), which only the
-  fog, the far plane and the creeps' far model have to know (default).
+  distance haze, the far plane and the creeps' far model have to know (default).
 - **Sun** (`world.ts`): one directional light 52° high, standing 28° round from the screen's
   right towards its top, so shadows fall to the lower left, about as long on screen as the
   figure is tall. It **turns with the camera**: the light and the shadows are the picture's
@@ -91,13 +91,13 @@ is settled, with the file that holds it; "default" marks a choice the owner has 
   Where one part overlaps another (an arm over the chest, a strap that stands 4 cm or more
   proud of a shirt) the same line at 0.46; where a surface turns (a box's edge) its own colour
   at 0.74. So a model gets its creases by giving parts real depth, not by painting lines
-  (default). A line goes into the haze with what it outlines: the fog node (`scene/fow.ts`)
+  (default). A line goes into the haze with what it outlines: the scene's fog node (`scene/fow.ts`)
   writes how far a surface is into the distance and weather haze to the normal target's alpha,
-  and a line is mixed towards its fill by that much, so in fog a building fades whole instead
-  of leaving its outline drawn on the fog colour. At night the ground the team has never seen
+  and a line is mixed towards its fill by that much, so in the haze a building fades whole instead
+  of leaving its outline drawn on the haze colour. At night the ground the team has never seen
   counts as wholly in the haze, so it has no lines: the ink is lighter than its black, and a
   line there would draw every house and wreck out in the dark, searched or not. Ground the team
-  has found (the host's shared map, the fog texture's green) keeps its lines, so what stands
+  has found (the host's shared map, the fog-of-war texture's green) keeps its lines, so what stands
   there shows as a silhouette in ink, over the dim fill on hard and over black on brutal. The
   line fades out over the same half tile as the fill's dithered edge, so none is drawn past it.
   The breaks on hard and brutal are day: found ground out of sight keeps 0.85 of its light and
@@ -212,9 +212,9 @@ Built from what a camp would have dragged in, at true size against a 1.8 m perso
   rather than grey. The fog of war counts the pool as lit, with the dithered edge of sight,
   worked out from where the Huey is rather than read from the map's tiles, so the forest past
   the edge is lit under it too. What flies with a lit Huey (hull, rotor, gunner, the crate on
-  its sling) is out of the fog of war, hazed by distance and weather only: the fog node reads
-  the tile under a surface, and with the pool shrunk by fog the nose and tail hung out over
-  the dark, cut black. By day and unlit it is fogged as before. On the Huey a small lamp
+  its sling) is out of the fog of war, hazed by distance and weather only: the scene's fog node reads
+  the tile under a surface, and with the pool shrunk by weather fog the nose and tail hung out over
+  the dark, cut black. By day and unlit the fog of war covers it as before. On the Huey a small lamp
   under the chin, its lens and a glow round it lit with the dusk (the glow's rim shows round
   the hull from above), and a faint added beam of the pool's colour from the lens down,
   strongest at the lens, gone at the cone's silhouette and gone before the treetops (4 to
@@ -274,7 +274,7 @@ Effects are drawn in the scene's own pixels, in the palette, as things rather th
   and grey ash, one scene pixel each, drift on the wind round the view, sinking and lifting
   (`weather.ts`, all in the vertex shader); dimmed and thinned at dusk. The sky and haze colour
   is a paler, greyer dun (`#655c44`), and past the survivor's sight a fifth of the way to the
-  haze gathers in the fog's drifting banks on a clear day too (`fow.ts`, `DUST_HAZE`), so far
+  haze gathers in the haze's drifting banks on a clear day too (`fow.ts`, `DUST_HAZE`), so far
   ground lies a shade flatter than near (default).
 - **Weather**: rain is short streaks of a dim wet grey (a few scene pixels long, under a
   third covered), never the brightest marks on screen, and a storm is more of them, not a

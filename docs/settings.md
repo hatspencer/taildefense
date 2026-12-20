@@ -27,7 +27,7 @@ in.
 
 - Sliders: `VOLUME`, `MUSIC`, `RETICLE_SIZE` and `TAUNT_COOLDOWN`. ←/→ (or h/l) move one by 5
   (the reticle's size by 10, the taunt cooldown by 1) to the next step, no further than its range. Press enter to type an exact number.
-- Switches: `FOG` and `RETICLE`. ←/→, enter or space flip them.
+- Switches: `FOG` (the fog of war) and `RETICLE`. ←/→, enter or space flip them.
 - Pickers: `DIFFICULTY`, `WAVES`, `MODE`, `WIPE` and `EVAC`. ←/→ step through their values, round the
   end, and enter or space goes to the next.
 - `BROWSER` is a picker too, through `auto`, `default`, each browser installed and `none`. Press
@@ -108,7 +108,7 @@ A restart and a change of difficulty keep it.
 5 to 120 seconds, and the default is 12. Everyone in the game waits the same time.
 `--taunt-cooldown` sets it for one run. A restart and a change of difficulty keep it.
 
-`FOG` is `off` by default. On, the games you host hide whatever the team cannot see, on any
+`FOG` is the fog of war, `off` by default. On, the games you host hide whatever the team cannot see, on any
 difficulty. At night (hard and brutal) they always do.
 
 `VOLUME` is the game's sound, `0` to `100`, `70` by default. `0` (or `off`) turns sound off

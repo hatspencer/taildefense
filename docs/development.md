@@ -318,7 +318,7 @@ The night:
   centres on tile x, y, r tiles across the radius, as the host's welcome brings a late joiner's
   map. `#demo&dark=3&cone=11&found=190,150,14&cam=183,145,0,40` shows found ground as
   silhouettes beside ground nobody has seen.
-- `#demo&fog&dark=6&evo=3.1` shows the rifle's thermal vision once you walk out of the lit base.
+- `#demo&fog&dark=6&evo=3.1` (`&fog` turns the fog of war on) shows the rifle's thermal vision once you walk out of the lit base.
 
 The demo starts in a wave, so this is night. With `&phase=build` it is a break: the day hard and
 brutal have between waves (found ground daylit, never seen black). `&night` keeps it night from
@@ -553,7 +553,7 @@ so always add `&webgl` (and `&vol=0`):
     tools/shot.py '#lab=art&vol=0&webgl' screenshots/art-lineup.png --wait 14 --size 1672x941
     tools/shot.py '#demo&nosplash&vol=0&webgl&phase=build' screenshots/art-demo.png
 
-A shot that drew nothing (the fog's flat colour: the shaders still building) warns on stderr.
+A shot that drew nothing (the distance haze's flat colour: the shaders still building) warns on stderr.
 The places want `--wait 40`: they build every model the map has.
 
     tools/shot.py '#lab=places&site=mast&nohud&still&vol=0&webgl' screenshots/mast.png --wait 40

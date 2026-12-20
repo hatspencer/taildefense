@@ -4,6 +4,24 @@ The design decisions behind taildefense and the reasons for them. The numbers li
 (`internal/game`); this file says why they are what they are. When a decision changes, update
 it here along with the code.
 
+## Glossary
+
+Terms that two things share a word for. Each has one name; use it in full, here and in the
+other docs. Add a term as a new entry, in the same form.
+
+- **Weather fog**: the weather (`WFog` in `internal/game/weather.go`) that comes on some waves.
+  The sim decides it: survivors see 60% less far, survivors and turrets reach 25% less far,
+  and creeps notice you at 60% of the distance. The page also draws it as haze in drifting
+  banks and, in thick weather fog (strength above 0.4), hides teammates from the minimap; the
+  host still sends everything. Described under "Weather".
+- **Fog of war**: the map that stays dark until a survivor has seen it, and what the team cannot
+  see now. The `FOG` setting turns it on for a hosted game, and at night on hard and brutal it is
+  always on. The sim ignores it; the page draws it (`web/src/vision.ts`, `web/src/scene/fow.ts`)
+  and the host sends the setting as `fogOfWar`. Described under "Pacing" (night) and in
+  `docs/settings.md`.
+- **Haze**: the renderer's distance fade (three.js scene fog, `mat.fog`). Every weather adds some
+  of it, weather fog the most; it is a look, not a rule, and neither of the two terms above.
+
 ## Pillars
 
 - **Co-op first.** Everything should push the team to talk and split up: some stay and build,
@@ -1336,7 +1354,7 @@ take one's place.
   keeps the same rule (`state.ts` `hideUnseen`, `scoped`): its own survivor, carrying, may
   click, hover and order an attack on the silhouettes within their scope, which the page then
   indexes like seen creeps, and a target dropped from the scope is dropped as one walking into
-  the dark. The silhouettes stay off the minimap and unheard, and are drawn without the fog,
+  the dark. The silhouettes stay off the minimap and unheard, and are drawn without the fog of war,
   as one flat red, so they can't be taken for a creep in sight. Turrets keep their own eyes.
   Nothing is added to the protocol: every frame already carries every creep and every
   survivor's gun in hand and evolutions.
@@ -1664,20 +1682,20 @@ crowd that had downed the first, and lost every hard and brutal game by the four
 
 ## Weather
 
-The weather changes between waves and is the same for everyone. Fog shortens everyone's range,
+The weather changes between waves and is the same for everyone. Weather fog shortens everyone's range,
 and creeps notice you later. Rain dampens fire and slows creeps a little, storms throw
 lightning at creeps in the open, and snow slows everything.
 
-**Fog and rain close in.** A survivor sees 60% less far in full fog and 30% less in heavy rain
+**Weather fog and rain close in.** A survivor sees 60% less far in full weather fog and 30% less in heavy rain
 or a storm (a drizzle and a thunder shower count as a fraction of it). On screen the world
 fades into the weather's haze past that distance round your survivor, in every difficulty,
-thicker in banks that drift with the wind, so fog lies over the land in patches rather than
+thicker in banks that drift with the wind, so the weather fog lies over the land in patches rather than
 greying the whole view evenly.
 With fog of war or at night it is also the survivor's sight: what they can light, and so, at
 night, what their shots can find.
 
 **Heavy weather is rare.** Fog, heavy rain, storms and heavy snow are dramatic but tiring to
-look at and play through wave after wave. Fog is the heaviest of them for play, cutting sight
+look at and play through wave after wave. Weather fog is the heaviest of them for play, cutting sight
 by 60% and reach by 25%, and at one wave in six it came too often, so it now comes about one
 wave in twenty, as rarely as heavy rain. The everyday everyday forms are a **drizzle** (a little rain, fire
 burns slightly cooler), a **thunder shower** (light rain, a bolt every 7–15 s instead of every
@@ -1691,7 +1709,7 @@ thick, wind-driven fall that turns the ground white). Odds per wave, roughly:
 Light weather counts as a fraction of its heavy form for every effect (drizzle 0.3, thunder
 shower 0.5, snow 0.4), on screen and in the sim alike.
 
-**Fog hides teammates.** In thick fog (strength above 0.4), other players vanish from the
+**Weather fog hides teammates.** In thick weather fog (strength above 0.4), other players vanish from the
 minimap, and with fog of war so does what they see: the minimap lights only what your own
 survivor and the structures see, and shows only the creeps in it, so neither a moving pool of
 sight nor a crowd of creeps gives a teammate away. Their figures and names stay visible in the world, but their health bars, search and
@@ -1796,7 +1814,7 @@ choice, not a cheat guard.
   from what is under the cursor, so there is one gesture to learn: a creep is "danger" (always
   red), an unsearched site "loot", a structure "defend", anything else "here". Everyone sees
   ground rings, a beacon with the pinger's name, a pulse on the minimap, and an edge arrow
-  when it is off screen. It lasts 5 s. Pings show through fog. Fog hides where teammates are,
+  when it is off screen. It lasts 5 s. Pings show through weather fog. Weather fog hides where teammates are,
   not what they say. The host meters them (3 back to back, then one a second), so one player
   can't flood everyone's screen.
 - **M expands the minimap** into a big map in the middle of the screen, sized to fit between the

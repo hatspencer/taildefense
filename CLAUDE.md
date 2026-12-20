@@ -85,6 +85,12 @@ three.js browser client embedded from `internal/web/dist`.
     Usage lines and flags go in a code block or a list under the table.
   The other docs (`docs/game-design.md`, `docs/art-direction.md`, `docs/playing.md`,
   `docs/weapons.md`, `docs/architecture.md`) keep their own voice.
+- The game has two fogs. Name each in full, "weather fog" or "fog of war", and never the bare
+  word "fog" in docs, commits, briefs or reports (`docs/game-design.md`, "Glossary"). A request
+  that says only "fog" is asked back before work starts. In code, weather fog is `WFog`,
+  `Weather.Fog`, `sightMul`, `uFogAmt` and `fogged()` (thick weather fog); fog of war is
+  `FogOfWar`, `fogOfWar`, `Vision`, `fogImg`, `fogVersion` and the `FOG` setting. The scene's
+  fog (`scene.fog`, `mat.fog`, `setFog`) is a third thing: distance haze.
 - Where things are written down:
   - `README.md`: what td is, setup, dependencies, commands, keys, the architecture picture. Keep
     it short; longer text goes in `docs/`.
