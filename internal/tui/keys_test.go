@@ -31,7 +31,7 @@ var (
 func typed(r rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: r, Text: string(r)} }
 
 // menuModel is the launcher on its menu, past the splash, with a tailnet to copy from.
-func menuModel(t *testing.T) *Model {
+func menuModel(t testing.TB) *Model {
 	t.Helper()
 	isolate(t)
 	sess := NewSession(nil)
@@ -226,7 +226,7 @@ func TestYCopiesTheJoinCommand(t *testing.T) {
 	}
 }
 
-// Help & links sits where Report bug or issue was, after Screenshots, and its rows open, in
+// Help & links sits with td's own items, after Doctor, and its rows open, in
 // order, the bug form, the discussions, the guide, the subreddit, the source and the support
 // page through the opener, saying the address either way; esc goes back to the menu.
 func TestHelpAndLinksOpensEachPage(t *testing.T) {
@@ -238,8 +238,8 @@ func TestHelpAndLinksOpensEachPage(t *testing.T) {
 	t.Cleanup(func() { openURL = old })
 	items := m.menu()
 	i := slices.Index(items, itemLinks)
-	if i < 1 || items[i-1] != itemScreenshots {
-		t.Fatalf("menu = %v, want Help & links after Screenshots", items)
+	if i < 1 || items[i-1] != itemDoctor {
+		t.Fatalf("menu = %v, want Help & links after Doctor", items)
 	}
 	m.cursor = i
 	if send(m, keyEnter) != nil || m.screen != screenLinks || m.hcursor != 0 {

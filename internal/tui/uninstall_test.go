@@ -18,7 +18,7 @@ func TestUninstallIsBelowUpdateWhenInstalled(t *testing.T) {
 	if slices.Contains(m.menu(), itemUninstall) {
 		t.Errorf("not installed, the menu offers to uninstall: %v", m.menu())
 	}
-	if got := ansi.Strip(strings.Join(m.menuView(80), "\n")); strings.Contains(got, "Uninstall") {
+	if got := ansi.Strip(strings.Join(m.menuView(80, m.height-len(m.header(80, m.height))-len(m.footer())), "\n")); strings.Contains(got, "Uninstall") {
 		t.Errorf("not installed, the menu shows Uninstall:\n%s", got)
 	}
 

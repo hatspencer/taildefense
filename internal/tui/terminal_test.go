@@ -34,7 +34,7 @@ func TestTheAddressFieldShowsTheTerminalsCursor(t *testing.T) {
 	if v.Cursor.Shape != tea.CursorBar || v.Cursor.Color != nil {
 		t.Errorf("cursor shape %v colour %v, want a bar in the terminal's own colour", v.Cursor.Shape, v.Cursor.Color)
 	}
-	if got := ansi.Strip(before(v.Content, v.Cursor.X, v.Cursor.Y)); !strings.HasSuffix(got, "address: pal") {
+	if got := ansi.Strip(before(v.Content, v.Cursor.X, v.Cursor.Y)); !strings.HasSuffix(got, "address › pal") {
 		t.Errorf("the cursor stands after %q, want after the address typed", got)
 	}
 	if strings.Contains(v.Content, cursorMark) || strings.Contains(v.Content, "\x1b_") {
@@ -44,12 +44,12 @@ func TestTheAddressFieldShowsTheTerminalsCursor(t *testing.T) {
 	// It follows the editing keys.
 	send(m, tea.KeyPressMsg{Code: tea.KeyLeft})
 	v = m.View()
-	if got := ansi.Strip(before(v.Content, v.Cursor.X, v.Cursor.Y)); !strings.HasSuffix(got, "address: pa") {
+	if got := ansi.Strip(before(v.Content, v.Cursor.X, v.Cursor.Y)); !strings.HasSuffix(got, "address › pa") {
 		t.Errorf("after left the cursor stands after %q", got)
 	}
 
 	// The still frame keeps its cell, for td frame and the golden frames.
-	if f := m.frame(); strings.Contains(f, cursorMark) || !strings.Contains(ansi.Strip(f), "address: pal") {
+	if f := m.frame(); strings.Contains(f, cursorMark) || !strings.Contains(ansi.Strip(f), "address › pal") {
 		t.Errorf("still frame: %q", ansi.Strip(f))
 	}
 }
@@ -75,14 +75,14 @@ func TestASettingBeingEditedShowsTheCursor(t *testing.T) {
 	}
 }
 
-// A field cut off at the window's edge has no cell for the cursor, so there is none rather
-// than one on the "…" or past the edge.
+// An address longer than the window scrolls to keep the cursor on a cell of its own, never on
+// the "…" or past the edge.
 func TestNoCursorPastTheEdge(t *testing.T) {
 	m := menuModel(t)
 	m.screen, m.typing, m.width, m.height = screenJoin, true, 30, 20
 	send(m, tea.PasteMsg{Content: strings.Repeat("a", 60)})
-	if v := m.View(); v.Cursor != nil {
-		t.Errorf("cursor at %v in a 30-column window", v.Cursor.Position)
+	if v := m.View(); v.Cursor == nil || v.Cursor.X >= 30 {
+		t.Errorf("cursor after a long paste in a 30-column window: %+v", v.Cursor)
 	}
 	// Home brings it back into view.
 	send(m, tea.KeyPressMsg{Code: tea.KeyHome})
@@ -90,7 +90,7 @@ func TestNoCursorPastTheEdge(t *testing.T) {
 	if v.Cursor == nil || v.Cursor.X >= 29 {
 		t.Fatalf("cursor after home: %+v", v.Cursor)
 	}
-	if got := ansi.Strip(before(v.Content, v.Cursor.X, v.Cursor.Y)); !strings.HasSuffix(got, "address: ") {
+	if got := ansi.Strip(before(v.Content, v.Cursor.X, v.Cursor.Y)); !strings.HasSuffix(got, "address › ") {
 		t.Errorf("after home the cursor stands after %q", got)
 	}
 }
@@ -232,5 +232,41 @@ func TestInterruptedIsAQuietQuit(t *testing.T) {
 		case c.want != nil && !errors.Is(got, c.want):
 			t.Errorf("%v gave %v, want %v", c.err, got, c.want)
 		}
+	}
+}
+
+// A 200-character value keeps its cursor inside the launcher's column, beside the watch too:
+// the address being typed and a setting being typed, at either end.
+func TestALongValueKeepsTheCursorInTheColumn(t *testing.T) {
+	long := strings.Repeat("x", 200)
+	for _, size := range [][2]int{{80, 24}, {120, 36}} {
+		withColour(t, true, false)
+		check := func(what string, m *Model) {
+			t.Helper()
+			v := m.View()
+			col := m.layout().left
+			if v.Cursor == nil || v.Cursor.X >= col {
+				t.Errorf("%s %dx%d: cursor %+v, the column %d wide", what, size[0], size[1], v.Cursor, col)
+			}
+		}
+		m := menuModel(t)
+		m.width, m.height = size[0], size[1]
+		m.screen, m.typing = screenJoin, true
+		send(m, tea.PasteMsg{Content: long})
+		check("the address at its end", m)
+		send(m, tea.KeyPressMsg{Code: tea.KeyHome})
+		check("the address at its start", m)
+
+		m = menuModel(t)
+		m.width, m.height = size[0], size[1]
+		m.screen = screenSettings
+		send(m, keyEnter) // the name, a text setting
+		if !m.editing {
+			t.Fatal("enter did not open the setting")
+		}
+		send(m, tea.PasteMsg{Content: long})
+		check("a setting at its end", m)
+		send(m, tea.KeyPressMsg{Code: tea.KeyHome})
+		check("a setting at its start", m)
 	}
 }

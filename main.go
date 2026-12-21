@@ -44,7 +44,7 @@ usage:
                                  (td config KEY --reset returns one to its default)
   td frame [--width W] [--height H] [--view menu|join|host|settings|keys|changelog|doctor|help|splash|uninstall|links|taunts] [--at S]
                                  render one launcher frame from demo data (--at: seconds
-                                 into the splash)
+                                 into the splash, or the watch's seconds on other views)
   td bench [--wave N] [--players P] [--seconds S] [--seed S]
                                  a late, busy wave (12, 4 players) timed: sim, encode, relay
   td install [-f]                install this binary to ~/.taildefense, linked from ~/.local/bin

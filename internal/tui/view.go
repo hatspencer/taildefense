@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"taildefense/internal/netplay"
 	"taildefense/internal/plain"
 	"taildefense/internal/tailnet"
+	"taildefense/internal/tui/scene"
 	"taildefense/internal/ui"
 	"taildefense/internal/web"
 )
@@ -34,7 +36,11 @@ func (m *Model) View() tea.View {
 	// address or an error is what someone selects here. The wheel still moves the lists, as
 	// arrow keys, on the terminals that turn it into those on the alternate screen.
 	v.MouseMode = tea.MouseModeNone
+	// Focus reports stop the watch while the terminal is in the background; a terminal that
+	// never sends one leaves it running.
+	v.ReportFocus = true
 	v.WindowTitle = m.title()
+	v.ProgressBar = m.taskbar()
 	// A theme that paints the terminal says so here as well, so the program puts the colours
 	// back after an update has run in the foreground or the launcher was suspended, and resets
 	// them on its way out.
@@ -80,69 +86,114 @@ func (m *Model) frame() string {
 }
 
 // render draws the launcher. With live, a field being typed in leaves its cursor to the
-// terminal, and render returns where it goes.
+// terminal, and render returns where it goes; and what is moving (motion.go) is drawn at the
+// model's clock, where without live every frame is the settled one, except the boot's.
 func (m *Model) render(live bool) (string, *tea.Cursor) {
 	m.markCursor = live
 	defer func() { m.markCursor = false }()
 	w, h := max(m.width, 20), max(m.height, 6)
 	elapsed := m.now.Sub(m.started)
-	if m.splash && elapsed < SplashFor && splashFits(w, h) {
-		return splashView(w, h, elapsed.Seconds()), nil
+	if m.splash && splashFits(w, h) {
+		switch {
+		case elapsed < handoffAt:
+			return splashView(w, h, elapsed.Seconds()), nil
+		case elapsed < SplashFor:
+			return m.handoffView(w, h, elapsed), nil
+		}
 	}
+	for _, tight := range []bool{false, true} {
+		if !m.help {
+			break
+		}
+		if panel := m.helpPanel(tight); helpFloats(panel, w, h) {
+			// The screen under it as it was, its footer saying what closes the help.
+			m.help, m.underHelp = false, true
+			base, _ := m.render(live)
+			m.help, m.underHelp = true, false
+			return floatHelp(base, panel, w, h), nil
+		}
+	}
+	f := m.shell(live)
+	if live {
+		m.moveShell(&f)
+	}
+	return f.join(), f.cursor
+}
 
-	// The help has the whole window to itself, under a one-line title.
-	// So do the game's keys: there are more of them than a window holds.
+// shellFrame is one frame of the launcher in its parts, for motion.go to move them.
+type shellFrame struct {
+	w, h int
+	lay  layout
+	// left is the launcher's column, h less the footer lines, each cut to the column.
+	left []string
+	// mark is whether left's rows 1 to 4 are the brick wordmark (brickMarkRows).
+	mark bool
+	// watch is the watch's rows, nil without one.
+	watch []string
+	// foot is the footer's lines, cut to the window.
+	foot   []string
+	cursor *tea.Cursor
+}
+
+// join is the frame: exactly h lines, none wider than w.
+func (f shellFrame) join() string {
+	lines := append([]string(nil), f.left...)
+	if f.watch != nil {
+		lines = besideWatch(lines, f.lay, f.watch)
+	}
+	lines = append(lines, f.foot...)
+	if len(lines) > f.h {
+		lines = lines[:f.h]
+	}
+	return strings.Join(lines, "\n")
+}
+
+// shell lays out the launcher's screen, settled, in its parts.
+func (m *Model) shell(live bool) shellFrame {
+	w, h := max(m.width, 20), max(m.height, 6)
+	elapsed := m.now.Sub(m.started)
+	// The launcher's own lines are laid out to its column, the window's left part when the
+	// watch is beside it and the whole window when not.
+	lay := m.layout()
+	cw := lay.left
+
+	// The header goes by the window's size alone, so it keeps its height from screen to screen.
+	// The help, where it cannot float (render), has the window to itself under a one-line
+	// title: it is no screen, and the keys are more than the window holds under a header.
 	var head []string
-	switch {
-	case m.help:
+	if m.help {
 		head = []string{gutter + ui.StyleBrand.Render("TAIL DEFENSE") + ui.StyleDim.Render("  launcher keys"), ""}
-	case m.screen == screenKeys:
-		head = []string{gutter + ui.StyleBrand.Render("TAIL DEFENSE") + ui.StyleDim.Render("  the game's keys, in the browser · td keys prints them"), ""}
-	default:
-		head = m.header(w, h)
+	} else {
+		head = m.header(cw, h)
 	}
 	foot := m.footer()
+	room := h - len(head) - len(foot)
 	var body []string
 	switch {
 	case m.help:
 		body = m.helpView()
 	case m.screen == screenJoin:
-		body = m.joinView(elapsed, h-len(head)-3)
+		body = m.joinView(elapsed, room-2)
 	case m.screen == screenSettings || m.screen == screenHost:
-		// Every setting in view first: a short header (the wordmark's line) before scrolling.
-		if len(head)+len(m.settingsView(h))+len(foot) > h {
-			head = m.header(w, 0)
-		}
-		body = m.settingsView(h - len(head) - len(foot))
+		body = m.settingsView(room, m.settingsLaid())
 	case m.screen == screenChangelog:
-		body = m.changelogView(elapsed, h-len(head)-1)
+		body = m.changelogView(elapsed, room)
 	case m.screen == screenDoctor:
-		body = m.doctorView(elapsed, h-len(head)-1)
+		body = m.doctorView(elapsed, room)
 	case m.screen == screenKeys:
-		body = m.keysView(h - len(head) - len(foot))
+		body = m.keysView(room)
 	case m.screen == screenUninstall:
 		body = m.uninstallView()
 	case m.screen == screenTaunts:
-		if len(head)+len(m.tauntsView(h))+len(foot) > h {
-			head = m.header(w, 0)
-		}
-		body = m.tauntsView(h - len(head) - len(foot))
+		rows, on := m.tauntRows()
+		body = m.tauntsView(room, rows, on)
 	case m.screen == screenLinks:
-		body = m.linksView()
-		// Every link in view: a short header when a notice makes the list too long, as the menu.
-		if len(head)+len(body)+len(foot) > h {
-			head = m.header(w, 0)
-		}
+		body = m.linksView(room)
 	default:
-		body = m.menuView(w)
-		// Every item in view, Quit included: a short header when the menu is longer than
-		// the window under the wordmark (an install's menu with a notice above it at 24 rows).
-		if len(head)+len(body)+len(foot) > h {
-			head = m.header(w, 0)
-		}
+		body = m.menuView(cw, room)
 	}
+	f := shellFrame{w: w, h: h, lay: lay, mark: isBrickMark(head)}
 
-	room := h - len(head) - len(foot)
 	if len(body) > room {
 		body = body[:max(room, 0)]
 	}
@@ -150,43 +201,99 @@ func (m *Model) render(live bool) (string, *tea.Cursor) {
 	for len(lines) < h-len(foot) {
 		lines = append(lines, "")
 	}
-	lines = append(lines, foot...)
-	if len(lines) > h {
-		lines = lines[:h]
+	if len(lines) > h-len(foot) {
+		lines = lines[:max(h-len(foot), 0)]
 	}
-	var cursor *tea.Cursor
 	for i, l := range lines {
 		if at := strings.Index(l, cursorMark); at >= 0 {
 			l = l[:at] + l[at+len(cursorMark):]
-			// Only on a cell that is on screen: a line cut to the width ends in "…", and
+			// Only on a cell that is on screen: a line cut to the column ends in "…", and
 			// the cursor then goes nowhere rather than onto it.
-			x, room := ansi.StringWidth(l[:at]), w
-			if ansi.StringWidth(l) > w {
-				room = w - 1
+			x, room := ansi.StringWidth(l[:at]), cw
+			if ansi.StringWidth(l) > cw {
+				room = cw - 1
 			}
-			if x < room {
-				cursor = tea.NewCursor(x, i)
+			// And only inside the window: one smaller than the least frame has no room for it.
+			if x < room && x < m.width && i < m.height-len(foot) {
+				f.cursor = tea.NewCursor(x, i)
 				// A bar, the shape of a place to type. Bubble Tea leaves a blinking block,
 				// its default, in place when it exits, where it resets any other shape to the
 				// terminal's own.
-				cursor.Shape = tea.CursorBar
+				f.cursor.Shape = tea.CursorBar
 			}
 		}
-		lines[i] = ansi.Truncate(l, w, "…")
+		lines[i] = ansi.Truncate(l, cw, "…")
 	}
-	return strings.Join(lines, "\n"), cursor
+	f.left = lines
+	if lay.watch {
+		f.watch = m.scene.Render(lay.ww, lay.wh)
+		if a := m.watchAlpha(live); a < 1 {
+			f.watch = fadeRows(f.watch, a)
+		}
+	}
+	for _, l := range foot {
+		f.foot = append(f.foot, m.footLine(l, w, lay.watch))
+	}
+	return f
+}
+
+// besideWatch puts the watch's rows to the right of the launcher's lines, each line padded to
+// its column so the watch starts on the same cell on every row. The launcher's cursor is
+// unmoved: its column starts at the window's left edge.
+func besideWatch(lines []string, lay layout, rows []string) []string {
+	for i := range lines {
+		if i >= len(rows) {
+			break
+		}
+		lines[i] = padTo(lines[i], lay.wx) + rows[i]
+	}
+	return lines
+}
+
+// padTo pads a line with spaces to n cells; it must be no wider already.
+func padTo(s string, n int) string {
+	if d := n - ansi.StringWidth(s); d > 0 {
+		return s + strings.Repeat(" ", d)
+	}
+	return s
+}
+
+// footLine is a footer line cut to the window, with the watch's caption dim at its right end,
+// as far in from the window's edge as the column is, when the watch is shown and there is
+// room for both.
+func (m *Model) footLine(l string, w int, watch bool) string {
+	caption := ""
+	if watch {
+		caption = m.scene.Caption()
+	}
+	cw := ansi.StringWidth(caption)
+	if caption == "" || ansi.StringWidth(l)+2+cw+watchEdge > w {
+		return ansi.Truncate(l, w, "…")
+	}
+	return padTo(l, w-cw-watchEdge) + ui.StyleDim.Render(caption)
 }
 
 const gutter = "  "
 
+// The header's sizes, by the window's height alone: the wordmark from headMarkH rows, a
+// one-line title from headTitleH, the status block alone from headStatusH, and below that no
+// header, so a small window gives every row to the screen.
+const (
+	headMarkH   = 30
+	headTitleH  = 20
+	headStatusH = 12
+)
+
+// header is the lines above every screen. It depends on the window's size and the session,
+// never on the screen, so moving between screens never moves what is under it.
 func (m *Model) header(w, h int) []string {
 	var out []string
-	if brickMarkFits(w, h) {
+	switch {
+	case brickMarkFits(w, h):
 		// The splash's own wordmark, as it settles, when the window has room for it.
 		out = append(out, "")
 		out = append(out, brickMarkRows(len(gutter))...)
-		out = append(out, gutter+ui.StyleDim.Render("co-op wave defense over your tailnet"))
-	} else if h >= 20 {
+	case h >= headMarkH:
 		rows := ui.WordmarkLarge()
 		if w < ui.WordmarkWidth(rows)+2 {
 			rows = ui.WordmarkSmall()
@@ -195,19 +302,35 @@ func (m *Model) header(w, h int) []string {
 		for _, r := range rows {
 			out = append(out, ui.StyleBrand.Render(r))
 		}
-		out = append(out, gutter+ui.StyleDim.Render("co-op wave defense over your tailnet"))
-	} else {
+	case h >= headTitleH:
 		out = append(out, gutter+ui.StyleBrand.Render("TAIL DEFENSE")+ui.StyleDim.Render("  co-op wave defense over your tailnet"))
+	case h < headStatusH:
+		return nil
 	}
-	out = append(out, "", gutter+m.versionLine(), gutter+m.tailnetLine())
+	if len(out) > 0 {
+		out = append(out, "")
+	}
+	return append(append(out, m.status(w)...), "")
+}
+
+// status is the header's status block: the tailnet's chip and td's on one line, the least
+// needed of td's parts dropped whole until the line fits, and under it how the last game
+// went.
+func (m *Model) status(w int) []string {
+	net := gutter + m.tailnetLine()
+	line := net
+	for _, ver := range m.versionLines() {
+		if l := net + "   " + ver; ansi.StringWidth(l) <= w {
+			line = l
+			break
+		}
+	}
+	out := []string{line}
 	if m.o.Last != nil {
 		// An error is the one thing on the screen that must be read whole: wrapped, not cut.
-		for i, l := range strings.Split(ansi.Wordwrap(m.lastLine(), max(w-len(gutter)-2, 20), ""), "\n") {
+		for i, l := range hanging(m.lastLine(), max(w-len(gutter)-2, 20), 2) {
 			if i == 3 {
 				break
-			}
-			if i > 0 {
-				l = "  " + l
 			}
 			out = append(out, gutter+l)
 		}
@@ -215,29 +338,36 @@ func (m *Model) header(w, h int) []string {
 			out = append(out, gutter+ui.StyleYellow.Render("the host runs another td: press u to update now"))
 		}
 	}
-	return append(out, "")
+	return out
 }
 
-func (m *Model) versionLine() string {
+// versionLines is td's chip and what is known of its updates, from the whole line to the chip
+// alone, each a part shorter: the hint, then the date, then the update's words go first.
+func (m *Model) versionLines() []string {
 	s := m.sess.Update()
-	line := ui.StyleDim.Render("td " + m.o.Version)
+	td := chip("td", m.o.Version)
+	date := ""
 	if m.o.Date != "" {
-		line += ui.StyleDim.Render(" · " + m.o.Date)
+		date = ui.StyleDim.Render(" · " + m.o.Date)
 	}
+	state, hint := "", ""
 	text := s.Text()
 	switch s.State {
 	case cli.UpdateUpdated:
-		line += "  " + ui.StyleGreen.Render("✔ "+text) + ui.StyleDim.Render(" · R restart now")
+		state, hint = ui.StyleGreen.Render("✔ "+text), ui.StyleDim.Render(" · R restart now")
 	case cli.UpdateBehind:
-		line += "  " + ui.StyleYellow.Render(text) + ui.StyleDim.Render(" · or press u")
+		state, hint = ui.StyleYellow.Render(text), ui.StyleDim.Render(" · or press u")
 	case cli.UpdateCurrent:
-		line += "  " + ui.StyleDim.Render("up to date")
+		state = ui.StyleDim.Render("up to date")
 	default:
 		if text != "" {
-			line += "  " + ui.StyleDim.Render(text)
+			state = ui.StyleDim.Render(text)
 		}
 	}
-	return line
+	if state != "" {
+		state = "  " + state
+	}
+	return []string{td + date + state + hint, td + date + state, td + state, td + date, td}
 }
 
 func (m *Model) tailnetLine() string {
@@ -250,7 +380,22 @@ func (m *Model) tailnetLine() string {
 	case !self.Running:
 		return ui.StyleYellow.Render("○ tailscale not running") + ui.StyleDim.Render(" · tailscale up lets friends join")
 	}
-	return ui.StyleGreen.Render("● ") + ui.StyleBold.Render(self.Host) + "  " + self.IPv4()
+	return signalChip("●", m.signalHex(), self.Host, self.IPv4())
+}
+
+// signalBreath is how long the tailnet's light takes to breathe out and in.
+const signalBreath = 3200 * time.Millisecond
+
+// signalHex is the tailnet's light: green, breathing slowly toward the surface while the
+// watch is live. The watch's frames carry it; without them it holds still, so it never
+// keeps an idle launcher drawing.
+func (m *Model) signalHex() string {
+	green := ui.Hex(ui.ColorGreen)
+	if !m.watchLive() {
+		return green
+	}
+	t := float64(m.now.Sub(m.started)%signalBreath) / float64(signalBreath)
+	return ui.Mix(green, ui.Hex(ui.ColorSurface), 0.55*(0.5-0.5*math.Cos(2*math.Pi*t)))
 }
 
 func (m *Model) lastLine() string {
@@ -269,7 +414,7 @@ func (m *Model) lastLine() string {
 		}
 		return ui.StyleRed.Render("✘ "+verb+": ") + oneLine(l.Err.Error())
 	}
-	return ui.StyleAccent.Render("▸ ") + ResultText(l.Result)
+	return ui.StyleAccent.Render("★ ") + ui.StyleDim.Render("last game  ") + ResultText(l.Result)
 }
 
 // ResultText is how a finished game reads: "held out 12 waves · 3456 kills · left".
@@ -285,456 +430,17 @@ func ResultText(r web.Result) string {
 	return s
 }
 
-func (m *Model) menuView(w int) []string {
-	var out []string
-	items := m.menu()
-	if m.cursor >= len(items) {
-		m.cursor = len(items) - 1
-	}
-	for i, it := range items {
-		label := itemLabels[it]
-		if it == itemUpdate && m.updateWaiting() {
-			label = "Update td now"
-		}
-		desc := m.itemHint(it)
-		if i == m.cursor {
-			// The hint on its own line under the choice, so a narrow window keeps the end of
-			// it (the join command, on Host a game) rather than cutting it off.
-			out = append(out, gutter+ui.StyleAccent.Render("▶ ")+ui.StyleBold.Render(label))
-			if desc != "" {
-				out = append(out, gutter+"    "+ui.StyleDim.Render(desc))
-			}
-		} else {
-			out = append(out, gutter+"  "+label)
-		}
-	}
-	if m.notice != "" {
-		out = append(out, "", gutter+m.noticeText())
-	}
-	if n := m.whatsNew(); n != nil {
-		out = append(out, "", gutter+ui.StyleBold.Render(n.Head))
-		for _, c := range n.Changes {
-			out = append(out, gutter+"  "+ui.StyleCyan.Render(c[0])+"  "+c[1])
-		}
-		if n.More > 0 {
-			out = append(out, gutter+"  "+ui.StyleDim.Render(fmt.Sprintf("+ %d more", n.More)))
-		}
-	}
-	return out
-}
-
-// startHint is said under Start hosting: how the others join.
-func (m *Model) startHint() string {
-	if cmd, ok := m.joinCommand(); ok {
-		return "host on port " + fmt.Sprint(m.prefs.Port()) + "; the others join with " + cmd
-	}
-	return fmt.Sprintf("host on port %d, this machine only until tailscale is up", m.prefs.Port())
-}
-
-func (m *Model) itemHint(it menuItem) string {
-	switch it {
-	case itemHost:
-		if cmd, ok := m.joinCommand(); ok {
-			return "the host's settings, then start; the others join with " + cmd
-		}
-		return fmt.Sprintf("the host's settings, then start; on port %d, this machine only until tailscale is up", m.prefs.Port())
-	case itemJoin:
-		return "find games on your tailnet, or type an address"
-	case itemSettings:
-		return "name " + m.prefs.Name() + " · port " + fmt.Sprint(m.prefs.Port()) + " · browser " + m.prefs.Browser()
-	case itemUpdate:
-		switch st := m.sess.Update(); {
-		case st.State == cli.UpdateFollowing:
-			return "td update on the branch you follow, then back here"
-		case st.State == cli.UpdatePinned:
-			return "td is " + st.Text() + ": td update leaves it there, td update -f returns to main"
-		case m.updateWaiting():
-			return "a newer td is out · td update, then back here"
-		}
-		return "td update: gets and installs a newer td if there is one, then back here"
-	case itemChangelog:
-		return "the latest commits, and which of them this td is"
-	case itemKeys:
-		return "the game's keys in the browser, and what each does"
-	case itemDoctor:
-		return "check tailscale, the browser and what updates need"
-	case itemScreenshots:
-		return "open the folder of finished games' scoreboards"
-	case itemLinks:
-		return "report a bug, ask a question, the guide, the community, support the author"
-	case itemRestart:
-		return "start the updated td in place of this one"
-	case itemUninstall:
-		return "remove td from this machine, keeping your settings or not; asks first"
-	}
-	return ""
-}
-
-func (m *Model) noticeText() string {
-	if m.bad {
-		return ui.StyleRed.Render(m.notice)
-	}
-	return ui.StyleGreen.Render(m.notice)
-}
-
-func (m *Model) joinView(elapsed time.Duration, room int) []string {
-	title := ui.StyleBold.Render("Join a game")
-	switch {
-	case m.scanning:
-		title += "  " + ui.StyleCyan.Render(spinner(elapsed)+" looking on port "+fmt.Sprint(m.prefs.Port()))
-	case m.scanned:
-		title += "  " + ui.StyleDim.Render(fmt.Sprintf("%s found · again in a few seconds · r now", plural(len(m.games), "game")))
-	}
-	out := []string{gutter + title, ""}
-
-	rows := make([]string, 0, len(m.games)+1)
-	incompatible, relayed := false, false
-	// Narrower names on an 80-column terminal, so the path still fits beside the ping.
-	cols := struct{ peer, owner, wave, path int }{18, 10, 15, 9}
-	if m.width < 90 {
-		cols.peer, cols.owner, cols.wave, cols.path = 14, 8, 14, 8
-	}
-	for i, g := range m.games {
-		mark := "  "
-		if i == m.jcursor && !m.typing {
-			mark = ui.StyleAccent.Render("▶ ")
-		}
-		ver := ui.StyleDim.Render(g.Version)
-		if !g.Compatible {
-			ver = ui.StyleYellow.Render(g.Version + " ✗")
-			incompatible = true
-		}
-		owner, _, _ := strings.Cut(g.Owner, "@")
-		// The path goes next to the ping, the DERP one in yellow: a relay is the usual
-		// reason a game lags. "local" alone for a game on this machine.
-		ping := pad(fmt.Sprintf("%dms", g.PingMs), 6)
-		if label := tailnet.PathLabel(g.Path, g.Via); g.Path == tailnet.PathLocal {
-			ping = pad("local", 6+1+cols.path)
-		} else {
-			ping += " " + pad(label, cols.path)
-		}
-		if g.Path == tailnet.PathDERP {
-			ping = ui.StyleYellow.Render(ping)
-			relayed = true
-		}
-		rows = append(rows, fmt.Sprintf("%s%s%s  %s  %s  %s  %s  %s", gutter, mark,
-			ui.StyleBold.Render(pad(g.Peer, cols.peer)), pad(owner, cols.owner),
-			pad(fmt.Sprintf("%d/%d", len(g.Players), g.Max), 5), pad(cli.WaveText(g.Wave, g.Phase), cols.wave),
-			ping, ver))
-	}
-	if m.scanned && len(m.games) == 0 && !m.scanning {
-		rows = append(rows, gutter+"  "+ui.StyleDim.Render("no games on the tailnet yet; host one, or ask a friend to"))
-	}
-	addrRow := gutter + "  " + ui.StyleDim.Render("enter address…")
-	if m.typing {
-		addrRow = gutter + ui.StyleAccent.Render("▶ ") + "address: " + m.addr.view(m.markCursor) + ui.StyleDim.Render("  host, host:port or IP · enter joins · esc")
-	} else if m.jcursor >= len(m.games) {
-		addrRow = gutter + ui.StyleAccent.Render("▶ ") + ui.StyleBold.Render("enter address…")
-	}
-	rows = append(rows, addrRow)
-
-	// Keep the selected row in view when the list is longer than the window.
-	if room = room - len(out) - 2; room < 1 {
-		room = 1
-	}
-	if len(rows) > room {
-		start := min(max(m.jcursor-room/2, 0), len(rows)-room)
-		rows = rows[start : start+room]
-	}
-	out = append(out, rows...)
-	if incompatible {
-		out = append(out, "", gutter+ui.StyleYellow.Render("✗ another td: host and players must run the same one"),
-			gutter+ui.StyleYellow.Render("  td update on both (u here)"))
-	}
-	if relayed {
-		out = append(out, "", gutter+ui.StyleYellow.Render("DERP: relayed, expect extra lag · Doctor says why"))
-	}
-	if m.notice != "" {
-		out = append(out, "", gutter+m.noticeText())
-	}
-	return out
-}
-
-// changelogView lists the latest commits on the branch td follows: those newer than this td
-// bright, this td's own marked, the ones it already has dimmed. room is the lines it has.
-func (m *Model) changelogView(elapsed time.Duration, room int) []string {
-	c, err, reading := m.sess.changelog()
-	title := ui.StyleBold.Render("Changelog")
-	if reading {
-		title += "  " + ui.StyleCyan.Render(spinner(elapsed)+" reading the latest commits")
-	} else if c != nil {
-		title += "  " + ui.StyleDim.Render(fmt.Sprintf("latest %s on %s", plural(len(c.Commits), "commit"), c.Source))
-	}
-	out := []string{gutter + title, ""}
-	switch {
-	case err != nil && !reading:
-		return append(out, gutter+ui.StyleRed.Render("✘ could not read the changelog: ")+oneLine(err.Error()),
-			gutter+ui.StyleDim.Render("r tries again"))
-	case c == nil:
-		return out
-	}
-
-	ver := m.o.Version
-	switch {
-	case c.Local == 0:
-		out = append(out, gutter+ui.StyleGreen.Render("✔ td "+ver+" is the latest"))
-	case c.Local > 0:
-		out = append(out, gutter+ui.StyleYellow.Render(fmt.Sprintf("td %s is %s behind", ver, plural(c.Local, "commit")))+
-			ui.StyleDim.Render(" · u update"))
-	default:
-		out = append(out, gutter+ui.StyleYellow.Render("td "+m.o.Version+" is not among these")+
-			ui.StyleDim.Render(" · older than all of them, or built from elsewhere"))
-	}
-	out = append(out, "")
-
-	rows := make([]string, len(c.Commits))
-	for i, e := range c.Commits {
-		date := ui.StyleDim.Render(e.Date)
-		switch {
-		case i == c.Local:
-			rows[i] = gutter + ui.StyleGreen.Render("▶ ") + ui.StyleGreen.Render(e.Hash) + "  " + date + "  " +
-				ui.StyleBold.Render(e.Subject) + "  " + ui.StyleGreen.Render("◀ this td")
-		case c.Local >= 0 && i > c.Local:
-			rows[i] = gutter + "  " + ui.StyleDim.Render(e.Hash+"  "+e.Date+"  "+e.Subject)
-		default:
-			rows[i] = gutter + "  " + ui.StyleYellow.Render(e.Hash) + "  " + date + "  " + e.Subject
-		}
-	}
-	// Open with this td's own commit in view, then scroll from there.
-	shown := max(room-len(out)-1, 1)
-	if m.lscroll < 0 {
-		m.lscroll = 0
-		if c.Local >= shown {
-			m.lscroll = c.Local - shown/2
-		}
-	}
-	m.lscroll = min(m.lscroll, max(len(rows)-shown, 0))
-	end := min(m.lscroll+shown, len(rows))
-	out = append(out, rows[m.lscroll:end]...)
-	if m.lscroll > 0 || end < len(rows) {
-		out = append(out, gutter+"  "+ui.StyleDim.Render(fmt.Sprintf("%d–%d of %d", m.lscroll+1, end, len(rows))))
-	}
-	return out
-}
-
-// doctorView shows td doctor's report, scrolled to dscroll. room is the lines it has.
-func (m *Model) doctorView(elapsed time.Duration, room int) []string {
-	lines, ok, running := m.sess.doctor()
-	title := ui.StyleBold.Render("Doctor")
-	switch {
-	case running:
-		title += "  " + ui.StyleCyan.Render(spinner(elapsed)+" checking this machine")
-	case lines != nil && ok:
-		title += "  " + ui.StyleGreen.Render("✔ ready to host and join")
-	case lines != nil:
-		title += "  " + ui.StyleYellow.Render("friends cannot join until the failures are fixed")
-	}
-	out := []string{gutter + title, ""}
-	if lines == nil {
-		return out
-	}
-	shown := max(room-len(out)-1, 1)
-	m.dscroll = min(m.dscroll, max(len(lines)-shown, 0))
-	end := min(m.dscroll+shown, len(lines))
-	out = append(out, lines[m.dscroll:end]...)
-	if m.dscroll > 0 || end < len(lines) {
-		out = append(out, gutter+"  "+ui.StyleDim.Render(fmt.Sprintf("%d–%d of %d", m.dscroll+1, end, len(lines))))
-	}
-	return out
-}
-
-// settingsView is the settings screen or the host screen, as many rows as room holds: past
-// that the list scrolls to keep the one picked out, and its help, in view, so a short window
-// or a long error over it never hides a setting for good.
-func (m *Model) settingsView(room int) []string {
-	name := "Settings"
-	if m.screen == screenHost {
-		name = "Host a game"
-	}
-	// No save step and nothing to confirm: every change is written as it is made, and says so
-	// up front. Shorter where a long path would push the point off the line.
-	saves := "changes save as you make them, to " + prefsPath()
-	if len(gutter)+len(name)+2+ansi.StringWidth(saves) > m.width {
-		saves = "changes save at once, to " + prefsPath()
-	}
-	if m.screen == screenHost {
-		// The file is named in Settings; here a line that fits whatever the path's length.
-		saves = "changes save as you make them, as in Settings"
-	}
-	out := []string{gutter + ui.StyleBold.Render(name) + "  " + ui.StyleDim.Render(saves), ""}
-	var rows []string
-	at := 0 // the picked-out row
-	cur := *m.cursorAt()
-	if m.screen == screenHost {
-		// Start hosting first, and picked out on the way in, so enter, enter hosts.
-		label, hint := "  Start hosting", ui.StyleDim.Render(m.startHint())
-		if cur == 0 {
-			label = ui.StyleAccent.Render("▶ ") + ui.StyleBold.Render("Start hosting")
-		}
-		rows = append(rows, gutter+label)
-		if cur == 0 {
-			rows = append(rows, gutter+"    "+hint)
-		}
-		rows = append(rows, "")
-	}
-	width := keyColumn()
-	for i, k := range m.settingList() {
-		picked := i+m.startRow() == cur
-		v := m.prefs.Get(k.Name)
-		mark := "  "
-		if picked {
-			mark = ui.StyleAccent.Render("▶ ")
-			at = len(rows)
-		}
-		value := m.settingValue(k, v, picked)
-		src := string(v.Source)
-		if v.Source == config.SourceEnv {
-			src = k.Env + " overrides"
-		}
-		rows = append(rows, fmt.Sprintf("%s%s%s %s  %s", gutter, mark, ui.StyleBold.Render(pad(strings.ToLower(k.Name), width)),
-			value, ui.StyleDim.Render("("+src+")")))
-		if picked {
-			rows = append(rows, gutter+"    "+ui.StyleDim.Render(k.Help))
-		}
-	}
-	var tail []string
-	if m.notice != "" {
-		tail = []string{"", gutter + m.noticeText()}
-	}
-	if fit, total := room-len(out)-len(tail), len(rows); fit >= 4 && total > fit {
-		// A row each way says there is more; the picked-out setting and its help stay between.
-		start := min(max(at-(fit-2)/2, 0), len(rows)-fit)
-		rows = rows[start : start+fit]
-		if start > 0 {
-			rows[0] = gutter + ui.StyleDim.Render("  ↑ more")
-		}
-		if start+fit < total {
-			rows[len(rows)-1] = gutter + ui.StyleDim.Render("  ↓ more")
-		}
-	}
-	out = append(out, rows...)
-	return append(out, tail...)
-}
-
-// keysView is the game's keys (cli.GameKeys), scrolled to kscroll. room is the lines it has.
-func (m *Model) keysView(room int) []string {
-	lines := strings.Split(strings.TrimRight(ui.Table(cli.GameKeyRows(), gutter), "\n"), "\n")
-	if len(lines) <= room {
-		m.kscroll = 0
-		return lines
-	}
-	shown := max(room-1, 1) // the last line says where in the list this is
-	m.kscroll = min(m.kscroll, max(len(lines)-shown, 0))
-	end := min(m.kscroll+shown, len(lines))
-	out := append([]string{}, lines[m.kscroll:end]...)
-	return append(out, gutter+ui.StyleDim.Render(fmt.Sprintf("%d–%d of %d", m.kscroll+1, end, len(lines))))
-}
-
-// uninstallView asks how to uninstall: Cancel, picked out to begin with, or one of the two
-// ways, each with what it removes under it; and, a way chosen, whether that is really meant,
-// No picked out to begin with.
-func (m *Model) uninstallView() []string {
-	out := []string{gutter + ui.StyleBold.Render("Uninstall td") + "  " + ui.StyleDim.Render("the launcher closes after, and says what went"), ""}
-	choices := [uninstallChoices][2]string{
-		uninstallCancel: {"Cancel", "keep td as it is"},
-		uninstallKeep:   {"Uninstall, keep my settings", "td, its link on PATH and its records go; settings and screenshots stay"},
-		uninstallPurge:  {"Uninstall and remove everything", "td and all it wrote go: settings, screenshots, browser profiles"},
-	}
-	if m.usure {
-		c := choices[m.ucursor]
-		out = append(out, gutter+ui.StyleBold.Render("Are you sure?")+"  "+c[0], gutter+ui.StyleDim.Render(c[1]), "")
-		yes := "Yes, uninstall"
-		if m.ucursor == uninstallPurge {
-			yes = ui.StyleRed.Render("Yes, remove everything")
-		}
-		for i, label := range []string{"No, keep td", yes} {
-			if (i == 1) == m.uyes {
-				out = append(out, gutter+ui.StyleAccent.Render("▶ ")+ui.StyleBold.Render(label))
-			} else {
-				out = append(out, gutter+"  "+label)
-			}
-		}
-		return out
-	}
-	for i, c := range choices {
-		label, desc := c[0], ui.StyleDim.Render(c[1])
-		if i == uninstallPurge {
-			label = ui.StyleRed.Render(label)
-		}
-		if i == m.ucursor {
-			out = append(out, gutter+ui.StyleAccent.Render("▶ ")+ui.StyleBold.Render(label))
-		} else {
-			out = append(out, gutter+"  "+label)
-		}
-		out = append(out, gutter+"    "+desc)
-	}
-	return out
-}
-
-// linksView is Help & links: the pages it opens, the hint under the one picked out as on the
-// menu, and what the last one opened said.
-func (m *Model) linksView() []string {
-	out := []string{gutter + ui.StyleBold.Render("Help & links") + "  " + ui.StyleDim.Render("each opens in your browser"), ""}
-	for i, l := range links {
-		if i == m.hcursor {
-			out = append(out, gutter+ui.StyleAccent.Render("▶ ")+ui.StyleBold.Render(l.label), gutter+"    "+ui.StyleDim.Render(l.hint))
-		} else {
-			out = append(out, gutter+"  "+l.label)
-		}
-	}
-	if m.notice != "" {
-		out = append(out, "", gutter+m.noticeText())
-	}
-	return out
-}
-
-func (m *Model) helpView() []string {
-	out := []string{gutter + ui.StyleBold.Render("Keys") + "  " + ui.StyleDim.Render("any key closes"), ""}
-	// The group named once, on its first row, so every binding fits on a line of its own.
-	rows := [][]string{}
-	last := ""
-	for _, k := range Keys {
-		g := ""
-		if k.Group != last {
-			g, last = k.Group, k.Group
-		}
-		rows = append(rows, []string{ui.StyleDim.Render(g), ui.StyleCyan.Render(k.Keys), k.Help})
-	}
-	for _, l := range strings.Split(strings.TrimRight(ui.Table(rows, gutter), "\n"), "\n") {
-		out = append(out, l)
-	}
-	return out
-}
-
+// footer is the keys for what is on screen, one line, cut to what the window leaves beside
+// the watch's caption by dropping the keys that do not fit.
 func (m *Model) footer() []string {
-	var keys string
-	switch {
-	case m.typing || m.editing:
-		keys = "enter save · esc cancel"
-	case m.screen == screenUninstall && m.usure:
-		keys = "↑↓ move · enter choose · y yes · n/esc cancel"
-	case m.screen == screenUninstall:
-		keys = "↑↓ move · enter choose · esc cancel"
-	case m.help:
-		keys = "any key closes"
-	case m.screen == screenJoin:
-		keys = "↑↓ move · enter join · a address · r rescan · esc back · ? help"
-	case m.screen == screenSettings || m.screen == screenHost:
-		keys = m.settingsHint()
-	case m.screen == screenChangelog:
-		keys = "↑↓ scroll · r read again · esc back · ? help"
-	case m.screen == screenDoctor:
-		keys = "↑↓ scroll · r check again · esc back · ? help"
-	case m.screen == screenKeys:
-		keys = "↑↓ pgup pgdn scroll · esc back · ? help"
-	case m.screen == screenLinks:
-		keys = "↑↓ move · enter open · esc back · ? help"
-	case m.screen == screenTaunts:
-		keys = "↑↓ move · ←→ enter flip · p play · esc back · ? help"
-	default:
-		keys = "↑↓ move · enter choose · q quit · ? help"
+	room := max(m.width, 20) - len(gutter)
+	if m.watchShown() {
+		if c := ansi.StringWidth(m.scene.Caption()); c > 0 {
+			room -= c + 2 + watchEdge
+		}
 	}
-	return []string{gutter + ui.StyleDim.Render(keys)}
+	bar := helpBar(max(room, 10))
+	return []string{gutter + bar.ShortHelpView(m.shortHelp())}
 }
 
 func spinner(elapsed time.Duration) string {
@@ -744,13 +450,8 @@ func spinner(elapsed time.Duration) string {
 	return ui.Spinner(elapsed)
 }
 
-func pad(s string, w int) string {
-	s = ansi.Truncate(s, w, "…")
-	if n := w - ansi.StringWidth(s); n > 0 {
-		return s + strings.Repeat(" ", n)
-	}
-	return s
-}
+// pad is s cut to w cells and padded to them.
+func pad(s string, w int) string { return padTo(ansi.Truncate(s, w, "…"), w) }
 
 func plural(n int, noun string) string {
 	if n == 1 {
@@ -802,14 +503,14 @@ func Frame(o Options, width, height int, view string) string {
 	if o.Last == nil {
 		o.Last = &Outcome{Kind: ActionJoin, Addr: "pal", Err: errors.New("this host runs game protocol 2 and you run 1; whoever is older: td update")}
 	}
-	m := newModel(o)
+	m := modelWithoutScene(o)
 	m.width, m.height = width, height
 	m.scanned = true
 	m.games = []cli.LsGame{
 		cli.GameOf(netplay.Found{Info: netplay.Info{Proto: netplay.Proto, Version: "abc1234", Host: "pal", Owner: "bob@example.com",
-			Players: []string{"bob", "eve"}, Max: 4, Wave: 7, Phase: "fight"}, Addr: "100.64.0.9:7787", Peer: "pal", RTT: 14 * time.Millisecond}),
+			Players: []string{"bob", "eve"}, Max: 8, Wave: 7, Phase: "fight"}, Addr: "100.64.0.9:7787", Peer: "pal", RTT: 14 * time.Millisecond}),
 		cli.GameOf(netplay.Found{Info: netplay.Info{Proto: netplay.Proto + 1, Version: "fff0000", Host: "attic-server-with-a-long-name", Owner: "carol@example.com",
-			Max: 4, Phase: "build"}, Addr: "100.64.0.12:7787", Peer: "attic-server-with-a-long-name", RTT: 41 * time.Millisecond}),
+			Max: 8, Phase: "build"}, Addr: "100.64.0.12:7787", Peer: "attic-server-with-a-long-name", RTT: 41 * time.Millisecond}),
 	}
 	m.games[0].Path, m.games[0].Via = tailnet.PathDirect, "203.0.113.5:41641"
 	m.games[1].Path, m.games[1].Via = tailnet.PathDERP, "fra"
@@ -863,5 +564,15 @@ func Frame(o Options, width, height int, view string) string {
 		}
 		m.splash, m.now = true, m.started.Add(at)
 	}
+	// The watch from its start, run SplashAt (watchStill by default) in a live launcher's
+	// steps, whether or not motion is allowed here: the same frame on every machine.
+	at := o.SplashAt
+	if at <= 0 || view == FrameSplash {
+		at = watchStill
+	}
+	m.sceneFor = m.sceneMode()
+	m.scene = scene.New(watchSeed)
+	m.scene.SetMode(m.sceneFor)
+	runScene(m.scene, at)
 	return m.frame()
 }

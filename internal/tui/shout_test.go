@@ -92,7 +92,7 @@ func tauntsModel(t *testing.T) *Model {
 // playingRow is the row of the Taunts screen that says it plays, "" for none.
 func playingRow(m *Model) string {
 	for _, row := range strings.Split(ansi.Strip(m.frame()), "\n") {
-		if strings.Contains(row, "playing") {
+		if strings.Contains(row, "♪") {
 			return row
 		}
 	}
@@ -117,7 +117,7 @@ func TestPPlaysATauntLineOnceAtATime(t *testing.T) {
 	if f.volumes[0] != config.DefaultVolume {
 		t.Errorf("volume %d, want VOLUME's default %d", f.volumes[0], config.DefaultVolume)
 	}
-	if row := playingRow(m); !strings.Contains(row, "turtles") || !strings.Contains(row, "♪ playing") {
+	if row := playingRow(m); !strings.Contains(row, "turtles") || !strings.Contains(row, "♪ I like turtles!") {
 		t.Errorf("the playing row: %q", row)
 	}
 	if got := ansi.Strip(strings.Join(m.footer(), "")); !strings.Contains(got, "p play") {

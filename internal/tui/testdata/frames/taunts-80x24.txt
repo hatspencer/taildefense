@@ -1,24 +1,24 @@
   TAIL DEFENSE  co-op wave defense over your tailnet
 
-  td abc1234  ✔ updated abc1234 → def5678 · R restart now
-  ● box  100.64.0.7
+   ● box 100.64.0.7     td abc1234   ✔ updated abc1234 → def5678 · R restart now
   ✘ could not join pal: this host runs game protocol 2 and you run 1; whoever
     is older: td update
 
   Taunts  the lines your survivor shouts on J; everyone hears them
-  ▶ fuck-you    ○── off  Fuck you!
-    turtles     ━━● on   I like turtles!
-    name        ━━● on   What is your name?
-    creep       ━━● on   'Cause I'm a creep, I'm a weirdo...
-    starwarz    ○── off  Star Warz is overrated!
-    brother     ━━● on   Brother, eww!
-    scum        ━━● on   Stop right there, criminal scum!
-    bankruptcy  ━━● on   I declare bankruptcy!
-    cookie      ━━● on   Put that cookie down!
-    britney     ━━● on   It's Britney, bitch!
-    christmas   ━━● on   Merry Christmas, you filthy animal!
-    english     ━━● on   English, motherfucker, do you speak it?
-    lobby       ━━● on   Back to the lobby, Bobby!
-    loot        ━━● on   Loot or shoot, that is the question.
-  taunts = turtles,name,creep,brother,scum,bankruptcy,cookie,britney,christmas,…
+
+  ▶ ○ fuck-you      Fuck you!
+    ● turtles       I like turtles!
+    ● name          What is your name?
+    ● creep         'Cause I'm a creep, I'm a weirdo...
+    ○ starwarz      Star Warz is overrated!
+    ● brother       Brother, eww!
+    ● scum          Stop right there, criminal scum!
+    ● bankruptcy    I declare bankruptcy!
+    ● cookie        Put that cookie down!
+    ● britney       It's Britney, bitch!
+    ● christmas     Merry Christmas, you filthy animal!
+    ● english       English, motherfucker, do you speak it?
+    ● lobby         Back to the lobby, Bobby!
+    ● loot          Loot or shoot, that is the question.
+  12 of 14 on · default
   ↑↓ move · ←→ enter flip · p play · esc back · ? help

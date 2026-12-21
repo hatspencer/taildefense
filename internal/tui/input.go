@@ -8,7 +8,8 @@ import (
 	"taildefense/internal/ui"
 )
 
-// lineInput is the join screen's one-line address field: type, move, delete. The settings
+// lineInput is the join screen's one-line address field: type, move, delete. It scrolls to
+// keep the cursor in the column (viewIn). The settings
 // screen types through bubbles' textinput (settings.go), set up the same way: no styles, no
 // clipboard key, the terminal's own cursor put where cursorMark stands.
 type lineInput struct {

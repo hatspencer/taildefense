@@ -2,10 +2,12 @@ package tui
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -18,6 +20,10 @@ import (
 // ./build.sh golden and read the diff.
 func TestGoldenFrames(t *testing.T) {
 	isolate(t)
+	t.Setenv(config.EnvConfigDir, goldenConfigDir(t))
+	// Colour on for the layout, so the wide size shows the watch's column; the frames are
+	// compared as plain text either way.
+	withColour(t, true, false)
 	update := os.Getenv("TD_GOLDEN") == "update"
 	views := []string{FrameMenu, FrameJoin, FrameSettings, FrameHost, FrameChangelog, FrameDoctor, FrameKeys, FrameHelp, FrameSplash, FrameUninstall, FrameLinks, FrameTaunts}
 	for _, view := range views {
@@ -45,6 +51,22 @@ func TestGoldenFrames(t *testing.T) {
 			})
 		}
 	}
+}
+
+// goldenConfigDir is a config directory 35 characters long in every run. The settings screen
+// shows it, and the watch's column is padded after it before framePlain writes "<config>". The
+// random part of a t.TempDir varies in length, so the watch moved a cell in some runs.
+func goldenConfigDir(t *testing.T) string {
+	t.Helper()
+	base := os.TempDir()
+	n := max(35-len(base)-1, 12)
+	name := fmt.Sprintf("tdgolden%0*d", n-8, time.Now().UnixNano()%int64(math.Pow10(min(n-8, 18))))
+	dir := filepath.Join(base, name)
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	return dir
 }
 
 // framePlain strips colour and trailing blanks, so a golden file diffs by what a person sees,
