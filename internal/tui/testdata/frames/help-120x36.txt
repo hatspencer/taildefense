@@ -1,36 +1,36 @@
-  TAIL DEFENSE  launcher keys
-
-  Keys  any key closes
-
-  everywhere  ↑↓ k j tab     move
-              enter          choose
-              esc q          back; quit from the menu
-              ?              this help
-              u              td update now, when one waits or a host asks
-              R              restart into the new td after an update
-              ctrl+c ctrl+z  quit; suspend to the shell (fg comes back)
-  host        y              copy the command friends join with
-  join        r              look again now (it does every 5 s)
-              a              type an address: host, host:port or IP
-  changelog   ↑↓ pgup pgdn   scroll
-              r              read the changelog again
-  doctor      r              run the checks again
-  settings    ← → h l        slide a level, step a choice, flip on or off
-              enter          type a setting, a level or a browser command
-              esc            cancel what is being typed
-  taunts      ← → enter      turn a taunt line on or off
-              p              play the line; again once it has ended
-
-
-
-
-
-
-
-
-
-
-
-
-
-  any key closes
+                                                                                         ▄
+  ▄▄▄▄▄▄  ▄▄▄▄  ▄▄ ▄▄     ▄▄▄▄▄  ▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄  ▄▄  ▄▄▄▄▄ ▄▄▄▄▄▄
+  ▀▀▀▀▀▀ ▀█  ▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀     ▀▀     ▀▀     ▀▀▀▄▀▀ ▀▀     ▀▀                               ▄
+    ▀▀   ▀▀▀▀▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀▀▀▀  ▀▀▀▀▀  ▀▀▀▀▀  ▀▀ ▀▀▀  ▀▀▀▀▄ ▀▀▀▀▀                                ▀▄
+    ▀▀   ▀▀  ▀▀ ▀▀ ▀▀▀▀▀▀ ▀▀▄▄▀▀ ▀▀▄▄▄▄ ▀▀     ▀▀▄▄▄▄ ▀▀  ▀▀ ▄▄▄▄▀▀ ▀▀▄▄▄▄                    ▄               ▄▀█▄
+                                                                                                             ▀▀▀███
+   ● box 100.64.0.7 ╭─────────────────────────────────────────────────────────────────────────────╮           ▀▀█▀
+  ✘ could not join p│                                                                             │
+    is older: td upd│  Keys  any key closes                                                       │
+                    │                                                                             │
+▌ ▶ Host a game     │  everywhere   ↑↓ k j tab      move                                          │
+      the host's set│               enter           choose                                        │
+    Join a game     │               esc q           back; quit from the menu                      │
+      find games on │               ?               this help                                     │
+                    │               u               td update now, when one waits or a host asks  │
+    Settings        │               R               restart into the new td after an update       │
+    Keys            │               ctrl+c ctrl+z   quit; suspend to the shell (fg comes back)    │
+    Screenshots     │  host         y               copy the command friends join with            │
+                    │  join         r               look again now (it does every 5 s)            │
+    Changelog       │               a               type an address: host, host:port or IP        │
+    Doctor          │  changelog    ↑↓ pgup pgdn    scroll                                        │    ▀
+    Help & links    │               r               read the changelog again                      │▄▄▄   ▄
+    Restart into the│  doctor       r               run the checks again                          │▀▀▀
+    Uninstall       │  settings     ← → h l         slide a level, step a choice, flip on or off  │▀
+                    │               enter           type a setting, a level or a browser command  │▀▀▀  ▀▀▀▀▀
+    Quit            │               esc             cancel what is being typed                    │▀▀▀  ▀▀▀ ▀
+                    │  taunts       ← → enter       turn a taunt line on or off                   │█▀▀  ▀
+                    │               p               play the line; again once it has ended        │▀▀▀  ▀  █
+                    │                                                                             │█▀▀▀▀▀▀▀▀▀▄▀▄▀ ▀ ▀
+                    ╰─────────────────────────────────────────────────────────────────────────────╯▀▀█▀▀▀▀▀▀▀▀▀▄▀▄▀ ▀
+                                                                                    ▀▀▀▀▀▀▀▀▀▀▀█▀▀▀▀▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▄
+                                                                                    ▀█▀▀▀▀▀▀▀▀▀▀▀▀▀█▀█▀▀▀▀▀▀▀▀▀▀▀▀▀
+                                                                                    ▀▀█▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▄▀▄
+                                                                                    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀ ▀
+                                                                                      ▀   ▀   ▀   ▀   ▀   ▀   ▀
+  any key closes                                                                                     the wall at night

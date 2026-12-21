@@ -1,8 +1,10 @@
 package tui
 
 import (
+	"fmt"
 	"math"
 	"strings"
+	"sync"
 	"time"
 
 	"charm.land/lipgloss/v2"
@@ -16,8 +18,9 @@ import (
 // Every frame is a pure function of the elapsed time, so `td frame --view splash --at S` shows
 // any moment of it. Any key skips it.
 
-// SplashFor is how long the splash plays.
-const SplashFor = 1500 * time.Millisecond
+// SplashFor is how long the boot plays: the splash, then from handoffAt its handoff into the
+// launcher (motion.go), which has settled by then.
+const SplashFor = 2050 * time.Millisecond
 
 // splashTick is the splash's frame interval: falling bricks want more than the spinner's ten
 // frames a second.
@@ -46,6 +49,7 @@ type brick struct {
 	x, y   int
 	at     float64 // when it lands, seconds
 	accent bool
+	letter int // which letter of the word it belongs to
 }
 
 var bricks, brickW = func() ([]brick, int) {
@@ -56,7 +60,7 @@ var bricks, brickW = func() ([]brick, int) {
 		for y, row := range g {
 			for c, ch := range row {
 				if ch == '#' {
-					out = append(out, brick{x: x + c, y: y, accent: i >= splashSplit})
+					out = append(out, brick{x: x + c, y: y, accent: i >= splashSplit, letter: i})
 				}
 			}
 		}
@@ -125,26 +129,24 @@ func (p *pixels) setf(x, y float64, c string, lv float64) {
 	p.set(int(math.Floor(x+0.5)), int(math.Floor(y+0.5)), c, lv)
 }
 
-// splashStyles caches a style per colour pair; a frame has a few dozen of them.
-//
-// The profile is part of the key: a style carries its colours already brought down to the
-// terminal's, so one built under another profile is another style.
-var splashStyles = map[[3]string]lipgloss.Style{}
+// cellStyle is the style of a cell of pixels: its foreground and background, each "" for none.
+func cellStyle(fg, bg string) lipgloss.Style { return paint(fg, bg, false) }
 
-func cellStyle(fg, bg string) lipgloss.Style {
-	k := [3]string{fg, bg, ui.Profile().String()}
-	s, ok := splashStyles[k]
-	if !ok {
-		s = lipgloss.NewStyle()
-		if fg != "" {
-			s = s.Foreground(ui.Color(fg))
-		}
-		if bg != "" {
-			s = s.Background(ui.Color(bg))
-		}
-		splashStyles[k] = s
+// cell is the glyph of cell x on row r and its colours, foreground then background: a space
+// and no colours where both pixels are empty.
+func (p *pixels) cell(x, r int) (string, [2]string) {
+	top, bot := p.c[2*r*p.w+x], p.c[(2*r+1)*p.w+x]
+	switch {
+	case top == "" && bot == "":
+		return " ", [2]string{}
+	case bot == "":
+		return "▀", [2]string{top, ""}
+	case top == "":
+		return "▄", [2]string{bot, ""}
+	case top == bot:
+		return "█", [2]string{top, ""}
 	}
-	return s
+	return "▀", [2]string{top, bot}
 }
 
 // rows renders the grid as cells: ▀ for a lit top, ▄ for a lit bottom, █ when both match,
@@ -166,20 +168,7 @@ func (p *pixels) rows() []string {
 			run.Reset()
 		}
 		for x := 0; x < p.w; x++ {
-			top, bot := p.c[2*r*p.w+x], p.c[(2*r+1)*p.w+x]
-			var k [2]string
-			g := " "
-			switch {
-			case top == "" && bot == "":
-			case bot == "":
-				k, g = [2]string{top, ""}, "▀"
-			case top == "":
-				k, g = [2]string{bot, ""}, "▄"
-			case top == bot:
-				k, g = [2]string{top, ""}, "█"
-			default:
-				k, g = [2]string{top, bot}, "▀"
-			}
+			g, k := p.cell(x, r)
 			if k != cur && !(g == " " && cur[1] == "") {
 				flush()
 				cur = k
@@ -222,9 +211,31 @@ func (k splashInk) brick(i int) string {
 }
 
 // brickMarkRows is the settled brick wordmark as it ends the splash, for the launcher's
-// header: indent cells in, four rows, the word flush with the bottom of the last.
+// header: indent cells in, four rows, the word flush with the bottom of the last. The rows are
+// shared: a caller must not change them.
+//
+// They are built once for the theme's colours and the profile they are drawn in, which are the
+// key, so a theme or profile changed under the launcher builds them again.
 func brickMarkRows(indent int) []string {
 	k := newSplashInk()
+	key := fmt.Sprint(indent, ui.Profile(), k.ramp, k.text, k.dim, k.bg)
+	brickMarks.Lock()
+	defer brickMarks.Unlock()
+	if brickMarks.key != key {
+		brickMarks.key, brickMarks.rows = key, buildBrickMark(k, indent)
+	}
+	return brickMarks.rows
+}
+
+// brickMarks is the last brick wordmark built, under its key.
+var brickMarks struct {
+	sync.Mutex
+	key  string
+	rows []string
+}
+
+// buildBrickMark draws the brick wordmark in k's colours, indent cells in.
+func buildBrickMark(k splashInk, indent int) []string {
 	g := newPixels(indent+brickW, 8)
 	for i, b := range bricks {
 		g.set(indent+b.x, 1+b.y, k.brick(i), 0)
@@ -233,23 +244,27 @@ func brickMarkRows(indent int) []string {
 }
 
 // brickMarkFits reports whether the header has room for the brick wordmark.
-func brickMarkFits(w, h int) bool { return w >= brickW+4 && h >= 22 }
+func brickMarkFits(w, h int) bool { return w >= brickW+4 && h >= headMarkH }
 
 // quant rounds a blend to eighths, so cooling bricks share a handful of colours.
 func quant(f float64) float64 { return math.Round(clamp01(f)*8) / 8 }
+
+// splashGeom is where the splash draws in a w by h window: the word's top left pixel, the
+// ground's pixel row and the tagline's row. The word sits a little above the middle; the
+// ground runs three pixels under it and the tagline two cells under that.
+func splashGeom(w, h int) (mx, my, ground, tagRow int) {
+	mx = (w - brickW) / 2
+	my = max((h*2-brickH-14)/2+3, 1)
+	ground = my + brickH + 3
+	return mx, my, ground, ground/2 + 2
+}
 
 // splashView is the splash at t seconds in, exactly w by h cells.
 func splashView(w, h int, t float64) string {
 	k := newSplashInk()
 	ph := h * 2
 	g := newPixels(w, ph)
-
-	// The word sits a little above the middle; the ground runs three pixels under it and the
-	// tagline two cells under that.
-	mx := (w - brickW) / 2
-	my := max((ph-brickH-14)/2+3, 1)
-	ground := my + brickH + 3
-	tagRow := ground/2 + 2
+	mx, my, ground, tagRow := splashGeom(w, h)
 
 	// The ground, drawn in from the middle.
 	if f := clamp01(t / 0.5); f > 0 {
@@ -286,26 +301,31 @@ func splashView(w, h int, t float64) string {
 
 	lines := g.rows()
 
-	// The tagline types in, centred, the newest letter in the accent and a caret after it.
 	if tagRow < len(lines) {
-		tag := []rune(Tagline)
-		if len(tag) > w {
-			tag = tag[:w]
-		}
-		n := int(math.Round(float64(len(tag)) * clamp01((t-splashT.type0)/(splashT.type1-splashT.type0))))
-		pad := strings.Repeat(" ", (w-len(tag))/2)
-		line := pad + cellStyle(k.dim, "").Render(string(tag[:max(n-1, 0)]))
-		if n > 0 {
-			last := cellStyle(k.dim, "")
-			if n < len(tag) {
-				last = cellStyle(k.hot, "")
-			}
-			line += last.Render(string(tag[n-1]))
-		}
-		if t > splashT.type0-0.2 && t < splashT.type1+0.3 && int(t/0.26)%2 == 0 {
-			line += cellStyle(k.rest, "").Render("▏")
-		}
-		lines[tagRow] = line
+		lines[tagRow] = taglineRow(k, w, t)
 	}
 	return strings.Join(lines, "\n")
+}
+
+// taglineRow is the tagline's row at t: typed in, centred, the newest letter in the accent and
+// a caret after it.
+func taglineRow(k splashInk, w int, t float64) string {
+	tag := []rune(Tagline)
+	if len(tag) > w {
+		tag = tag[:w]
+	}
+	n := int(math.Round(float64(len(tag)) * clamp01((t-splashT.type0)/(splashT.type1-splashT.type0))))
+	pad := strings.Repeat(" ", (w-len(tag))/2)
+	line := pad + cellStyle(k.dim, "").Render(string(tag[:max(n-1, 0)]))
+	if n > 0 {
+		last := cellStyle(k.dim, "")
+		if n < len(tag) {
+			last = cellStyle(k.hot, "")
+		}
+		line += last.Render(string(tag[n-1]))
+	}
+	if t > splashT.type0-0.2 && t < splashT.type1+0.3 && int(t/0.26)%2 == 0 {
+		line += cellStyle(k.rest, "").Render("▏")
+	}
+	return line
 }

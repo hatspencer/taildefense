@@ -1,36 +1,36 @@
-
+                                                                                         ▄
   ▄▄▄▄▄▄  ▄▄▄▄  ▄▄ ▄▄     ▄▄▄▄▄  ▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄▄▄▄▄ ▄▄  ▄▄  ▄▄▄▄▄ ▄▄▄▄▄▄
-  ▀▀▀▀▀▀ ▀█  ▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀     ▀▀     ▀▀     ▀▀▀▄▀▀ ▀▀     ▀▀
-    ▀▀   ▀▀▀▀▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀▀▀▀  ▀▀▀▀▀  ▀▀▀▀▀  ▀▀ ▀▀▀  ▀▀▀▀▄ ▀▀▀▀▀
-    ▀▀   ▀▀  ▀▀ ▀▀ ▀▀▀▀▀▀ ▀▀▄▄▀▀ ▀▀▄▄▄▄ ▀▀     ▀▀▄▄▄▄ ▀▀  ▀▀ ▄▄▄▄▀▀ ▀▀▄▄▄▄
-  co-op wave defense over your tailnet
+  ▀▀▀▀▀▀ ▀█  ▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀     ▀▀     ▀▀     ▀▀▀▄▀▀ ▀▀     ▀▀                               ▄
+    ▀▀   ▀▀▀▀▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀▀▀▀  ▀▀▀▀▀  ▀▀▀▀▀  ▀▀ ▀▀▀  ▀▀▀▀▄ ▀▀▀▀▀                                ▀▄
+    ▀▀   ▀▀  ▀▀ ▀▀ ▀▀▀▀▀▀ ▀▀▄▄▀▀ ▀▀▄▄▄▄ ▀▀     ▀▀▄▄▄▄ ▀▀  ▀▀ ▄▄▄▄▀▀ ▀▀▄▄▄▄                    ▄               ▄▀█▄
+                                                                                                             ▀▀▀███
+   ● box 100.64.0.7     td abc1234   ✔ updated abc1234 → def5678 · R restart now          ▀                   ▀▀█▀
+  ✘ could not join pal: this host runs game protocol 2 and you run 1; whoever
+    is older: td update
 
-  td abc1234  ✔ updated abc1234 → def5678 · R restart now
-  ● box  100.64.0.7
-  ✘ could not join pal: this host runs game protocol 2 and you run 1; whoever is older: td update
-
-  ▶ Host a game
-      the host's settings, then start; the others join with td join box
+▌ ▶ Host a game
+      the host's settings, then start; the others join with td join box                         ▀
     Join a game
-    Settings
-    Keys
-    Changelog
-    Doctor
-    Screenshots
-    Help & links
-    Restart into the new td
-    Uninstall
-    Quit
-
-
-
-
-
-
-
-
-
-
-
-
-  ↑↓ move · enter choose · q quit · ? help
+      find games on your tailnet, or type an address
+                                                                                       ▄
+    Settings                                                                              ▄
+    Keys                                                                                  ▀
+    Screenshots                                                                        ▄  ▀
+                                                                                            ▄▄▄
+    Changelog                                                                        ▄  ▄▄▄▀▀▀▀▀▄
+    Doctor                                                                              ▀▀▀▀▀▀▀▀▀▄     ▀
+    Help & links                                                                           ▀▀█▀▀▀▀▀▄▄▄   ▄
+    Restart into the new td                                                            ▄▄▄▄▄▀▀▄▄▄▄ ▀▀▀
+    Uninstall                                                                       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                                                                                    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀
+    Quit                                                                            ▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀ ▀
+                                                                                    ▀▀▀█▀▀█▀▀▀▀█▀▀▀█▀▀  ▀
+                                                                                    ▀▀▀▀▀█▀█▀█▀▀▀▀▀▀▀▀  ▀  █
+                                                                                    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀█▀▀▀▀▀▀▀▀▀▄▀▄▀ ▀ ▀
+                                                                                    ▀▀▀▀▀█▀█▀▀▀▀▀█▀▀▀█▀▀▀▀▀▀▀▀▀▄▀▄▀ ▀
+                                                                                    ▀▀▀▀▀▀▀▀▀▀▀█▀▀▀▀▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▄
+                                                                                    ▀█▀▀▀▀▀▀▀▀▀▀▀▀▀█▀█▀▀▀▀▀▀▀▀▀▀▀▀▀
+                                                                                    ▀▀█▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▄▀▄
+                                                                                    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀ ▀
+                                                                                      ▀   ▀   ▀   ▀   ▀   ▀   ▀
+  ↑↓ move · enter choose · q quit · ? help                                                           the wall at night

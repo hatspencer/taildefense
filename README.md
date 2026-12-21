@@ -80,7 +80,7 @@ td version   [--offline] [--json]
 ```
 
 - `--bots N` brings up to 3 bots to play beside you, also for `td` and `td serve`.
-- `td frame` renders 160×48 unless told otherwise. `--at` is seconds into the splash.
+- `td frame` renders 160×48 unless told otherwise. `--at` is seconds into the splash, or the watch's seconds on any other view.
 - `td config` knows NAME, PORT, DIFFICULTY, FOG, WAVES, MODE, WIPE, EVAC, VOLUME, MUSIC, END_SOUND,
   RETICLE, RETICLE_SIZE, TAUNTS, BROWSER, SLACK_TOKEN and SLACK_CHANNEL. `td config KEY --reset` returns one to
   its default.
@@ -94,7 +94,9 @@ td version   [--offline] [--json]
 ### The launcher
 
 `td` opens the launcher with a short splash. Any key skips the splash, and `--no-splash` or
-`--no-anim` turns it off. The launcher holds:
+`--no-anim` turns it off. A window of at least 104 columns and 26 rows, with colour on,
+also shows the watch. The watch is a small animated night scene beside the menu. Under SSH, or with
+`--no-anim`, the watch is a still picture. The watch stops while the terminal has no focus. The launcher holds:
 
 - **Host**: enter opens the host screen, with Start hosting first, so enter twice hosts.
   In the launcher, the difficulty, length, fog of war, mode and the rest change only there.
@@ -135,7 +137,7 @@ override them.
 
 | side | dependencies |
 |---|---|
-| Go (`go.mod`) | Bubble Tea v2, Bubbles v2 and Lip Gloss v2 for the launcher, and four small libraries (below) |
+| Go (`go.mod`) | Bubble Tea v2, Bubbles v2, Lip Gloss v2, Ultraviolet and Harmonica for the launcher, and four small libraries (below) |
 | client (`web/package.json`, exact pins) | three 0.187 (`three/webgpu`, TSL), camera-controls; esbuild, TypeScript 7 and `@types/three` to build |
 
 The four small Go libraries are `charmbracelet/colorprofile`, `charmbracelet/x/ansi`,
@@ -341,6 +343,7 @@ the screen, and why it's built this way.
 | `internal/playtest` | bots, the invariant checker, the fuzzer, the golden game |
 | `internal/netsim` | TCP and UDP proxies that delay, jitter, lose and throttle, to measure the netcode |
 | `internal/tui`, `internal/ui` | the launcher (Bubble Tea) and td's terminal output |
+| `internal/tui/scene` | the watch: the launcher's animated picture of the game |
 | `internal/cli` | the commands: host, serve, ls, doctor, keys, config, bench, install, update, uninstall, version. `td join` is in `main.go` |
 | `internal/config`, `internal/install` | the settings and where each value came from. Where td is installed and what an update builds from |
 | `internal/platform`, `internal/version` | the OS, the terminal and the container engine. This build's commit |

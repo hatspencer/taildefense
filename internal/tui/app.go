@@ -24,6 +24,7 @@ import (
 	"taildefense/internal/config"
 	"taildefense/internal/platform"
 	"taildefense/internal/tailnet"
+	"taildefense/internal/tui/scene"
 	"taildefense/internal/ui"
 	"taildefense/internal/web"
 )
@@ -163,7 +164,8 @@ type Options struct {
 	Last    *Outcome
 	// NoSplash skips the boot splash, which otherwise plays on the first launcher only.
 	NoSplash bool
-	// SplashAt is the moment of the splash Frame draws for FrameSplash.
+	// SplashAt is the moment Frame draws: of the splash for FrameSplash, and how long the
+	// watch has run for every other view (6 s when zero).
 	SplashAt time.Duration
 	// Context ends the launcher when it is done, as a quit; nil for none.
 	Context context.Context
@@ -241,6 +243,9 @@ type Model struct {
 	typing   bool
 	addr     lineInput
 
+	// join: when the last scan answered, from which the join screen fills the line to the next
+	scannedAt time.Time
+
 	// changelog: the first row shown, -1 until the list first draws, to open on this td's own
 	lscroll int
 	// doctor: the first row shown
@@ -262,9 +267,29 @@ type Model struct {
 	shout   *shoutPlay
 	editing bool
 	input   textinput.Model // the setting being typed, while editing
+	slide   slide           // a slider easing to its new level (slide.go)
 
 	ticking bool
 	splash  bool // the boot splash is playing
+	// underHelp is set while render draws the screen the help floats over (help.go).
+	underHelp bool
+
+	// The watch (watch.go): the scene, whether the terminal has focus (true until it says
+	// otherwise, so one that never reports focus counts as focused), and the last tick it was
+	// stepped to, zero at the start of a tick loop.
+	scene *scene.Scene
+	// sceneFor is the mode the scene was last given: a still scene is built anew for another.
+	sceneFor scene.Mode
+	focused  bool
+	lastStep time.Time
+	// calm is whether the tick loop's next tick is a calm one, waking whether a wake is on
+	// its way (watch.go).
+	calm, waking bool
+	// mo is what is moving: a screen change, the watch coming back (motion.go).
+	mo motionState
+
+	// glide is the menu's selection bar on its way to the cursor (glide.go).
+	glide glide
 
 	// markCursor is set while View draws, so a field being typed in leaves its cursor to the
 	// terminal (input.go).
@@ -287,6 +312,14 @@ type (
 )
 
 func newModel(o Options) *Model {
+	m := modelWithoutScene(o)
+	m.sceneFor = m.sceneMode()
+	m.scene = newScene(m.sceneFor)
+	return m
+}
+
+// modelWithoutScene is newModel but the watch's scene, which Frame makes its own.
+func modelWithoutScene(o Options) *Model {
 	if o.Session == nil {
 		o.Session = NewSession(nil)
 	}
@@ -294,7 +327,7 @@ func newModel(o Options) *Model {
 		o.Prefs = config.Load()
 	}
 	now := time.Now()
-	m := &Model{o: o, sess: o.Session, prefs: o.Prefs, width: 80, height: 24, started: now, now: now}
+	m := &Model{o: o, sess: o.Session, prefs: o.Prefs, width: 80, height: 24, started: now, now: now, focused: true}
 	m.splash = !o.NoSplash && o.Last == nil && ui.Motion()
 	m.addr.max = 255
 	// The first launch of a freshly updated td says what came with it, once.
@@ -403,6 +436,7 @@ func (m *Model) checkSelf() tea.Cmd {
 func (m *Model) scan() tea.Cmd {
 	m.scanGen++
 	m.scanning = true
+	m.scene.Ping()
 	gen, port := m.scanGen, m.prefs.Port()
 	sess := m.sess
 	return tea.Batch(func() tea.Msg {
@@ -418,28 +452,55 @@ func (m *Model) scan() tea.Cmd {
 	}, m.ensureTick())
 }
 
-// animating is whether anything on screen moves: a spinner while looking for games, reading
-// the changelog or running the doctor. An idle launcher sends no frames.
+// animating is whether anything on screen moves: the splash, a screen change or the watch
+// coming back (motion.go), the watch while it is live, a spinner while looking for games,
+// reading the changelog or running the doctor, and the join screen's rescan meter while it
+// fills. A launcher with none of them, or one in a terminal without focus and no spinner,
+// sends no frames.
 func (m *Model) animating() bool {
 	_, _, reading := m.sess.changelog()
 	_, _, checking := m.sess.doctor()
-	return m.splash || m.scanning || reading || checking
+	return m.splash || m.scanning || reading || checking || m.watchLive() || m.sliding() || m.glide.moving || m.moving() ||
+		m.meterLive()
 }
 
 func (m *Model) ensureTick() tea.Cmd {
 	if m.ticking || !m.animating() {
 		return nil
 	}
+	// A new loop: its first tick steps the watch one watchTick, whatever time passed idle.
+	m.lastStep = time.Time{}
+	return m.tick()
+}
+
+// tick schedules the loop's next tick. Only ensureTick starts a loop, and only a tick goes on
+// with it, so one loop runs at most.
+func (m *Model) tick() tea.Cmd {
 	m.ticking = true
 	every := ui.TickInterval()
-	if m.splash {
+	switch {
+	case m.splash:
 		every = splashTick
+		if m.now.Sub(m.started) >= handoffAt-splashTick {
+			every = motionTick
+		}
+	case m.sliding():
+		every = slideTick
+	case m.glide.moving:
+		every = glideTick
+	case m.moving():
+		every = motionTick
+	case m.watchLive():
+		every = m.watchEvery()
+	case m.meterLive():
+		every = meterTick
 	}
+	m.calm = every == watchCalm
 	return tea.Tick(every, func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
 func (m *Model) menu() []menuItem {
-	items := []menuItem{itemHost, itemJoin, itemSettings, itemKeys, itemChangelog, itemDoctor, itemScreenshots, itemLinks}
+	items := []menuItem{itemHost, itemJoin, itemSettings, itemKeys, itemScreenshots, itemChangelog, itemDoctor, itemLinks}
 	if m.sess.Update().State == cli.UpdateUpdated {
 		items = append(items, itemRestart)
 	} else {
@@ -485,20 +546,86 @@ func (m *Model) quit(a Action) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	before := m.lookAt()
+	model, cmd := m.update(msg)
+	if k, ok := msg.(tea.KeyPressMsg); ok && !before.splash && !before.help {
+		m.watchKey(k, before)
+		cmd = tea.Batch(cmd, m.wakeWatch())
+	}
+	// The watch follows the screen, whatever brought it up, and the screen moves over to it.
+	m.followScreen()
+	if c := m.afterKey(before); c != nil {
+		cmd = tea.Batch(cmd, c)
+	}
+	return model, cmd
+}
+
+// lookout is what a key may move that the watch answers: the screen and every cursor.
+type lookout struct {
+	splash  bool
+	help    bool
+	screen  screen
+	cursors [12]int
+	uyes    bool
+}
+
+func (m *Model) lookAt() lookout {
+	return lookout{m.splash, m.help, m.screen, [12]int{m.cursor, m.jcursor, m.hcursor, m.ucursor, m.scursor, m.hostCursor,
+		m.tcursor, m.lscroll, m.dscroll, m.kscroll, boolInt(m.typing), boolInt(m.usure)}, m.uyes}
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// watchKey tells the watch what a key did: a move in a list fires the turret, a choice sends a
+// flare up. Before a quit the flare is never seen, which does no harm.
+func (m *Model) watchKey(k tea.KeyPressMsg, before lookout) {
+	after := m.lookAt()
+	switch {
+	case is(k, keys.Choose):
+		m.scene.Flare()
+	case after.screen == before.screen && after != before:
+		m.scene.Fire()
+	}
+}
+
+func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+		m.mo.shift = nil // drawn for the old size
 		if !splashFits(m.width, m.height) {
 			m.splash = false // too small to play; straight to the menu
 		}
+		// A window grown wide enough brings the watch, which may move.
+		return m, m.ensureTick()
+	case tea.FocusMsg:
+		m.focus(true)
+		return m, m.ensureTick()
+	case tea.BlurMsg:
+		// The tick loop ends at its next tick unless a spinner still turns; the watch is drawn
+		// dim, frozen.
+		m.focus(false)
 		return m, nil
+	case watchWakeMsg:
+		return m, m.wake(time.Time(msg))
 	case tickMsg:
 		m.now = time.Time(msg)
 		m.ticking = false
+		m.stepWatch(m.now)
+		m.stepGlide(m.now)
+		m.stepMotion()
 		if m.splash && m.now.Sub(m.started) >= SplashFor {
 			m.splash = false
 		}
-		return m, m.ensureTick()
+		if !m.animating() {
+			return m, nil
+		}
+		return m, m.tick()
 	case tailnetMsg, selfMsg, changelogMsg, doctorMsg:
 		return m, m.ensureTick()
 	case scanMsg:
@@ -506,12 +633,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.scanning, m.scanned = false, true
+		m.scannedAt = time.Now()
 		m.games = msg.res.Games
 		if m.jcursor > len(m.games) {
 			m.jcursor = len(m.games)
 		}
 		gen := msg.gen
-		return m, tea.Tick(rescanEvery, func(time.Time) tea.Msg { return rescanMsg{gen} })
+		return m, tea.Batch(tea.Tick(rescanEvery, func(time.Time) tea.Msg { return rescanMsg{gen} }), m.ensureTick())
 	case rescanMsg:
 		if msg.gen == m.scanGen && m.screen == screenJoin && !m.scanning {
 			return m, m.scan()
@@ -539,6 +667,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Back from ctrl+z: the program has put the screen, the modes and the theme's colours
 		// back and asks for the size itself; the clock and the spinners pick up from now.
 		m.now = time.Now()
+		m.lastStep = time.Time{}
 		return m, m.ensureTick()
 	case shoutDoneMsg:
 		m.shoutDone(msg)
@@ -546,7 +675,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		return m.key(msg)
 	case tea.PasteMsg:
-		return m.paste(msg.Content), nil
+		return m.paste(msg.Content), m.ensureTick()
 	}
 	return m, nil
 }
@@ -618,17 +747,17 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	if m.help {
 		m.help = false
-		return m, nil
+		return m, m.ensureTick()
 	}
-	switch keyName(k) {
-	case "?":
+	switch {
+	case is(k, keys.Help):
 		m.help = true
 		return m, nil
-	case "u":
+	case is(k, keys.Update):
 		if m.sess.Update().State != cli.UpdateUpdated {
 			return m, m.foregroundUpdate()
 		}
-	case "R":
+	case is(k, keys.Restart):
 		if m.sess.Update().State == cli.UpdateUpdated {
 			return m.quit(Action{Kind: ActionRestart})
 		}
@@ -688,7 +817,7 @@ type link struct{ label, hint, url string }
 // links are Help & links' rows, in the order shown.
 var links = []link{
 	{"Report a bug", "GitHub's bug report form", ReportURL},
-	{"Ask a question or share an idea", "the discussions on GitHub", DiscussionsURL},
+	{"Questions & ideas", "ask a question or share an idea on GitHub", DiscussionsURL},
 	{"Player's guide", "how to play: the base, the waves, the armory, the keys", GuideURL},
 	{"r/taildefense", "the community on Reddit", RedditURL},
 	{"Source on GitHub", "the code, the changes and the docs", SourceURL},
@@ -705,14 +834,19 @@ func (m *Model) foregroundUpdate() tea.Cmd {
 
 func (m *Model) menuKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	items := m.menu()
-	switch keyName(k) {
-	case "up", "k":
-		m.cursor = (m.cursor + len(items) - 1) % len(items)
-	case "down", "j", "tab":
-		m.cursor = (m.cursor + 1) % len(items)
-	case "q", "esc":
+	from := min(m.cursor, len(items)-1)
+	switch {
+	case is(k, keys.Up):
+		m.cursor = (from + len(items) - 1) % len(items)
+		m.glideFrom(from, from == 0)
+		return m, m.ensureTick()
+	case is(k, keys.Down):
+		m.cursor = (from + 1) % len(items)
+		m.glideFrom(from, m.cursor == 0)
+		return m, m.ensureTick()
+	case is(k, keys.Back):
 		return m.quit(Action{Kind: ActionQuit})
-	case "enter", "space":
+	case is(k, keys.Choose):
 		if m.cursor >= len(items) {
 			m.cursor = 0
 		}
@@ -773,14 +907,14 @@ const (
 // says what went.
 func (m *Model) uninstallKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.usure {
-		switch keyName(k) {
-		case "up", "k", "down", "j", "tab", "left", "right", "h", "l":
+		switch {
+		case is(k, keys.Up, keys.Down, keys.Left, keys.Right):
 			m.uyes = !m.uyes
-		case "q", "esc", "n":
+		case is(k, keys.Back, keys.No):
 			m.screen = screenMenu
 			m.say(false, "nothing uninstalled")
-		case "enter", "space", "y":
-			if m.uyes || keyName(k) == "y" {
+		case is(k, keys.Choose, keys.Yes):
+			if m.uyes || is(k, keys.Yes) {
 				return m.quit(Action{Kind: ActionUninstall, Purge: m.ucursor == uninstallPurge})
 			}
 			m.screen = screenMenu
@@ -788,15 +922,15 @@ func (m *Model) uninstallKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	switch keyName(k) {
-	case "up", "k":
+	switch {
+	case is(k, keys.Up):
 		m.ucursor = (m.ucursor + uninstallChoices - 1) % uninstallChoices
-	case "down", "j", "tab":
+	case is(k, keys.Down):
 		m.ucursor = (m.ucursor + 1) % uninstallChoices
-	case "q", "esc":
+	case is(k, keys.Back):
 		m.screen = screenMenu
 		m.say(false, "nothing uninstalled")
-	case "enter", "space":
+	case is(k, keys.Choose):
 		if m.ucursor != uninstallCancel {
 			m.usure, m.uyes = true, false
 			return m, nil
@@ -810,14 +944,14 @@ func (m *Model) uninstallKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 // linksKey is Help & links: each row opens its page in the browser, and says the address
 // either way, since xdg-open can start and still find no browser.
 func (m *Model) linksKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	switch keyName(k) {
-	case "up", "k":
+	switch {
+	case is(k, keys.Up):
 		m.hcursor = (m.hcursor + len(links) - 1) % len(links)
-	case "down", "j", "tab":
+	case is(k, keys.Down):
 		m.hcursor = (m.hcursor + 1) % len(links)
-	case "q", "esc":
+	case is(k, keys.Back):
 		m.screen = screenMenu
-	case "enter", "space":
+	case is(k, keys.Choose):
 		u := links[m.hcursor].url
 		if err := openURL(u); err != nil {
 			m.say(true, "no browser opened (%v); %s", err, u)
@@ -830,20 +964,20 @@ func (m *Model) linksKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 func (m *Model) joinKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	rows := len(m.games) + 1 // the address row is last
-	switch keyName(k) {
-	case "up", "k":
+	switch {
+	case is(k, keys.Up):
 		m.jcursor = (m.jcursor + rows - 1) % rows
-	case "down", "j", "tab":
+	case is(k, keys.Down):
 		m.jcursor = (m.jcursor + 1) % rows
-	case "r":
+	case is(k, keys.Rescan):
 		return m, m.scan()
-	case "a":
+	case is(k, keys.Address):
 		m.jcursor, m.typing = len(m.games), true
-	case "q", "esc":
+	case is(k, keys.Back):
 		m.screen = screenMenu
 		m.scanGen++ // stops the rescan loop
 		m.scanning = false
-	case "enter", "space":
+	case is(k, keys.Choose):
 		if m.jcursor >= len(m.games) {
 			m.typing = true
 			return m, nil
@@ -873,21 +1007,12 @@ func (m *Model) readChangelog() tea.Cmd {
 }
 
 func (m *Model) changelogKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	switch keyName(k) {
-	case "up", "k":
-		m.lscroll = max(m.lscroll-1, 0)
-	case "down", "j", "tab":
-		m.lscroll++ // the view stops it at the end
-	case "pgup":
-		m.lscroll = max(m.lscroll-10, 0)
-	case "pgdown":
-		m.lscroll += 10
-	case "home", "g":
-		m.lscroll = 0
-	case "r":
+	switch {
+	case scrollKey(k, &m.lscroll):
+	case is(k, keys.Rescan):
 		m.lscroll = -1
 		return m, m.readChangelog()
-	case "q", "esc":
+	case is(k, keys.Back):
 		m.screen = screenMenu
 	}
 	return m, nil
@@ -899,29 +1024,20 @@ func (m *Model) runDoctor() tea.Cmd {
 	if !sess.startDoctor() {
 		return nil
 	}
+	w := sess.doctorStream() // the checks show as they come in
 	return tea.Batch(func() tea.Msg {
-		var b strings.Builder
-		code := cli.DoctorReport(ui.New(&b))
-		sess.setDoctor(strings.Split(strings.TrimRight(b.String(), "\n"), "\n"), code == 0)
+		code := cli.DoctorReport(ui.New(w))
+		sess.setDoctor(w.lines(), code == 0)
 		return doctorMsg{}
 	}, m.ensureTick())
 }
 
 func (m *Model) doctorKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	switch keyName(k) {
-	case "up", "k":
-		m.dscroll = max(m.dscroll-1, 0)
-	case "down", "j", "tab":
-		m.dscroll++ // the view stops it at the end
-	case "pgup":
-		m.dscroll = max(m.dscroll-10, 0)
-	case "pgdown":
-		m.dscroll += 10
-	case "home", "g":
-		m.dscroll = 0
-	case "r":
+	switch {
+	case scrollKey(k, &m.dscroll):
+	case is(k, keys.Rescan):
 		return m, m.runDoctor()
-	case "q", "esc":
+	case is(k, keys.Back):
 		m.screen = screenMenu
 	}
 	return m, nil
@@ -929,18 +1045,9 @@ func (m *Model) doctorKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 // keysKey scrolls the game's keys; the view stops it at the end.
 func (m *Model) keysKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	switch keyName(k) {
-	case "up", "k":
-		m.kscroll = max(m.kscroll-1, 0)
-	case "down", "j", "tab":
-		m.kscroll++
-	case "pgup":
-		m.kscroll = max(m.kscroll-10, 0)
-	case "pgdown":
-		m.kscroll += 10
-	case "home", "g":
-		m.kscroll = 0
-	case "q", "esc":
+	switch {
+	case scrollKey(k, &m.kscroll):
+	case is(k, keys.Back):
 		m.screen = screenMenu
 	}
 	return m, nil

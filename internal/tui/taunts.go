@@ -20,59 +20,74 @@ import (
 // Settings.
 func (m *Model) tauntsKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	n := game.NumTauntLines
-	switch keyName(k) {
-	case "up", "k":
+	switch {
+	case is(k, keys.Up):
 		m.tcursor = (m.tcursor + n - 1) % n
-	case "down", "j", "tab":
+	case is(k, keys.Down):
 		m.tcursor = (m.tcursor + 1) % n
-	case "p":
+	case is(k, keys.Play):
 		return m, m.playShout()
-	case "q", "esc":
+	case is(k, keys.Back):
 		m.stopShout(false)
 		m.screen = screenSettings
-	case "left", "h", "right", "l", "enter", "space":
+	case is(k, keys.Left, keys.Right, keys.Choose):
 		key, _ := config.Lookup(config.KeyTaunts)
 		m.save(key, config.FormatTaunts(m.prefs.Taunts()^1<<m.tcursor))
 	}
 	return m, nil
 }
 
-// tauntsView is the Taunts screen: a switch and the words for each line, where the setting
-// comes from under them, the line playing, and what the last flip or play said. In fewer than
-// room rows, the hint that a change waits for the next join goes first, then the blank rows
-// under the lines, then the one under the title, so the notice stays in view: 80x24 under a
-// short header holds all fourteen lines and the notice. Past that the lines scroll as Settings
-// does, a row each way saying there is more, with the cursor's line between.
-func (m *Model) tauntsView(room int) []string {
-	out := []string{gutter + ui.StyleBold.Render("Taunts") + "  " + ui.StyleDim.Render("the lines your survivor shouts on J; everyone hears them"), ""}
-	var rows []string
+// tauntRows is the Taunts screen's lines, one row each, and how many of them are on.
+func (m *Model) tauntRows() (rows []string, on int) {
 	mask := m.prefs.Taunts()
 	width := 0
 	for _, l := range game.TauntLines {
 		width = max(width, len(l.Name))
 	}
 	for i, l := range game.TauntLines {
-		mark := "  "
-		if i == m.tcursor {
-			mark = ui.StyleAccent.Render("▶ ")
-		}
-		sw := ui.StyleDim.Render("○──") + " " + ui.StyleCyan.Render("off")
+		check, words := faint().Render("○"), ui.StyleDim.Render(l.Text)
 		if mask&(1<<i) != 0 {
-			sw = ui.StyleAccent.Render("━━●") + " " + ui.StyleCyan.Render("on ")
+			check, words = ui.StyleAccent.Render("●"), l.Text
+			on++
 		}
-		row := fmt.Sprintf("%s%s%s %s  %s", gutter, mark, ui.StyleBold.Render(pad(l.Name, width+1)), sw, l.Text)
+		// The cursor's mark, then the line's: ▶ ● fuck-you   Fuck you!
+		mark, name := selectPad, pad(l.Name, width+1)
+		if i == m.tcursor {
+			mark, name = ui.StyleAccent.Render(selectMark), ui.StyleAccentBold.Render(name)
+		}
+		play := "  "
 		if m.shout != nil && m.shout.line == i {
-			row += "  " + ui.StyleAccent.Render("♪ playing")
+			play = ui.StyleAccent.Render("♪ ")
 		}
-		rows = append(rows, row)
+		rows = append(rows, gutter+mark+check+" "+name+" "+play+words)
 	}
+	return rows, on
+}
+
+// tauntsView is the Taunts screen: a check-list of the lines, a mark and the name in one column
+// and the words in the other, the line playing marked; under it how many are on and where
+// that comes from, and what the last flip or play said. In fewer than room rows, the hint
+// that a change waits for the next join goes first, then the blank rows under the lines, then
+// the one under the title, so the notice stays in view: 80x24 under a short header holds all
+// fourteen lines and the notice. Past that the lines scroll as Settings does, a row each way
+// saying there is more and a track on the right edge, with the cursor's line between. rows and
+// on are tauntRows'.
+func (m *Model) tauntsView(room int, rows []string, on int) []string {
+	out := []string{gutter + sectionTitle("Taunts", "the lines your survivor shouts on J; everyone hears them"), ""}
 	v := m.prefs.Get(config.KeyTaunts)
-	src := string(v.Source)
-	if v.Source == config.SourceEnv {
-		src = v.Key.Env + " overrides"
+	summary := ui.StyleBold.Render(fmt.Sprintf("%d of %d on", on, game.NumTauntLines)) + faint().Render(" · ")
+	switch v.Source {
+	case config.SourceEnv:
+		summary += ui.StyleYellow.Render(v.Key.Env + " overrides them in this shell")
+	case config.SourceFlag:
+		summary += ui.StyleYellow.Render("--taunts overrides them for this run")
+	case config.SourceFile:
+		summary += ui.StyleDim.Render("saved · td config taunts --reset")
+	default:
+		summary += ui.StyleDim.Render("default")
 	}
 	hint := gutter + ui.StyleDim.Render("a change is heard from your next join")
-	tail := []string{"", gutter + ui.StyleDim.Render(fmt.Sprintf("taunts = %s  (%s)", v.Value, src)), hint}
+	tail := []string{"", gutter + summary, hint}
 	if m.notice != "" {
 		tail = append(tail, "", gutter+m.noticeText())
 	}
@@ -90,16 +105,6 @@ func (m *Model) tauntsView(room int) []string {
 	if len(out)+len(rows)+len(tail) > room {
 		out = out[:1]
 	}
-	if fit, total := room-len(out)-len(tail), len(rows); fit >= 4 && total > fit {
-		start := min(max(m.tcursor-(fit-2)/2, 0), total-fit)
-		rows = rows[start : start+fit]
-		if start > 0 {
-			rows[0] = gutter + ui.StyleDim.Render("  ↑ more")
-		}
-		if start+fit < total {
-			rows[len(rows)-1] = gutter + ui.StyleDim.Render("  ↓ more")
-		}
-	}
-	out = append(out, rows...)
+	out = append(out, m.scrolled(rows, m.tcursor, room-len(out)-len(tail))...)
 	return append(out, tail...)
 }

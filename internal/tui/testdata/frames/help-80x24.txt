@@ -2,23 +2,23 @@
 
   Keys  any key closes
 
-  everywhere  ↑↓ k j tab     move
-              enter          choose
-              esc q          back; quit from the menu
-              ?              this help
-              u              td update now, when one waits or a host asks
-              R              restart into the new td after an update
-              ctrl+c ctrl+z  quit; suspend to the shell (fg comes back)
-  host        y              copy the command friends join with
-  join        r              look again now (it does every 5 s)
-              a              type an address: host, host:port or IP
-  changelog   ↑↓ pgup pgdn   scroll
-              r              read the changelog again
-  doctor      r              run the checks again
-  settings    ← → h l        slide a level, step a choice, flip on or off
-              enter          type a setting, a level or a browser command
-              esc            cancel what is being typed
-  taunts      ← → enter      turn a taunt line on or off
-              p              play the line; again once it has ended
+  everywhere   ↑↓ k j tab      move
+               enter           choose
+               esc q           back; quit from the menu
+               ?               this help
+               u               td update now, when one waits or a host asks
+               R               restart into the new td after an update
+               ctrl+c ctrl+z   quit; suspend to the shell (fg comes back)
+  host         y               copy the command friends join with
+  join         r               look again now (it does every 5 s)
+               a               type an address: host, host:port or IP
+  changelog    ↑↓ pgup pgdn    scroll
+               r               read the changelog again
+  doctor       r               run the checks again
+  settings     ← → h l         slide a level, step a choice, flip on or off
+               enter           type a setting, a level or a browser command
+               esc             cancel what is being typed
+  taunts       ← → enter       turn a taunt line on or off
+               p               play the line; again once it has ended
 
   any key closes

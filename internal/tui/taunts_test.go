@@ -17,7 +17,7 @@ func TestTheTauntsRowOpensItsScreen(t *testing.T) {
 		m := settingsModel(t, config.KeyTaunts)
 		m.width, m.height = 100, 40
 		f := ansi.Strip(m.frame())
-		if !strings.Contains(f, "taunts          12 of 14 on ▸  (default)") {
+		if !strings.Contains(f, "taunts             12 of 14 on ▸") || strings.Contains(f, "taunts •") {
 			t.Errorf("the taunts row:\n%s", f)
 		}
 		if strings.Contains(f, "turtles,name") {
@@ -43,14 +43,14 @@ func TestTheTauntsScreenFlipsAndSaves(t *testing.T) {
 	send(m, keyEnter)
 	f := ansi.Strip(m.frame())
 	for i, l := range game.TauntLines {
-		state := "on"
+		// A filled mark before the name is on, a ring off.
+		state := "● "
 		if game.DefaultTauntLines&(1<<i) == 0 {
-			state = "off"
+			state = "○ "
 		}
 		found := false
 		for _, row := range strings.Split(f, "\n") {
-			if strings.Contains(row, l.Name+" ") && strings.Contains(row, l.Text) && strings.Contains(row, " "+state+" ") ||
-				strings.Contains(row, l.Name+" ") && strings.Contains(row, l.Text) && strings.Contains(row, " "+state+"  ") {
+			if strings.Contains(row, state+l.Name+" ") && strings.Contains(row, l.Text) {
 				found = true
 			}
 		}
@@ -58,7 +58,7 @@ func TestTheTauntsScreenFlipsAndSaves(t *testing.T) {
 			t.Errorf("no row for %s %q %s:\n%s", l.Name, l.Text, state, f)
 		}
 	}
-	if !strings.Contains(f, "(default)") || !strings.Contains(f, "from your next join") {
+	if !strings.Contains(f, "12 of 14 on · default") || !strings.Contains(f, "from your next join") {
 		t.Errorf("the screen does not say where the value comes from or when it applies:\n%s", f)
 	}
 	// The first line, Fuck you!, is off by default: enter turns it on.
@@ -121,11 +121,12 @@ func TestTheTauntsScreenSaysTheEnvironmentOverrides(t *testing.T) {
 	t.Setenv("TAILDEFENSE_TAUNTS", "scum")
 	m.prefs.Reload()
 	m.width, m.height = 100, 40
-	if f := ansi.Strip(m.frame()); !strings.Contains(f, "1 of 14 on ▸  (TAILDEFENSE_TAUNTS overrides)") {
+	if f := ansi.Strip(m.frame()); !strings.Contains(f, "taunts ◆") || !strings.Contains(f, "1 of 14 on ▸") ||
+		!strings.Contains(f, "TAILDEFENSE_TAUNTS overrides it in this shell") {
 		t.Errorf("no override on Settings:\n%s", f)
 	}
 	send(m, keyEnter)
-	if f := ansi.Strip(m.frame()); !strings.Contains(f, "taunts = scum  (TAILDEFENSE_TAUNTS overrides)") {
+	if f := ansi.Strip(m.frame()); !strings.Contains(f, "1 of 14 on · TAILDEFENSE_TAUNTS overrides them in this shell") {
 		t.Errorf("no override on the Taunts screen:\n%s", f)
 	}
 	send(m, keyEnter)
@@ -160,7 +161,9 @@ func TestTheTauntsScreenReachesEveryLineAndKeepsTheNoticeIn80x24(t *testing.T) {
 						seen[l.Name] = true
 					}
 				}
-				if strings.Contains(row, "▶ "+game.TauntLines[m.tcursor].Name+" ") {
+				// The mark, the line's switch and its name together: ▶ ● fuck-you
+				name := " " + game.TauntLines[m.tcursor].Name + " "
+				if strings.Contains(row, "▶ ●"+name) || strings.Contains(row, "▶ ○"+name) {
 					cur = true
 				}
 			}

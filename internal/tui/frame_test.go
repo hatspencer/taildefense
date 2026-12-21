@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -12,7 +13,7 @@ import (
 )
 
 // isolate keeps the prefs the frame reads away from the real ~/.config.
-func isolate(t *testing.T) {
+func isolate(t testing.TB) {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
@@ -60,16 +61,16 @@ func TestFramesSayWhatMatters(t *testing.T) {
 	// Up to date, the menu still offers to look for one.
 	m := newModel(Options{Session: NewSession(nil), NoSplash: true})
 	m.sess.setUpdate(cli.SelfUpdate{State: cli.UpdateCurrent, Version: "abc1234"})
-	if got := ansi.Strip(strings.Join(m.menuView(80), "\n")); !strings.Contains(got, "Check for updates") {
+	if got := ansi.Strip(strings.Join(m.menuView(80, m.height-len(m.header(80, m.height))-len(m.footer())), "\n")); !strings.Contains(got, "Check for updates") {
 		t.Errorf("no update item when current:\n%s", got)
 	}
 	// Behind main, the launcher says a newer td is out and how to get it, and offers the
 	// update; it starts nothing itself.
 	m.sess.setUpdate(cli.SelfUpdate{State: cli.UpdateBehind, Version: "abc1234", Remote: "def5678abcdef"})
-	if got := ansi.Strip(m.versionLine()); !strings.Contains(got, "a newer td is out: abc1234 → def5678 · td update installs it") || !strings.Contains(got, "press u") {
+	if got := ansi.Strip(m.versionLines()[0]); !strings.Contains(got, "a newer td is out: abc1234 → def5678 · td update installs it") || !strings.Contains(got, "press u") {
 		t.Errorf("no notice when behind: %q", got)
 	}
-	if got := ansi.Strip(strings.Join(m.menuView(80), "\n")); !strings.Contains(got, "Update td now") {
+	if got := ansi.Strip(strings.Join(m.menuView(80, m.height-len(m.header(80, m.height))-len(m.footer())), "\n")); !strings.Contains(got, "Update td now") {
 		t.Errorf("no update item when behind:\n%s", got)
 	}
 	if m.animating() {
@@ -77,11 +78,11 @@ func TestFramesSayWhatMatters(t *testing.T) {
 	}
 	// Pinned, it says only that.
 	m.sess.setUpdate(cli.SelfUpdate{State: cli.UpdatePinned, Version: "abc1234", Pin: "abc1234" + strings.Repeat("0", 33)})
-	if got := ansi.Strip(m.versionLine()); strings.Contains(got, "newer") || !strings.Contains(got, "pinned to abc1234") {
+	if got := ansi.Strip(m.versionLines()[0]); strings.Contains(got, "newer") || !strings.Contains(got, "pinned to abc1234") {
 		t.Errorf("pinned: %q", got)
 	}
 	join := ansi.Strip(Frame(Options{}, 80, 24, FrameJoin))
-	for _, want := range []string{"pal", "2/4", "wave 7", "14ms", "✗", "enter address"} {
+	for _, want := range []string{"pal", "●●○○", "wave 7", "14ms", "✘", "enter address"} {
 		if !strings.Contains(join, want) {
 			t.Errorf("join lacks %q:\n%s", want, join)
 		}
@@ -99,7 +100,7 @@ func TestFramesSayWhatMatters(t *testing.T) {
 		}
 	}
 	keys := ansi.Strip(Frame(Options{}, 80, 24, FrameKeys))
-	for _, want := range []string{"the game's keys", "moving", "W A S D", "walk, the way the view faces", "of ", "esc back"} {
+	for _, want := range []string{"the game's keys", "Moving", "W A S D", "walk, the way the view faces", "of ", "esc back"} {
 		if !strings.Contains(keys, want) {
 			t.Errorf("keys lacks %q:\n%s", want, keys)
 		}
@@ -138,5 +139,36 @@ func TestResultText(t *testing.T) {
 	got := ansi.Strip(ResultText(web.Result{Wave: 13, Best: 12, Kills: 3456, Reason: "left"}))
 	if got != "held out 12 waves · 3456 kills · left" {
 		t.Errorf("got %q", got)
+	}
+}
+
+// In a small window every menu item can be reached: the header goes first, then the items
+// scroll, and the one picked out is always on screen, the frame still the window.
+func TestTheMenuKeepsThePickedItemInViewInSmallWindows(t *testing.T) {
+	for _, sz := range [][2]int{{60, 16}, {40, 10}, {30, 8}} {
+		m := menuModel(t)
+		m.sess.Installed = true
+		m.o.Last = &Outcome{Kind: ActionHost, Err: errors.New("the port is taken by another program on this machine")}
+		m.width, m.height = sz[0], sz[1]
+		items := m.menu()
+		for i, it := range items {
+			m.cursor = i
+			f := ansi.Strip(m.frame())
+			lines := strings.Split(f, "\n")
+			if len(lines) != sz[1] {
+				t.Errorf("%dx%d on %v: %d lines", sz[0], sz[1], it, len(lines))
+			}
+			want := "▶ " + itemLabels[it]
+			seen := false
+			for _, l := range lines {
+				if ansi.StringWidth(l) > sz[0] {
+					t.Errorf("%dx%d on %v: a line %d wide", sz[0], sz[1], it, ansi.StringWidth(l))
+				}
+				seen = seen || strings.Contains(l, want)
+			}
+			if !seen {
+				t.Errorf("%dx%d: %q not in view:\n%s", sz[0], sz[1], want, f)
+			}
+		}
 	}
 }

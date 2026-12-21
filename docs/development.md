@@ -110,6 +110,32 @@ At most eight parts run at once, beside the other packages. An `ok` or `FAIL` li
 A test in `internal/game` must not depend on a test before it: the two can be in different parts.
 `./build.sh test` still runs each package whole, with Go's limit of ten minutes a package.
 
+## Pictures of the launcher
+
+`tools/termshot.py` renders terminal frames as PNG images, so an agent that cannot see a terminal
+can look at the launcher. It needs Python 3 with Pillow and a built `./td` (`./build.sh build`).
+It runs `td frame` with colour forced on, reads the colour codes and draws each cell itself. The
+block characters become exact rectangles, so half-block art has no seams.
+
+```
+python3 tools/termshot.py --frame "--view menu --width 120 --height 36" -o screenshots/termshot-menu.png
+python3 tools/termshot.py --strip "--view splash --width 100 --height 30" --at 0.2,0.5,1.1 -o screenshots/termshot-splash.png
+python3 tools/termshot.py --ansi a.txt b.txt --labels a,b -o screenshots/termshot-ab.png
+python3 tools/termshot.py --theme marko --frame "--view menu" -o screenshots/termshot-marko.png
+```
+
+- Several `--frame` options, or several `--ansi` files, make one contact sheet with a label under each frame.
+- `--cols` sets the sheet's columns. `--scale WxH` sets the cell size in pixels, 10x20 by default.
+- `--theme` passes `--theme` to `td frame`. `--bg` and `--fg` set the colours of unstyled cells.
+- `--at` works on every view: seconds into the splash, or the watch's seconds on any other view.
+- The tool exits with an error when `./td` is missing or a frame is empty.
+
+Three test flags write frames as ANSI text for `--ansi`:
+
+- `./build.sh go test ./internal/tui/scene -scenedump DIR` writes the watch's scenes.
+- `./build.sh go test ./internal/tui -motiondump DIR` writes the launcher's motion frames.
+- `./build.sh go test ./internal/tui -joinshots DIR` writes the Join screen's states. `-jointhemes a,b` picks the themes.
+
 ## Playtests
 
 `internal/playtest` plays whole games with nobody at the keys. Its bots are `netplay.Bot`, the

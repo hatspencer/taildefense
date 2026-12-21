@@ -133,9 +133,30 @@ func TestASliderIsDrawnAsABar(t *testing.T) {
 			row = l
 		}
 	}
-	// 50 of 100 is half the bar, the number beside it.
-	if !strings.Contains(row, strings.Repeat("█", 10)+strings.Repeat("░", 10)+"  50%") {
+	// 50 of 100 is half the bar, the knob of the one picked out at its end, the number beside
+	// it.
+	if !strings.Contains(row, strings.Repeat("━", 10)+"●"+strings.Repeat("─", 9)+"   50%") {
 		t.Errorf("music row: %q", row)
+	}
+	// Not picked out, the bar has no knob and shows half a cell: 70 of 100 is 14 cells, 73 is
+	// 14 and a half.
+	for level, want := range map[string]string{
+		"70": strings.Repeat("━", 14) + strings.Repeat("─", 6) + "   70%",
+		"73": strings.Repeat("━", 14) + "╸" + strings.Repeat("─", 5) + "   73%",
+	} {
+		if _, err := config.Set(config.KeyVolume, level); err != nil {
+			t.Fatal(err)
+		}
+		m.prefs.Reload()
+		var vol string
+		for _, l := range strings.Split(ansi.Strip(m.frame()), "\n") {
+			if strings.Contains(l, "volume") && strings.Contains(l, "%") {
+				vol = l
+			}
+		}
+		if !strings.Contains(vol, want) {
+			t.Errorf("volume at %s: %q", level, vol)
+		}
 	}
 }
 
@@ -321,8 +342,20 @@ func TestAnOverriddenSettingSaysSo(t *testing.T) {
 	t.Setenv("TAILDEFENSE_VOLUME", "30")
 	m.prefs.Reload()
 	m.width, m.height = 100, 40
-	if f := ansi.Strip(m.frame()); !strings.Contains(f, "30%  (TAILDEFENSE_VOLUME overrides)") {
-		t.Errorf("no override shown:\n%s", f)
+	// On volume's row its level and the mark, and the words in its hint under the list.
+	f := ansi.Strip(m.frame())
+	rows := strings.Split(f, "\n")
+	shown := false
+	for i, row := range rows {
+		if !strings.Contains(row, "volume ◆") {
+			continue
+		}
+		hint := strings.Join(rows[i+1:], "\n")
+		shown = strings.Contains(row, "30%") && strings.Contains(hint, "TAILDEFENSE_VOLUME overrides it in this shell")
+		break
+	}
+	if !shown {
+		t.Errorf("no override shown on volume's row:\n%s", f)
 	}
 	send(m, keyRight)
 	t.Setenv("TAILDEFENSE_VOLUME", "")

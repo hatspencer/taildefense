@@ -179,9 +179,15 @@ func TestTheHostScreenScrollsInAShortWindow(t *testing.T) {
 	if !strings.Contains(f, "slack_channel") || !strings.Contains(f, "↑ more") {
 		t.Errorf("scrolled to the end:\n%s", f)
 	}
+	// Start hosting is the last row, under the settings: picked out, the list is at its end.
 	m.hostCursor = 0
 	f = ansi.Strip(m.frame())
-	if !strings.Contains(f, "Start hosting") || !strings.Contains(f, "↓ more") {
+	if !strings.Contains(f, "▶ Start hosting") || !strings.Contains(f, "↑ more") || strings.Contains(f, "↓ more") {
+		t.Errorf("on Start hosting:\n%s", f)
+	}
+	m.hostCursor = 1 // difficulty, the first setting
+	f = ansi.Strip(m.frame())
+	if !strings.Contains(f, "difficulty") || !strings.Contains(f, "↓ more") || strings.Contains(f, "↑ more") {
 		t.Errorf("at the top:\n%s", f)
 	}
 }
