@@ -370,6 +370,7 @@ the screen, and why it's built this way.
 ./build.sh netsim  # frame gaps and round trips through delay, jitter and loss
 ./build.sh golden  # rewrite the golden game and the launcher's golden frames
                    # after a deliberate change
+./build.sh web-baseline # rewrite the survivors' measured baseline after a deliberate change
 ./build.sh go …    # any go command in the container; fmt, tidy and shell too
 ```
 

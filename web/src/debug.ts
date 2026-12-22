@@ -9,11 +9,21 @@
 //                           (hero:<player>, gun in hand), each building (struct:<name>) and
 //                           a Huey as drawn, its lamp and rotor too (huey);
 //                           frame: the whole frame, F3's tris. filter keeps names containing it.
+//   tdDebug.meshes(filter?) the meshes each survivor draws now (hero:<player>, gun in hand):
+//                           each a draw call and, casting shadows, one more in the shadow pass
+//                           ({ drawn, shadows }).
+//   tdDebug.step(k?)        with #lab&fps or &freeze, the clock k frames on, each drawn;
+//                           resolves when the last is on the screen (tools/shot.py --step).
 //   tdDebug.feet(fig?, s?)  each foot's lowest point above the ground (y 0) over a gait cycle
 //                           for a lab figure ('h0', 'k3'; the #lab view's by default): a
 //                           survivor sampled from its drawn legs every frame for s seconds
 //                           (default 2), a creep posed on the CPU over one cycle from the same
 //                           joint tables its shader poses it with.
+//   tdDebug.rig(id?)        a survivor's drawn legs now (the first in the scene by default):
+//                           each hip, knee and ankle (world m), the knee's angle (deg, 180
+//                           straight), the boot's pitch (deg, toe up +) and lowest point, the
+//                           pelvis, the chest's and head's place and the trunk's lean (deg).
+//   tdDebug.rigs(k, n, id?) n readouts of rig(), the clock k frames on before each (&fps).
 import { PROP_SLOTS, propKind } from './protocol';
 import {
   ammoStack, armouryProp, armouryWall, barrierArm, fallenFloodlight, fenceTile, fenceTorn, flagPole, fuelDrums, generatorSet, guardHut,
@@ -32,7 +42,7 @@ interface Attr { count: number; getX(i: number): number; getY(i: number): number
 interface Geo { index: { count: number } | null; getAttribute(n: string): Attr | undefined }
 interface Obj {
   name: string; visible: boolean; userData: Record<string, unknown>; children: Obj[];
-  isMesh?: boolean; isInstancedMesh?: boolean; geometry?: Geo; matrixWorld: { elements: number[] };
+  parent?: Obj | null; isMesh?: boolean; isInstancedMesh?: boolean; castShadow?: boolean; geometry?: Geo; matrixWorld: { elements: number[] };
   updateWorldMatrix(parents: boolean, children: boolean): void;
 }
 interface Td {
@@ -97,6 +107,68 @@ function tris(filter = ''): Record<string, number> {
   out.frame = world.renderer.info.render.triangles;
   const f = filter.toLowerCase();
   return Object.fromEntries(Object.entries(out).filter(([k]) => k.toLowerCase().includes(f)).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+// Each survivor's meshes drawn now (shown, with a parent chain shown), and how many of them
+// cast shadows.
+function meshes(filter = ''): Record<string, { drawn: number; shadows: number }> {
+  const out: Record<string, { drawn: number; shadows: number }> = {};
+  walk(td().world.scene, (o) => {
+    if (o.name !== 'hero') return undefined;
+    const n = { drawn: 0, shadows: 0 };
+    walk(o, (c) => { if (!c.visible) return false; if (c.isMesh) { n.drawn++; if (c.castShadow) n.shadows++; } return undefined; });
+    out[`hero:${o.userData.id}`] = n;
+    return false;
+  });
+  const f = filter.toLowerCase();
+  return Object.fromEntries(Object.entries(out).filter(([k]) => k.includes(f)).sort(([a], [b]) => a.localeCompare(b)));
+}
+// A survivor's legs and trunk as drawn: world places from the scene graph's matrices.
+type Pt = [number, number, number];
+interface RigRead { t: number; root: Pt; pelvis: Pt; chest: Pt; head: Pt; lean: number; legs: { hip: Pt; knee: Pt; ankle: Pt; kneeDeg: number; pitch: number; low: number; gv: number[][] }[] }
+function rig(id?: number): RigRead {
+  let hero: Obj | null = null;
+  walk(td().world.scene, (o) => { if (o.name === 'hero' && (id === undefined || o.userData.id === id) && !hero) hero = o; });
+  if (!hero) throw new Error('no survivor in the scene');
+  const h = hero as Obj;
+  h.updateWorldMatrix(true, true);
+  const at = (o: Obj): Pt => { const e = o.matrixWorld.elements; return [r3(e[12]), r3(e[13]), r3(e[14])]; };
+  const find = (n: string) => { let r: Obj | null = null; walk(h, (o) => { if (o.name === n) r = o; }); return r as Obj | null; };
+  const legs = ['legL', 'legR'].map((n) => {
+    const up = find(n)!, kn = up.children.find((c) => c.children.some((d) => /^foot/.test(d.name)))!, ft = kn.children.find((d) => /^foot/.test(d.name))!;
+    const H = at(up), Kp = at(kn), A = at(ft), e = ft.matrixWorld.elements;
+    const a = [H[0] - Kp[0], H[1] - Kp[1], H[2] - Kp[2]], b = [A[0] - Kp[0], A[1] - Kp[1], A[2] - Kp[2]];
+    const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2], la = Math.hypot(a[0], a[1], a[2]), lb = Math.hypot(b[0], b[1], b[2]);
+    const kneeDeg = Math.acos(Math.max(-1, Math.min(1, dot / (la * lb)))) * 180 / Math.PI;
+    const pitch = Math.atan2(e[1], Math.hypot(e[0], e[2])) * 180 / Math.PI;
+    // The boot's points within 15 mm of the ground (an id each, world x, z): a planted one that moves slides.
+    const gv: number[][] = [];
+    let m = 0;
+    walk(ft, (c) => {
+      if (!c.isMesh || !c.geometry || !c.visible) return;
+      const e2 = c.matrixWorld.elements, p = c.geometry.getAttribute('position')!;
+      for (let i = 0; i < p.count; i += 1) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), wy = e2[1] * x + e2[5] * y + e2[9] * z + e2[13];
+        if (wy < 0.015) gv.push([m * 100000 + i, r3(e2[0] * x + e2[4] * y + e2[8] * z + e2[12]), r3(e2[2] * x + e2[6] * y + e2[10] * z + e2[14]), r3(wy)]);
+      }
+      m++;
+    });
+    return { hip: H, knee: Kp, ankle: A, kneeDeg: r3(kneeDeg), pitch: r3(pitch), low: r3(lowest(ft)), gv };
+  });
+  const torso = find('chest')!.parent!;
+  const te = torso.matrixWorld.elements, tl = Math.hypot(te[4], te[5], te[6]);
+  const headO = find('head');
+  const hips = find('legL')!.parent!;
+  return { t: performance.now(), root: at(h), pelvis: at(hips), chest: at(find('chest')!), head: headO ? at(headO) : [0, 0, 0], lean: r3(Math.acos(te[5] / tl) * 180 / Math.PI), legs };
+}
+async function rigs(k = 1, n = 12, id?: number): Promise<RigRead[]> {
+  const out: RigRead[] = [];
+  for (let i = 0; i < n; i++) { await step(k); out.push(rig(id)); }
+  return out;
+}
+function step(k = 1): Promise<void> {
+  const c = (window as unknown as { tdClock?: { step(k: number): Promise<void> } }).tdClock;
+  return c ? c.step(k) : Promise.reject(new Error('no fixed clock: add &fps=N or &freeze=T to the hash'));
 }
 
 // The lab figure the page looks at: #lab=hN or #lab=kN.
@@ -197,5 +269,5 @@ async function feet(fig = '', secs = 2): Promise<Feet> {
 }
 
 export function installDebug(): void {
-  (window as unknown as { tdDebug: unknown }).tdDebug = { tris, feet };
+  (window as unknown as { tdDebug: unknown }).tdDebug = { tris, feet, meshes, step, rig, rigs };
 }

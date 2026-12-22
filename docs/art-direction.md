@@ -331,8 +331,8 @@ broad shoulders, thick forearms, hands and boots a good deal large so they read 
 size about the neck, for the face's sake. The body is built in metres in `figure()`
 (`web/src/scene/heroFigure.ts`) from many small tapered boxes hung on the same joints the poses
 use, so every animation and hold still fits it; `K` (`heroKit.ts`) turns metres into the group's
-units. The poses are in `heroes.ts` and `heroMoves.ts`, the guns in `heroGuns.ts`, the blades in
-`heroBlades.ts`.
+units. The poses are in `hero/moves/` (their numbers in `heroMoves.ts`), the guns in
+`heroGuns.ts`, the blades in `heroBlades.ts`.
 
 - **Archetypes** (`web/src/scene/look.ts`) are the picture's people: the paramedic (collar shirt,
   cap with a cross, medic belt, daypack, knee pads), the mechanic (white tee under overalls,
@@ -361,8 +361,8 @@ units. The poses are in `heroes.ts` and `heroMoves.ts`, the guns in `heroGuns.ts
 - **The katana** is a long one, in the manner of a nagakiba, at the owner's request: a blade of
   about 1.15 m on one even curve, with a long scabbard (`sayaParts`) to match.
 - **Hands** close round what they hold, on a wrist (`heroHands.ts`), in every hold and
-  animation. `web/test/hands.mts` poses every weapon and checks that each holding hand stays on
-  it.
+  animation. `web/test/hands.mts` plays every bench scene and checks that each holding hand
+  stays on its grip.
 - **Budget** (triangles, agreed): a survivor without a gun 6000 (hard limit 6500); a gun 1200
   (the minigun, the launcher and the AWM 1600); a melee weapon 1000. The finished bodies run
   from 3974 to 5408.

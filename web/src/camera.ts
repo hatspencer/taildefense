@@ -174,6 +174,12 @@ export class CameraRig {
   get reach(): number { return this.controls.distance; }
   rotate(rad: number): void { void this.controls.rotate(rad, 0, true); }
   setYaw(rad: number): void { void this.controls.rotateAzimuthTo(rad, false); }
+  // The lab's side view: looked at from deg above the ground, at a point h up (#tilt).
+  labTilt(deg: number, x: number, z: number, h: number): void {
+    const c = this.controls;
+    c.minPolarAngle = c.maxPolarAngle = (90 - deg) * Math.PI / 180;
+    void c.rotatePolarTo(c.minPolarAngle, false); void c.moveTo(x, h, z, false);
+  }
   // Turns the view north up by the shorter way round.
   faceNorth(): void {
     const y = this.controls.azimuthAngle;

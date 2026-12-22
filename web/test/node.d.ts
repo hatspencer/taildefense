@@ -4,6 +4,7 @@ declare const process: {
   argv: string[];
   env: Record<string, string | undefined>;
   exit(code?: number): never;
+  exitCode?: number;
 };
 
 interface Buffer extends Uint8Array<ArrayBuffer> {
@@ -15,6 +16,7 @@ declare const Buffer: {
 
 declare module 'node:fs' {
   export function readFileSync(path: URL, encoding: 'utf8'): string;
+  export function writeFileSync(path: URL, text: string): void;
 }
 
 declare module 'node:url' {

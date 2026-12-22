@@ -1,4 +1,4 @@
-import { CameraRig } from './camera';
+import { CameraRig, LENS } from './camera';
 import { Controller } from './controller';
 import type { TdDemo } from './demo';
 import type { DemoHost, DemoOptions } from './demo/host';
@@ -19,17 +19,21 @@ import { Wasteland } from './scene/wasteland';
 import { Effects } from './scene/effects';
 import { Helis } from './scene/heli';
 import { Heroes } from './scene/heroes';
+import { hitFrame } from './scene/hero/input';
+import { Bones } from './scene/hero/bones';
 import { stage } from './scene/stage';
 import { Guns } from './scene/guns';
 import { Loot } from './scene/loot';
 import { Overlays } from './scene/overlays';
 import { markFailed, markProven, webgpuFailed, webgpuProven } from './gpu';
 import { Routes } from './route';
-import { K_CANNON, K_FROST, K_GATE, K_GUN, K_MISSILE, K_SNIPER, K_TESLA, SNIPER_HEAD_Y, Structs, turretDrawnY } from './scene/structs';
+import { K_CANNON, K_FROST, K_GATE, K_GUN, K_MISSILE, K_SNIPER, K_TESLA, SNIPER_HEAD_Y, Structs, litMaterial, turretDrawnY } from './scene/structs';
 import { Flares } from './scene/flare';
+import { type Spike, skinSpike } from './scene/hero/skinspike';
 import { FogOfWar } from './scene/fow';
 import { Terrain } from './scene/terrain';
 import { Weather } from './scene/weather';
+import type * as THREE from 'three/webgpu';
 import { playerColor } from './scene/util';
 import { Sound } from './sound/sound';
 import { World } from './scene/world';
@@ -129,11 +133,31 @@ async function main(): Promise<void> {
   const splash = P.has('nosplash') || P.has('nohud') || P.get('lab') === 'art' ? null : new Splash(document.body, P.has('splash') ? Number(P.get('splash')) || 0 : -1);
   // #lab poses every creep and survivor animation side by side on the demo's world.
   const labMode = P.has('lab');
-  // #lab&slow=F: the whole page's clock at F of its speed, to look at a move frame by frame.
-  if (labMode && Number(P.get('slow')) > 0) {
-    const real = performance.now.bind(performance), t0 = real(), f = Number(P.get('slow'));
-    performance.now = () => t0 + (real() - t0) * f;
+  const realNow = performance.now.bind(performance);
+  // #lab&fps=N: the page's clock goes a fixed 1/N s each rendered frame, whatever the frame
+  // took, so a shot shows the scene at an exact time. &freeze=T holds it at T s into the lab
+  // (60 frames a second when no &fps is given); tdClock.step(k), and tools/shot.py --step K,
+  // then moves it on k frames, each drawn.
+  const fixed = labMode && (Number(P.get('fps')) > 0 || P.has('freeze'))
+    ? { n: Number(P.get('fps')) || 60, t: realNow(), freeze: P.has('freeze') ? Number(P.get('freeze')) || 0 : -1, pending: 0, done: [] as (() => void)[] }
+    : null;
+  if (fixed) {
+    performance.now = () => fixed.t;
+    // Moves the held clock on k frames; resolves once the last of them is on the screen.
+    (window as unknown as { tdClock: unknown }).tdClock = {
+      step: (k = 1) => new Promise<void>((ok) => { fixed.pending += Math.max(0, Math.floor(k)); fixed.done.push(ok); }),
+      get t() { return fixed.t; },
+      // Seconds since the lab began (what &freeze counts), 0 before.
+      get lab() { return labAt > 0 ? (fixed.t - labAt) / 1000 : 0; },
+    };
+  } else if (labMode && Number(P.get('slow')) > 0) {
+    // #lab&slow=F: the whole page's clock at F of its speed, to look at a move frame by frame.
+    const t0 = realNow(), f = Number(P.get('slow'));
+    performance.now = () => t0 + (realNow() - t0) * f;
   }
+  // #lab&prof: Heroes.update's cost on the real clock, logged every 2 s and kept in
+  // window.tdProf. #lab&bones: the survivors' joints, hands' and grips' axes and planted feet.
+  const prof = labMode && P.has('prof') ? { ms: 0, frames: 0, heroes: 0, since: realNow() } : null;
   let lab: Lab | null = null;
   // #lab=art is the reference line-up, held beside docs/artdirection.png: on plain ground,
   // still, with no HUD. &plain, &still and &nohud give any other lab view the same.
@@ -168,6 +192,7 @@ async function main(): Promise<void> {
   // #detail=N pins the detail governor's level (0 full); otherwise it follows the frame time.
   const detail = new Detail(world, creeps, P.has('detail') ? Number(P.get('detail')) : undefined);
   const heroes = new Heroes(world.scene);
+  const bones = labMode && P.has('bones') ? new Bones(world.scene) : null;
   const loot = new Loot(world.scene);
   const guns = new Guns(world.scene);
   const effects = new Effects(world.scene);
@@ -441,7 +466,7 @@ async function main(): Promise<void> {
   try { pixelPref = localStorage.getItem('td.pixel') ?? 'auto'; } catch { /* storage blocked */ }
   if (P.has('px')) pixelPref = P.get('px') || 'auto';
   // A lab close-up's own block size (see where the lab is made), 0 otherwise.
-  let labPixel = 0, labAt = 0, labLift = 0, labYaw = 0;
+  let labPixel = 0, labAt = 0, labLift = 0, labYaw = 0, spike: Spike | null = null;
   // A still #lab=fogglow settles in GATHER frames of half a second each, however long those take to
   // draw: the weather fog has gathered and drifted the same on a slow machine and a fast one.
   const GATHER = 24, gathers = still && P.get('lab') === 'fogglow';
@@ -469,16 +494,31 @@ async function main(): Promise<void> {
   let hoverStruct = -1, hoverHero = -1, hoverLoot = false, hoverRevive = false;
   // A green "+" over a downed teammate (body.cur-revive too, should app.css want to style it).
   const REVIVE_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M12 4h8v8h8v8h-8v8h-8v-8H4v-8h8z' fill='%2350ff80' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") 16 16, pointer`;
+  // The fixed clock's frames moved on by tdClock.step: drawn when the next loop starts.
+  let stepsDrawn = 0, lastReal = realNow();
   const loop = () => {
     world.startFrame();
+    // The frame's real time, for what adapts to it (detail), whatever clock the scene runs on.
+    const realDt = Math.max(0.0005, (realNow() - lastReal) / 1000);
+    lastReal = realNow();
+    // The fixed clock: a frame on, unless held at &freeze's moment with no steps asked for.
+    let still0 = false;
+    if (fixed) {
+      if (stepsDrawn && !fixed.pending) { fixed.done.splice(0).forEach((ok) => ok()); }
+      stepsDrawn = 0;
+      const held = fixed.freeze >= 0 && labAt > 0 && fixed.t - labAt >= fixed.freeze * 1000 - 1e-3;
+      if (!held) { fixed.t += 1000 / fixed.n; if (fixed.pending > 0) { fixed.pending--; stepsDrawn = 1; } }
+      else if (fixed.pending > 0) { fixed.pending--; fixed.t += 1000 / fixed.n; stepsDrawn = 1; }
+      else { still0 = true; if (fixed.done.length) fixed.done.splice(0).forEach((ok) => ok()); }
+    }
     const real = performance.now();
-    const rawDt = Math.max(0.0005, (real - last) / 1000);
+    const rawDt = fixed ? (still0 ? 0 : 1 / fixed.n) : Math.max(0.0005, (real - last) / 1000);
     // The view still turns and zooms while a lab's poses are held.
     const viewDt = Math.min(0.1, rawDt);
     const now = heldAt || real, dt = heldAt ? 0 : gathers && labAt ? 0.5 : viewDt;
     last = real;
     // Only frames of the game itself: the splash and the shader warm-up say nothing of it.
-    if (warm === 2 && !covered) detail.frame(now, rawDt * 1000);
+    if (warm === 2 && !covered) detail.frame(now, realDt * 1000);
     if (demoHost && !lab) demoHost.pump();
     const W = window.innerWidth, H = window.innerHeight;
     const wd = game.welcome;
@@ -497,6 +537,8 @@ async function main(): Promise<void> {
         }
         lab.effects = effects;
         const [lx, ly] = lab.center(P.get('lab') ?? '');
+        // &skinspike: a rigidly skinned hand beside the lab's middle (scene/hero/skinspike.ts).
+        if (P.has('skinspike')) { spike = skinSpike(litMaterial(), lx + 1.2, ly); world.scene.add(spike.object); }
         // A close-up is the game's figure enlarged, not a finer one: nearer than the default
         // zoom the scene pixel grows by as much, so a survivor stays about 40 of them tall
         // (#px=N to see it finer). The line-up's default is the picture's framing.
@@ -509,6 +551,8 @@ async function main(): Promise<void> {
         labLift = lift; labYaw = yaw;
         rig.follow = false; rig.center(lx - Math.sin(yaw) * lift, ly - Math.cos(yaw) * lift); rig.setDist(d, true);
         rig.setYaw(yaw);
+        // #tilt=N: from N degrees up, at the figure's middle (a side view shows the knees and heels).
+        if (P.has('tilt')) rig.labTilt(Number(P.get('tilt')), lx, ly, 0.6);
         labAt = now;
       }
       // still: the poses run for two seconds to settle, then hold.
@@ -565,7 +609,20 @@ async function main(): Promise<void> {
       updateOverlays();
       creeps.update(game, now, dt, world.camera);
       structs.update(game, now, dt);
+      const p0 = prof ? realNow() : 0;
+      hitFrame(game.cur);
       heroes.update(game, now, dt, world.camera);
+      if (prof) {
+        prof.ms += realNow() - p0; prof.frames++; prof.heroes += game.cur.nPlayers;
+        if (realNow() - prof.since > 2000) {
+          const r = { msPerFrame: prof.ms / prof.frames, msPerHero: prof.ms / Math.max(1, prof.heroes), survivors: prof.heroes / prof.frames, frames: prof.frames };
+          (window as unknown as { tdProf: unknown }).tdProf = r;
+          console.log(`prof: Heroes.update ${r.msPerFrame.toFixed(3)} ms a frame, ${r.msPerHero.toFixed(3)} ms a survivor (${r.survivors.toFixed(1)} survivors, ${r.frames} frames)`);
+          prof.ms = prof.frames = prof.heroes = 0; prof.since = realNow();
+        }
+      }
+      bones?.update(heroes.records(), dt);
+      spike?.update(now);
       loot.update(game, now);
       guns.update(game, now);
       effects.fogGlow.view(rig.tx, rig.tz, rig.span());
@@ -584,6 +641,26 @@ async function main(): Promise<void> {
         ride = helis.evacAt() ?? ride;
         rig.ride(ride.x, ride.h, ride.y);
         rig.update(0);
+      }
+      // &focus=handL|handR (lab): the camera on survivor 0's hand, &dist the view's size.
+      const fh = lab ? P.get('focus') : null, fr = fh ? heroes.records().next().value : null;
+      if (fr) {
+        const i = (fr.hand[0].parent!.parent!.position.z >= 0) === (fh === 'handL') ? 0 : 1, at = fr.hand[i].getWorldPosition(fr.hand[i].position.clone());
+        const d = (Number(P.get('dist')) || 0.4) * LENS;
+        // Nothing is cut by the near plane (a cut shirt or arm read as torn flaps): what of the
+        // figure stands between the camera and the hand, other than that arm and the weapons, is
+        // hidden instead.
+        rig.controls.minDistance = 0; world.camera.near = 0.05; world.camera.updateProjectionMatrix(); void rig.controls.setTarget(at.x, at.y, at.z, false); void rig.controls.dollyTo(d, false); rig.update(0);
+        // The air's dust motes (weather.ts) come out as big pale squares this near the camera.
+        weather.group.visible = false;
+        const arm = fr.hand[i].parent!.parent!, keep = [arm, fr.gun, fr.gun2, ...fr.saya], far = world.camera.position.distanceTo(at) - 0.04;
+        fr.group.traverse((o: THREE.Object3D) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh || !m.visible || keep.some((k) => k === m || k.getObjectById(m.id))) return;
+          if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+          const c = m.geometry.boundingSphere!.center.clone().applyMatrix4(m.matrixWorld);
+          if (c.distanceTo(world.camera.position) < far) m.visible = false;
+        });
       }
       // Riding with the Huey, the weather's haze closes in round the middle of the picture, the
       // ground the camera sees the Huey against, and out past the Huey itself, not round a
@@ -619,8 +696,8 @@ async function main(): Promise<void> {
       hud.minimap.draw(now, W, H);
       hud.update(now);
     }
-    const ms = performance.now() - real;
-    fpsAvg = fpsAvg * 0.9 + (1 / rawDt) * 0.1;
+    const ms = fixed ? realNow() - lastReal : performance.now() - real;
+    fpsAvg = fpsAvg * 0.9 + (1 / (fixed ? realDt : rawDt)) * 0.1;
     msAvg = msAvg * 0.95 + ms * 0.05;
     if (hud.statsVisible()) {
       const info = world.renderer.info;

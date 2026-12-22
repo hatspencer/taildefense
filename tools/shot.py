@@ -5,6 +5,7 @@
     tools/shot.py '#lab=h0&dist=6' screenshots/art-hero0.png
     tools/shot.py '#demo&nosplash&vol=0' screenshots/art-demo.png --wait 30 --size 1600x900
     tools/shot.py '#lab=3' screenshots/art-walk.png --frames 6 --every 0.15   # art-walk-0.png ...
+    tools/shot.py '#lab=hb&scene=today-walk-rifle&fps=60&freeze=1&webgl' s/walk.png --frames 12 --step 3   # 0.05 s apart
     tools/shot.py '#demo&nosplash' out.png --eval 'document.title'              # prints the value
     tools/shot.py '#TOKEN&cam=300,200,0,60' out.png --url http://127.0.0.1:PORT/  # a running td's map
     tools/shot.py '#lab=places&site=mast&vol=0&webgl' x.png --tris mast            # triangles, by model
@@ -580,7 +581,10 @@ def main():
     ap.add_argument('--wait', type=float, default=22, help='seconds to wait before the first shot (default 22)')
     ap.add_argument('--size', default='1280x800', help='viewport, WxH (default 1280x800)')
     ap.add_argument('--frames', type=int, default=1, help='shots to take')
-    ap.add_argument('--every', type=float, default=0.2, help='seconds between frames')
+    ap.add_argument('--every', type=float, default=0.2, help='seconds between frames (real time: a frame drawn in software takes long, so not the scene\'s; see --step)')
+    ap.add_argument('--step', type=int, default=0, metavar='K',
+                    help="with --frames, the scene's clock K frames on between shots (tdDebug.step) instead of --every: "
+                         "frames exactly K/N s of scene time apart on a '#lab...&fps=N&freeze=T' page")
     ap.add_argument('--keys', default='', help="keys to press before the first shot, e.g. 'b,1' (KeyboardEvent.key values)")
     ap.add_argument('--click', default='', help="a click at 'x,y' (viewport pixels) before the first shot")
     ap.add_argument('--eval', default='', help='a JavaScript expression to evaluate after the wait; its value is printed')
@@ -722,7 +726,11 @@ def main():
             written[i] = path
             if a.eval and a.each:
                 print(json.dumps(page.eval(a.eval)))
-            if i + 1 < a.frames:
+            if i + 1 < a.frames and a.step:
+                r = page.call('Runtime.evaluate', expression=f'tdDebug.step({a.step})', returnByValue=True, awaitPromise=True)
+                if 'exceptionDetails' in r:
+                    sys.exit(f"shot: --step: {r['exceptionDetails'].get('exception', {}).get('description', r['exceptionDetails'].get('text'))}")
+            elif i + 1 < a.frames:
                 page.wait(a.every)
         # After the last frame, so cropping never stretches the time between frames.
         if cropping:

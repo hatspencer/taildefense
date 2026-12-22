@@ -178,6 +178,29 @@ intended. The same target runs the tests named `Golden` in `internal/playtest`, 
 
 It then lists what changed.
 
+`web/test/baseline.json` does the same for the survivors' motion. It keeps the numbers that
+`hands.mts`, `clip.mts`, `fluid.mts`, `figures.mts` and `twist.mts` measure in `check`. A test fails when a
+number gets worse than its baseline by more than its tolerance. This also applies to scenes with
+the tag `report`, whose limits do not fail. Every number is better when lower:
+
+| Number | Tolerance |
+| --- | --- |
+| A depth or a distance in mm | 0.5 mm |
+| A distance in cm | 0.5 cm |
+| An angle | 1 degree |
+| A count of frames, pops or findings | 2 % of the baseline, at least 3 |
+
+A test that does better prints `better than baseline` and the numbers. A deliberate change
+rewrites the file:
+
+1. Run `./build.sh web-baseline`. It runs the four tests with `TD_BASELINE=update` and shows
+   whether the file changed.
+2. Commit `web/test/baseline.json` with the change, so the diff shows what the change did.
+
+The file holds the run that `check` makes. With `--full` or `--scene`, a test compares only
+the numbers of each scene, and `web-baseline` does not record them. A key that starts with
+`all` is a worst or a count over the whole run.
+
 The golden game holds on amd64 and arm64 alike because `./build.sh` compiles with
 `-gcflags=all=-d=fmahash=qn`. Without it, arm64 would fuse `a*b+c` into one rounding and play a
 slightly different game. A bare `go test` on arm64 fails `TestProductsAreRoundedOnTheirOwn` to
@@ -527,6 +550,9 @@ dying, beside the survivors' poses. Its views:
   middle of the picture, in a bank that hides them from you. Its options are below.
 - `#lab=traps&water` puts the catapult on a lake shore, facing the water. What it throws goes
   under with a splash.
+- `#lab=hb&scene=NAME` plays one bench scene on a loop (below). Survivor 0 plays it alone.
+  Each blow takes 6 of its 100 health, or what the scene takes (`react-hit-heavy` takes 30).
+  The health comes back 1.2 s after the last blow, so a light hit and a heavy hit differ.
 - `#lab=heli` looks at the evac Huey down on a helipad, laid on the open ground nearest the
   bench. The pad is clear of trees, rocks, water and sites. The Huey's door faces the camera.
   A survivor stands by it for scale. `&dist=11` brings the camera in.
@@ -635,7 +661,21 @@ lab view takes these:
 | `&gun=N` | weapon N in every survivor's hands (`#lab=h8&gun=2`: dual SMGs in place of dual pistols) |
 | `&px=N` | the scene pixel's size on screen |
 | `&alone` | on `#lab=hN`: survivor N alone as the player, out in the open, with the camera following |
+| `&mate` | a second survivor lies down 1.5 tiles ahead, where a revive order stops, for the revive. On `#lab=hb` it lies ahead of the scene's start; on `#lab=h…`, ahead of survivor 3 or the `&alone` one |
+| `&from=D` | on `#lab=hb`: a walker stands D degrees round from the survivor's facing, 90 on its right. It strikes at each blow, and the survivor reacts away from it |
+| `&taunt` | on `#lab=h…`: every survivor taunts on its pose, 1.6 s in every 3 s, and blades stop cutting till 2.4 s. Without it, only `#lab=h5` taunts |
 | `&slow=F` | on any lab view: the page's clock at F of its speed. `&slow=0.1` slows a swing tenfold |
+| `&fps=N` | the page's clock goes 1/N s each frame drawn, however long the frame took |
+| `&freeze=T` | the clock holds at T s into the lab, at 60 frames a second without `&fps`. `tdDebug.step` moves it on |
+| `&bones` | dots on the survivors' joints, axes on the hands and the grip. A foot's dot is green while planted |
+| `&prof` | the console logs `Heroes.update`'s cost every 2 s, and `window.tdProf` keeps it |
+| `&skinspike` | a skinned hand, five times life size, beside the view's middle |
+
+`&bones` also draws the parts of the arm solve (`hero/hold.ts`):
+
+- A magenta bar on each elbow shows the swivel pole: the way the solve turned the elbow.
+- A cyan bar through each palm's target shows the grip axis that the hand closes round. The bar is white while the hand holds the grip fully.
+- An orange tube shows each proxy capsule that the forearms keep out of. The weapons list no proxies yet, so none shows today.
 
 The archetypes for `&arch`: 0 paramedic, 1 mechanic, 2 hunter, 3 student, 4 builder, 5 nurse, 6
 biker, 7 farmer, 8 ex-soldier, 9 office worker.
@@ -653,7 +693,8 @@ writes the PNG. `--wait` sets the wait, 22 s by default. A lab view on `&plain` 
 than its first frame, since its shaders build late. Other options:
 
 - `--size 1920x1080` sets the window.
-- `--frames N --every S` takes a run of them.
+- `--frames N --every S` takes a run of them, S seconds of real time apart.
+- `--frames N --step K` takes a run K frames of the clock apart. It needs `&fps` or `&freeze`.
 - `--keys` and `--click` press and click first.
 - `--eval` prints a JavaScript value.
 - `--page` loads another build's `index.html` to compare with.
@@ -760,6 +801,90 @@ samples, FIG being the hash's figure by default. Neither needs the picture drawn
     k3: left foot min -0.008 m (on the ground), max 0.132; right foot min 0.008 m (on the ground), max 0.133; at rest left 0.000 right -0.014
 
 `--each` with `--frames` runs `--eval` at every frame and prints it after its PNG.
+
+`tdDebug.meshes(filter)` gives each survivor's meshes drawn now, as `hero:N`. It gives
+`drawn` and `shadows`: each mesh is a draw call, and one more in the shadow pass if it casts.
+`tdDebug.step(k)` moves a fixed clock on k frames, each drawn. It resolves when the last frame
+is on the screen.
+
+### The survivors' bench
+
+A bench scene is a script of a player's fields over time, in
+`web/src/scene/hero/bench/`. The lab, `clip.mts`, `fluid.mts` and `hands.mts` in `web/test/`
+play the same scenes. Each package of the motion work keeps its scenes in a file of its own
+there. `index.ts` lists the files and who owns each. The scenes come in five families:
+
+| Scenes | What they play |
+| --- | --- |
+| `today-*` | The motion before the rework, as the old hands test played it. |
+| `port-*` | One clip per move: walk, fire, reload, combos, arts, taunt, down. |
+| `hands-presets` | Each hand shape in turn. |
+| `grips-*` | Each weapon held still, for the grips' fit. |
+| `twist-*` | Each weapon on the run at eight angles to its aim, held, firing, and with the aim swept round. |
+
+On a scene with the tag `report`, the tests measure the limits and do not fail them. All scenes
+have the tag now. The baseline (see "Playtests") still holds them: a scene must not get worse.
+
+A survivor's motion is in `web/src/scene/hero/`. `compose.ts` runs the moves in
+`moves/` each frame, in four phases: prepare, body, weapon and hands. `types.ts` holds the
+contract between the moves, and its head says which package owns each file.
+
+A headless Chrome draws a frame in about 1.5 s, so `--every` does not give the scene's time.
+For a strip of true time:
+
+1. Add `&fps=N&freeze=T` to the hash. The scene holds at T s.
+2. Give `--frames` and `--step K`. Each frame is then K/N s of scene time after the one
+   before.
+
+This strip has 12 frames 0.05 s apart, from 1 s into the scene:
+
+    tools/shot.py '#lab=hb&scene=today-walk-rifle&fps=60&freeze=1&alone&dist=3&px=1&plain&nohud&vol=0&webgl' screenshots/walk.png --wait 22 --frames 12 --step 3
+
+`--each --eval 'tdClock.lab'` prints each frame's scene time.
+
+`npm run check` runs six tests on the survivors' motion:
+
+- `math.mts` tests the springs, tracks and limb solvers in `web/src/scene/hero/`.
+- `clip.mts` measures how deep each part of a survivor goes into another, at 60 Hz. The pairs
+  are a hand in a weapon, a forearm in a weapon, a weapon in the body and a foot in the ground.
+- `fluid.mts` finds pops: a joint's velocity or turn rate that changes faster than a body
+  can. It also measures planted feet's drift, straight knees and elbows, and the cost of
+  `Heroes.update`. The cost is the median of 7 runs after a warm-up, with the fastest and
+  slowest beside it. It fails past 0.35 ms per survivor-frame.
+- `hands.mts` checks that a holding hand stays on its grip and that no hand flips in a frame.
+  It also checks the taunt's finger and the throw's grenade. It measures the palm on the grip,
+  the wrist's bend and the forearm's roll. It counts the hand-frames past each limit.
+  `report` prints the worst of each per scene.
+- `figures.mts` stands each of the ten archetypes with the rifle, idle and aiming. It measures
+  the chest over the pelvis and the pelvis over the ankles, in cm, and the chest's yaw on the
+  pelvis.
+- `twist.mts` plays the `twist-*` scenes. It measures how far apart the pelvis and the chest
+  carry the waist, and how far the chest stands to the side of the pelvis, in cm. It also
+  measures the most yaw that the waist, a hip and the neck each take. For the legs, it measures
+  the least gap between the ankles across the pelvis, and how much deeper a knee bends than in
+  the straight run.
+
+Each test first measures cases with a known answer, and fails if its measure is wrong:
+
+- `clip.mts`: cubes 1, 4 and 7 mm into each other, and a body of cubes with a known depth.
+- `fluid.mts`: an injected hand jump and chest snap, and a body at a constant speed. The body
+  must be at the same place at 30 and 144 Hz.
+- `hands.mts`: a palm on its grip measures 0 mm, and one 5 mm off measures 5 mm.
+- `twist.mts`: a pelvis pushed 5 cm aside, a chest turned 30 degrees, a leg moved 5 cm out, and
+  a shin turned 20 degrees.
+
+Each runs a quick list of scenes in `check`. `clip.mts` and `fluid.mts` take `--full` for every
+scene and `--scene PREFIX` for some. `hands.mts` plays every scene. Run one with
+`./build.sh npm exec -- node test/clip.mts --full`. These flags print tables that you can diff:
+
+- `clip.mts --table` prints the worst depth of each pair, per scene and frame rate, in mm.
+  `--full` prints it too.
+- `fluid.mts --verbose` lists each finding.
+- `figures.mts --table` prints each archetype's chest, pelvis and yaw, idle and aiming.
+- `twist.mts --table` prints each `twist-*` scene, and the pistol, the rifle and the katana angle
+  by angle.
+- `figures.mts --tris` prints the triangles of each archetype without a weapon. It also prints
+  the triangles of each weapon model, for each evolution.
 
 A map td made, rather than the demo's, is a real host looked at the same way:
 
