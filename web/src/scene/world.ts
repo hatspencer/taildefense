@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { firstFrame, type TrialDevice } from '../gpu';
 import { FLASH_CONE } from '../protocol';
 import { Retro } from './retro';
 import { uMoteLight, type WeatherLook } from './weather';
@@ -185,6 +186,14 @@ export class World {
     const msg = String((e as Error)?.message ?? e);
     if (/adapter/i.test(msg)) return 'no adapter';
     return `WebGPU failed: ${msg.length > 60 ? msg.slice(0, 57) + '...' : msg}`;
+  }
+
+  // Draws the empty world once, at the window's size, and watches the WebGPU device over it:
+  // what it was lost to, or null when it lives (gpu.ts). lose: destroys the device then.
+  trial(lose: boolean): Promise<string | null> {
+    const dev = (this.renderer.backend as unknown as { device: TrialDevice & { destroy(): void } }).device;
+    this.resize(window.innerWidth, window.innerHeight);
+    return firstFrame(dev, () => { this.render(); if (lose) dev.destroy(); });
   }
 
   // GPU device loss (WebGPU only). The host keeps the game, so a reload resumes it.
