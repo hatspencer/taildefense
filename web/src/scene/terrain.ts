@@ -323,8 +323,9 @@ const BEYOND = 22;
 
 // One prop's instances over the whole map, sorted into blocks of it. Only the blocks in view,
 // or near enough to throw a shadow into it, are packed into the mesh and drawn. One mesh per
-// prop rather than one per block: three builds every instanced mesh its own shaders, so a
-// mesh per block meant a burst of shader builds whenever zooming out brought new blocks in.
+// prop rather than one per block: a zoomed-out view is a draw per prop, not one per prop and
+// block, and its shadow pass the same. (Shaders are no reason: instanced meshes of one
+// material share them, see warm in world.ts.)
 // KEY0 shifts a block's key so the forest beyond the map's edge, at negative x and z, keys too.
 const BLOCK = 16, REACH = 4, TALL = 5, KEY0 = 8;
 
