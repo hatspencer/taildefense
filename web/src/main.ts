@@ -455,6 +455,7 @@ async function main(): Promise<void> {
   // A green "+" over a downed teammate (body.cur-revive too, should app.css want to style it).
   const REVIVE_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M12 4h8v8h8v8h-8v8h-8v-8H4v-8h8z' fill='%2350ff80' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") 16 16, pointer`;
   const loop = () => {
+    world.startFrame();
     const real = performance.now();
     const rawDt = Math.max(0.0005, (real - last) / 1000);
     // The view still turns and zooms while a lab's poses are held.
