@@ -1,15 +1,19 @@
 {
   "compilerOptions": {
+    // Keep this written, though tsc has a default: esbuild reads it, and a newer one changes what class fields do.
     "target": "ES2020",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "lib": ["ES2020", "DOM"],
+    // Keep this written, though it is tsc's default: esbuild reads it, and the bundle loses its "use strict" without it.
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
+    "noImplicitReturns": true,
     "isolatedModules": true,
+    "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "noEmit": true
   },

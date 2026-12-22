@@ -37,7 +37,7 @@ want('slot 300 held', s.held(a, 300), true);
 // A slot past 256 changes: sold (gone with most of its health), upgraded, another kind, a gate
 // opened.
 const b = frame(N);
-b.sAlive = Uint8Array.from(a.sAlive as Uint8Array); b.sAlive[1000] = 0;
+b.sAlive = Uint8Array.from(a.sAlive as Uint8Array); (b.sAlive as Uint8Array)[1000] = 0;
 (b.sLv as Uint8Array)[2000 * TRACKS + 1] = 1;
 (b.sKind as Uint8Array)[3000] = 7;
 (b.sOpen as Uint8Array)[4000] = 1;

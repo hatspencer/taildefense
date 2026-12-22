@@ -322,6 +322,16 @@ The client source is in `web/` (TypeScript, three.js 0.188 with `three/webgpu` a
 camera-controls, esbuild). `web/PROTOCOL.md` is the contract between `td` and the page.
 `docs/game-design.md` records the game design decisions and why they were made.
 
+`./build.sh check` type checks the client twice:
+
+- `web/tsconfig.json` covers `web/src` only. esbuild reads this file too, so keep `strict` and
+  `target` in it.
+- `web/tsconfig.test.json` covers `web/src` and `web/test`, with the newer library that Node has.
+  Node runs the tests without a type check of its own.
+
+`web/test/node.d.ts` declares the few names of Node that the tests use, in place of
+`@types/node`. If a test needs another name, add it there.
+
 Open `internal/web/dist/index.html#demo` straight from disk for a self-running demo with a fake
 host. The hash takes more:
 

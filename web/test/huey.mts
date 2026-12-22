@@ -7,7 +7,7 @@
 import { load } from './bundle.mts';
 
 const { Game } = await load<typeof import('../src/state.ts')>('state.ts');
-const { HueyFlight, CRUISE, dropClock } = await load<typeof import('../src/scene/hueyflight.ts')>('scene/hueyflight.ts');
+const { HueyFlight, dropClock } = await load<typeof import('../src/scene/hueyflight.ts')>('scene/hueyflight.ts');
 
 let bad = 0;
 function want(what: string, ok: boolean): void {

@@ -16,7 +16,7 @@ const four = ['waveStart', 'waveStart2', 'waveStart3', 'waveStart4'];
 const seen = new Map<string, number>();
 let last: string | null = null, repeats = 0;
 for (let i = 0; i < 4000; i++) {
-  const s = pickSting(four, last, rnd);
+  const s: string | null = pickSting(four, last, rnd);
   if (s === null) { want('four ready gave nothing', false); break; }
   if (s === last) repeats++;
   seen.set(s, (seen.get(s) ?? 0) + 1);
@@ -31,7 +31,7 @@ for (const s of four) {
 
 // Two: they take turns.
 let ab: string | null = 'a';
-for (let i = 0; i < 20; i++) { const s = pickSting(['a', 'b'], ab, rnd); want(`two did not alternate: ${ab} then ${s}`, s !== null && s !== ab); ab = s; }
+for (let i = 0; i < 20; i++) { const s: string | null = pickSting(['a', 'b'], ab, rnd); want(`two did not alternate: ${ab} then ${s}`, s !== null && s !== ab); ab = s; }
 
 // One alone always plays, even when it was the last.
 for (let i = 0; i < 20; i++) want('one alone did not play', pickSting(['waveStart'], 'waveStart', rnd) === 'waveStart');

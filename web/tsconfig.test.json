@@ -1,0 +1,10 @@
+// The tests' type check, beside tsconfig.json's own of src: Node runs test/*.mts by stripping the types, unchecked.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // What Node 26 has. src may use only tsconfig.json's lib, so that check stays.
+    "lib": ["ES2025", "DOM"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "test"]
+}
