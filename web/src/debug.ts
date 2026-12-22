@@ -91,6 +91,7 @@ function tris(filter = ''): Record<string, number> {
     else if (o.name === 'hero') { put(`hero:${u.id}`, visibleTris(o)); return false; }
     else if (o.name === 'heli') { put('huey', visibleTris(o)); return false; }
     else if (o.name === 'struct') { put(`struct:${wd?.structs[u.kind as number]?.name ?? u.kind}`, visibleTris(o)); return false; }
+    return undefined;
   });
   Object.assign(out, baseTris());
   out.frame = world.renderer.info.render.triangles;
@@ -109,10 +110,11 @@ function lowest(o: Obj): number {
   let low = Infinity;
   walk(o, (c) => {
     if (!c.visible) return false;
-    if (!c.isMesh || !c.geometry) return;
+    if (!c.isMesh || !c.geometry) return undefined;
     c.updateWorldMatrix(true, false);
     const e = c.matrixWorld.elements, p = c.geometry.getAttribute('position')!;
     for (let i = 0; i < p.count; i++) low = Math.min(low, e[1] * p.getX(i) + e[5] * p.getY(i) + e[9] * p.getZ(i) + e[13]);
+    return undefined;
   });
   return low;
 }

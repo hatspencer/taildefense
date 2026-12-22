@@ -31,7 +31,7 @@ want('nothing is shouted before anyone taunts', pageA.read(ps, 2, 1, 0).length =
 
 // A taunts: their page shouts on the key, then both pages read the frame showing it.
 let now = 1000;
-const own = pageA.local(a, now);
+const own = pageA.local(a, now)!;
 taunt(a);
 const onA = pageA.read(ps, 2, 1, now + 80), onB = pageB.read(ps, 2, 2, now + 80);
 want(`the taunter's page shouts once, on the key: ${onA.length} more from the frame`, onA.length === 0);
@@ -44,7 +44,7 @@ calm(a);
 
 // B taunts, and A's page hears B's (a woman's) line as B's page plays it.
 now += 13000;
-const ownB = pageB.local(b, now);
+const ownB = pageB.local(b, now)!;
 taunt(b);
 const heardB = pageA.read(ps, 2, 1, now + 60);
 const againB = pageB.read(ps, 2, 2, now + 60).length;
