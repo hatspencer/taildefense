@@ -1326,7 +1326,9 @@ guards are awake at lone strength.
   Christmas, you filthy animal!", "English, motherfucker, do you speak it?", "Back to the
   lobby, Bobby!" or "Loot or shoot, that is the question."). It's the
   funniest thing in the
-  game to do to a brute, and it reads at a glance.
+  game to do to a brute, and it reads at a glance. The gesture is short, its biggest beat first
+  (the weapon hoisted by 0.4 s), and nothing holds the survivor for it: moving off or doing
+  anything else fades it out in a quarter second. The shout goes on.
 - **The browser stays out of the game.** A Ctrl+S meant for a slip of the hand, a print dialog,
   find bar, page zoom, reload, DevTools or a mouse's back button tears you out of a wave. On a
   real game the page cancels the browser's own shortcuts (Ctrl or Cmd with anything but
@@ -1835,6 +1837,15 @@ glow is as hidden as it was in the dark.
 - **Feet don't slide.** The gait advances with distance actually travelled, so a slowed creep
   shuffles and a runner bounds. Survivors split upper and lower body: legs follow the movement,
   the torso follows the aim, so strafing and backpedalling read. Hands hold each gun by IK.
+  The turn between the two is shared, or the figure reads as two halves: the waist takes six
+  tenths of it, about 45 degrees at a full strafe, and the hip joints the rest. The feet
+  turn at most about 70 degrees off the chest, past that they step across, and beyond 110 the
+  legs run backwards. It counts from the chest, not the aim, as a shouldered gun turns the
+  chest 50 degrees off it. The pelvis rolls about the waist, so it stays under the chest.
+  Each foot keeps to its own side of the pelvis whichever way they go, or the legs read as one
+  narrow bundle beside the chest. A side-step is step-together: the trailing foot closes up and
+  does not pass the other. Sideways and backwards the steps are short and low, with the shin
+  hanging, no heel kicked up and the hips as high as in a straight run.
   A survivor's planted leg sweeps back through exactly the step's length, and the hips sit as
   low as that straight, slanted leg puts them, so the foot stays put and the body bobs with it.
 - **Guns come up to fire.** At rest a survivor stands relaxed, feet apart, and carries the gun

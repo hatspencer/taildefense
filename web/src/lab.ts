@@ -7,11 +7,13 @@ import type { Effects } from './scene/effects';
 import { BASE_LAB_ROW } from './scene/base';
 import { railLab, type RailLab } from './scene/railplan';
 import { placeSites, siteView, standBy } from './demo/places';
+import { benchFrame, SCENES, sceneByName, type NamedScene } from './scene/hero/bench';
 
 // #lab: the animation bench. Each creep kind in a row, one column per state (walking back and
 // forth, idle, attacking, hit, burning, asleep, dying), and the survivors beside them, each
 // showing a pose: walking a circle while aiming one way (so strafing and backpedalling show),
-// sprinting, kneeling to search and to revive, reloading, taunting and down, firing dual
+// sprinting, kneeling to search and to revive, reloading, taunting (1.6 s in every 3; &taunt: all of
+// them, on top of their poses) and down, firing dual
 // pistols (dual SMGs with &gun=2), and caught and thrown by a mauler, each at its own health so the HUD's team list
 // shows every state; then the legendaries: the katana's combo, a pair of katanas, Flash Draw,
 // the greatsword's combo, Skyfall, the evolved blades (Moonlit Edge, the greatsword's
@@ -32,12 +34,28 @@ import { placeSites, siteView, standBy } from './demo/places';
 // shore of the nearest lake into it, where they drown. It takes the demo's world over after
 // its first frame and stops it, then poses everything itself.
 //
+// 'hb' is the survivors' bench scenes (scene/hero/bench): survivor 0 alone plays &scene=NAME
+// on a loop (the first scene without it), &arch=N in that archetype's outfit; with &alone it is
+// the player's own and the camera goes with it. Its health drops with each blow, a little or by
+// what the scene takes, and comes back after. &mate lays a second survivor down 1.5 tiles ahead of
+// it, to kneel at in react-revive (on 'h', ahead of the reviver or of the one with &alone);
+// &from=D stands a walker D degrees round from where it faces, striking at each blow.
+//
 // 'art' is another thing: the reference line-up, held beside docs/artdirection.png. Nothing of
 // the bench, only the picture's four survivors (paramedic, mechanic, hunter, student) in a row
 // above five of the dead (walker, swarmer for the crawler, spitter for the grabber, brute,
 // runner), standing at rest where the picture has them and turned as it turns them.
 // &fig=0..8 looks at one of them. With `still` the bench's survivors stand at rest too
 // instead of their poses, and `arch` (0..9) puts every one of them in that archetype's outfit.
+
+// The lab's taunt comes round every TAUNT_LOOP seconds.
+const TAUNT_LOOP = 3;
+// The bench survivor's light blow takes LIGHT_HIT of 100 health, and its health comes back
+// HIT_BACK seconds after the last blow, the reaction over.
+const LIGHT_HIT = 6, HIT_BACK = 1.2;
+// &mate: the downed survivor's player id, and how far ahead of the bench's ground it lies:
+// about where a revive order stops walking (aggro.go reviveReach 1.6, a step a tick short).
+const MATE_ID = 40, MATE_AT = 1.5;
 
 const COLS = ['walk', 'idle', 'attack', 'hit', 'burn', 'sleep', 'die'] as const;
 
@@ -215,6 +233,65 @@ export class Lab {
     }
   }
 
+  // #lab=hb: the bench scene at t (looped), survivor 0 alone, its script's ground (around 10,
+  // 10) moved to the open spot; &mate: a second survivor down a tile ahead of that ground.
+  private bench: NamedScene | null = null;
+  private stepBench(t: number): void {
+    const g = this.game, f = g.cur, sc = this.bench!, [cx, cy] = this.spot(16);
+    f.nCreeps = 0; f.nBlasts = 0; f.nTracers = 0; f.nDeaths = 0; f.nEffects = 0;
+    while (f.players.length < 1) f.players.push(new Player());
+    f.nPlayers = 1;
+    const p = f.players[0], id = this.alone >= 0 ? g.welcome!.you : 0;
+    // Full health before the scene, so a scene's own (react-hit-heavy's) holds.
+    p.hp = 100; p.maxHp = 100; p.heal = 0;
+    benchFrame(p, sc, t % sc.secs, id);
+    if (this.arch >= 0) p.look = ((p.look & ~15) | (this.arch & 15)) >>> 0;
+    this.bruise(p, t);
+    p.x += cx - 10; p.y += cy - 10;
+    g.prx[id] = p.x; g.pry[id] = p.y; g.paim[id] = p.aim;
+    this.aloneAt = [p.x, p.y];
+    if (this.from !== null) this.striker(p, this.from);
+    if (this.mateOn) this.standMate(p, cx + MATE_AT, cy, Math.PI);
+  }
+
+  // The bench survivor's health: full, less what each blow took, until HIT_BACK seconds after
+  // the last one. A blow takes what the scene took with it (react-hit-heavy's 30 of 100), else
+  // LIGHT_HIT: so a light and a heavy hit differ, as input.ts tells them apart.
+  private hurtWas = false; private sceneHp = 100; private lost = 0; private hitT = -1e9;
+  private bruise(p: Player, t: number): void {
+    const hurt = (p.flags & PF_HURT) !== 0 && (p.flags & PF_ALIVE) !== 0;
+    if (hurt && !this.hurtWas) { this.lost += this.sceneHp > p.hp ? this.sceneHp - p.hp : LIGHT_HIT; this.hitT = t; }
+    this.hurtWas = hurt; this.sceneHp = p.hp;
+    if (t - this.hitT > HIT_BACK) this.lost = 0;
+    p.hp = Math.max(1, 100 - this.lost);
+  }
+
+  // &from=D: a walker 1.2 tiles off the bench survivor, D degrees round from where it faces
+  // (90 its right), striking whenever the survivor is hurt: input.ts takes the blow from it.
+  private from = ((v) => v === null ? null : Number(v) * Math.PI / 180)(new URLSearchParams(location.hash.slice(1)).get('from'));
+  private striker(p: Player, rel: number): void {
+    const g = this.game, f = g.cur, a = p.aim + rel, x = p.x + Math.cos(a) * 1.2, y = p.y + Math.sin(a) * 1.2, id = 100;
+    f.cId[0] = id; f.cKind[0] = 0; f.cFlags[0] = p.flags & PF_HURT ? CF_STRIKE : 0; f.cFx[0] = 0; f.cTarget[0] = p.id; f.cHp[0] = 255;
+    f.cX[0] = x; f.cY[0] = y; g.rx[0] = x; g.ry[0] = y; g.heading[id] = a + Math.PI; g.indexById[id] = 0;
+    f.nCreeps = 1;
+  }
+
+  // &mate: a second survivor lying down at x, y, facing aim, for the reviver (survivor r) to
+  // kneel at; its revive as far along as r's.
+  private mateOn = new URLSearchParams(location.hash.slice(1)).has('mate');
+  private standMate(r: Player, x: number, y: number, aim: number): void {
+    const g = this.game, f = g.cur, n = f.nPlayers++;
+    while (f.players.length <= n) f.players.push(new Player());
+    const m = f.players[n];
+    m.id = MATE_ID; m.look = ART_LIVING[1][2]; m.cur = 0; m.owned = 1; m.evo.fill(0); m.levels.fill(0);
+    m.flags = PF_CONNECTED; m.hp = 0; m.maxHp = 100; m.heal = 0; m.respawn = 20;
+    m.order = Order.Idle; m.channel = 0; m.emote = Emote.None; m.emoteLeft = 0; m.sprinting = false;
+    m.held = false; m.airborne = false; m.stunned = false; m.art = Art.None; m.artFrac = 0;
+    m.revived = r.order === Order.Revive ? r.channel : 0;
+    m.x = x; m.y = y; m.aim = aim;
+    g.prx[m.id] = x; g.pry[m.id] = y; g.paim[m.id] = aim;
+  }
+
   // Where to look: the whole bench, or one creep row (0..10), or the survivors ('h'), or one
   // of them ('h0'..'h19'), or the crowbar's Home Run ('crowbar'), or Worldsplitter
   // ('worldsplitter'), or the turret shots ('fx').
@@ -225,6 +302,12 @@ export class Lab {
   center(at = ''): [number, number] {
     if (at === 'places') return this.placesAt();
     if (at === 'fogglow') { this.glowing = true; return this.glowAt(); }
+    if (at === 'hb') {
+      const q = new URLSearchParams(location.hash.slice(1));
+      this.bench = sceneByName(q.get('scene') ?? '') ?? SCENES[0];
+      if (q.has('alone')) this.alone = 0;
+      return this.spot(16);
+    }
     if (this.art) return this.fig >= 0 ? this.artSpot(this.fig) : this.artAt();
     if (at === 'loot' && railFig(this.fig)) { this.lootRow(); return this.rail!.center(this.fig); }
     if (at === 'loot') { const { at: xs, ys } = this.lootRow(), i = rowOf(this.fig); return this.fig >= 0 ? [xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0), ys[i] + rowGap(LOOT_ROW[i][0]) / 2] : [(xs[0] + xs[SHRINE_AT - 1]) / 2, ys[0] + 2.5]; }
@@ -327,6 +410,8 @@ export class Lab {
   // Bullet's heavy one every sixth, the Tank Buster's burst and a Hellfire flare-up where the
   // rounds end. &fig=N (0..11, weapon * 2 + branch - 1) looks at one of them.
   private evoOn = false;
+  // &taunt: every survivor taunts on TAUNT_LOOP's loop on top of its own pose.
+  private tauntAll = new URLSearchParams(location.hash.slice(1)).has('taunt');
   private evoAt(w: number, b: number): [number, number] { return [this.fx() + 44 + (b - 1) * 14, this.y0 + 14 + w * 3.5]; }
   private evos(t: number, fresh: boolean): void {
     const g = this.game, f = g.cur, base = f.nPlayers;
@@ -373,6 +458,7 @@ export class Lab {
     if (now - this.last >= 1000 / (wd.tickRate || 20)) { this.last = now; g.frames++; this.tick++; fresh = true; }
     if (this.art) { this.stepArt(); return fresh; }
     if (this.glowing) { this.stepGlow(now); return false; }
+    if (this.bench) { this.stepBench(t); return fresh; }
     if (this.places) { this.stepPlaces(); return fresh; }
     if (this.loot) { this.stepLoot(); return fresh; }
     const kinds = wd.creeps.length;
@@ -432,6 +518,10 @@ export class Lab {
       p.held = false; p.airborne = false; p.stunned = false; p.owned = 0;
       p.evo.fill(0); p.art = Art.None; p.artFrac = 0; p.artCool = 0;
       let [x, y] = this.spot(i), aim = this.still ? 0.6 : Math.PI / 2;
+      // The taunt as the host sends it: 1.6 s counting down in tenths, then nothing till the loop
+      // comes round again.
+      const tu = t % TAUNT_LOOP, taunt = () => { if (tu < 1.6) { p.emote = Emote.Taunt; p.emoteLeft = Math.ceil((1.6 - tu) * 10) / 10; } };
+      if (this.tauntAll) taunt();
       switch (pose) {
         // At rest the pair's pose holds its pair, so &still shows how two are carried.
         case 'rest': if (this.poses[i] === 'dual') { p.cur = this.gun === SMG ? SMG : 0; p.owned |= p.cur === SMG ? OWNED_DUAL_SMG : OWNED_DUAL; } break;
@@ -452,10 +542,11 @@ export class Lab {
         case 'loot': p.order = Order.Loot; p.channel = 0.5; break;
         case 'revive': p.order = Order.Revive; p.channel = 0.5; break;
         case 'reload': p.flags |= PF_RELOADING; break;
-        case 'taunt': p.emote = Emote.Taunt; p.emoteLeft = 1; break;
+        case 'taunt': taunt(); break;
         case 'down': p.flags = PF_CONNECTED; break;
-        case 'shoot': aim = t * 0.7; p.flags |= PF_FIRING; if (t % 2.5 < 0.25) p.flags |= PF_HURT; break;
-        case 'dual': p.cur = this.gun === SMG ? SMG : 0; p.owned |= p.cur === SMG ? OWNED_DUAL_SMG : OWNED_DUAL; aim = Math.PI / 2 + Math.sin(t) * 0.6; p.flags |= PF_FIRING; break;
+        // With &taunt, a burst cuts into the taunt's hold.
+        case 'shoot': aim = t * 0.7; p.flags |= !this.tauntAll || (tu > 0.9 && tu < 1.3) ? PF_FIRING : 0; if (t % 2.5 < 0.25) p.flags |= PF_HURT; break;
+        case 'dual': p.cur = this.gun === SMG ? SMG : 0; p.owned |= p.cur === SMG ? OWNED_DUAL_SMG : OWNED_DUAL; aim = Math.PI / 2 + Math.sin(t) * 0.6; p.flags |= this.tauntAll ? 0 : PF_FIRING; break;
         // A grenade thrown every two seconds: the cooldown starting again is the throw.
         case 'throw': p.abCool[1] = 8 - (t % 2); break;
         case 'thrown': {
@@ -486,6 +577,11 @@ export class Lab {
       g.prx[p.id] = x; g.pry[p.id] = y; g.paim[p.id] = aim;
       p.x = x; p.y = y; p.aim = aim;
       if (i === this.alone) this.aloneAt = [x, y];
+    }
+    // &mate: down a tile ahead of the reviver (pose 3), or of the one survivor with &alone.
+    if (this.mateOn && !this.still) {
+      const r = f.players[this.alone >= 0 ? this.alone : 3];
+      this.standMate(r, r.x + Math.cos(r.aim) * MATE_AT, r.y + Math.sin(r.aim) * MATE_AT, r.aim + Math.PI);
     }
     if (fresh) { this.shots(); this.splashes(t); }
     if (this.evoOn) this.evos(t, fresh);
@@ -538,9 +634,12 @@ export class Lab {
     }
     const period = great ? 0.9 : pose === 'katanas' ? 0.32 : 0.45;
     const n = Math.floor(t / period);
-    p.swings = n & 255;
-    p.flags |= PF_FIRING;
-    if (fresh && (this.swung[i] ?? -1) !== n) {
+    // With &taunt, the blades rest through the taunt and a little after it, the swings counted
+    // only while they cut.
+    const cutting = !this.tauntAll || t % TAUNT_LOOP > 2.4;
+    p.swings = (cutting ? n : Math.floor((t - t % TAUNT_LOOP) / period)) & 255;
+    if (cutting) p.flags |= PF_FIRING;
+    if (fresh && (p.flags & PF_FIRING) && (this.swung[i] ?? -1) !== n) {
       this.swung[i] = n;
       const k = p.cur === GREAT ? (p.evo[GREAT] && n % 3 === 2 ? TRACER_FOLLOW : TRACER_GREAT) : TRACER_KATANA;
       tracer(x, y, x + (great || p.cur === GREAT ? 2 : 1.6), y, k);

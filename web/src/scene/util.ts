@@ -47,6 +47,11 @@ export function merge(parts: Part[]): THREE.BufferGeometry {
   });
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
   let o = 0;
+  // Where each part's corners start (and the end): hero/clip.ts tests a mesh part by part.
+  const starts = new Uint32Array(flat.length + 1);
+  starts[flat.length] = n;
+  flat.forEach((f, i) => { starts[i] = o; o += f.g.getAttribute('position').count; });
+  o = 0;
   for (const { g, color } of flat) {
     const a = g.getAttribute('position') as THREE.BufferAttribute;
     // A part is one colour: converted once, then copied to each of its corners.
@@ -61,6 +66,7 @@ export function merge(parts: Part[]): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.userData.parts = starts;
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   return geo;

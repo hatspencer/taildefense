@@ -218,25 +218,25 @@ function katana(evo: number, c: number): GunParts {
   // (fuchi) at the guard and the cap (kashira) at the end.
   {
     const wrap = darker(mute(c, 0.6, 0.15), 0.68), wrapDark = darker(wrap, 0.6), same = 0xb7ab88;
-    const xs = [-0.322, -0.2, -0.08, 0.06], ry = [0.0175, 0.0165, 0.0168, 0.0178], rz = [0.0145, 0.0136, 0.0138, 0.0148];
+    const xs = [-0.322, -0.2, -0.08, 0.06], ry = [0.0145, 0.0137, 0.014, 0.0148], rz = [0.0125, 0.0117, 0.0119, 0.0127];
     barX(f, b, (i, j) => (j % 2 ? wrap : i === 1 ? wrapDark : darker(wrap, 0.85)), xs, ry, rz, 8);
     // The diamonds, on the top and side flats (the underside, against the palms, is not seen).
     const ND = 7, x0 = -0.3, step = 0.054;
     for (let d = 0; d < ND; d++) {
-      const x = x0 + d * step + step / 2, hy = 0.0168, hz = 0.0139;
+      const x = x0 + d * step + step / 2, hy = 0.014, hz = 0.0119;
       for (const [cy, cz, oy, oz] of [[hy, 0, 1, 0], [0, hz, 0, 1], [0, -hz, 0, -1]]) {
         const u: V = [0.019, 0, 0], v: V = oy ? [0, 0, 0.0065] : [0, 0.0078, 0];
         lozenge(f, b, same, [x, cy, cz], u, v, [0, oy, oz], 0.0012);
       }
     }
     // The bamboo peg (mekugi) through the hilt near the collar, its end showing each side.
-    for (const sg of [1, -1]) lozenge(f, b, 0x9a8a5a, [0.035, 0.002, sg * 0.0146], [0.003, 0, 0], [0, 0.003, 0], [0, 0, sg], 0.0012);
+    for (const sg of [1, -1]) lozenge(f, b, 0x9a8a5a, [0.035, 0.002, sg * 0.0126], [0.003, 0, 0], [0, 0.003, 0], [0, 0, sg], 0.0012);
     // Menuki: little brass ornaments under the binding, front on one side, back on the other.
-    lozenge(f, b, metal, [-0.12, 0.0, 0.0142], [0.016, 0.002, 0], [0, 0.0055, 0], [0, 0, 1], 0.0022);
-    lozenge(f, b, metalLit, [-0.12, 0.0015, 0.0142], [0.008, 0, 0], [0, 0.0025, 0], [0, 0, 1], 0.003);
-    lozenge(f, b, metal, [-0.19, 0.0, -0.0142], [0.016, -0.002, 0], [0, 0.0055, 0], [0, 0, -1], 0.0022);
-    barX(f, b, (_i, j) => (j === 1 || j === 2 ? metalLit : iron), [0.058, 0.08], [0.0198], [0.0166], 8);
-    barX(f, b, (_i, j) => (j === 1 || j === 2 ? metal : iron), [-0.345, -0.33, -0.317], [0.0172, 0.0196, 0.019], [0.014, 0.0162, 0.0158], 8, 0, 0, 'back');
+    lozenge(f, b, metal, [-0.12, 0.0, 0.0121], [0.016, 0.002, 0], [0, 0.0055, 0], [0, 0, 1], 0.0022);
+    lozenge(f, b, metalLit, [-0.12, 0.0015, 0.0121], [0.008, 0, 0], [0, 0.0025, 0], [0, 0, 1], 0.003);
+    lozenge(f, b, metal, [-0.19, 0.0, -0.0121], [0.016, -0.002, 0], [0, 0.0055, 0], [0, 0, -1], 0.0022);
+    barX(f, b, (_i, j) => (j === 1 || j === 2 ? metalLit : iron), [0.058, 0.08], [0.0166], [0.0142], 8);
+    barX(f, b, (_i, j) => (j === 1 || j === 2 ? metal : iron), [-0.345, -0.33, -0.317], [0.0145, 0.0165, 0.016], [0.012, 0.0138, 0.0135], 8, 0, 0, 'back');
     // The Crimson Fang's red tassel off the kashira.
     if (crimson) {
       const red = 0x7a2018, redDark = darker(red, 0.6);
@@ -289,9 +289,10 @@ export function sayaParts(c: number): Part[] {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The greatsword, in the hero's units: the guard at x 0.05, the grip back to -0.29, the point at
-// 1.24. A slab of iron: bevelled edges, a fuller, notches hacked in both edges, a ricasso with
-// lugs, a crossguard with shaped ends, a wired leather grip and a wheel pommel set with a stone.
+// The greatsword, in the hero's units: the guard at x 0.05, the grip back to -0.335, the point at
+// 1.24, all then moved forward by GREAT_SHIFT. A slab of iron: bevelled edges, a fuller, notches
+// hacked in both edges, a ricasso with lugs, a crossguard with shaped ends, a wired leather grip
+// and a wheel pommel set with a stone.
 function greatsword(evo: number, c: number, temper: boolean): GunParts {
   const f = new Faces(), b: Part[] = [], gl: Part[] = [];
   const edge = EDGE[GREAT][evo] ?? EDGE[GREAT][0];
@@ -425,13 +426,13 @@ function greatsword(evo: number, c: number, temper: boolean): GunParts {
   {
     const L = ash ? 0x2e2218 : PAL.leather, LD = darker(L, 0.7);
     const gxs: number[] = [];
-    for (let x = -0.215; x <= 0.02; x += 0.0295) gxs.push(x);
-    const rings2 = gxs.map((x, i) => ringX(x, 0, 0, 0.025 + (i % 2) * 0.0015, 0.023 + (i % 2) * 0.0015, 6).map((p, j): V => [p[0] + j * 0.005, p[1], p[2]]));
+    for (let x = -0.29; x <= 0.02; x += 0.031) gxs.push(x);
+    const rings2 = gxs.map((x, i) => ringX(x, 0, 0, 0.019 + (i % 2) * 0.0012, 0.0175 + (i % 2) * 0.0012, 6).map((p, j): V => [p[0] + j * 0.005, p[1], p[2]]));
     f.tube(rings2, gxs.map((x): V => [x, 0, 0]), (i, j) => [b, (i + (j > 2 ? 1 : 0)) % 2 ? LD : L]);
     const wire = 0x8a7a58;
-    for (const x of [-0.205, 0.008]) barX(f, b, wire, [x, x + 0.01], [0.0275], [0.0258], 6);
+    for (const x of [-0.28, 0.008]) barX(f, b, wire, [x, x + 0.01], [0.0214], [0.02], 6);
     // The pommel: a wheel of iron, its axis across the blade, a stone each side.
-    const P = -0.25, pr = 0.046, pt = 0.022, n = 8, wheel: V[] = [], wheel2: V[] = [];
+    const P = -0.325, pr = 0.046, pt = 0.022, n = 8, wheel: V[] = [], wheel2: V[] = [];
     for (let j = 0; j < n; j++) { const a = ((j + 0.5) / n) * Math.PI * 2; wheel.push([P + Math.cos(a) * pr, Math.sin(a) * pr, pt]); wheel2.push([P + Math.cos(a) * pr, Math.sin(a) * pr, -pt]); }
     f.tube([wheel, wheel2], [[P, 0, pt], [P, 0, -pt]], (_i, j) => [b, j < 4 ? lighter(iron, 0.12) : iron]);
         for (const sg of [1, -1]) {
@@ -441,13 +442,26 @@ function greatsword(evo: number, c: number, temper: boolean): GunParts {
       f.cap(b, stone, st, [P, 0, 0]);
       lozenge(f, b, lighter(stone, 0.45), [P + 0.005, 0.007, sg * (pt + 0.0032)], [0.003, 0, 0], [0, 0.003, 0], [0, 0, sg], 0.0005);
     }
-    barX(f, b, iron, [-0.3, -0.293], [0.012], [0.012], 6, 0, 0, 'back');
+    barX(f, b, iron, [-0.375, -0.368], [0.012], [0.012], 6, 0, 0, 'back');
   }
   f.done();
+  // The whole sword sits GREAT_SHIFT forward of the numbers above, so the gun hand at the origin
+  // (where the moves hold it) closes a hand's breadth clear of the guard.
+  for (const p of [...b, ...gl]) p.geo.translate(GREAT_SHIFT, 0, 0);
   return { body: b, spin: [], glow: gl };
 }
 
 // ---------------------------------------------------------------------------------------------
+// Where the hands close on the crowbar's tape, metres along it: the gun hand nearer the head, the
+// off hand a hand's breadth behind it.
+export const CROWBAR_HANDS = [0.045, -0.055];
+// Where the hands close on the legendaries' hilts, in the hero's units along +x: the katana's
+// gun hand just behind the collar, the off hand at the cap; the greatsword's a hand's breadth
+// clear of the guard, the off hand behind it. And each hilt's half height and half width.
+export const KATANA_HANDS = [-0.01, -0.262], KATANA_HILT = [0.0148, 0.0127];
+const GREAT_SHIFT = 0.066;
+export const GREAT_HANDS = [0, -0.135], GREAT_HILT = [0.0202, 0.0202];
+
 // The crowbar, in metres: a hex bar in chipped red paint, its gooseneck curling over to a split
 // claw at the far end, a bent chisel at the near one, and tape round the grip in the player's
 // colour.
@@ -504,10 +518,10 @@ function crowbar(c: number): GunParts {
   f.cap(b, darker(BARE, 0.7), last, add3(tip, dir, -0.02));
   // Tape round the grip in the player's colour, a turn darker, a loose end.
   const tape = mute(c, 0.7, 0.12), tapeD = darker(tape, 0.7);
-  const tx = [-0.1, -0.06, -0.02, 0.02, 0.06];
+  const tx = [-0.11, -0.07, -0.03, 0.01, 0.05, 0.09];
   const tr = tx.map((x, i) => ringX(x, 0, 0, 0.0175, 0.0175, 6).map((p, j): V => [p[0] + j * 0.004 + (i === 0 ? 0.008 : 0), p[1], p[2]]));
   f.tube(tr, tx.map((x): V => [x, 0, 0]), (i, j) => [b, (i + (j > 2 ? 1 : 0)) % 2 ? tapeD : blend(tape, PAL.dirt, 0.15 * i)]);
-  f.quad(b, tape, [0.062, -0.014, 0.012], [0.08, -0.014, 0.012], [0.09, -0.03, 0.014], [0.074, -0.032, 0.014], [0.07, 0, 0]);
+  f.quad(b, tape, [-0.12, -0.014, 0.012], [-0.138, -0.014, 0.012], [-0.15, -0.03, 0.014], [-0.132, -0.032, 0.014], [-0.13, 0, 0]);
   f.done();
   return { body: toScale(b), spin: [], glow: [] };
 }

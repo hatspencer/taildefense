@@ -13,6 +13,9 @@
 #   ./build.sh golden     rewrite the golden game's record, the launcher's golden frames, the
 #                         walk prediction's fixture and the page's frame fixture after a
 #                         deliberate change
+#   ./build.sh web-baseline
+#                         rewrite web/test/baseline.json, the survivors' measures the client's
+#                         tests hold every change to, after a deliberate change
 #   ./build.sh web        the browser client only, into internal/web/dist
 #   ./build.sh go <args>  one off go command, e.g. go test ./internal/ui
 #   ./build.sh npm <args> one off npm command in web/, e.g. npm install three@0.170.0
@@ -51,7 +54,7 @@ BINARY=td
 PLATFORMS="darwin/arm64 darwin/amd64 linux/amd64 linux/arm64"
 
 usage() {
-  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -603,6 +606,11 @@ case "$cmd" in
     export TD_GOLDEN=update
     run "$IMAGE" go test -mod=readonly -run Golden ./internal/playtest ./internal/tui ./internal/game ./internal/web
     git status --short -- internal/playtest/testdata internal/tui/testdata web/test 2>/dev/null || true
+    ;;
+  web-baseline)
+    need_engine
+    run_node sh -c "$NPM_CI && TD_BASELINE=update npm run --silent baseline"
+    git status --short -- web/test/baseline.json 2>/dev/null || true
     ;;
   go)
     need_engine

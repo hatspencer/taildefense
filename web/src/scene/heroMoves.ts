@@ -1,9 +1,9 @@
 // How each weapon is held and carried, and the poses a swing goes through.
 import * as THREE from 'three/webgpu';
 import { GREAT, KATANA, RIFLE } from '../protocol';
-import { AWM_HELD_MUZZLE } from './awm';
+import { AWM_FORE, AWM_GRIP, AWM_HELD_MUZZLE } from './awm';
 import { Cup, Grip, PROP_BELT, PROP_MAG, PROP_ROCKET, PROP_ROUNDS, PROP_SHELL, PROP_SMG, Wide } from './heroHands';
-import { PISTOL_GRIP, PISTOL_RAKE, SMG_GRIP, SMG_RAKE } from './heroGuns';
+import { LAUNCHER_FORE, LAUNCHER_PALM, LONG_PALM, MINI_HANDLE, MINI_SPADE, PISTOL_PALM, PISTOL_RAKE, RIFLE_FORE, SHOTGUN_PUMP, SMG_FORE_PALM, SMG_PALM, SMG_RAKE } from './heroGuns';
 import { K } from './heroKit';
 
 // How each weapon is carried: where it sits in the torso's space (origin at the waist, +x the
@@ -27,17 +27,17 @@ const WRIST_UP: V3 = [Math.cos(1.0), Math.sin(1.0), 0], ALONG: V3 = [1, 0, 0], U
 // fore-end, and the hold is written as if it had not (see the gun's pose in update).
 export const HOLDS: Hold[] = [
   // Pistol, both hands out, the off hand cupped over the gun hand's fingers.
-  hold([0.4, 0.33, -0.05], [PISTOL_GRIP[0] - 0.002, -0.062, 0], [PISTOL_GRIP[0] + 0.004, -0.068, 0.016], 0.16, PISTOL_UP, PISTOL_UP, Grip, Cup),
+  hold([0.4, 0.33, -0.05], [PISTOL_PALM[0], PISTOL_PALM[1], 0], [PISTOL_PALM[0] + 0.006, PISTOL_PALM[1] - 0.006, 0.016], 0.121, PISTOL_UP, PISTOL_UP, Grip, Cup),
   // Shotgun, shouldered: the wrist of the stock, the pump.
-  hold([0.3, 0.34, -0.09], [-0.07, -0.04, 0], [0.27, -0.026, 0], 0.66, WRIST_UP, ALONG),
+  hold([0.3, 0.34, -0.09], [LONG_PALM[0][0], LONG_PALM[0][1], 0], [SHOTGUN_PUMP[0], SHOTGUN_PUMP[1], 0], 0.66, WRIST_UP, ALONG),
   // SMG: its grip and its fore grip.
-  hold([0.28, 0.3, -0.1], [SMG_GRIP[0] - 0.002, -0.072, 0], [0.17, -0.082, 0], 0.31, SMG_UP, UPRIGHT, Grip, Grip),
+  hold([0.28, 0.3, -0.1], [SMG_PALM[0], SMG_PALM[1], 0], [SMG_FORE_PALM[0], SMG_FORE_PALM[1], 0], 0.31, SMG_UP, UPRIGHT, Grip, Grip),
   // Rifle: the wrist of the stock, the fore-end.
-  hold([0.3, 0.34, -0.09], [-0.105, -0.055, 0], [0.24, -0.028, 0], 0.76, WRIST_UP, ALONG),
+  hold([0.3, 0.34, -0.09], [LONG_PALM[1][0], LONG_PALM[1][1], 0], [RIFLE_FORE[0], RIFLE_FORE[1], 0], 0.76, WRIST_UP, ALONG),
   // Minigun, braced at the hip: the right spade grip, the carrying handle from above.
-  hold([0.24, 0.12, -0.1], [-0.18, 0, -0.06], [0.02, 0.13, 0], 0.78, UPRIGHT, [-1, 0, 0], Grip, Grip),
+  hold([0.24, 0.12, -0.1], [MINI_SPADE[0], 0, -MINI_SPADE[1]], [MINI_HANDLE[0], MINI_HANDLE[1], 0], 0.78, UPRIGHT, [-1, 0, 0], Grip, Grip),
   // Launcher, on the shoulder: the pistol grip, the fore grip.
-  hold([0.04, 0.47, -0.17], [0.068, -0.08, 0], [0.37, -0.09, 0], 0.74, [-Math.sin(0.15), Math.cos(0.15), 0], UPRIGHT),
+  hold([0.1, 0.45, -0.17], [LAUNCHER_PALM[0], LAUNCHER_PALM[1], 0], [LAUNCHER_FORE[0], LAUNCHER_FORE[1], 0], 0.74, [-Math.sin(0.15), Math.cos(0.15), 0], UPRIGHT),
   // Crowbar, both hands on the tape, thumbs towards the head, up at the shoulder.
   hold([0.16, 0.24, -0.17], [0.03, 0, 0], [-0.055, 0, 0], 0.6, ALONG, ALONG, Grip, Grip),
 ];
@@ -46,11 +46,11 @@ export const BLADE = [0, 0.55, 0.3, 0.55, 0.25, 0.4, 0];
 // The legendaries are held two-handed, the off hand behind the grip on the hilt; their poses
 // are set by the swing (legendPose), so at is only where a fresh one starts.
 HOLDS[KATANA] = { at: [0.28, 0.12, 0.0], grip: [0, 0, 0], fore: [-0.26, 0, 0], muzzle: 1.25, ga: ALONG, fa: ALONG, gs: Grip, fs: Grip };
-HOLDS[GREAT] = { at: [0.22, 0.33, -0.2], grip: [0, 0, 0], fore: [-0.17, 0, 0], muzzle: 1.3, ga: ALONG, fa: ALONG, gs: Wide, fs: Wide };
+HOLDS[GREAT] = { at: [0.22, 0.33, -0.2], grip: [0, 0, 0], fore: [-0.135, 0, 0], muzzle: 1.3, ga: ALONG, fa: ALONG, gs: Wide, fs: Wide };
 
 // The Rifle evolved into Anti-Materiel is the AWM, shouldered as the rifle is, the off hand
 // under its longer fore-end, a wide one the hand cups. In the hero's units.
-export const AWM_HOLD: Hold = { at: [0.3, 0.34, -0.09], grip: [-0.002, -0.036, 0], fore: [0.28, -0.02, 0], muzzle: AWM_HELD_MUZZLE, ga: unit([-Math.sin(0.35), Math.cos(0.35), 0]), fa: ALONG, gs: Grip, fs: Cup };
+export const AWM_HOLD: Hold = { at: [0.3, 0.34, -0.09], grip: [AWM_GRIP[0], AWM_GRIP[1], 0], fore: [AWM_FORE[0], AWM_FORE[1], 0], muzzle: AWM_HELD_MUZZLE, ga: unit([-Math.sin(0.35), Math.cos(0.35), 0]), fa: ALONG, gs: Grip, fs: Cup };
 export const isAwm = (w: number, evo: number): boolean => w === RIFLE && evo === 1;
 export const holdOf = (w: number, evo: number): Hold => (isAwm(w, evo) ? AWM_HOLD : HOLDS[w] ?? HOLDS[0]);
 // Where an evolution's muzzle is when its model runs past the plain gun's, by weapon * 4 +
@@ -71,14 +71,14 @@ export const carry = (hd: Hold, hand: [number, number, number], rot: [number, nu
 };
 export const CARRY: Carry[] = [
   carry(HOLDS[0], [0.22, -0.04, -0.2], [0.15, 0.1, -0.3], true),
-  carry(HOLDS[1], [0.08, 0.12, -0.12], [0, -0.62, -0.1]),
+  carry(HOLDS[1], [0.08, 0.12, -0.12], [0, -0.62, -0.3]),
   carry(HOLDS[2], [0.15, 0.06, -0.08], [0, -0.55, -0.45]),
-  carry(HOLDS[3], [0.08, 0.06, -0.12], [0, -0.62, -0.14]),
+  carry(HOLDS[3], [0.08, 0.06, -0.14], [-0.15, -0.7, -0.38]),
   carry(HOLDS[4], [0.06, 0.08, -0.14], [0, -0.15, -0.14]),
   carry(HOLDS[5], [0.1, 0.03, -0.14], [0, -0.8, -0.15]),
   carry(HOLDS[6], [0.09, -0.02, -0.22], [0, 0.2, -0.7], true),
 ];
-export const AWM_CARRY = carry(AWM_HOLD, [0.08, 0.06, -0.12], [0, -0.62, -0.14]);
+export const AWM_CARRY = carry(AWM_HOLD, [0.08, 0.06, -0.14], [-0.15, -0.7, -0.38]);
 // The second pistol, hanging in the other hand; a pair of SMGs hangs one in each hand as the
 // pistols do.
 export const CARRY2 = carry(HOLDS[0], [0.22, -0.04, 0.2], [-0.15, -0.1, -0.3], true);
