@@ -283,6 +283,7 @@ const (
 	EffSpit                            // a spitter's glob in flight from X0, Y0 to where its mark stood, X, Y; it splashes within R when Left runs out
 	EffFissure                         // Worldsplitter's cracked ground, R round X, Y (X0, Y0 the same), erupting until Left runs out (greatsword.go)
 	EffFlare                           // a flare burning at X, Y (X0, Y0 the same), lighting R round it until Left runs out (flare.go)
+	EffCarpet                          // one blast of a carpet bombing run whose first is at X0, Y0: it lands on X, Y when Left runs out (carpet.go)
 )
 
 // Effect is something that lasts more than a tick: a grenade in the air, a pool of napalm.
@@ -401,6 +402,8 @@ type World struct {
 	// first seen this tick.
 	Seen  Seen
 	Found []int32
+	// Carpet: the team has found the radio mast, so the armory sells carpet bombing (carpet.go).
+	Carpet bool
 
 	Creeps     []Creep
 	Structs    []Structure

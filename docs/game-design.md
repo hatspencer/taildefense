@@ -1065,6 +1065,8 @@ a radio evac the bots never throw it. With the radio open the switch calls the e
 cleared the base: the drop lands where the garrison was, and the pack comes to where they are
 not.
 
+Coming near the mast also unlocks carpet bombing (see "Ultimates and abilities").
+
 ### The place deck
 
 No map has every place. Each map is dealt a hand from a deck when it is made (`deck.go`, from
@@ -1208,9 +1210,11 @@ guards are awake at lone strength.
   cast at the cursor the moment the key goes down: an aim-then-click step was a beat too slow in
   a crowd. The grenade keeps one: Shift shows its range and blast, a left-click throws, Esc
   cancels; playing without it, a throw went wherever the cursor happened to be, and the grenade
-  is the ability you place with care. A reticle on the ground marks where a cast at the cursor
-  lands, and only while there is one to make: the dash or the airstrike bought, a weapon art in
-  hand, or an ultimate aimed at a point (one cast on the survivor does not count). With nothing to cast it marks nothing, so it would only be clutter on the field;
+  is the ability you place with care. Carpet bombing, the airstrike's level 4, aims the same
+  way (see "Ultimates and abilities"). A reticle on the ground marks where a cast at the cursor
+  lands, and only while there is one to make: the dash or the airstrike (below level 4) bought,
+  a weapon art in hand, or an ultimate aimed at a point (one cast on the survivor does not
+  count). With nothing to cast it marks nothing, so it would only be clutter on the field;
   the menu turns it off or resizes it besides. Right-click only focuses fire on a
   creep; it used to cast the signature off a creep, which went off whenever a click missed.
   E is "use": a downed teammate, loot site or supply crate right beside you comes first, so a
@@ -1714,6 +1718,17 @@ game, not a game without the base.
   its blast, its fire, the airstrike and Dead Eye's heavy shot grow as creep health has since
   (lateScale): bought by level, they had stopped growing while the creeps had not, and a full
   grenade was three walkers' health on wave 10 and less than one on wave 30.
+- **Carpet bombing is a fourth airstrike level, found at the radio mast** (the owner's call). It
+  costs 8,000 on Normal and needs level 3. A living, connected survivor within 12 tiles of the
+  mast unlocks it for the whole team for the whole game. Until then a survivor at level 3 sees a
+  locked row, "???", "something out in the wilds unlocks it": it says there is more and not
+  where, and the host refuses the sale with the same words. It is six blasts over 30 tiles on a
+  75 s cooldown (the owner's numbers; `docs/weapons.md`). It covers a long approach and is not a
+  boss killer: at most three blasts overlap on one spot, usually two, and at waves 20, 30 and 50
+  one run takes at most about 16 to 19% of a goliath's health on Easy and Normal, 8% on Brutal.
+  At level 4, V aims first and shows the line, since a 30 tile run cannot be judged from the
+  cursor (default). Ability manuals never give it, so it is always paid for (default).
+  A bot with level 3, the gold and a mate standing walks to the mast to unlock it.
 
 ## Downed and revive
 

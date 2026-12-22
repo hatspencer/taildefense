@@ -1426,7 +1426,7 @@ export class Hud {
   private updateMode(): void {
     const m = this.ctl.mode;
     let s = '';
-    if (m.k === 'ability') { const a = this.ctl.ability(m.slot); s = `${a?.name ?? 'Ability'}: left-click where to throw · Esc cancels`; }
+    if (m.k === 'ability') { const a = this.ctl.ability(m.slot); s = `${a?.name ?? 'Ability'}: left-click where to ${this.ctl.carpet(m.slot) ? 'bomb' : 'throw'} · Esc cancels`; }
     else if (m.k === 'build') {
       const d = this.ctl.game.welcome?.structs[m.kind];
       const sticky = stickyKind(m.kind);

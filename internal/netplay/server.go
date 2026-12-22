@@ -1042,7 +1042,7 @@ func Exec(w *game.World, pl *game.Player, c Cmd) (string, error) {
 		err = w.Cast(pl, int(c.A), c.X, c.Y)
 	case OpBuyAbility:
 		if err = w.BuyAbility(pl, int(c.A)); err == nil {
-			msg = fmt.Sprintf("%s → level %d", game.Abilities[c.A].Name, pl.Abil[c.A].Lv)
+			msg = fmt.Sprintf("%s → level %d", game.AbilityName(int(c.A), pl.Abil[c.A].Lv), pl.Abil[c.A].Lv)
 		}
 	case OpBuyWeapon:
 		if err = w.BuyWeapon(pl, game.WeaponKind(c.A)); err == nil {

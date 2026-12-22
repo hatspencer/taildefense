@@ -176,6 +176,10 @@ func (b *Bot) Act(w *game.World, do func(Cmd)) {
 		return
 	}
 
+	if b.mast(w, p, do) {
+		return
+	}
+
 	switch w.Phase {
 	case game.PhaseBuild:
 		b.between(w, p, do)
@@ -254,6 +258,39 @@ func (b *Bot) between(w *game.World, p *game.Player, do func(Cmd)) {
 	if !p.Ready && (b.eager || w.FirstBreak() < 8) {
 		do(Cmd{Op: OpReady, A: 1})
 	}
+}
+
+// mast is a bot's trip to the radio mast, which unlocks the airstrike's fourth level for the
+// team, and reports whether the bot is on it. The first survivor with the third level and the
+// gold for the fourth goes, while a teammate stands to hold the base. The mast is a minute's
+// walk or more, longer than a break leaves, so the trip goes on through the wave.
+func (b *Bot) mast(w *game.World, p *game.Player, do func(Cmd)) bool {
+	x, y, ok := w.CarpetMast()
+	if !ok || w.Opening() || w.Phase == game.PhaseEvac || w.RadioOpen() || p.HP < p.MaxHP*.4 {
+		return false
+	}
+	ready := func(o *game.Player) bool {
+		lv := o.Abil[game.AbAirstrike].Lv
+		return lv == game.AbilityTop(game.AbAirstrike, false) && o.Gold >= w.Diff.AbilityCost(game.AbAirstrike, lv)
+	}
+	mates := 0
+	for _, o := range w.Players {
+		if o == p || !o.Alive || !o.Connected {
+			continue
+		}
+		if mates++; o.ID < p.ID && ready(o) {
+			return false
+		}
+	}
+	if mates == 0 || !ready(p) {
+		return false
+	}
+	at := [2]float32{x, y}
+	if b.scout != at || p.Order.Kind != game.OrderAttackMove && p.Order.Kind != game.OrderAttack {
+		b.exploring, b.scout = true, at
+		do(Cmd{Op: OpAttackMove, X: x, Y: y})
+	}
+	return true
 }
 
 // radioEvac is a bot's part in a radio game's evac (game.EvacModeRadio), and reports whether

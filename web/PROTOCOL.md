@@ -65,7 +65,7 @@ the same one. The page resets everything it knows, and a terrain message follows
 ```jsonc
 {
   "t": "welcome",
-  "proto": 45,
+  "proto": 46,
   "version": "a1b2c3d",
   "you": 0,                    // your player id; a restart's welcome may say another (below)
   "w": 480, "h": 300,          // map size in tiles
@@ -175,6 +175,9 @@ the same one. The page resets everything it knows, and a terrain message follows
     {"name": "Grenade", "key": "Shift", "desc": "...", "target": "point", "range": 12,
      "radius": [3, 3.5, 4, 4.5, 5], "cool": [8, 7, 6, 5.5, 5], "costs": [200, 400, 700, 1100, 1600],
      "always": false}           // each array is as long as the ability's top level
+    // The airstrike (slot 3) ends at level 3 until the team finds carpet bombing, its level 4.
+    // From then on its arrays have a fourth entry, and it adds "carpet": {"level": 4,
+    // "name": "Carpet bombing", "desc": "...", "blasts": 6, "length": 30, "near": 0.25} (below)
   ],
   "structs": [                 // index = struct kind; 0 is "none"
     {"name": "Wall", "price": 20, "hp": 320, "w": 1, "h": 1, "range": 0, "turret": false,
@@ -796,7 +799,9 @@ u16  nEffects         lasting effects, the full current list every frame
                       splashes within r there when it ends, 9 Worldsplitter's cracked ground r round
                       x,y (x0,y0 the same), erupting every 0.5 s until it ends,
                       10 a flare burning at x,y (x0,y0 the same): the ground within r is in
-                      sight and found, by night and in any weather
+                      sight and found, by night and in any weather,
+                      11 one blast of a carpet bombing run: it lands within r of x,y when it
+                      ends, and x0,y0 is the middle of its run's first blast
   u16  x0, y0, x, y q8
   u8   r              radius * 8
   u8   left           deciseconds left, 255 for 25.5 s or more
@@ -819,6 +824,7 @@ u8   nPings           spots players marked for the team this tick
 {"t": "difficulty", "difficulty": {"id": 2, "name": "Hard"}, "dark": 7, "cone": 0,  // the host changed it; dark, cone as in the welcome
  "prices": {"weapons": [{"price": 0, "costs": [[70, ...], ...], "evoCost": 1800}, ...],  // the armory's prices on it, indexed as the
              "gear": [[110, ...], ...], "abilities": [[0], [240, ...], ...], "flare": 125}} // welcome's weapons, gear and abilities; flare is one flare
+{"t": "abilities", "abilities": [...]}                                  // the team found carpet bombing: the ability slots anew, in place of the welcome's
 {"t": "lastWave", "lastWave": 30}                                       // the host extended the game; 0 is endless, and the welcome's evac no longer holds
 {"t": "net", "rtt": 23.4}                                               // about every 1 s: the round trip to the host in ms, for F3
 {"t": "ack", "seq": 41, "wire": 1207, "tick": 5120, "ms": 55.2}         // the host applied your commands up to this one
@@ -826,6 +832,18 @@ u8   nPings           spots players marked for the team this tick
 {"t": "path", "path": "derp", "via": "fra"}                             // ~2 s after joining, then about every 10 s: how packets reach the host
 {"t": "soundbites", "players": 5}                                       // after each welcome and whenever it changes: who has a soundbite
 ```
+
+`abilities` comes once a game, when a living survivor first comes near the radio mast. Until
+then nothing `td` sends the page says that the airstrike has a fourth level. A page that knows of a
+radio mast shows a survivor at level 3 a locked level called "???". The host refuses to sell that
+level with the same mystery. A page opened after the find has the fourth level in its welcome.
+
+`carpet` is the shape of a carpet bombing run. The run has `blasts` blasts, and `length` is the
+distance in tiles from the first blast's middle to the last's. The middle of the run is the marked
+point, pulled in to `range`. The run goes away from the survivor. A point nearer the survivor than
+`near` tiles gives no direction, so the run follows their aim. A blast whose middle is off the map
+is lost. The page draws the line before the cast from its own port (`src/carpetline.ts`), and
+`test/carpet.mts` holds the port to the host's runs.
 
 `soundbites` says which players brought a soundbite (their `END_SOUND`, see
 docs/settings.md). Bit `i` of `players` is player ID `i`. A welcome forgets it, and the next

@@ -20,7 +20,8 @@ import (
 // second (a pair of katanas, a tempered greatsword), then bought up and evolved at the
 // armory, and as many flares as fit. Everything that can be bought is bought, through
 // netplay.Exec at the armory. Where a way in passes a lake, a catapult pit goes down on it that
-// throws into the water (CatapultByWater).
+// throws into the water (CatapultByWater). An odd kit's team has found the
+// radio mast, so its airstrikes are carpet bombing; an even kit's has not, and may yet.
 type Kit uint64
 
 // Blades is what a kit puts in a survivor's hands: a blade, its evolution, and Worldbreaker.
@@ -48,6 +49,7 @@ type Tally struct {
 	Arts    [game.NumWeapons]int // weapon arts used with each weapon in hand
 	Breaker int                  // ultimates fired with a greatsword that has Worldbreaker
 	Evolved [game.NumWeapons]int // ticks of a wave each weapon was in hand, evolved
+	Carpets int                  // carpet bombing runs called
 }
 
 // Kit nudges: an armed survivor's ultimate meter fills in ultEvery seconds of a wave on top of
@@ -166,6 +168,7 @@ func (s *Session) Arm(k Kit) error {
 	s.Kit = k
 	s.Tally = make([]Tally, len(w.Players))
 	s.rng = rand.New(rand.NewPCG(uint64(k), w.Seed))
+	w.Carpet = w.Carpet || k%2 == 1
 	gold := make([]int32, len(w.Players))
 	for i, p := range w.Players {
 		gold[i] = p.Gold
@@ -262,7 +265,7 @@ func (s *Session) arm(pl uint8, p *game.Player) error {
 		}
 	}
 	for a := 1; a < game.NumAbilities; a++ {
-		for p.Abil[a].Lv < game.Abilities[a].Max {
+		for p.Abil[a].Lv < game.AbilityTop(a, s.W.Carpet) {
 			if err := do(netplay.Cmd{Op: netplay.OpBuyAbility, A: uint8(a)}); err != nil {
 				return err
 			}

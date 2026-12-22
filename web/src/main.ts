@@ -11,6 +11,8 @@ import { Kiosk } from './kiosk';
 import type { Lab } from './lab';
 import { type Handlers, sendNumbered, type Transport, WsTransport } from './net';
 import { EvacStage, HUEY_LIGHT, opening, PF_ALIVE, PF_ARMORY, Phase, PingKind, SiteKind, sightMul, siteX, siteY, TTrack, TURRET_TRACKS, turretRange, type PathMsg, type Welcome, wreck } from './protocol';
+import { carpetLine } from './carpetline';
+import { CarpetPreview } from './scene/carpet';
 import { Creeps } from './scene/creeps';
 import { Detail } from './scene/detail';
 import { Wasteland } from './scene/wasteland';
@@ -35,7 +37,7 @@ import { keyboard } from './keys';
 import { showRoute } from './routehold';
 import { ALL_TAUNT_LINES } from './sound/taunt';
 
-// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&gateopen&route&churn&fixwait=42&corewait=3&altar&webgl
+// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&gateopen&route&churn&fixwait=42&corewait=3&altar&carpet=run&aim=3&webgl
 // A malformed escape is left as typed rather than failing the start.
 function unescape(v: string): string {
   try { return decodeURIComponent(v); } catch { return v; }
@@ -166,6 +168,7 @@ async function main(): Promise<void> {
   const weather = new Weather(world.scene);
   world.look = weather.look;
   const overlays = new Overlays(world.scene, structs);
+  const carpet = new CarpetPreview(world.scene);
   const routes = new Routes();
   const rig = new CameraRig(world.camera, canvas);
   let transport: Transport | null = null;
@@ -282,6 +285,7 @@ async function main(): Promise<void> {
       if (m.t === 'toast') toast(m.text, m.level);
       else if (m.t === 'status') hud.status(m.text);
       else if (m.t === 'difficulty') game.setDifficulty(m.difficulty, m.dark, m.cone, m.prices);
+      else if (m.t === 'abilities') { if (game.welcome) game.welcome.abilities = m.abilities; }
       else if (m.t === 'lastWave') game.setLastWave(m.lastWave);
       else if (m.t === 'net') { game.rtt = m.rtt; game.rttAvg = Number.isNaN(game.rttAvg) ? m.rtt : game.rttAvg * 0.8 + m.rtt * 0.2; hud.link(path, game.rttAvg); }
       else if (m.t === 'ack') game.onAck(m);
@@ -323,6 +327,7 @@ async function main(): Promise<void> {
       coreWait: Number(P.get('corewait') ?? 0) || 0,
       waiting: P.has('waiting'),
       altar: P.has('altar') ? (P.get('altar') === 'you' ? 'you' : 'mira') : undefined,
+      carpet: P.get('carpet') as DemoOptions['carpet'],
       dark: Number(P.get('dark') ?? 0) || 0,
       cone: Number(P.get('cone') ?? 0) || 0,
       found: P.get('found') ?? undefined,
@@ -382,7 +387,9 @@ async function main(): Promise<void> {
       ctl.mouseIn = true;
     }
     if (P.has('build')) { hud.buildCard = true; const k = Number(P.get('build')); if (k) ctl.startBuild(k); }
-    if (P.has('armory')) ctl.openArmory(true);
+    if (P.has('armory')) { ctl.openArmory(true); hud.armory.show(P.get('armory')!); }
+    // &aim=slot: that ability being aimed, at &mouse.
+    if (P.has('aim')) ctl.setMode({ k: 'ability', slot: Number(P.get('aim')) || 1 });
     if (P.has('help')) hud.toggleHelp();
     if (P.has('score')) hud.showScore(true);
     if (P.has('menu')) hud.toggleMenu();
@@ -638,7 +645,7 @@ async function main(): Promise<void> {
     // is drawn over it, only what stands on the ground.
     if (hud.leaving()) {
       overlays.buildGhost(-1); overlays.route(null); ctl.routeNote = '';
-      overlays.cursor(false); overlays.areaPreview(false); overlays.fence(false);
+      overlays.cursor(false); overlays.areaPreview(false); overlays.fence(false); carpet.show([], 0);
       for (const r of ['build', 'range', 'sel', 'hover', 'turret', 'shop'] as const) overlays.ring(r, false);
       overlays.ruins(f);
       ctl.prunePending(performance.now());
@@ -670,14 +677,17 @@ async function main(): Promise<void> {
     // ultimate aimed at a point, all cast there; the build ghost already marks it while
     // building. With nothing of the kind to cast, no reticle.
     overlays.cursor(ctl.groundOk && m.k !== 'build' && ctl.aimsAtCursor(), ctl.ground.x, ctl.ground.z, rig.dist);
-    // Aiming the grenade: its range around the hero and the blast at the cursor.
+    // Aiming the grenade: its range around the hero and the blast at the cursor. Aiming a carpet
+    // bombing run: its range, and every blast of its line.
     if (m.k === 'ability' && me) {
       const a = ctl.ability(m.slot);
       const range = a?.range ?? 0;
       overlays.ring('range', range > 0, hx, hy, range, 0x80c8ff, 0.7);
       const inRange = range <= 0 || Math.hypot(ctl.ground.x - hx, ctl.ground.z - hy) <= range;
-      overlays.areaPreview(ctl.groundOk && (a?.radius ?? 0) > 0, ctl.ground.x, ctl.ground.z, a?.radius ?? 1, inRange ? 0xff7040 : 0x808080);
-    } else { overlays.ring('range', false); overlays.areaPreview(false); }
+      const run = ctl.carpet(m.slot);
+      carpet.show(run && ctl.groundOk ? carpetLine(run, range, hx, hy, me.aim, ctl.ground.x, ctl.ground.z, game.w, game.h) : [], a?.radius ?? 0);
+      overlays.areaPreview(!run && ctl.groundOk && (a?.radius ?? 0) > 0, ctl.ground.x, ctl.ground.z, a?.radius ?? 1, inRange ? 0xff7040 : 0x808080);
+    } else { overlays.ring('range', false); overlays.areaPreview(false); carpet.show([], 0); }
     // The outlines of what the creeps destroyed, to rebuild (H).
     overlays.ruins(f);
     // What was just placed, until its frame comes in.

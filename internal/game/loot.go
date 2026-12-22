@@ -723,11 +723,11 @@ func (w *World) giveGear(p *Player) (string, bool) {
 	return fmt.Sprintf("%s (→ %d)", strings.ToLower(GearNames[g]), p.Gear[g]), true
 }
 
-// giveAbility raises a random unmaxed bought ability by one level.
+// giveAbility raises a random unmaxed bought ability by one level. Carpet bombing is only bought.
 func (w *World) giveAbility(p *Player) (string, bool) {
 	var c []int
 	for a := AbUltimate + 1; a < NumAbilities; a++ {
-		if p.Abil[a].Lv < Abilities[a].Max {
+		if p.Abil[a].Lv < AbilityTop(a, false) {
 			c = append(c, a)
 		}
 	}

@@ -1,4 +1,4 @@
-import type { AbilityDef, CreepDef, StructDef, WeaponDef, Welcome } from '../protocol';
+import type { AbilityDef, CarpetDef, CreepDef, StructDef, WeaponDef, Welcome } from '../protocol';
 
 // Definitions for demo mode. They follow internal/game/defs.go where that exists and invent
 // the rest (ultimates, abilities) the way the host is expected to send them.
@@ -109,6 +109,8 @@ const ABILITIES: AbilityDef[] = [
 
 // Blast radii of the abilities, for the area preview: grenade, napalm, airstrike.
 export const ABILITY_RADIUS = [0, 3, 0, 7];
+// Carpet bombing, as internal/game/carpet.go has it.
+export const CARPET: CarpetDef = { level: 4, name: 'Carpet bombing', desc: 'Six blasts in a line through the marked point, rolling away from you.', blasts: 6, length: 30, near: 0.25 };
 
 const up = (price: number) => [0, 1, 2, 3, 4].map((l) => Math.round(price * 0.8 * l));
 

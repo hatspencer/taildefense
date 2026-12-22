@@ -150,10 +150,11 @@ So each listener's own `VOLUME` and `MUSIC` set how loud it is. Moving either ch
 plays. Either at `0` silences it.
 
 `RETICLE` is `on` by default: a small reticle lies on the ground under the cursor. It shows where a
-dash, a weapon art, an airstrike or an ultimate aimed at the cursor will go. Even on, it appears
-only once you have one of those:
+dash, a weapon art, an airstrike or an ultimate aimed at the cursor will go. A level 4 airstrike
+shows its own line instead. Even on, the reticle appears only once you have one of these:
 
-- the dash or the airstrike bought,
+- the dash bought,
+- the airstrike bought, below level 4,
 - the crowbar or a legendary blade in hand,
 - a weapon whose ultimate is aimed at a point (the rocket launcher).
 

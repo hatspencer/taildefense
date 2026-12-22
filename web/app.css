@@ -422,6 +422,10 @@ b.legend { color: #e8c060; }
 .armory .up { min-width: 120px; width: 100%; font-family: var(--small); font-size: 14px; line-height: 1.25; padding: 4px 6px; text-align: left; }
 .armory .up .v { display: block; color: var(--bone); }
 .armory .up .c { color: var(--amber); font: 14px/1 var(--crt); }
+/* An ability's level still to be found: hung in under its row, its key dimmed. */
+.armory tr.has-next td { border-bottom: 0; }
+.armory tr.next kbd { opacity: 0.4; }
+.armory tr.next td:nth-child(2) { padding-left: 24px; }
 .armory tr.legend .wname { color: #e8c060; }
 /* A weapon's evolution: a block under its row, hung from it by a gold rule, never widening the
    track columns (inline-size containment keeps its text out of the table's sizing). Two equal

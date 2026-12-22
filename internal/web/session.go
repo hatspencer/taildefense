@@ -381,6 +381,7 @@ type session struct {
 	net    *netStats // for the page's F3 readout
 	path   *pathMsg  // how packets reach the host, last asked; nil until known
 	bites  uint8     // a bit per player ID with a soundbite, as the host last said
+	carpet bool      // whether the page has been told of carpet bombing
 }
 
 // bitesMsg is the page's soundbites message; see web/PROTOCOL.md.
@@ -481,6 +482,10 @@ func (s *session) host(m netplay.Msg) {
 		if !s.b.ready {
 			s.greet()
 		}
+		if s.b.ready && s.carpet != s.r.Carpet {
+			s.carpet = s.r.Carpet
+			s.say(s.b, abilitiesMsg(s.wel.Diff, s.carpet))
+		}
 		if !offer(s.b.out, append([]byte(nil), s.enc.frame(s.r)...)) {
 			s.net.pageDrop++
 		}
@@ -513,7 +518,7 @@ func (s *session) host(m netplay.Msg) {
 		if len(m.Payload) == 1 {
 			s.wel.Diff = game.Difficulty(m.Payload[0])
 			if s.b != nil && s.b.ready {
-				s.say(s.b, difficultyMsg(s.wel.Diff))
+				s.say(s.b, difficultyMsg(s.wel.Diff, s.carpet))
 			}
 		}
 	case netplay.MsgWaves:
@@ -599,6 +604,8 @@ func (s *session) greet() {
 		}
 	}
 	m := welcome(s.wel, s.core, s.o.Host, s.o.Hint, s.o.Hosting)
+	s.carpet = s.r.Carpet
+	m.Abilities = abilities(s.wel.Diff, s.carpet)
 	m.Seen = seenBytes(s.r.Seen)
 	m.Volume = s.o.Volume
 	m.Music = s.o.Music

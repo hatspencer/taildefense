@@ -70,15 +70,27 @@ type gearDef struct {
 }
 
 type abilityDef struct {
-	Name   string    `json:"name"`
-	Key    string    `json:"key"`
-	Desc   string    `json:"desc"`
-	Target string    `json:"target"`
-	Range  float32   `json:"range"`
-	Radius []float32 `json:"radius"`
-	Cool   []float32 `json:"cool"`
-	Costs  []int32   `json:"costs"`
-	Always bool      `json:"always"`
+	Name   string     `json:"name"`
+	Key    string     `json:"key"`
+	Desc   string     `json:"desc"`
+	Target string     `json:"target"`
+	Range  float32    `json:"range"`
+	Radius []float32  `json:"radius"`
+	Cool   []float32  `json:"cool"`
+	Costs  []int32    `json:"costs"`
+	Always bool       `json:"always"`
+	Carpet *carpetDef `json:"carpet,omitempty"` // the airstrike's last level, once the team has found it
+}
+
+// carpetDef is carpet bombing (internal/game/carpet.go): the level it is, and its line of
+// blasts, the first's middle to the last's length tiles, for the page to draw before the cast.
+type carpetDef struct {
+	Level  uint8   `json:"level"`
+	Name   string  `json:"name"`
+	Desc   string  `json:"desc"`
+	Blasts int     `json:"blasts"`
+	Length float32 `json:"length"`
+	Near   float32 `json:"near"`
 }
 
 type structDef struct {
@@ -308,7 +320,7 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 	for _, c := range game.Creeps {
 		m.Creeps = append(m.Creeps, creepDef{c.Name, c.HP, c.Speed, c.Radius, c.Size, c.Ranged, c.Bounty, c.Rate, c.Windup})
 	}
-	pr := prices(wel.Diff)
+	pr := prices(wel.Diff, false)
 	for k, d := range game.Weapons {
 		wk := game.WeaponKind(k)
 		wp := pr.Weapons[k]
@@ -345,10 +357,7 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 	for g := game.Gear(0); g < game.NumGear; g++ {
 		m.Gear = append(m.Gear, gearDef{Name: game.GearNames[g], Info: game.GearInfo[g], Costs: pr.Gear[g]})
 	}
-	for i, a := range game.Abilities {
-		m.Abilities = append(m.Abilities, abilityDef{Name: a.Name, Key: a.Key, Desc: a.Desc, Target: "point",
-			Range: a.Range, Radius: a.Radius[:a.Max], Cool: a.Cool[:a.Max], Costs: pr.Abilities[i], Always: a.Always})
-	}
+	m.Abilities = abilities(wel.Diff, false)
 	for k, d := range game.Structs {
 		sk := game.StructKind(k)
 		sd := structDef{Name: d.Name, Price: d.Price, HP: d.HP, W: d.W, H: d.H, Range: d.Range, Turret: d.Turret, Floor: d.Floor, Facing: d.Facing, Desc: d.Desc, Special: d.Special}
@@ -481,7 +490,8 @@ type weaponPrices struct {
 }
 
 // prices is the armory's prices on difficulty d, each the host's own (game.Difficulty.Price).
-func prices(d game.Difficulty) pricesDef {
+// The airstrike's fourth level is left out until the team has found it (carpet).
+func prices(d game.Difficulty, carpet bool) pricesDef {
 	p := pricesDef{Flare: d.FlarePrice()}
 	for k := range game.Weapons {
 		wk := game.WeaponKind(k)
@@ -505,9 +515,9 @@ func prices(d game.Difficulty) pricesDef {
 		}
 		p.Gear = append(p.Gear, costs)
 	}
-	for i, a := range game.Abilities {
+	for i := range game.Abilities {
 		costs := []int32{}
-		for l := uint8(0); l < a.Max; l++ {
+		for l := uint8(0); l < game.AbilityTop(i, carpet); l++ {
 			costs = append(costs, d.AbilityCost(i, l))
 		}
 		p.Abilities = append(p.Abilities, costs)
@@ -517,11 +527,35 @@ func prices(d game.Difficulty) pricesDef {
 
 // difficultyMsg tells a page the host changed the difficulty, with the night it brings and the
 // armory's prices on it.
-func difficultyMsg(d game.Difficulty) map[string]any {
-	m := map[string]any{"t": "difficulty", "difficulty": difficultyRef{int(d), d.String()}, "dark": float32(0), "cone": float32(0), "prices": prices(d)}
+func difficultyMsg(d game.Difficulty, carpet bool) map[string]any {
+	m := map[string]any{"t": "difficulty", "difficulty": difficultyRef{int(d), d.String()}, "dark": float32(0), "cone": float32(0), "prices": prices(d, carpet)}
 	if d < game.NumDifficulties {
 		m["dark"] = game.Difficulties[d].Dark
 		m["cone"] = game.Difficulties[d].Cone
 	}
 	return m
+}
+
+// abilities is the ability slots as a page has them on difficulty d. Until the team has found
+// carpet bombing the airstrike ends at level 3 and nothing here says there is more.
+func abilities(d game.Difficulty, carpet bool) []abilityDef {
+	var out []abilityDef
+	costs := prices(d, carpet).Abilities
+	for i, a := range game.Abilities {
+		top := game.AbilityTop(i, carpet)
+		def := abilityDef{Name: a.Name, Key: a.Key, Desc: a.Desc, Target: "point",
+			Range: a.Range, Radius: a.Radius[:top], Cool: a.Cool[:top], Costs: costs[i], Always: a.Always}
+		if i == game.AbAirstrike && carpet {
+			lv, n, length, near := game.CarpetInfo()
+			def.Carpet = &carpetDef{lv, game.CarpetName, game.CarpetDesc, n, length, near}
+		}
+		out = append(out, def)
+	}
+	return out
+}
+
+// abilitiesMsg gives a page the ability slots anew, in place of the welcome's: the team has
+// found carpet bombing.
+func abilitiesMsg(d game.Difficulty, carpet bool) map[string]any {
+	return map[string]any{"t": "abilities", "abilities": abilities(d, carpet)}
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { EffectKind, K_ARMORY, K_SNIPER, Order, PF_ALIVE, PingKind, siteX, siteY, walled } from '../protocol';
 import { type Game, PING_LIFE } from '../state';
 import { SNIPER_HEAD_Y } from '../scene/structs';
+import { carpetFirst } from '../scene/carpet';
 import { cssHex, playerColor } from '../scene/util';
 import { lighter } from '../scene/palette';
 import { tame } from '../scene/dither';
@@ -333,10 +334,10 @@ export class Labels {
       this.label(hot ? focus.gunHint! : wd.weapons[g.kind]?.name ?? 'weapon', this.v.x, this.v.y, AMBER);
     }
 
-    // Airstrike countdowns.
+    // Airstrike countdowns; a carpet bombing run's counts to its first blast.
     const since = (now - game.frameAt) / 1000;
     for (let i = 0; i < f.nEffects; i++) {
-      if (f.eKind[i] !== EffectKind.AirTarget) continue;
+      if (f.eKind[i] !== EffectKind.AirTarget && !(f.eKind[i] === EffectKind.Carpet && carpetFirst(f, i))) continue;
       if (!this.project(cam, f.eX[i], 0.3, f.eY[i])) continue;
       const s = Math.max(0, f.eLeft[i] / 10 - since).toFixed(1);
       this.label(s, this.v.x, this.v.y, '#e8846a', 2);

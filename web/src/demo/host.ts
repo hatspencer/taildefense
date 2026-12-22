@@ -9,8 +9,9 @@ import {
   BlastKind, EffectKind, Emote, lootable, type RailLine, scenery, type SiteDef, SiteKind, TRACER_HELI, TRACER_ULT, WET, Weather, type Welcome,
   TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, TRACER_NAPALM,
 } from '../protocol';
-import { ABILITY_RADIUS, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, bladesWelcome, demoWelcome, dmgLevel, rateLevel, turretStats } from './defs';
+import { ABILITY_RADIUS, CARPET, CREEPS, DEMO_TICK_RATE, STRUCTS, WEAPON_BASE, WEATHERS, bladesWelcome, demoWelcome, dmgLevel, rateLevel, turretStats } from './defs';
 import { Writer } from './encode';
+import { carpetLine } from '../carpetline';
 import { nextLastWave } from '../hud/extend';
 import { coreRefusal } from '../hud/fixwait';
 import { type Blocker, type Fence, Wrecks, canStand, fenceStep, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
@@ -79,6 +80,10 @@ export interface DemoOptions {
   taunts?: number;
   // #demo&favourite=scum: the line a double tap of J shouts, by name; random otherwise.
   favourite?: string;
+  // Carpet bombing. #demo&carpet=locked: you hold airstrike level 3 at the armory, the radio mast
+  // not found; =open: the same, found and to be bought; =run: you hold it, and a run is called
+  // every six seconds, the first at once; =held: you hold it, and call it yourself (V, a click).
+  carpet?: 'locked' | 'open' | 'run' | 'held';
 }
 
 // How much each weather counts as rain, as the host's wetness.
@@ -291,6 +296,7 @@ export class DemoHost implements Transport {
     this.wrecks = new Wrecks(this.sites, W, H);
     if (opt.evac) this.placePad();
     else this.welcome.lastWave = [15, 20, 30, 40].find((n) => n > opt.wave) ?? 0; // the shortest game past its wave
+    if (opt.carpet && opt.carpet !== 'locked') this.findCarpet();
     this.reset();
     h.onConn('connecting');
     // Asynchronous like a socket, so the client finishes its own setup first.
@@ -365,6 +371,9 @@ export class DemoHost implements Transport {
     const me = this.players[0];
     me.gold = this.opt.gold; me.owned = 0b100101; me.levels[0] = 2; me.levels[1] = 1; me.levels[8] = 1;
     me.abLevel = [1, 1, 1, 0];
+    const run = this.opt.carpet === 'run' || this.opt.carpet === 'held';
+    if (this.opt.carpet) me.abLevel[3] = run ? CARPET.level : CARPET.level - 1;
+    if (run) { me.x = me.tx = r.x1 + 4; me.y = me.ty = cy; }
     if (this.opt.blades) { me.owned = OWNED_PICKING | (1 << 6); me.cur = 6; me.ammo = WEAPON_BASE[6].mag; } // the crowbar till they choose
     for (const pair of (this.opt.evo ?? '').split(',')) {
       const [w, b, lv = 3] = pair.split('.').map(Number);
@@ -1737,6 +1746,7 @@ export class DemoHost implements Transport {
     const range = slot === 0 ? u.range : a.range;
     let d = Math.hypot(x - p.x, y - p.y);
     if (range > 0 && d > range) { x = p.x + (x - p.x) / d * range; y = p.y + (y - p.y) / d * range; d = range; }
+    const aim = p.aim;
     p.aim = Math.atan2(y - p.y, x - p.x);
     if (slot !== 0) p.abCool[slot] = a.cool[lvl - 1];
     if (slot === 1) this.effects.push({ kind: 1, x0: p.x, y0: p.y, x, y, r: ABILITY_RADIUS[1], left: 8, total: 8, owner: p.id, dmg: 120 });
@@ -1749,6 +1759,15 @@ export class DemoHost implements Transport {
         p.x = nx; p.y = ny;
       }
       p.moving = false; p.order = Order.Idle;
+    }
+    else if (slot === 3 && lvl >= CARPET.level) {
+      const at = carpetLine(CARPET, range, p.x, p.y, aim, x, y, W, H);
+      const gap = CARPET.length / (CARPET.blasts - 1);
+      for (const [bx, by] of at) {
+        // Its place on the line gives its time, those lost off the map counted.
+        const k = Math.round(((bx - x) * Math.cos(p.aim) + (by - y) * Math.sin(p.aim) + CARPET.length / 2) / gap);
+        this.effects.push({ kind: EffectKind.Carpet, x0: at[0][0], y0: at[0][1], x: bx, y: by, r: 6, left: 20 + 3 * k, total: 20 + 3 * k, owner: p.id, dmg: 850 });
+      }
     }
     else if (slot === 3) this.effects.push({ kind: 3, x0: x, y0: y, x, y, r: ABILITY_RADIUS[3], left: 30, total: 30, owner: p.id, dmg: 400 });
     else {
@@ -1763,6 +1782,29 @@ export class DemoHost implements Transport {
       } else { p.buff = p.cur + 1; p.buffLeft = u.time; }
     }
   }
+  // The radio mast found: the airstrike's last level, as the host sends it (internal/web
+  // abilities).
+  private findCarpet(): void {
+    const a = this.welcome.abilities[3];
+    this.welcome.abilities = this.welcome.abilities.map((o) => (o === a ? { ...a, radius: [7, 7, 7, 6], cool: [...a.cool, 75], costs: [...a.costs, 8000], carpet: CARPET } : o));
+  }
+
+  // The living near the mast find it, for everyone.
+  private stepCarpet(): void {
+    if (this.opt.carpet === 'run' && this.tick % (6 * DEMO_TICK_RATE) === DEMO_TICK_RATE / 2) {
+      const me = this.players[0];
+      me.abCool[3] = 0;
+      this.cast(me, 3, me.x + 20, me.y + 4);
+    }
+    if (this.welcome.abilities[3].carpet || this.tick % DEMO_TICK_RATE) return;
+    const m = this.sites.find((s) => s.kind === SiteKind.Mast);
+    const p = m && this.players.find((o) => o.hp > 0 && Math.hypot(o.x - m.sx, o.y - m.sy) <= 12);
+    if (!p) return;
+    this.findCarpet();
+    dispatch(this.h, JSON.stringify({ t: 'abilities', abilities: this.welcome.abilities }));
+    this.notes.push({ level: 1, text: `${p.name} found the radio tower: carpet bombing can now be bought at the armory, after airstrike level 3` });
+  }
+
   // Dead Eye's volley once the marking is done: one shot at every creep near enough.
   private deadEye(p: DPlayer): void {
     const ids = this.q, n = this.query(p.x, p.y, 18, ids, 400);
@@ -1839,6 +1881,7 @@ export class DemoHost implements Transport {
       if (this.tick % 2 === 0) e.left--;
       if (e.left > 0) { keep.push(e); continue; }
       if (e.kind === 1) this.blast(e.x, e.y, e.r, 0, e.dmg, by);
+      if (e.kind === EffectKind.Carpet) this.blast(e.x, e.y, e.r, 4, e.dmg, by);
       if (e.kind === 3) {
         for (let i = 0; i < 7; i++) {
           const a = this.rnd() * 6.28, r = Math.sqrt(this.rnd()) * e.r * 0.8;
@@ -2047,6 +2090,7 @@ export class DemoHost implements Transport {
       this.stepStructs();
       this.stepEffects();
       this.stepCrates();
+      this.stepCarpet();
       if (this.opt.churn && this.tick % DEMO_TICK_RATE === 0) this.churn();
     }
     this.deliver(this.encode());
@@ -2338,6 +2382,7 @@ export class DemoHost implements Transport {
       case 'buyAbility': {
         if (!this.atArmory(p)) { this.toast('walk to the armory first'); break; }
         const l = p.abLevel[cmd.slot];
+        if (cmd.slot === 3 && l === CARPET.level - 1 && !wd.abilities[3].carpet) { this.toast('???: something out in the wilds unlocks it'); break; }
         if (cmd.slot === 0 || l >= wd.abilities[cmd.slot].costs.length) break;
         const c = wd.abilities[cmd.slot].costs[l];
         if (p.gold < c) { this.toast(`not enough gold: need ${c}, have ${p.gold}`); break; }

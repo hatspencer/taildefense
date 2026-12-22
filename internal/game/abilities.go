@@ -38,7 +38,7 @@ var Abilities = [NumAbilities]AbilityDef{
 	AbGrenade: {Name: "Grenade", Key: "Shift", Desc: "Lobbed at a point, bursts after a moment. Bigger, harder and sooner each level; from level 4 it leaves the ground burning.",
 		Range: 12, Radius: [5]float32{3, 3.5, 4, 4.5, 5}, Cool: [5]float32{8, 7, 6, 5.5, 5}, Costs: [5]int32{200, 400, 700, 1100, 1600}, Max: 5},
 	AbDash:      {Name: "Dash", Key: "F", Desc: "Leap towards a point, out of a crowd. Further and sooner each level.", Range: 5, Cool: [5]float32{10, 8, 6}, Costs: [5]int32{150, 350, 650}, Max: 3},
-	AbAirstrike: {Name: "Airstrike", Key: "V", Desc: "Mark a point anywhere near; two seconds later it is levelled.", Range: 40, Radius: [5]float32{5, 6, 7}, Cool: [5]float32{75, 65, 55}, Costs: [5]int32{600, 1200, 2000}, Max: 3},
+	AbAirstrike: {Name: "Airstrike", Key: "V", Desc: "Mark a point anywhere near; two seconds later it is levelled.", Range: 40, Radius: [5]float32{5, 6, 7, 6}, Cool: [5]float32{75, 65, 55, 75}, Costs: [5]int32{600, 1200, 2000, 8000}, Max: carpetLv},
 }
 
 // A grenade's blast is grenadeBase + grenadeStep a level; from grenadeFireLv it leaves a pool
@@ -270,9 +270,15 @@ func (w *World) Cast(p *Player, slot int, x, y float32) error {
 	case AbDash:
 		w.dash(p, ang, sqrt32((x-p.X)*(x-p.X)+(y-p.Y)*(y-p.Y)))
 	case AbAirstrike:
-		const delay = 2
+		if a.Lv >= carpetLv {
+			if dx, dy := x-p.X, y-p.Y; dx*dx+dy*dy < carpetNear*carpetNear {
+				ang = p.Aim // marked underfoot: the way they face
+			}
+			w.carpet(p, x, y, ang)
+			break
+		}
 		w.Effects = append(w.Effects, Effect{Kind: EffAirstrike, X0: x, Y0: y, X: x, Y: y, R: Abilities[AbAirstrike].Radius[a.Lv-1],
-			Left: delay, Total: delay, Damage: (100 + 250*lv) * lateScale(w.Wave), Owner: owner})
+			Left: strikeDelay, Total: strikeDelay, Damage: strikeDamage(a.Lv) * lateScale(w.Wave), Owner: owner})
 	}
 	a.Cool = Abilities[slot].Cool[a.Lv-1]
 	p.Aim = ang
@@ -432,6 +438,10 @@ func (w *World) stepEffects() {
 					w.explode(e.X+float32(math.Cos(a))*e.R*.6, e.Y+float32(math.Sin(a))*e.R*.6, e.R*.5, e.Damage*.4, e.Owner, 4)
 				}
 			}
+		case EffCarpet:
+			if e.Left <= 0 {
+				w.explode(e.X, e.Y, e.R, e.Damage, e.Owner, 4)
+			}
 		}
 		if e.Left > 0 {
 			live = append(live, e)
@@ -455,7 +465,10 @@ func (w *World) BuyAbility(p *Player, slot int) error {
 		return errNotAtArmory
 	}
 	a := &p.Abil[slot]
-	if a.Lv >= Abilities[slot].Max {
+	if a.Lv >= AbilityTop(slot, w.Carpet) {
+		if a.Lv < Abilities[slot].Max && w.mastSite() >= 0 {
+			return errCarpetLocked
+		}
 		return errMaxed
 	}
 	if err := w.pay(p, w.Diff.AbilityCost(slot, a.Lv)); err != nil {

@@ -161,6 +161,8 @@ After every tick the playtest:
 - fails a wave that won't end.
 
 A game is its seed and its command log, so it replays tick for tick.
+`TestBotsFindTheMastAndCarpetBomb` (`carpet_test.go`) has bots unlock, buy and call carpet
+bombing.
 The fuzzers play radio games too: the radio open, or the Huey already called.
 
 `internal/playtest/testdata/golden.txt` keeps the golden game's world hash. Any change to how the
@@ -199,7 +201,8 @@ The bots alone never get far enough to hold the late game's weapons, so some gam
 
 - every gun the armory sells, every track full and evolved (both branches of each gun between
   two survivors);
-- every ability and gear;
+- every ability and gear. An odd kit's team has found the radio mast, so its airstrikes are
+  carpet bombing. An even kit's team has not, and may find it;
 - as many flares as fit.
 
 Survivor i also gets blade `(k+i)%7` of `Blades`, granted as a shrine gives it (half the time a
@@ -244,7 +247,8 @@ asserts that:
 
 - every blade was swung evolved, its ultimate fired and its art used;
 - Worldbreaker fired;
-- every gun fought evolved.
+- every gun fought evolved;
+- a survivor called a carpet bombing run.
 
 Half of `TD_SOAK=n`'s games are armed with a random kit. Each game logs its replay line as it
 starts (stderr without `-v`). A stack overflow kills the test binary but still names its game:
@@ -257,6 +261,8 @@ taken off, so evolving lands too. The seed also picks the difficulty, so the fuz
 night as well. They also have a survivor leave and come back (`playtest.OpAway`, logged and
 replayed like a command). The host refuses what an away player sends, as the server would. The
 random commands aim a wall at a teammate now and then, so they try building on someone.
+`TestRandomCommandsBreakNothing` also asks for carpet bombing while it is locked. Halfway
+through, it unlocks it, so it gets bought and called.
 
 ## Bad networks
 
@@ -407,6 +413,14 @@ More of the demo's hash:
 - `#demo&corewait=3&corehp=0.5&sel=struct:0` starts with the generator just hit. Its Repair
   button waits 3 s. The demo's creeps start the wait again with each hit.
 - `#demo&help`, `#demo&menu` and `#demo&score` open the windows.
+- `#demo&armory` opens the armory. `#demo&armory=abilities` opens it on a tab: `weapons`, `gear`
+  or `abilities`.
+- `#demo&carpet=locked&armory=abilities` shows the locked "???" row under the level 3 airstrike.
+- `#demo&carpet=open&armory=abilities&gold=9000` shows carpet bombing unlocked and ready to buy.
+- `#demo&carpet=run` calls a carpet bombing run every six seconds, the first at once.
+- `#demo&carpet=held` gives you carpet bombing to call yourself, with V and a click.
+- `&aim=3` starts with the airstrike being aimed, and `&aim=1` the grenade. Add `&mouse=x,y` to
+  place the aim. The airstrike's line needs `&carpet=held`.
 - `#demo&score&churn` keeps the standing changing. Every second the teammate with the fewest
   kills goes past the one with the most. A give pressed meanwhile shows whether the Tab window's
   cards hold their places, and whether the press shows as taken. The cards should hold: a press
