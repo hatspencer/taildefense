@@ -285,6 +285,17 @@ Effects are drawn in the scene's own pixels, in the palette, as things rather th
   small and brief, a blast wide and over with its flames, sustained fire one glow that flickers. It
   never gets so bright that flames or tracers are lost in it. Only in weather fog, never in other
   weather.
+- **Carpet bombing** (`scene/carpet.ts`, all default) has to look its price and show which way
+  it rolls. While its caster aims: a dashed outline round the whole run, chevrons stepping along
+  its middle, a head at the far end and a thin centre line, drawn over whatever stands there.
+  From the call, for everyone: the outline, chevrons and head in warning red round the blasts
+  still to land, the outline blinking to bone, and a ring closing on each blast just before it.
+  Each blast is heavier than an airstrike's: torn flames, brown smoke up over the treetops,
+  thrown earth and a flash that lights the ground. Behind them lies a ragged burnt strip with
+  embers, gone by 22 s, with small fires and low smoke for about 9.5 s. They are a look only and
+  burn nothing.
+- **The locked level** in the armory (`???`) hangs under the airstrike's row, its key dimmed
+  (default).
 - **Domes and auras** (taunt, frost, overload...) are sparse dithered shells, not glowing
   bubbles.
 - **Overlays** (`scene/overlays.ts`): one-pixel lines with a dark underline, dashed for range

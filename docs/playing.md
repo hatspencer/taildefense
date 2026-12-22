@@ -75,7 +75,7 @@ carry three. 60 gold at the armory.
 |---|---|---|
 | Shift | Grenade | Shift aims, left-click throws, Esc puts it away. From level 4 it leaves fire |
 | F | Dash | goes to the cursor at once |
-| V | Airstrike | lands at the cursor at once |
+| V | Airstrike | lands at the cursor at once. Something out in the wilds unlocks a fourth level: V then aims and left-click calls it (V, Esc or right-click puts it away) |
 
 **The ultimate (Q)** belongs to the weapon in your hand. Dealing damage and reviving fill its
 meter, about once every three waves. Going down ends it.

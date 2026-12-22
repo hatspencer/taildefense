@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   cameraPosition, clamp, cross, float, instancedBufferAttribute, length, max, min, mix, normalize, positionGeometry,
-  abs, atan, exp, floor, fract, fwidth, mrt, normalView, output, positionWorld, vec2, vec4, pow, sin, smoothstep, step, time, uniform, uv, vec3,
+  abs, atan, cos, exp, floor, fract, fwidth, mrt, normalView, output, positionWorld, vec2, vec4, pow, sin, smoothstep, step, time, uniform, uv, vec3,
 } from 'three/tsl';
 import { painted } from './paint';
 import { dither, noise, tame } from './dither';
@@ -15,6 +15,7 @@ import { K_ARMORY, K_CORE, K_MISSILE, K_SNIPER, K_TESLA, SNIPER_DECK, SNIPER_MUZ
 import { AWM_HELD_MUZZLE } from './awm';
 import { blastTone, FogGlow, glowStrength, turretFlash } from './fogglow';
 import { WATER_Y } from './terrain';
+import { CarpetFx, carpetRing, lick, pall } from './carpet';
 import { linInto, writeMatrix } from './util';
 
 // How many cracks Worldsplitter's ground breaks into round the blade.
@@ -49,7 +50,8 @@ const LIGHTS = 4;
 //   ball  a fireball or a burst: flat bands, pale where it faces the camera
 //   ring  a shockwave on the ground
 //   decal a mark that lies on the ground a while: a ragged splat with droplets round it
-type Style = 'fire' | 'puff' | 'bits' | 'star' | 'line' | 'ball' | 'ring' | 'decal';
+//   lick, pall  a carpet bombing run's flames, turned by yScale, and its smoke (carpet.ts)
+type Style = 'fire' | 'puff' | 'bits' | 'star' | 'line' | 'ball' | 'ring' | 'decal' | 'lick' | 'pall';
 
 // Effect instances live entirely on the GPU: the CPU writes an instance once when it spawns
 // (start, end or velocity, birth time, life, colour, sizes) and the TSL material computes
@@ -90,13 +92,16 @@ class FxPool {
     const alive = step(0, age).mul(step(age, b.w));
     const g = positionGeometry;
     const mat = new THREE.MeshBasicNodeMaterial();
-    const billboard = style === 'fire' || style === 'puff' || style === 'bits' || style === 'star';
+    const billboard = style === 'fire' || style === 'puff' || style === 'bits' || style === 'star' || style === 'lick' || style === 'pall';
     if (billboard) {
       // With drag, a particle bursts out and slows to a stop, distance v / drag at most.
       const travel = drag > 0 ? float(1).sub(exp(age.mul(-drag))).div(drag) : age;
       const center = a.xyz.add(b.xyz.mul(travel)).add(vec3(0, d.y.mul(age).mul(age).mul(-0.5), 0));
       const size = mix(c.w, d.x, t).mul(alive);
-      mat.positionNode = center.add(right.mul(g.x).add(up.mul(g.y)).mul(size));
+      const cs = cos(d.z), sn = sin(d.z);
+      mat.positionNode = style === 'lick'
+        ? center.add(right.mul(g.x.mul(cs).sub(g.y.mul(sn))).add(up.mul(g.x.mul(sn).add(g.y.mul(cs)))).mul(size))
+        : center.add(right.mul(g.x).add(up.mul(g.y)).mul(size));
     } else if (style === 'line') {
       // A segment travelling from p0 to p1, d.z of the path long (a whole bolt at 1 or more),
       // but never more than LINE_MAX metres: a tracer is a short dash, not a beam.
@@ -132,6 +137,10 @@ class FxPool {
       cov = clamp(float(1).sub(lumpy).mul(3).mul(pow(float(1).sub(t), 1.1)).sub(float(1).sub(min(float(1), d.w.mul(2.2)))), 0, 1);
       // The sun stands to the upper right: that side of a puff is lit, the rest in its shade.
       color = mix(col.mul(0.8), col.mul(1.12), step(0.04, p.x.mul(0.6).add(p.y)));
+    } else if (style === 'lick') {
+      ({ cov, color } = lick(p, t, a.w.mul(7.3).add(a.x.mul(3.1)).add(b.y), d.w, col));
+    } else if (style === 'pall') {
+      ({ cov, color } = pall(p, t, a.w.mul(7.3).add(a.x.mul(3.1)).add(b.y), d.w, col));
     } else if (style === 'bits') {
       cov = float(1).sub(smoothstep(0.75, 1, t)).mul(d.w);
       color = col;
@@ -171,7 +180,7 @@ class FxPool {
     mat.transparent = true;
     mat.depthWrite = false;
     // Flames, flashes and tracers carry their own light through the haze and the dark.
-    mat.fog = style !== 'fire' && style !== 'star' && style !== 'line';
+    mat.fog = style !== 'fire' && style !== 'lick' && style !== 'star' && style !== 'line';
     mat.side = THREE.DoubleSide;
     // Drawn once with both faces: three would otherwise draw a transparent double-sided mesh
     // twice, its back faces and then its front, which for flat quads, discs and rings that
@@ -183,7 +192,7 @@ class FxPool {
     this.mesh = new THREE.InstancedMesh(geo, mat, cap);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
-    this.mesh.renderOrder = style === 'decal' ? 1 : style === 'fire' || style === 'star' || style === 'line' ? 3 : 2;
+    this.mesh.renderOrder = style === 'decal' ? 1 : style === 'fire' || style === 'lick' || style === 'star' || style === 'line' ? 3 : 2;
     parent.add(this.mesh);
   }
 
@@ -289,6 +298,8 @@ export class Effects {
   private spheres: FxPool; private rings: FxPool; private decals: FxPool; private stars: FxPool; private dust: FxPool;
   // Hard specks: casings, chips, debris, gore.
   private bits: FxPool;
+  // Carpet bombing's: its flames and smoke, and all else of it.
+  private licks: FxPool; private palls: FxPool; private carpet: CarpetFx;
   // How dark it is (dusk, heavy weather), 0..1: muzzle flashes grow with it.
   dark = 0;
   // Where the door gunner's rounds leave from, the muzzle of the Huey nearest a map point
@@ -334,6 +345,9 @@ export class Effects {
     this.stars = new FxPool(this.group, quad, 1024, 'star', n, r, u, 0, 2.5);
     this.dust = new FxPool(this.group, quad, 4096, 'puff', n, r, u, 1.6);
     this.bits = new FxPool(this.group, quad, 2048, 'bits', n, r, u);
+    this.licks = new FxPool(this.group, quad, 512, 'lick', n, r, u, 1.1);
+    this.palls = new FxPool(this.group, quad, 768, 'pall', n, r, u, 1.1);
+    this.carpet = new CarpetFx(this.group, n, { licks: this.licks, palls: this.palls, balls: this.spheres, bits: this.bits, light: (x, y, z, peak) => this.flashLight(x, y, z, peak) });
     for (let i = 0; i < LIGHTS; i++) {
       const l = new THREE.PointLight(0xffb060, 0, 7, 1.6);
       l.castShadow = false;
@@ -547,8 +561,10 @@ export class Effects {
     for (let i = 0; i < f.nBlasts; i++) {
       const tone = blastTone(f.bKind[i]);
       if (tone) this.fogGlow.burst(f.bX[i], f.bY[i], f.bR[i], tone);
-      this.blast(t, f.bX[i], f.bY[i], Math.max(0.5, f.bR[i]), f.bKind[i]);
+      // A carpet bombing run draws its own blasts.
+      if (f.bKind[i] !== BlastKind.Airstrike || !this.carpet.land(t, f.bX[i], f.bY[i], f.bR[i], this.dark)) this.blast(t, f.bX[i], f.bY[i], Math.max(0.5, f.bR[i]), f.bKind[i]);
     }
+    this.carpet.frame(f, t, EffectKind.Carpet);
     for (let i = 0; i < f.nDeaths; i++) {
       const k = f.dKind[i], def = game.welcome?.creeps[k];
       const r = def ? def.radius : 0.45;
@@ -1340,6 +1356,8 @@ export class Effects {
         const pulse = 1 + 0.06 * Math.sin(t * 12);
         writeMatrix(ra, nr++ * 16, f.eX[i], 0.12, f.eY[i], 0, r * pulse);
         writeMatrix(ra, nr++ * 16, f.eX[i], 0.12, f.eY[i], 0, r * (left / total) * 0.95 + 0.2);
+      } else if (k === EffectKind.Carpet) {
+        nr = carpetRing(f, i, left, ra, nr);
       } else if (k === EffectKind.Slam) {
         // A brute's or abomination's slam coming: its reach marked, and a ring swelling out to meet it when
         // the fists land. Grit lifts off the ground inside.
@@ -1419,8 +1437,9 @@ export class Effects {
       m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true;
     };
     done(this.lasting, nr); done(this.lastingFire, nf); done(this.grenades, ng); done(this.acid, na); done(this.sacs, ns);
+    this.carpet.update(t);
     done(this.trench, nk); done(this.crack, nk);
-    for (const p of [this.glow, this.smoke, this.streaks, this.spheres, this.rings, this.decals, this.stars, this.dust, this.bits]) p.flush(t);
+    for (const p of [this.glow, this.smoke, this.streaks, this.spheres, this.rings, this.decals, this.stars, this.dust, this.bits, this.licks, this.palls]) p.flush(t);
   }
 
   // A team ping: three rings rippling out wide, brighter than a command ping, so it reads

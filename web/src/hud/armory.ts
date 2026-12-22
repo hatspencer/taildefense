@@ -1,5 +1,6 @@
 import type { Controller } from '../controller';
 import { CROWBAR, GREAT, OWNED_BREAKER, PF_ARMORY, Phase, tempered, weaponKey, type Player, type WeaponDef, type Welcome } from '../protocol';
+import { CARPET_DELAY } from '../carpetline';
 import { ROLE_NURSE, roleOf } from '../predict';
 import { kbd, keyboard } from '../keys';
 import { el, esc, fmtGold, patch, show } from './dom';
@@ -42,13 +43,18 @@ export class Armory {
     this.body = el('div', '', this.root);
   }
 
+  // Turns the window to a tab by name (the demo's #armory=abilities); any other name is let be.
+  show(tab: string): void {
+    if (this.tabs.has(tab as Tab)) this.tab = tab as Tab;
+  }
+
   update(): void {
     const ctl = this.ctl, me = ctl.me(), wd = ctl.game.welcome;
     const open = ctl.armoryOpen && !!me && !!wd && ctl.game.cur.phase !== Phase.Over;
     show(this.root, open);
     if (!open || !me || !wd) return;
     const at = (me.flags & PF_ARMORY) !== 0;
-    const key = [this.tab, at, wd.difficulty.id, Math.floor(me.gold), me.owned, me.cur, me.levels.join(','), me.evo.join(','), me.gear.join(','), me.abLevel.join(','), me.medkits, me.flares].join('|');
+    const key = [this.tab, at, wd.difficulty.id, Math.floor(me.gold), me.owned, me.cur, me.levels.join(','), me.evo.join(','), me.gear.join(','), me.abLevel.join(','), wd.abilities.map((a) => a.costs.length).join(','), me.medkits, me.flares].join('|');
     if (key === this.key) return;
     this.key = key;
     for (const [t, b] of this.tabs) b.classList.toggle('on', t === this.tab);
@@ -151,9 +157,19 @@ export class Armory {
           return;
         }
         const lvl = me.abLevel[si], max = lvl >= a.costs.length, cost = a.costs[lvl] ?? 0;
-        el('td', '', tr).innerHTML = `<span class="wname">${esc(a.name)}</span><br><span class="muted">${esc(a.desc)} · range ${a.range} · cooldown ${a.cool.join('/')}s</span>`;
+        el('td', '', tr).innerHTML = `<span class="wname">${esc(a.name)}</span><br><span class="muted">${esc(a.desc)} · range ${a.range} · cooldown ${a.cool.join('/')}s</span>${a.carpet ? `<br><span class="muted">level ${a.carpet.level}, <b>${esc(a.carpet.name)}</b>: ${esc(a.carpet.desc)} The first lands ${CARPET_DELAY} seconds after the call.</span>` : ''}`;
         el('td', '', tr).innerHTML = `${lvl}/${a.costs.length} ${pips(lvl, a.costs.length)}`;
         btn(el('td', '', tr), max ? 'max' : `${lvl ? 'Upgrade' : 'Learn'} <span class="gold">${fmtGold(cost)}g</span>`, cost, !max, () => ctl.send({ op: 'buyAbility', slot: si }), 'primary');
+        if (ctl.carpetHidden(si)) {
+          // One level more, not said what: found out in the wilds. It hangs from the airstrike's row,
+          // under the same key.
+          tr.classList.add('has-next');
+          const q = el('tr', 'next', t);
+          el('td', '', q).innerHTML = kbd(a.key);
+          el('td', '', q).innerHTML = '<span class="wname">???</span><br><span class="muted">something out in the wilds unlocks it</span>';
+          el('td', 'muted', q, '???');
+          btn(el('td', '', q), 'locked', 0, false, () => {});
+        }
       });
     }
     patch(this.body, b);

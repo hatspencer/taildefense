@@ -5,6 +5,7 @@ import {
   TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER,
 } from '../protocol';
 import { K_CANNON, K_CORE, K_GUN, K_MISSILE, K_SNIPER, K_TESLA } from '../scene/structs';
+import { carpetFirst } from '../scene/carpet';
 import type { Game } from '../state';
 import { Ambience } from './ambience';
 import { Coverage } from './coverage';
@@ -665,7 +666,8 @@ export class Sound {
         case EffectKind.Napalm: at('ignite', x, y, 0.9, 1.6); break;
         case EffectKind.Flare: at('ignite', x, y, 0.4); break;
         // The jets are timed to be right overhead as the bombs land.
-        case EffectKind.AirTarget: at('jets', x, y, 1, 5, t0 + Math.max(0, f.eLeft[i] / 10 - 2.2)); break;
+        // A carpet bombing run is one flight of them.
+        case EffectKind.AirTarget: case EffectKind.Carpet: if (kind === EffectKind.AirTarget || carpetFirst(f, i)) at('jets', x, y, 1, 5, t0 + Math.max(0, f.eLeft[i] / 10 - 2.2)); break;
         case EffectKind.Slam: at('groan3', x0, y0, 1, 1.8); break;
         case EffectKind.Bile: at('retch', x0, y0, 0.8, 1.6); break;
         case EffectKind.Acid: at('sizzle', x, y, 0.5); break;

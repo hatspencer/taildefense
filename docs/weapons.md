@@ -223,6 +223,29 @@ their guns on a goliath, and nothing out-hitting the rifle's better evolution on
 15 tiles. Only the rocket's plain and Napalm branch hurt their shooter. `TestSlugGun` holds the
 slug over the shotgun at mid range and under it up close.
 
+## Airstrike
+
+The ability on V, bought at the armory. Prices are Normal's. The damage is `100 + 250 x level`
+up to level 3, grown after wave 10 as creep health has (`lateScale`).
+
+| Level | Price | Blast radius | Damage | Cooldown |
+|---|---|---|---|---|
+| 1 | 600 | 5 | 350 | 75 s |
+| 2 | 1,200 | 6 | 600 | 65 s |
+| 3 | 2,000 | 7 | 850 | 55 s |
+| 4, carpet bombing | 8,000 | 6 | 850 a blast | 75 s |
+
+Levels 1 to 3 are one strike 2 s after the call: the blast above, and four of half its radius at
+40% of its damage round it.
+
+**Carpet bombing** (`carpet.go`) is six blasts in a line 30 tiles long, its middle on the marked
+point, running from the survivor towards it. A point marked underfoot takes their aim instead.
+The first blast lands 2 s after the call and the last 1.5 s after the first. A blast whose middle
+is off the map is lost. It costs 7,600 on Easy, 10,000 on Hard and 12,800 on Brutal. The armory
+sells it only after level 3, and only once a living survivor has come within 12 tiles of the radio
+mast: that unlocks it for the whole team for the rest of the game, late joiners too. A restart
+locks it again. A map without a mast stops at level 3, and so does an ability manual.
+
 ## Ultimates
 
 Each weapon has an ultimate on Q. Its meter, on the Q slot, fills as you deal damage and revive

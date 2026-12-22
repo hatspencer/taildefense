@@ -290,13 +290,22 @@ func TestRandomCommandsBreakNothing(t *testing.T) {
 	if testing.Short() {
 		n = 1
 	}
+	var carpet carpetMet
 	for seed := uint64(1); seed <= uint64(n); seed++ {
 		// A subtest a seed, so a panic says which.
-		t.Run(fmt.Sprintf("seed %d", seed), func(t *testing.T) { randomCommands(t, seed) })
+		t.Run(fmt.Sprintf("seed %d", seed), func(t *testing.T) { randomCommands(t, seed, &carpet) })
+	}
+	// Over the seeds together: a run is called a few times a seed, and one seed in six calls none.
+	if !t.Failed() && (carpet.locked == 0 || carpet.sold == 0 || carpet.runs == 0) {
+		t.Errorf("carpet bombing refused while locked %d times, sold %d, called %d", carpet.locked, carpet.sold, carpet.runs)
 	}
 }
 
-func randomCommands(t *testing.T, seed uint64) {
+// carpetMet counts how often the random commands met carpet bombing: refused while locked, sold
+// and called.
+type carpetMet struct{ locked, sold, runs int }
+
+func randomCommands(t *testing.T, seed uint64, carpet *carpetMet) {
 	r := rand.New(rand.NewPCG(seed, 3))
 	// Seed 4 is a radio game: its radio open from the start, its Huey radioed halfway.
 	evac := game.EvacModePad
@@ -323,6 +332,12 @@ func randomCommands(t *testing.T, seed uint64) {
 	fixes, waits, mends, held := 0, 0, 0, 0
 	// Flares are dropped, and refused now and then.
 	unlit := 0
+	// Carpet bombing is asked for while it is locked, then sold and called once it is found.
+	locked, sold, runs := 0, 0, 0
+	w.Carpet = false
+	for _, p := range w.Players {
+		p.Abil[game.AbAirstrike].Lv = game.AbilityTop(game.AbAirstrike, false)
+	}
 	defer func() {
 		if !t.Failed() && (fixes == 0 || waits == 0) {
 			t.Errorf("seed %d: rebuild all done %d times, refused for the wait %d", seed, fixes, waits)
@@ -330,6 +345,8 @@ func randomCommands(t *testing.T, seed uint64) {
 		if !t.Failed() && (mends == 0 || held == 0) {
 			t.Errorf("seed %d: the generator's repair ordered %d times, refused after a hit %d", seed, mends, held)
 		}
+		carpet.locked, carpet.sold, carpet.runs = carpet.locked+locked, carpet.sold+sold, carpet.runs+runs
+		t.Logf("carpet bombing refused while locked %d times, sold %d, called %d", locked, sold, runs)
 	}()
 	defer func() {
 		t.Logf("%d flares dropped, %d refused", s.Flares, unlit)
@@ -346,6 +363,9 @@ func randomCommands(t *testing.T, seed uint64) {
 			if si, _ := w.Altar(); si >= 0 {
 				kneelAtAltar(t, s)
 			}
+		}
+		if i == 1000 {
+			w.Carpet = true // the mast found (game.World.findCarpet)
 		}
 		pl := uint8(r.IntN(len(w.Players)))
 		p := w.Players[pl]
@@ -385,6 +405,22 @@ func randomCommands(t *testing.T, seed uint64) {
 		case netplay.OpAbility:
 			c.A %= game.NumAbilities
 			p.Ult = 1
+			if r.IntN(3) == 0 {
+				c.A, p.Abil[game.AbAirstrike].Cool = game.AbAirstrike, 0
+			}
+		case netplay.OpBuyAbility:
+			// The airstrike's next level half the time, at the armory's door: locked, sold, or
+			// at its top.
+			if a := &w.Structs[w.Armory]; r.IntN(2) == 0 && p.Alive {
+				c.A = game.AbAirstrike
+				// On the first free ground out from the door: something may have been built on it.
+				for y := a.CY() + float32(a.H)/2 + 1; y < a.CY()+game.ShopRadius; y += .5 {
+					if game.CanStand(w, a.CX(), y) {
+						p.X, p.Y = a.CX(), y
+						break
+					}
+				}
+			}
 		case netplay.OpFlare:
 			// One in hand most of the time: few of these survivors ever stand at the armory.
 			if p.Flares == 0 && r.IntN(4) > 0 {
@@ -415,9 +451,20 @@ func randomCommands(t *testing.T, seed uint64) {
 			}
 		}
 		waited, hit := w.FixWait() > 0, w.CoreFixWait() > 0
+		top := game.AbilityTop(game.AbAirstrike, false)
 		err := s.Do(pl, c)
 		if c.Op == netplay.OpFlare && err != nil {
 			unlit++
+		}
+		if c.A == game.AbAirstrike && p.Abil[c.A].Lv >= top {
+			switch {
+			case c.Op == netplay.OpBuyAbility && err != nil && !w.Carpet && w.AtArmory(p):
+				locked++
+			case c.Op == netplay.OpBuyAbility && err == nil && p.Abil[c.A].Lv > top:
+				sold++
+			case c.Op == netplay.OpAbility && err == nil && p.Abil[c.A].Lv > top:
+				runs++
+			}
 		}
 		if c.Op == netplay.OpFixAll {
 			switch {

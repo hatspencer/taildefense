@@ -175,6 +175,8 @@ type Replica struct {
 	// CoreWait is the seconds before the generator can be repaired again after its last hit
 	// (World.CoreFixWait), 0 when it can.
 	CoreWait float32
+	// Carpet: the team has found carpet bombing, so the armory sells it (game.World.Carpet).
+	Carpet   bool
 	Players  []PlayerView
 	Searched []bool  // per loot site, from the welcome's list
 	Guards   []uint8 // per loot site, its living guards
@@ -543,6 +545,7 @@ func (r *Replica) header(d *dec) {
 	r.People = d.u8()
 	r.FixWait = float32(d.u16()) / 10
 	r.CoreWait = float32(d.u16()) / 10
+	r.Carpet = d.u8() != 0
 	nsv := d.uv()
 	if nsv > 4096 {
 		d.err = fmt.Errorf("%d loot sites", nsv)

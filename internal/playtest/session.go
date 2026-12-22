@@ -138,6 +138,8 @@ func (s *Session) Do(pl uint8, c netplay.Cmd) error {
 			}
 		case c.A == game.AbDash && cur.HasArt():
 			t.Arts[cur]++
+		case c.A == game.AbAirstrike && p.Abil[c.A].Lv > game.AbilityTop(game.AbAirstrike, false):
+			t.Carpets++
 		}
 	}
 	return err
@@ -222,6 +224,9 @@ func agree(w *game.World, r *netplay.Replica) error {
 	}
 	if r.WaitingOn != w.WaitingOn() {
 		return fmt.Errorf("waiting on %b, world %b", r.WaitingOn, w.WaitingOn())
+	}
+	if r.Carpet != w.Carpet {
+		return fmt.Errorf("carpet bombing found %v, world %v", r.Carpet, w.Carpet)
 	}
 	if r.Evac.Stage != w.Evac.Stage || far(r.Evac.X, w.Evac.X) || far(r.Evac.Y, w.Evac.Y) {
 		return fmt.Errorf("evac %+v, world %+v", r.Evac, w.Evac)

@@ -175,7 +175,7 @@ export function solid(k: number): boolean { return wreck(k) || k === SiteKind.Pl
 // spitter's glob flying from (x0, y0) to where its mark stood, (x, y), splashing within r there.
 // Fissure: Worldsplitter's cracked ground, r round (x, y) ((x0, y0) the same), erupting every
 // FISSURE_EVERY seconds until left runs out.
-export const enum EffectKind { Grenade = 1, Napalm = 2, AirTarget = 3, Drop = 4, Slam = 5, Bile = 6, Acid = 7, Spit = 8, Fissure = 9, Flare = 10 }
+export const enum EffectKind { Grenade = 1, Napalm = 2, AirTarget = 3, Drop = 4, Slam = 5, Bile = 6, Acid = 7, Spit = 8, Fissure = 9, Flare = 10, Carpet = 11 }
 export const FISSURE_EVERY = 0.5;
 export const LOB_WINDUP = 0.7;
 // Seconds a survivor a mauler or a goliath threw is in the air (internal/game/grab.go).
@@ -276,7 +276,13 @@ interface GearDef { name: string; info: string; costs: number[] }
 export interface AbilityDef {
   name: string; key: string; desc: string; target: string; range: number; radius?: number[];
   cool: number[]; costs: number[]; always: boolean;
+  // The airstrike's last level, there only once the team has found it.
+  carpet?: CarpetDef;
 }
+// Carpet bombing (internal/game/carpet.go): which level of the airstrike it is, and its line of
+// blasts, length tiles from the first's middle to the last's. A point marked nearer the survivor
+// than near is bombed along their aim.
+export interface CarpetDef { level: number; name: string; desc: string; blasts: number; length: number; near: number }
 export interface StructDef {
   name: string; price: number; hp: number; w: number; h: number; range: number; ranges?: number[]; turret: boolean;
   // upgrade: a wall's price per level; a turret's price to raise any track from each level.
@@ -458,7 +464,9 @@ type LinkPath = 'direct' | 'derp' | 'peer-relay' | 'idle' | 'local';
 export interface PathMsg { t: 'path'; path: LinkPath; via?: string }
 // Who has a soundbite: a bit per player ID. Sent after the welcome and whenever it changes.
 interface SoundbitesMsg { t: 'soundbites'; players: number }
-export type TextMsg = Welcome | Toast | Status | End | DifficultyMsg | LastWaveMsg | NetMsg | AckMsg | NetStatsMsg | PathMsg | SoundbitesMsg;
+// The ability slots anew, in place of the welcome's: the team found carpet bombing.
+export interface AbilitiesMsg { t: 'abilities'; abilities: AbilityDef[] }
+export type TextMsg = Welcome | Toast | Status | End | DifficultyMsg | LastWaveMsg | NetMsg | AckMsg | NetStatsMsg | PathMsg | SoundbitesMsg | AbilitiesMsg;
 
 // seq, optional on any command, is the page's own count for it, echoed in its ack.
 export type Command = (

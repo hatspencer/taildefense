@@ -179,7 +179,7 @@ view faces, however the camera is turned, and the camera follows while you walk.
 | right-click | on a creep, focus fire on it |
 | Shift | grenade (bought at the armory): aim, then left-click. Esc cancels |
 | F | dash at the cursor, at once (bought at the armory). With a legendary blade or the crowbar in hand, F is its weapon art |
-| V | airstrike at the cursor, at once (bought at the armory) |
+| V | airstrike at the cursor, at once (bought at the armory). At level 4, V aims and left-click calls it; V, Esc or right-click cancels |
 | R | reload (or the reload button) |
 | 1 | use a medkit |
 | K | drop a flare at your feet (bought at the armory, or found) |

@@ -40,7 +40,7 @@ func TestThePageShowsTheHostsPrices(t *testing.T) {
 				}
 			}
 		}
-		for i, a := range m.Abilities {
+		for i, a := range abilities(d, true) {
 			for l, got := range a.Costs {
 				if want := d.AbilityCost(i, uint8(l)); got != want {
 					t.Errorf("%s: %s from %d at %d on the page, %d on the host", d, a.Name, l, got, want)
@@ -51,7 +51,7 @@ func TestThePageShowsTheHostsPrices(t *testing.T) {
 			t.Errorf("%s: a flare at %d on the page, %d on the host", d, m.Flare.Cost, d.FlarePrice())
 		}
 		// The change of difficulty carries the very tables a welcome on it would.
-		b, _ := json.Marshal(difficultyMsg(d)["prices"])
+		b, _ := json.Marshal(difficultyMsg(d, false)["prices"])
 		var got pricesDef
 		if err := json.Unmarshal(b, &got); err != nil {
 			t.Fatal(err)

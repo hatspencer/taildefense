@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { CameraRig } from './camera';
-import { ALTAR_HANDS, artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, radioEvac, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_CORE, K_GATE, K_SNIPER } from './protocol';
+import { type CarpetDef, ALTAR_HANDS, artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, radioEvac, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_CORE, K_GATE, K_SNIPER } from './protocol';
 import type { Effects } from './scene/effects';
 import { keyboard } from './keys';
 import { coreRefusal, fixRefusal } from './hud/fixwait';
@@ -32,7 +32,8 @@ interface AbilityInfo { name: string; desc: string; key: string; range: number; 
 export const KEYS = ['Q', 'Shift', 'F', 'V'];
 
 // The grenade aims first: Shift shows where it can land, a left-click throws, Esc or a
-// right-click puts it away.
+// right-click puts it away. Carpet bombing, the airstrike's last level, aims the same way, so
+// its line is seen before it is called.
 const AIMED = 1;
 // F: the dash, or the weapon art of a legendary in hand.
 const ART = 2;
@@ -315,7 +316,7 @@ export class Controller {
   }
 
   // Right-click: on a creep, focus fire on it; elsewhere nothing. It also backs out of placing,
-  // pinging or aiming the grenade.
+  // pinging or aiming an ability.
   rightClick(): void {
     if (this.cancel()) return;
     const me = this.me();
@@ -639,18 +640,32 @@ export class Controller {
       return { name: art.name, desc: art.desc, key: a.key || KEYS[slot], range, radius: me.cur === KATANA ? 0 : 3, cool: artCooldown(me, me.cur, art.cool), target: 'point',
         level: 1, maxLevel: 1, left: me.artCool, nextCost: 0, charge: 0, running: 0 };
     }
-    const lvl = me.abLevel[slot];
-    return { name: a.name, desc: a.desc, key: a.key || KEYS[slot], range: a.range, radius: a.radius?.[Math.max(0, lvl - 1)] ?? 0,
+    const lvl = me.abLevel[slot], run = this.carpet(slot);
+    return { name: run?.name ?? a.name, desc: run?.desc ?? a.desc, key: a.key || KEYS[slot], range: a.range, radius: a.radius?.[Math.max(0, lvl - 1)] ?? 0,
       cool: a.cool[Math.max(0, lvl - 1)] ?? 0, target: a.target, level: lvl, maxLevel: a.costs.length, left: me.abCool[slot],
       nextCost: lvl < a.costs.length ? a.costs[lvl] : 0, charge: 0, running: 0 };
+  }
+
+  // Carpet bombing, when ability slot is the airstrike and mine is at that level; else null.
+  carpet(slot: number): CarpetDef | null {
+    const d = this.game.welcome?.abilities[slot]?.carpet, me = this.me();
+    return d && me && me.abLevel[slot] >= d.level ? d : null;
+  }
+
+  // Whether the airstrike has a level past mine that the team has yet to find: the host does not
+  // say so, the page knows it of any map with a radio mast. Only for one at the last level sold.
+  carpetHidden(slot: number): boolean {
+    const wd = this.game.welcome, a = wd?.abilities[slot], me = this.me();
+    return slot === STRIKE && !!wd && !!a && !!me && !a.carpet && me.abLevel[slot] >= a.costs.length && wd.sites.some((s) => s.kind === SiteKind.Mast);
   }
 
   // Whether the hero has something cast where the cursor points, what the ground reticle marks:
   // Q (an ultimate aimed at a point, not one on the hero), F (the dash bought, or a weapon art
   // in hand) or V (the airstrike bought). Unlocked is the HUD's own test of a slot, level above
-  // 0. The grenade aims with its own preview instead.
+  // 0. The grenade and carpet bombing aim with their own previews instead.
   aimsAtCursor(): boolean {
     for (const slot of [0, ART, STRIKE]) {
+      if (this.carpet(slot)) continue;
       const a = this.ability(slot);
       if (a && a.level > 0 && a.target === 'point') return true;
     }
@@ -658,7 +673,8 @@ export class Controller {
   }
 
   // Casts an ability at once: at the cursor for one aimed at a point (pulled in to its range by
-  // the host), on the hero otherwise. The grenade instead starts aiming, or stops if it was.
+  // the host), on the hero otherwise. The grenade and carpet bombing instead start aiming, or
+  // stop if they were.
   cast(slot: number): void {
     if (this.mode.k === 'ability' && this.mode.slot === slot) { this.setMode({ k: 'none' }); return; }
     const info = this.ability(slot), me = this.me();
@@ -670,7 +686,7 @@ export class Controller {
       if (info.charge < 1) { this.onToast(`${info.name} is charging (${Math.floor(info.charge * 100)}%): fight to fill it`, 2); return; }
     } else if (info.left > 0) { this.onToast(`${info.name} is not ready (${info.left.toFixed(1)}s)`, 2); return; }
     if (info.target !== 'point') { this.send({ op: 'ability', slot, x: me.x, y: me.y }); return; }
-    if (slot === AIMED) { this.setMode({ k: 'ability', slot }); return; }
+    if (slot === AIMED || this.carpet(slot)) { this.setMode({ k: 'ability', slot }); return; }
     if (!this.groundOk) { this.onToast(`point at the ground and press ${keyboard.label(info.key)} for ${info.name}`, 1); return; }
     this.castAt(slot, this.ground.x, this.ground.z);
   }

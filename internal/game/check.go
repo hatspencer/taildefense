@@ -133,6 +133,11 @@ func (w *World) Check() error {
 		if !finite(p.Stamina) || p.Stamina < 0 || p.Stamina > 1.0001 {
 			return fmt.Errorf("%s stamina %v", p.Name, p.Stamina)
 		}
+		for i, a := range p.Abil {
+			if a.Lv > AbilityTop(i, w.Carpet) {
+				return fmt.Errorf("%s has the %s at level %d of %d", p.Name, Abilities[i].Name, a.Lv, AbilityTop(i, w.Carpet))
+			}
+		}
 		if p.Cur >= NumWeapons || !p.Weapons[p.Cur].Owned {
 			return fmt.Errorf("%s holds weapon %d, not theirs", p.Name, p.Cur)
 		}

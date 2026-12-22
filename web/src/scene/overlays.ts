@@ -15,14 +15,14 @@ type RingName = 'range' | 'area' | 'build' | 'sel' | 'hover' | 'turret' | 'shop'
 
 // The overlays' colours: a call's colour (a team's, a warning's) brought into the palette and
 // lifted to read on the dark, mottled ground; and the dark they are underlined with.
-const pale = (hex: number) => lighter(tame(hex, 0.62), 0.18);
+export const pale = (hex: number) => lighter(tame(hex, 0.62), 0.18);
 const OK = 0xd8cca0, BAD = 0xc8402a;
-const INK = new THREE.Color(PAL.ink);
+export const INK = new THREE.Color(PAL.ink);
 
 type F = THREE.Node<'float'>;
 
 // Whole pixels: a kept pixel is opaque, the rest are not drawn. No glow, no see-through wash.
-function solid(m: THREE.MeshBasicNodeMaterial, cov: F): THREE.MeshBasicNodeMaterial {
+export function solid(m: THREE.MeshBasicNodeMaterial, cov: F): THREE.MeshBasicNodeMaterial {
   m.opacityNode = dither(cov);
   m.alphaTestNode = float(0.5);
   m.transparent = true;
@@ -36,7 +36,7 @@ function solid(m: THREE.MeshBasicNodeMaterial, cov: F): THREE.MeshBasicNodeMater
 // at any size and zoom (its width taken from how fast the radius changes from pixel to pixel),
 // broken into dashes `dashes` round, with the pixel inside it dark so it reads on sand and on
 // grass alike. 1 on the line, 2 on its dark underline, 0 elsewhere.
-function edgeLine(dashes: THREE.UniformNode<'float', number>, crawl: F | number = 0): { line: F; under: F } {
+export function edgeLine(dashes: THREE.UniformNode<'float', number>, crawl: F | number = 0): { line: F; under: F } {
   const rho = positionGeometry.xz.length();
   const edge = float(1).sub(rho), w = fwidth(rho);
   const turn = atan(positionGeometry.z, positionGeometry.x).div(Math.PI * 2);

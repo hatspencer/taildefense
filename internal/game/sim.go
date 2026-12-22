@@ -92,6 +92,7 @@ func (w *World) Step() {
 	w.stepPumps()
 	w.stepBell()
 	w.stepMast()
+	w.findCarpet()
 	w.stepRadio()
 	w.stepFairs()
 	w.stepCrates()
