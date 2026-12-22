@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"regexp"
@@ -100,6 +101,19 @@ func TestThePagesTauntCarriesItsLine(t *testing.T) {
 		got := <-s.up.cmds
 		if got.Op != netplay.OpTaunt || got.A != c.want {
 			t.Errorf("%s: op %d line %d, want %d %d", c.json, got.Op, got.A, netplay.OpTaunt, c.want)
+		}
+	}
+}
+
+// The page is told the favourite taunt by name, and a td with none, as an older one, says nothing.
+func TestTheWelcomeNamesTheFavouriteTaunt(t *testing.T) {
+	for fav, want := range map[string]string{"scum": `"tauntFavourite":"scum"`, "": ""} {
+		b, err := json.Marshal(welcomeMsg{TauntFavourite: fav})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if has := strings.Contains(string(b), "tauntFavourite"); has != (fav != "") || !strings.Contains(string(b), want) {
+			t.Errorf("favourite %q: %s", fav, b)
 		}
 	}
 }

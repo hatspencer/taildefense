@@ -35,7 +35,7 @@ var GameKeys = []GameKey{
 	{"fighting", "2-7", "pistol, shotgun, SMG, rifle, minigun, launcher"},
 	{"fighting", "0 8 9", "crowbar, katana, greatsword, once you have them"},
 	{"fighting", "right-click", "on a creep: focus fire on it"},
-	{"fighting", "J twice", "taunt, random line: nearby creeps come for you"},
+	{"fighting", "J twice", "taunt, your favourite line: creeps come for you"},
 	{"fighting", "J hold", "taunt with the line you point at on the wheel"},
 
 	{"using", "E", "revive, pick up, search, repair, shop or board"},

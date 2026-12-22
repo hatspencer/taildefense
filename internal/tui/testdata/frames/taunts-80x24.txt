@@ -21,4 +21,4 @@
     ● lobby         Back to the lobby, Bobby!
     ● loot          Loot or shoot, that is the question.
   12 of 14 on · default
-  ↑↓ move · ←→ enter flip · p play · esc back · ? help
+  ↑↓ move · ←→ enter flip · f favourite · p play · esc back · ? help

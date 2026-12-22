@@ -18,8 +18,9 @@ Host a game, on the menu, opens the host screen:
 - esc goes back.
 
 Settings has the rest (`NAME`, `PORT`, `BROWSER`, `END_SOUND`, `VOLUME`, `MUSIC`, `RETICLE`,
-`RETICLE_SIZE`, `TAUNTS`). `PORT` stays there because joining scans on it too. The controls are the same
-on both screens.
+`RETICLE_SIZE`, `TAUNTS`). `TAUNT_FAVOURITE` has no row:
+you pick it on the Taunts screen. `PORT` stays there because joining scans on it too. The controls
+are the same on both screens.
 
 There is no Save step and nothing to confirm. The launcher saves every step of a slider, picker or
 switch as it happens. Going back with esc undoes none of them, and drops only a field you are typing
@@ -34,6 +35,8 @@ in.
   enter on it to type a command instead.
 - `TAUNTS` opens a screen of its own. Press enter, space or → on its row. The screen has one
   switch per taunt line. ←/→, enter or space flip a switch, and td saves it at once. esc goes back.
+- On the Taunts screen, f makes the line under the cursor your favourite. A star marks it.
+- Press f on the favourite to go back to `random`.
 - On the Taunts screen, p plays the line under the cursor, on or off. The row says `♪ playing`.
   p does nothing until the line ends. esc stops it.
 - Typed fields: the rest (`NAME`, `PORT`, `END_SOUND` and the Slack keys). You type them after
@@ -164,8 +167,7 @@ as you drag and saves it when you let go.
 
 `TAUNTS` is the taunt lines your survivor may shout on J. It is this machine's own. Everyone in
 the game hears your choice. A change applies from your next join. The taunt wheel (J held)
-shows only these lines, by their names below. A double tap of J picks one of them at random. The
-values:
+shows only these lines, by their names below. The values:
 
 - `all` turns every line on.
 - `none` turns every line off. J and the taunt slot then send no taunt and say where to turn
@@ -177,7 +179,15 @@ values:
 
 A list saved with `headshot`, a line td no longer has, keeps its other lines.
 An empty value is refused. `td config taunts all` turns them back on, and `--reset` restores the
-default. The Settings row reads like `12 of 14 on`.
+default. The Settings row reads like `12 of 14 on`. With a favourite it also shows a star and the
+line's name.
+
+`TAUNT_FAVOURITE` is the line you shout with a double tap of J or a click on the taunt slot. It
+takes `random` (the default) or one line's name. It is this machine's own, and no command-line
+flag sets it. A change applies from the next game you join or host.
+
+- With `random`, td picks one of your lines that are on.
+- A favourite that `TAUNTS` turns off also plays a random line.
 
 The Taunts screen plays a line in the man's voice, because the host picks your survivor's look
 when you join. It plays as loud as `VOLUME`, and not at all at `0`. td has no sound of its own. It

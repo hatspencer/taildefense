@@ -99,3 +99,37 @@ func TestTauntCooldown(t *testing.T) {
 		t.Errorf("TAUNT_COOLDOWN is not a host setting slid from %d: %+v", game.MinTauntCool, k)
 	}
 }
+
+// TAUNT_FAVOURITE is random or one line's name: random without one, as in a config an older td
+// wrote; saved and read back; an unknown name refused with the names it takes; a line off in
+// TAUNTS is still kept, for the page to play a random one.
+func TestTauntFavourite(t *testing.T) {
+	isolate(t)
+	p := Load()
+	if v := p.Get(KeyTauntFav); v.Source != SourceDefault || v.Value != "random" || p.TauntFavourite() != "" {
+		t.Errorf("default %+v, %q", v, p.TauntFavourite())
+	}
+	for _, l := range game.TauntLines {
+		if _, err := Set(KeyTauntFav, " "+strings.ToUpper(l.Name)+" "); err != nil {
+			t.Fatal(err)
+		}
+		if p := Load(); p.TauntFavourite() != l.Name || p.Get(KeyTauntFav).Source != SourceFile {
+			t.Errorf("%s read back as %q", l.Name, p.TauntFavourite())
+		}
+	}
+	for _, in := range []string{"", "all", "turtle", "scum,name"} {
+		if _, err := Set(KeyTauntFav, in); err == nil || !strings.Contains(err.Error(), "random, or one of fuck-you, turtles") {
+			t.Errorf("favourite %q: %v", in, err)
+		}
+	}
+	if got := Load().TauntFavourite(); got != "loot" {
+		t.Errorf("a refused value changed the favourite to %q", got)
+	}
+	if v, err := Set(KeyTauntFav, "Random"); err != nil || v != "random" || Load().TauntFavourite() != "" {
+		t.Errorf("random: %q %v", v, err)
+	}
+	t.Setenv("TAILDEFENSE_TAUNT_FAVOURITE", "fuck-you") // off by default
+	if p := Load(); p.TauntFavourite() != "fuck-you" || p.Taunts()&1 != 0 {
+		t.Errorf("env: %q, lines %014b", p.TauntFavourite(), p.Taunts())
+	}
+}

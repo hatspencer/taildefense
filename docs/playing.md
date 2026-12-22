@@ -276,7 +276,8 @@ The bosses take turns: one at wave 10, two at 20, three at 30.
   - The host chooses how long it takes to come back: 12 s unless they changed it.
   - Hold J: the taunt wheel opens in the middle of the screen. Move the mouse toward a line,
     no click, and let go to shout it.
-  - Tap J twice, or click the taunt slot, for a random line.
+  - Tap J twice, or click the taunt slot, for your favourite line. Pick it with f on the
+    launcher's Taunts screen. With no favourite, or with it switched off, you get a random line.
   - While the taunt cools down, no wheel opens: J says when it is ready.
   - Let go in the middle, or press Esc or right-click, to shout nothing.
   - With one line on, the whole wheel is that line. With none on, J does nothing but say where

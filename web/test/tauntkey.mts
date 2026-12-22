@@ -1,5 +1,5 @@
 // J and the taunt wheel (src/tauntkey.ts, fed by src/input.ts): held, the wheel opens after
-// WHEEL_HOLD and its release names the slice pointed at; a double tap is a taunt on the walk
+// WHEEL_HOLD and its release names the slice pointed at; a double tap is the favourite taunt
 // at the second press, which then opens nothing; a single tap shows the hint only once a second
 // tap can no longer come; a tap then a hold is the double tap. Picking: nothing before the
 // pointer moves or within the dead zone, the top slice across the wrap, 1, 2, 13 and 15 slices,
@@ -55,7 +55,7 @@ function run(k: TauntKey, a: number, b: number): string[] {
   // Double tap: the taunt on the second press, which then opens nothing however long it is held.
   const k = new TauntKey();
   k.down('J', 'KeyJ', false, false, 0); run(k, 0, 80); k.up('J', 'KeyJ');
-  want('the second press within the window is the taunt', k.down('J', 'KeyJ', false, false, DOUBLE_TAP - 10) === 'random');
+  want('the second press within the window is the taunt', k.down('J', 'KeyJ', false, false, DOUBLE_TAP - 10) === 'twice');
   const after = run(k, DOUBLE_TAP, DOUBLE_TAP + 1000);
   want(`the second press held opens nothing, and no hint: ${after}`, after.length === 0 && !k.open);
   want('its release lets go of nothing', k.up('J', 'KeyJ') === null);
@@ -75,7 +75,7 @@ function run(k: TauntKey, a: number, b: number): string[] {
   const k = new TauntKey();
   k.down('J', 'KeyJ', false, false, 0); k.up('J', 'KeyJ');
   run(k, 0, 200);
-  want('tap then hold: the taunt at the second press', k.down('J', 'KeyJ', false, false, 250) === 'random');
+  want('tap then hold: the taunt at the second press', k.down('J', 'KeyJ', false, false, 250) === 'twice');
   want('and no wheel, nor hint', run(k, 250, 1200).length === 0 && !k.open);
   k.up('J', 'KeyJ');
   // Tap, then a hold after the window: the hint, then the wheel.

@@ -196,3 +196,55 @@ func TestTheTauntsScreenReachesEveryLineAndKeepsTheNoticeIn80x24(t *testing.T) {
 		}
 	}
 }
+
+// f makes the line under the cursor the favourite, saved at once, and on the favourite goes
+// back to random. A star marks it; the title and the TAUNTS row in Settings say what a double
+// tap of J does, also when the favourite is off or no line is on, in a short window too.
+func TestTheTauntsScreenPicksTheFavourite(t *testing.T) {
+	for _, size := range [][2]int{{120, 40}, {80, 24}, {80, 20}} {
+		m := settingsModel(t, config.KeyTaunts)
+		m.width, m.height = size[0], size[1]
+		send(m, keyEnter)
+		says := func(when, title string) {
+			t.Helper()
+			f := ansi.Strip(m.frame())
+			if !strings.Contains(f, title) {
+				t.Errorf("%v %s: no %q:\n%s", size, when, title, f)
+			}
+			for _, row := range strings.Split(f, "\n") {
+				if ansi.StringWidth(row) > size[0] {
+					t.Errorf("%v %s: too wide: %q", size, when, row)
+				}
+			}
+		}
+		if f := ansi.Strip(m.frame()); strings.Contains(f, "★") {
+			t.Errorf("%v: a star with no favourite:\n%s", size, f)
+		}
+		m.tcursor = 7
+		send(m, typed('f'))
+		if got := saved(t, config.KeyTauntFav); got != "bankruptcy" {
+			t.Errorf("f on bankruptcy: %q", got)
+		}
+		says("on", "J twice: ★ bankruptcy")
+		says("on", "● bankruptcy ★")
+		send(m, keyEnter)
+		says("off", "J twice: random, as ★ bankruptcy is off")
+		says("off", "○ bankruptcy ★")
+		if got := saved(t, config.KeyTauntFav); got != "bankruptcy" {
+			t.Errorf("turning the line off changed the favourite: %q", got)
+		}
+		send(m, keyEsc)
+		says("off, in Settings", "11 of 14 on · ★ bankruptcy is off ▸")
+		send(m, keyEnter)
+		if _, err := config.Set(config.KeyTaunts, "none"); err != nil {
+			t.Fatal(err)
+		}
+		m.prefs.Reload()
+		says("no line on", "J twice: nothing, every line is off")
+		m.tcursor = 7
+		send(m, typed('f'))
+		if got := saved(t, config.KeyTauntFav); got != "random" {
+			t.Errorf("f on the favourite: %q", got)
+		}
+	}
+}

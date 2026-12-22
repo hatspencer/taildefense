@@ -106,7 +106,8 @@ func TestTheBrowserPlaysThroughTheBridge(t *testing.T) {
 			Volume: 55, SaveVolume: func(v int) error { saved <- v; return nil },
 			Music: 35, SaveMusic: func(v int) error { savedMusic <- v; return nil },
 			Reticle: true, SaveReticle: func(on bool) error { savedReticle <- on; return nil },
-			ReticleSize: 150, SaveReticleSize: func(v int) error { savedReticleSize <- v; return nil }})
+			TauntFavourite: "scum",
+			ReticleSize:    150, SaveReticleSize: func(v int) error { savedReticleSize <- v; return nil }})
 		done <- ended{res, err}
 	}()
 	var url string
@@ -146,6 +147,9 @@ func TestTheBrowserPlaysThroughTheBridge(t *testing.T) {
 	}
 	if wel.Music != 35 {
 		t.Errorf("welcome music %d, want this machine's 35", wel.Music)
+	}
+	if wel.TauntFavourite != "scum" {
+		t.Errorf("welcome favourite taunt %q, want this machine's scum", wel.TauntFavourite)
 	}
 	if !wel.Reticle || wel.ReticleSize != 150 {
 		t.Errorf("welcome reticle %v size %d, want this machine's on at 150", wel.Reticle, wel.ReticleSize)

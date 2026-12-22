@@ -1179,10 +1179,11 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
   outward; there is no pointer lock, whose banner and Esc would fight the wheel's. The real
   pointer is hidden while the wheel is open, and a needle in the hub shows the move. The camera
   keeps the survivor in the middle, so the hub is open and they show in it; the full words
-  go on a caption plate under the ring. A double tap is a random line at once, on the
-  second press: the taunt is still a pull first, and a pull must not wait on a choice. A single
-  tap only says so, once a second tap can no longer come, since a tap that taunted would leave
-  a held J nothing to add. Only the direction counts, so a flick is enough and the wheel
+  go on a caption plate under the ring. A double tap is the player's favourite line, or a
+  random one, at once, on the second press: the taunt is still a pull first, and a pull must not
+  wait on a choice. A single tap
+  only says so, once a second tap can no longer come, since a tap that taunted would leave a
+  held J nothing to add. Only the direction counts, so a flick is enough and the wheel
   can stay small and see-through; a move inside the dead zone and a pointer not yet moved pick
   nothing, and letting go there, Esc or a right click shout nothing. While the wheel
   is open the aim, the hover and a cast stay where the pointer was when it opened, so picking a line does not swing
@@ -1191,7 +1192,13 @@ to creeps and shots, so the court is a place to fight in, not just to cross.
   before it stays the page's, so a drag on the minimap ends, but its click does nothing. A new
   press after it closes is a click again at once. While the taunt cools no wheel opens (the owner's word): J
   says in how many seconds it is ready. The HUD's taunt slot
-  stays a click for a random line.
+  stays a click for what a double tap shouts.
+  The favourite is the owner's decision: one tap keeps the hint, a hold keeps the wheel and two
+  taps shout the favourite, which is picked from the lines switched on and is random by
+  default. It is this machine's `TAUNT_FAVOURITE` setting. The page gets it in the welcome and
+  sends it as a chosen line, so the host never sees the setting and neither the protocol's
+  commands nor the rules changed. A favourite that is switched off plays a random line, so
+  `TAUNTS` stays the limit.
   Attack-move went away with click-to-move; Stop is a button on the orders card, and hold
   position came off the keys, since the hero standing still already holds.
 - **Building is a bar of numbers behind B.** 1–8 pick wall, gate, gun, cannon, frost, tesla,
@@ -2068,7 +2075,8 @@ about -29, ambience -32 to -42, footsteps under -45.
   question.", heard by everyone in earshot of the taunter, placed and fading with distance like
   their gunfire, and the same line in the same voice on every page as on the taunter's own:
   the host counts each survivor's taunts (a byte of the frame) and keeps the line their last
-  taunt chose on the wheel (a byte beside it, 0 for none, so the two always come together);
+  taunt chose, on the wheel or as the favourite (a byte beside it, 0 for none, so the two always
+  come together);
   a chosen line is shouted as chosen, and otherwise every page picks the
   line from the survivor's id, that count and the lines the survivor has on (a 16-bit mask beside
   the count), by a walk over the lines that are on that moves one or two on at each taunt, so

@@ -126,6 +126,8 @@ the same one. The page resets everything it knows, and a terrain message follows
   "music": 50,                 // this machine's MUSIC setting, 0 (no music) to 100 of the volume
   "reticle": true,             // this machine's RETICLE setting: the ground reticle under the cursor drawn
   "reticleSize": 100,          // this machine's RETICLE_SIZE setting, 50 to 300 percent; 0 or absent is 100
+  "tauntFavourite": "scum",    // this machine's TAUNT_FAVOURITE setting: the line a double tap of J shouts,
+                               // by name. Absent is a random line, and so is a line off in tauntLines
   "core": {"x": 160, "y": 100},// generator centre, tiles
   "buildRadius": 40,           // building only within this distance of core
   "openingReach": 16,          // before wave 1 (phase build, wave 0) survivors stay within this of
@@ -656,7 +658,7 @@ u8   nPlayers
                       taunt. With no line chosen, every page picks the line shouted from the
                       id and this count. The voice comes from the look. All pages hear the
                       same line
-  u8   tauntLine      the line the last taunt chose on the taunt wheel: i+1 for line i, 0 for
+  u8   tauntLine      the line the last taunt chose (the wheel, or the favourite): i+1 for line i, 0 for
                       none (a random taunt). It comes in the same record as taunts. The host
                       sets it on each taunt. A line off in tauntLines arrives as 0
   u16  tauntLines     the lines the survivor's taunts may shout, one bit a line: bit i is line i,
@@ -922,7 +924,7 @@ The demo host acks numbered commands too. The page cannot send a command while i
 {"op": "taunt"}                              // pull every creep within taunt.radius onto you;
                                              // at the evac's end the shout only (see below)
 {"op": "taunt",   "line": 11}                // the same, shouting line 11 (from 0), picked on the
-                                             // wheel; a line off or past the last is a random one
+                                             // wheel or the favourite; a line off or past the last is a random one
 {"op": "revive",  "p": 2}                    // walk to downed player 2 and revive them
 {"op": "drop",    "w": 3}                    // put owned weapon 3 on the ground, upgrades and all
                                              // (refused for the last weapon carried)

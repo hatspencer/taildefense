@@ -58,6 +58,7 @@ const (
 	KeyReticleSize  = "RETICLE_SIZE"
 	KeyTaunts       = "TAUNTS"
 	KeyTauntCool    = "TAUNT_COOLDOWN"
+	KeyTauntFav     = "TAUNT_FAVOURITE"
 )
 
 // DefaultVolume is VOLUME with nothing set: loud enough to hear, not so loud it startles.
@@ -138,6 +139,8 @@ type Key struct {
 	// Lines marks TAUNTS, a set of switches: the settings screen opens a screen of its own for
 	// it, a switch a line, rather than a field to type the list in.
 	Lines bool
+	// OnLines marks TAUNT_FAVOURITE, picked on that screen among the lines: no row of its own.
+	OnLines bool
 }
 
 // Ranged is whether the key is a number in a range, slid rather than typed.
@@ -191,6 +194,8 @@ var Keys = []Key{
 		Min: MinReticleSize, Max: MaxReticleSize, Step: 10},
 	{Name: KeyTaunts, Env: "TAILDEFENSE_TAUNTS", Help: "the lines your survivor shouts on a taunt (J), heard by everyone, from your next join: all, none or a comma list of " + strings.Join(TauntNames(), ", "),
 		Parse: parseTaunts, Default: func() string { return FormatTaunts(game.DefaultTauntLines) }, Lines: true},
+	{Name: KeyTauntFav, Env: "TAILDEFENSE_TAUNT_FAVOURITE", Help: "the line J pressed twice shouts, from your next game: random (any line on), or one of " + strings.Join(TauntNames(), ", ") + "; a line off in TAUNTS plays random",
+		Parse: parseTauntFav, Default: func() string { return TauntRandom }, OnLines: true},
 	{Name: KeyBrowser, Env: "TAILDEFENSE_BROWSER", Help: "what opens the game: auto (best browser, full screen), default, chrome, firefox…, none or a command",
 		Parse: parseBrowser, Choices: browserChoices, Custom: true, Default: func() string { return BrowserAuto }},
 	{Name: KeySlackToken, Host: true, Env: "TAILDEFENSE_SLACK_TOKEN", Help: "the Slack bot token (xoxb-…) that announces the games you host; empty is off",
@@ -500,6 +505,16 @@ func (p *Prefs) Taunts() uint16 {
 		return game.DefaultTauntLines
 	}
 	return m
+}
+
+// TauntFavourite is the name of the line a double tap of J shouts, "" for a random one. It may
+// be a line off in Taunts: the page then plays a random one.
+func (p *Prefs) TauntFavourite() string {
+	v := p.Get(KeyTauntFav).Value
+	if v == TauntRandom {
+		return ""
+	}
+	return v
 }
 
 // SlackToken is the Slack bot token, "" when none is set.
@@ -981,6 +996,23 @@ func parseTaunts(s string) (string, error) {
 		return "", err
 	}
 	return FormatTaunts(m), nil
+}
+
+// TauntRandom is TAUNT_FAVOURITE with no favourite: a random line of those on.
+const TauntRandom = "random"
+
+// parseTauntFav reads TAUNT_FAVOURITE: random, or one line's name, in any case.
+func parseTauntFav(s string) (string, error) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == TauntRandom {
+		return s, nil
+	}
+	for _, l := range game.TauntLines {
+		if l.Name == s {
+			return s, nil
+		}
+	}
+	return "", fmt.Errorf("%q is not a taunt line: %s, or one of %s", s, TauntRandom, strings.Join(TauntNames(), ", "))
 }
 
 func parseOnOff(s string) (string, error) {

@@ -55,6 +55,10 @@ type Options struct {
 	// TauntLines is the player's TAUNTS, sent in the hello: the lines their survivor shouts,
 	// heard by everyone. nil sends none, which the host takes as game.DefaultTauntLines.
 	TauntLines *uint16
+	// TauntFavourite is the name of the line a double tap of J shouts (game.TauntLines), the
+	// TAUNT_FAVOURITE setting; "" is a random one. For the page alone: the taunt it sends
+	// carries the line.
+	TauntFavourite string
 	// Status is an optional line for the page, such as who is connected, asked every 2 s.
 	Status func() string
 	// Browser is the BROWSER setting to open the page with; "" opens nothing.
@@ -600,6 +604,7 @@ func (s *session) greet() {
 	m.Music = s.o.Music
 	m.Reticle = s.o.Reticle
 	m.ReticleSize = s.o.ReticleSize
+	m.TauntFavourite = s.o.TauntFavourite
 	s.say(b, m)
 	s.send(b, terrainMsg(s.wel.Terrain))
 	s.say(b, bitesMsg{"soundbites", s.bites})

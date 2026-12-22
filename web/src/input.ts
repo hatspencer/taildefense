@@ -4,7 +4,7 @@ import type { Hud } from './hud/hud';
 import { keyboard } from './keys';
 import { steerDue } from './predict';
 import { CROWBAR, GREAT, KATANA, K_ARMORY, PF_ALIVE, sellValue } from './protocol';
-import { linesOn } from './sound/taunt';
+import { favouriteWords, linesOn } from './sound/taunt';
 import { ClickGate, WHEEL_HOLD, wheelRefusal } from './tauntkey';
 import { wheelSize } from './hud/wheel';
 
@@ -121,10 +121,10 @@ export class Input {
     this.shiftTap = false; this.keys.clear(); this.steer.clear(); this.spaceUp(false); this.holdCore(false); this.holdDrop(false); this.ctl.routeHold.letGo(); this.shutWheel();
   }
 
-  // J down: the second of a double tap is a taunt on the walk at once; otherwise the taunt key
-  // waits to see whether it is held (the wheel) or tapped.
+  // J down: the second of a double tap is the favourite taunt, or a random one, at once;
+  // otherwise the taunt key waits to see whether it is held (the wheel) or tapped.
   private tauntDown(code: string, at: number): void {
-    if (this.ctl.tauntKey.down('J', code, false, false, at) === 'random') this.ctl.taunt();
+    if (this.ctl.tauntKey.down('J', code, false, false, at) === 'twice') this.ctl.tauntTwice();
   }
 
   // J up: let go of the open wheel, the line pointed at shouted; nothing with none pointed at.
@@ -150,8 +150,8 @@ export class Input {
   private tauntTick(now: number): void {
     const k = this.ctl.tauntKey, hud = this.hud;
     const act = k.tick(now);
-    // The hint promises a wheel and a random line only when J would give them.
-    if (act === 'hint') hud.flash(this.noWheel() || `${keyboard.label('J')} again for a random taunt, hold to pick one`);
+    // The hint promises a wheel and a taunt only when J would give them.
+    if (act === 'hint') hud.flash(this.noWheel() || `${keyboard.label('J')} again for ${favouriteWords(this.ctl.me()?.tauntLines ?? 0, this.ctl.game.welcome?.tauntFavourite)}, hold to pick one`);
     if (act === 'open') this.openWheel();
     if (!k.open) return;
     if (!this.ctl.canTaunt() || this.noWheel() || hud.windowsShown() & ~this.wheelWins) { this.shutWheel(); return; }

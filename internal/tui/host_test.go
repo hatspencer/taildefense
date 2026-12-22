@@ -55,8 +55,8 @@ func TestTheHostsSettingsAreOnTheHostScreen(t *testing.T) {
 	set := m.settingList()
 	m.screen = screenHost
 	host := m.settingList()
-	if len(set)+len(host) != len(config.Keys) {
-		t.Fatalf("%d in Settings and %d on the host screen, of %d", len(set), len(host), len(config.Keys))
+	if len(set)+len(host)+1 != len(config.Keys) { // TAUNT_FAVOURITE is on the Taunts screen
+		t.Fatalf("%d in Settings and %d on the host screen, and the favourite taunt, of %d", len(set), len(host), len(config.Keys))
 	}
 	names := func(ks []config.Key) string {
 		var s []string

@@ -32,12 +32,12 @@ import (
 // Every change is saved at once through save, as typing one and pressing enter always was.
 
 // settingList is the settings the screen lists: the host's on the host screen, the rest on
-// Settings.
+// Settings. TAUNT_FAVOURITE is on neither: the Taunts screen picks it.
 func (m *Model) settingList() []config.Key {
 	host := m.screen == screenHost
 	var out []config.Key
 	for _, k := range config.Keys {
-		if k.Host == host {
+		if k.Host == host && !k.OnLines {
 			out = append(out, k)
 		}
 	}
@@ -272,6 +272,9 @@ func (m *Model) editSetting(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 func keyColumn() int {
 	w := 0
 	for _, k := range config.Keys {
+		if k.OnLines {
+			continue // no row
+		}
 		w = max(w, len(k.Name))
 	}
 	return w + 1
@@ -364,7 +367,14 @@ func (m *Model) controlView(k config.Key, v config.Value, picked bool) string {
 		if picked {
 			arrow = ui.StyleAccent
 		}
-		return fmt.Sprintf("%d of %d on", bits.OnesCount16(mask), game.NumTauntLines) + " " + arrow.Render("▸")
+		s := fmt.Sprintf("%d of %d on", bits.OnesCount16(mask), game.NumTauntLines)
+		if fav, on := m.favourite(); fav != "" {
+			if !on {
+				fav += " is off"
+			}
+			s += " · ★ " + fav
+		}
+		return ansi.Truncate(s, max(w-2, 4), "…") + " " + arrow.Render("▸")
 	}
 	if v.Value == "" {
 		return faint().Render("—") // nothing set, as the Slack keys are by default

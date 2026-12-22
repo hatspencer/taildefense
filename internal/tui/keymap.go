@@ -30,6 +30,7 @@ type keyMap struct {
 	Rescan         key.Binding // r: look for games, read the changelog, run the checks again
 	Address        key.Binding // a: type an address on the join screen
 	Copy           key.Binding // y: copy the join command on the host screen
+	Star           key.Binding // f: make a taunt line the favourite
 	Play           key.Binding // p: play a taunt line
 	Yes, No        key.Binding // y, n: the uninstall's "are you sure?"
 	Save, Cancel   key.Binding // enter, esc while a field is typed in
@@ -55,6 +56,7 @@ var keys = keyMap{
 	Rescan:   key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "rescan")),
 	Address:  key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "address")),
 	Copy:     key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "copy the join command")),
+	Star:     key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "favourite")),
 	Play:     key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "play")),
 	Yes:      key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "yes")),
 	No:       key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "no")),
@@ -107,7 +109,7 @@ func (m *Model) shortHelp() []key.Binding {
 	case m.screen == screenLinks:
 		return []key.Binding{keys.Move, says(keys.Choose, "enter", "open"), back, help}
 	case m.screen == screenTaunts:
-		return []key.Binding{keys.Move, says(keys.Choose, "←→ enter", "flip"), keys.Play, back, help}
+		return []key.Binding{keys.Move, says(keys.Choose, "←→ enter", "flip"), keys.Star, keys.Play, back, help}
 	}
 	return []key.Binding{keys.Move, keys.Choose, says(keys.Back, "q", "quit"), help}
 }

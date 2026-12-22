@@ -1,8 +1,8 @@
 // A survivor's taunt as every page hears it: the same line in the same voice, wherever it is
 // heard. The host counts each survivor's taunts (a frame's `taunts`, wrapping at 256) and keeps
 // the line their last taunt chose on the taunt wheel (`tauntLine`, i+1 for line i), or 0 for
-// none: a double tap of J, a click on the HUD's slot, a bot now and then. A chosen line is
-// shouted as chosen; with none, every page picks it from the survivor's id and that count, so
+// none: a double tap of J or a click on the HUD's slot with no favourite, a bot now and then.
+// A chosen line is shouted as chosen; with none, every page picks it from the survivor's id and that count, so
 // no two pages can disagree, and the taunter's own page, which shouts at once on the key rather
 // than a round trip later, picks the one its next count will bring. A page hears a taunt when
 // the count moves, never on the first sight of a survivor (a join, a rejoin, a new game), and
@@ -99,6 +99,20 @@ export function linesOn(lines: number): number[] {
   const out: number[] = [];
   for (let i = 0; i < TAUNT_LINES; i++) if (lines & (1 << i)) out.push(i);
   return out;
+}
+
+// The line a double tap of J (and a click on the HUD's slot) shouts for a player with mask lines
+// on whose favourite is name (TAUNT_FAVOURITE), or none for the walk: no favourite, one this
+// page does not know, or one that is off.
+export function favouriteLine(lines: number, name?: string): number | undefined {
+  const i = TAUNT_WORDS.findIndex((w) => w.name === name);
+  return i >= 0 && lines & (1 << i) ? i : undefined;
+}
+
+// What that double tap does, in words for the hint and the slot's tooltip.
+export function favouriteWords(lines: number, name?: string): string {
+  if (!TAUNT_WORDS.some((w) => w.name === name)) return 'a random taunt';
+  return favouriteLine(lines, name) === undefined ? `a random taunt (your favourite, ${name}, is off)` : `your favourite taunt (${name})`;
 }
 
 // The shout of p's taunt n, chosen as the frame's tauntLine has it, none when p has every line

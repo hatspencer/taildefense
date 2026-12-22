@@ -23,6 +23,7 @@ import { BladePick } from './pick';
 import { helpHTML } from './help';
 import { linkBadge } from './link';
 import { TauntWheel } from './wheel';
+import { favouriteWords } from '../sound/taunt';
 import type { PathMsg } from '../protocol';
 import { Pad, focusFirst, navKey, step } from './nav';
 
@@ -314,8 +315,8 @@ export class Hud {
     const ts = mkSlot('slot taunt', keyboard.label('J'));
     ts.icon.innerHTML = TAUNT_ICON;
     const cap = el('div', 'cap', ts.root, 'taunt');
-    // A click is a taunt on the walk, as a double tap of J is; the wheel is J's alone.
-    ts.root.onclick = () => ctl.taunt();
+    // A click is the taunt a double tap of J is; the wheel is J's alone.
+    ts.root.onclick = () => ctl.tauntTwice();
     this.tipOn(ts.root, () => this.tauntTip());
     this.taunt = { ...ts, cap };
 
@@ -399,7 +400,7 @@ export class Hud {
   private tauntTip(): string {
     const t = this.ctl.game.welcome?.taunt;
     if (!t) return '';
-    return `<b>Taunt</b>${kbd('J')}<br>Shout: every creep within ${t.radius} tiles comes for you for ${t.time}s. Pull them off a teammate or into your turrets.<br>Hold ${kbd('J')} and move the mouse toward a line on the wheel, let go to shout it. Tap it twice, or click here, for a random line.<br><span class="muted">cooldown ${t.cool}s</span>`;
+    return `<b>Taunt</b>${kbd('J')}<br>Shout: every creep within ${t.radius} tiles comes for you for ${t.time}s. Pull them off a teammate or into your turrets.<br>Hold ${kbd('J')} and move the mouse toward a line on the wheel, let go to shout it. Tap it twice, or click here, for ${favouriteWords(this.ctl.me()?.tauntLines ?? 0, this.ctl.game.welcome?.tauntFavourite)}.<br><span class="muted">cooldown ${t.cool}s</span>`;
   }
 
   private medkitTip(): string {

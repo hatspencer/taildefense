@@ -82,8 +82,8 @@ td version   [--offline] [--json]
 - `--bots N` brings up to 3 bots to play beside you, also for `td` and `td serve`.
 - `td frame` renders 160×48 unless told otherwise. `--at` is seconds into the splash, or the watch's seconds on any other view.
 - `td config` knows NAME, PORT, DIFFICULTY, FOG, WAVES, MODE, WIPE, EVAC, VOLUME, MUSIC, END_SOUND,
-  RETICLE, RETICLE_SIZE, TAUNTS, BROWSER, SLACK_TOKEN and SLACK_CHANNEL. `td config KEY --reset` returns one to
-  its default.
+  RETICLE, RETICLE_SIZE, TAUNTS, TAUNT_FAVOURITE, BROWSER, SLACK_TOKEN and SLACK_CHANNEL.
+  `td config KEY --reset` returns one to its default.
 - `td update` rebuilds from the repo's main and reinstalls. `-b` takes a branch instead, and
   `-c` one commit of main to stay pinned to. The launcher only says when a newer one is out:
   td never updates itself.
@@ -117,7 +117,7 @@ Every setting can also come from the environment. The variables are `TAILDEFENSE
 `TAILDEFENSE_PORT`, `TAILDEFENSE_DIFFICULTY`, `TAILDEFENSE_FOG`, `TAILDEFENSE_WAVES`,
 `TAILDEFENSE_MODE`, `TAILDEFENSE_WIPE`, `TAILDEFENSE_EVAC`, `TAILDEFENSE_TAUNT_COOLDOWN`, `TAILDEFENSE_VOLUME`, `TAILDEFENSE_MUSIC`,
 `TAILDEFENSE_END_SOUND`, `TAILDEFENSE_RETICLE`, `TAILDEFENSE_RETICLE_SIZE`, `TAILDEFENSE_TAUNTS`,
-`TAILDEFENSE_BROWSER`,
+`TAILDEFENSE_TAUNT_FAVOURITE`, `TAILDEFENSE_BROWSER`,
 `TAILDEFENSE_SLACK_TOKEN` and `TAILDEFENSE_SLACK_CHANNEL`. `td config` says where each value in
 force came from.
 
@@ -187,7 +187,7 @@ view faces, however the camera is turned, and the camera follows while you walk.
 | 8, 9 | equip the katana (8) or the greatsword (9), once found |
 | G (hold) | hold a second to drop the weapon in hand for a teammate, upgrades and all. You keep at least one |
 | J (hold) | taunt with a line you pick: the taunt wheel opens in the middle of the screen. Move the mouse toward a line and let go to shout it. Every creep around you comes for you for 5 s, sleeping guards too |
-| J twice | taunt with a random line |
+| J twice | taunt with your favourite line, or a random one when you set none |
 | B | build bar ([below](#the-build-bar)) |
 | X | while placing the catapult pit, turn it an eighth of a turn ([below](#the-build-bar)) |
 | H twice | rebuild every destroyed building (its ghost stays where it stood) and repair everything damaged. The first press shows the cost. The team then waits 30 to 180 s, by difficulty |

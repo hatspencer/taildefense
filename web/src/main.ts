@@ -324,6 +324,7 @@ async function main(): Promise<void> {
       found: P.get('found') ?? undefined,
       places: labMode && P.get('lab') === 'places',
       taunts: P.has('taunts') ? (P.get('taunts') === 'all' ? ALL_TAUNT_LINES : P.get('taunts') === 'none' ? 0 : parseInt(P.get('taunts')!, 16) & ALL_TAUNT_LINES) : undefined,
+      favourite: P.get('favourite') ?? undefined,
     };
     demoKit = await loadDemo();
     // #lab=sound: the sound bench over the lab.
