@@ -1,0 +1,15 @@
+{
+  "maxBytes": 6000,
+  "families": {
+    "typescript": {
+      "title": "TypeScript",
+      "paths": ["web/src/**/*.ts", "web/test/**/*.mts", "web/tsconfig.json", "web/build.mjs", "web/package.json"],
+      "libraries": { "typescript": "npm:typescript" }
+    },
+    "three": {
+      "title": "three.js and camera-controls",
+      "paths": ["web/src/**/*.ts"],
+      "libraries": { "three": "npm:three", "types-three": "npm:@types/three", "camera-controls": "npm:camera-controls" }
+    }
+  }
+}
