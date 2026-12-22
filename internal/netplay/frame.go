@@ -711,11 +711,18 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 		}
 		b.u8(uint8(max(p.Respawn, 0) + .99))
 	case pgOrder:
-		b.u8(uint8(p.Order.Kind))
+		k := uint8(p.Order.Kind)
+		if p.Lone() {
+			k |= orderLone
+		}
+		b.u8(k)
 		var channel uint8
 		switch {
 		case p.Order.Kind == game.OrderLoot && p.Order.Site < len(w.Sites):
 			channel = uint8(min(p.Search/game.SiteDefs[w.Sites[p.Order.Site].Kind].Search, 1) * 255)
+			if p.Lone() {
+				channel = 1 // kneeling already, so the page draws them down on a knee
+			}
 		case p.Order.Kind == game.OrderRevive:
 			channel = uint8(min(p.Search/p.ReviveTime(), 1) * 255)
 		case p.Order.Kind == game.OrderPickup:
@@ -791,6 +798,10 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 		b.b = append(b.b, p.Gear[:]...)
 	}
 }
+
+// orderLone is the order byte's top bit: kneeling at a shrine's altar that takes two, waiting for
+// the other (game.Player.Lone).
+const orderLone = 0x80
 
 // deci is seconds as deciseconds in a byte, rounded up so a running timer never reads 0.
 func deci(s float32) uint8 {

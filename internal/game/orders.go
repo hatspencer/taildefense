@@ -33,6 +33,8 @@ type Order struct {
 	Struct  int        // OrderRepair, OrderGate: structure index
 	Site    int        // OrderLoot: site index
 	Started bool       // OrderLoot: the search has begun (an ambush may have sprung)
+	knelt   uint32     // OrderLoot: the tick it began
+	told    bool       // OrderLoot: told that the altar takes two (altar.go)
 	Mate    int        // OrderRevive: player index
 	Gun     uint16     // OrderPickup: the weapon's id
 	Build   StructKind // OrderBuild
@@ -137,7 +139,7 @@ func (w *World) order(p *Player, o Order) {
 		o.X, o.Y = w.inFence(o.X, o.Y)
 	}
 	p.Order = o
-	p.Search = 0
+	p.Search, p.lone = 0, false
 	p.walk.reset()
 	if o.Kind == OrderMove || o.Kind == OrderAttackMove || o.Kind == OrderBuild || o.Kind == OrderRepair || o.Kind == OrderLoot || o.Kind == OrderRevive || o.Kind == OrderPickup || o.Kind == OrderBoard || o.Kind == OrderGate {
 		w.route(p, o.X, o.Y)
@@ -270,6 +272,7 @@ const spawnShield = 5
 func (w *World) stepPlayers() {
 	for _, p := range w.Players {
 		p.Revived = 0 // revivers below set it again
+		p.lone = false
 	}
 	for _, p := range w.Players {
 		if !p.Connected {
@@ -588,8 +591,12 @@ func (w *World) act(p *Player, st Stats) int32 {
 			// Searching is all a survivor does: no shooting, and a hit starts it over. Guards
 			// don't forbid it; they only make it hard to get through without a scratch.
 			if p.Search == 0 && !o.Started {
-				o.Started = true
+				o.Started, o.knelt = true, w.Tick
 				w.ambushOnSearch(o.Site, p)
+			}
+			if s.Kind == SiteShrine && w.teamShrine() {
+				w.actAltar(p, o)
+				return -1
 			}
 			if p.Hurt > 0 {
 				p.Search = 0

@@ -41,6 +41,8 @@ type Session struct {
 	// NoHash spares Play hashing the world after every tick (Result.Hashes): only the last
 	// tick is hashed. A long soak game spent a tenth of its time on hashes nobody reads.
 	NoHash bool
+	// Altars is how many times survivors opened a shrine's altar together.
+	Altars int
 
 	// broke is the first broken rule a command met between ticks (coreHeld), which the next
 	// Step returns: Do's own error is a refusal, which callers rightly ignore.
@@ -151,9 +153,19 @@ func (s *Session) Step() error {
 	s.charge()
 	s.heavies()
 	held := s.coreHeld()
+	altar, team := s.W.Altar()
 	s.W.Step()
 	if err := held(); err != nil {
 		return fmt.Errorf("tick %d, wave %d: %w", s.W.Tick, s.W.Wave, err)
+	}
+	if altar >= 0 && s.W.Sites[altar].Searched {
+		hands := s.W.Sites[altar].Hands
+		if team && hands < game.AltarHands {
+			return fmt.Errorf("tick %d, wave %d: a team's altar opened to %d", s.W.Tick, s.W.Wave, hands)
+		}
+		if hands >= game.AltarHands {
+			s.Altars++
+		}
 	}
 	s.forget()
 	if err := s.W.Check(); err != nil {
@@ -225,9 +237,9 @@ func agree(w *game.World, r *netplay.Replica) error {
 	}
 	for i, p := range w.Players {
 		v := &r.Players[i]
-		if v.Alive != p.Alive || v.Aboard != p.Aboard || v.Gold != uint64(p.Gold) || v.Kills != uint64(p.Kills) || far(v.X, p.X) || far(v.Y, p.Y) {
-			return fmt.Errorf("player %s alive %v gold %d kills %d at %.2f,%.2f, world %v %d %d %.2f,%.2f",
-				p.Name, v.Alive, v.Gold, v.Kills, v.X, v.Y, p.Alive, p.Gold, p.Kills, p.X, p.Y)
+		if v.Alive != p.Alive || v.Aboard != p.Aboard || v.Lone != p.Lone() || v.Gold != uint64(p.Gold) || v.Kills != uint64(p.Kills) || far(v.X, p.X) || far(v.Y, p.Y) {
+			return fmt.Errorf("player %s alive %v waiting %v gold %d kills %d at %.2f,%.2f, world %v %v %d %d %.2f,%.2f",
+				p.Name, v.Alive, v.Lone, v.Gold, v.Kills, v.X, v.Y, p.Alive, p.Lone(), p.Gold, p.Kills, p.X, p.Y)
 		}
 		// What a delta leaves out when it has not changed must still be what the world says.
 		if err := agreeKit(p, v); err != nil {

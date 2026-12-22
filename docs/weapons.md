@@ -252,7 +252,9 @@ stand:
 ## Blades
 
 The crowbar (0) is held on brutal and in blades games. The katana (8) and the greatsword (9) are
-never sold: they are found, and only on the altar of a shrine. All three level at the armory
+never sold: they are found, and only on the altar of a shrine. With two or more survivors
+connected, two must kneel at the altar together, and the blade goes to the one who knelt first
+([game-design.md](game-design.md#shrines)). All three level at the armory
 like any weapon; handling is longer reach on a blade.
 
 | Blade | A swing |

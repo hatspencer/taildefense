@@ -494,6 +494,14 @@ Each site can be searched once, and every frame says whether it has been. Every 
 game restocks some searched sites, and their guards come back. Not on brutal: there loot comes
 once, and a searched site (a shrine too) stays searched unless the difficulty is lowered.
 
+A shrine is a team's work. With two or more survivors connected, `loot` on it walks a survivor
+to the altar. The first two get a place each, to either side of its middle. The search gets on only while two or more of them kneel there,
+and starts over when only one is left. That one has bit 7 of `order` set in the frame. The host
+gives the blade to the one who knelt first. `ALTAR_HANDS` in `web/src/protocol.ts` is the number
+the page's label goes by, and it is the host's `game.AltarHands`. A shrine's guards and ambushes
+are also twice as strong for a team. With one survivor connected, a shrine is searched as any
+other site.
+
 Most sites are guarded, like small dungeons: creeps (flag 4) sleep around them from the
 start of the game, stronger the higher the site's `guard`. Guards do not take part in waves
 and a wave ends without them. They wake when a survivor comes close or shoots one, chase,
@@ -615,10 +623,12 @@ u8   nPlayers
   u8   gear[4]        Armor, Boots, Vitamins, Scavenger
   u8   order          0 idle, 1 move, 2 attack-move, 3 attack, 4 hold, 5 build, 6 repair,
                       7 loot, 8 revive, 9 steer (walking with WASD), 10 pick up a weapon,
-                      11 board the evac Huey, 12 open or shut a gate
+                      11 board the evac Huey, 12 open or shut a gate; the low seven bits.
+                      Bit 7 (0x80): the survivor kneels alone at a shrine's altar that takes
+                      two, and waits for another hand
   u8   channel        how far the current search (order 7), revive (order 8), pickup
                       (order 10, 0.2 s) or boarding (order 11) is, 0..255;
-                      0 while walking there
+                      0 while walking there, 1 while bit 7 of order is set
   u8   revived        for a downed survivor: how far the best revive on them is, 0..255
   u8   emote          0 none, 1 taunting
   u8   emoteLeft      deciseconds left of the emote

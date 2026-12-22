@@ -50,6 +50,7 @@ type Creep struct {
 	// A sprinter outruns a survivor in bursts while it chases one; sprint is the burst left,
 	// below zero the rest before the next.
 	Sprinter bool
+	second   bool // a shrine's guard put down for a team (reinforce)
 	sprint   float32
 	slam     float32 // a brute or an abomination: seconds until it can slam the ground again; a broodmother: until her next sac
 	brood    uint8   // a broodmother: how many times she has split open (brood.go)
@@ -178,6 +179,7 @@ type Player struct {
 	fly, flyX, flyY  float32
 	flyHurt, flyStun float32
 	Search           float32 // seconds into searching a loot site or reviving a teammate
+	lone             bool    // alone at an altar that takes two this tick (Lone)
 	Revived          float32 // while down: how far the best revive on them is, 0..1
 	Emote            uint8   // 0 none, 1 taunting
 	EmoteLeft        float32

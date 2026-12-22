@@ -34,7 +34,7 @@ import { keyboard } from './keys';
 import { showRoute } from './routehold';
 import { ALL_TAUNT_LINES } from './sound/taunt';
 
-// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&gateopen&route&churn&fixwait=42&corewait=3&webgl
+// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&gateopen&route&churn&fixwait=42&corewait=3&altar&webgl
 // A malformed escape is left as typed rather than failing the start.
 function unescape(v: string): string {
   try { return decodeURIComponent(v); } catch { return v; }
@@ -319,6 +319,7 @@ async function main(): Promise<void> {
       fixWait: Number(P.get('fixwait') ?? 0) || 0,
       coreWait: Number(P.get('corewait') ?? 0) || 0,
       waiting: P.has('waiting'),
+      altar: P.has('altar') ? (P.get('altar') === 'you' ? 'you' : 'mira') : undefined,
       dark: Number(P.get('dark') ?? 0) || 0,
       cone: Number(P.get('cone') ?? 0) || 0,
       found: P.get('found') ?? undefined,

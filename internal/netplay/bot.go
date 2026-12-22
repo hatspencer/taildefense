@@ -33,6 +33,7 @@ type Bot struct {
 	eager      bool            // readies up as soon as it is done
 	gun        uint16          // the weapon on the ground it last went for
 	noGun      map[uint16]bool // weapons on the ground it could not get to
+	hand       bool            // out to open the shrine's altar with a teammate (altar)
 	owned      uint32          // the weapons it carried when it last looked, a bit a kind
 }
 
@@ -161,6 +162,11 @@ func (b *Bot) Act(w *game.World, do func(Cmd)) {
 	// A weapon lying about is the bot's if nothing is about to bite, and it sees the pickup
 	// through rather than let shopping, building or fighting call it off.
 	if b.pickup(w, p, do) {
+		return
+	}
+
+	// The shrine's altar takes two: a bot goes to the one who is at it, or sees it through.
+	if b.altar(w, p, do) {
 		return
 	}
 
@@ -305,6 +311,75 @@ func (b *Bot) radioEvac(w *game.World, p *game.Player, do func(Cmd)) bool {
 		return true
 	}
 	return false
+}
+
+// The altar: a bot is at it within altarNear of it, clears what is awake within altarClear before
+// it kneels, sets out for one within altarRaid with a teammate about, and comes to a teammate's help from as far as it can walk before the break ends,
+// altarPace tiles a second, with altarTime seconds to open it.
+const altarNear, altarClear, altarRaid, altarPace, altarTime = 14, 9, 35, 4, 12
+
+// altar is a bot's part in opening a shrine's altar that takes two (game.World.Altar), and
+// reports whether it took charge of the bot. A bot already sent there to loot sees it through;
+// another goes to join whoever is at the altar, a person or a bot, when they have no second yet,
+// and from wave 8 on, armed for its guards, sets out for a shrine near by with a teammate.
+// Both put down what is awake about them first: a hit starts the search over for everyone. When
+// the break runs out it lets go, and one left waiting alone goes home.
+func (b *Bot) altar(w *game.World, p *game.Player, do func(Cmd)) bool {
+	si, team := w.Altar()
+	out := w.Phase == game.PhaseBuild && !w.Opening() && w.FirstBreak() > exploreUntil ||
+		w.Phase == game.PhaseWave && w.CreepsLeft < exploreFew
+	at := func(o *game.Player) bool {
+		return o.Order.Kind == game.OrderLoot && o.Order.Site == si
+	}
+	if si < 0 || !team || !out || w.RadioOpen() || p.HP < p.MaxHP*.4 || onFeet(w) < 2 {
+		if b.hand && p.Lone() {
+			do(Cmd{Op: OpMove, X: w.CoreX + b.jitter(6), Y: w.CoreY + b.jitter(6)})
+		}
+		b.hand = false
+		return false
+	}
+	s := &w.Sites[si]
+	if !b.hand {
+		others, mates := 0, 0
+		for _, o := range w.Players {
+			if o != p && o.Alive && o.Connected && (at(o) || d2(o.X, o.Y, s.SX, s.SY) < altarNear*altarNear) {
+				others++
+			}
+			if o != p && o.Alive && o.Connected && d2(o.X, o.Y, s.SX, s.SY) < altarRaid*altarRaid {
+				mates++
+			}
+		}
+		walk := math.Sqrt(float64(d2(p.X, p.Y, s.SX, s.SY)))/altarPace + altarTime
+		time := w.Phase == game.PhaseWave || walk < float64(w.FirstBreak())
+		raid := mates > 0 && w.Wave >= 8 && w.Phase == game.PhaseBuild && d2(p.X, p.Y, s.SX, s.SY) < altarRaid*altarRaid
+		b.hand = at(p) || time && (others == 1 || raid)
+		if !b.hand {
+			return false
+		}
+	}
+	b.exploring = true
+	if ci := b.nearestShown(w, p, p.X, p.Y, altarClear); ci >= 0 {
+		if c := &w.Creeps[ci]; p.Order.Kind != game.OrderAttack || p.Order.Target != c.ID || b.rng.IntN(6) == 0 {
+			do(Cmd{Op: OpAttack, T: c.ID})
+		}
+		b.cast(p, &w.Creeps[ci], do)
+		return true
+	}
+	if !at(p) {
+		do(Cmd{Op: OpLoot, T: uint16(si)})
+	}
+	return true
+}
+
+// onFeet is how many survivors in the game are on their feet.
+func onFeet(w *game.World) int {
+	n := 0
+	for _, o := range w.Players {
+		if o.Alive && o.Connected {
+			n++
+		}
+	}
+	return n
 }
 
 // padNear is how near the pad a bot waits for a radioed Huey, fighting; within mastNear of the
@@ -640,16 +715,7 @@ func (b *Bot) fight(w *game.World, p *game.Player, do func(Cmd)) {
 	if p.Order.Kind != game.OrderAttack || b.rng.IntN(6) == 0 {
 		do(Cmd{Op: OpAttack, T: c.ID})
 	}
-	for a := 0; a < game.NumAbilities; a++ {
-		ready := p.Abil[a].Cool <= 0
-		if a == game.AbUltimate {
-			ready = p.Ult >= 1 && p.BuffLeft <= 0
-		}
-		if p.Abil[a].Lv > 0 && ready && b.rng.IntN(3) == 0 {
-			do(Cmd{Op: OpAbility, A: uint8(a), X: c.X, Y: c.Y})
-			break
-		}
-	}
+	b.cast(p, c, do)
 	if p.TauntCool <= 0 && p.HP > p.MaxHP*.7 && b.rng.IntN(15) == 0 {
 		do(Cmd{Op: OpTaunt, A: botTauntLine(p, w.Tick)})
 	}
@@ -659,6 +725,20 @@ func (b *Bot) fight(w *game.World, p *game.Player, do func(Cmd)) {
 	if p.HP < p.MaxHP*.25 && b.rng.IntN(3) == 0 {
 		// Fall back to the generator to live.
 		do(Cmd{Op: OpMove, X: w.CoreX + b.jitter(3), Y: w.CoreY + b.jitter(3)})
+	}
+}
+
+// cast uses an ability that is ready on creep c, now and then.
+func (b *Bot) cast(p *game.Player, c *game.Creep, do func(Cmd)) {
+	for a := 0; a < game.NumAbilities; a++ {
+		ready := p.Abil[a].Cool <= 0
+		if a == game.AbUltimate {
+			ready = p.Ult >= 1 && p.BuffLeft <= 0
+		}
+		if p.Abil[a].Lv > 0 && ready && b.rng.IntN(3) == 0 {
+			do(Cmd{Op: OpAbility, A: uint8(a), X: c.X, Y: c.Y})
+			return
+		}
 	}
 }
 
@@ -974,8 +1054,16 @@ func (b *Bot) site(w *game.World, p *game.Player) int {
 			claimed[o.Order.Site] = true
 		}
 	}
+	// An altar that takes two is not for a bot with nobody else standing.
+	lone, team := w.Altar()
+	if !team || onFeet(w) > 1 {
+		lone = -1
+	}
 	best, bi := float64(70), -1
 	for i, st := range w.Sites {
+		if i == lone {
+			continue
+		}
 		if st.Searched || !st.Kind.Lootable() || st.Kind == game.SiteMast || (st.Guards > 0 && int(st.Guard) >= 3 && w.Wave < 8) {
 			continue
 		}

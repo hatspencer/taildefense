@@ -148,7 +148,11 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		for _, g := range p.Gear {
 			e.u8(g)
 		}
-		e.u8(uint8(p.Order))
+		order := uint8(p.Order)
+		if p.Lone {
+			order |= 0x80
+		}
+		e.u8(order)
 		e.u8(uint8(min(max(p.Channel, 0), 1) * 255))
 		e.u8(uint8(min(max(p.Revived, 0), 1) * 255))
 		e.u8(p.Emote)

@@ -77,6 +77,7 @@ func (w *World) Step() {
 		w.CreepsLeft = w.creepsLeft(w.waveCreeps())
 	}
 
+	w.settleShrines()
 	w.stepWanderers()
 	w.stepWeather()
 	w.updateFlow()

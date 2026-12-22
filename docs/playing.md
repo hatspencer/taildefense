@@ -236,6 +236,10 @@ to search.
   it calls the evac Huey instead.
 - **Shrine altar:** a new blade stands on it ten waves after the last was taken, with the
   guards back. From wave 20 its champion is a goliath, also one still asleep at its post.
+- **Two at the altar:** in a team, two survivors must kneel at it together until it opens. If
+  one is hit, falls or gets up and fewer than two are left, it starts over. The first to kneel
+  gets the blade, and the guards and ambushes are about twice as strong. Alone in the game, you
+  open it yourself.
 - **Supply crate:** after every tenth wave one comes down outside the walls under green smoke.
   Stand by it a few seconds, unhurt: gold and full medkits for everyone, a rare find for you.
   From 14 to 26 December it comes wrapped as a Christmas present.
@@ -390,5 +394,6 @@ music; see [settings.md](settings.md).
   crowbar, the katana or the greatsword when you join. The shrine is still the only place to
   find another.
 - **Bots** (`td host --bots 2`, up to three): they shop, build turrets, fight, loot, revive and
-  board the Huey. In a radio game one bot makes the call, and then they all make for the pad. They count as players, so the waves grow with them and they take their share
-  of the gold.
+  board the Huey. A bot comes to help a teammate kneeling at the shrine's altar when it has the
+  time. In a radio game one bot makes the call, and then they all make for the pad. They count as
+  players, so the waves grow with them and they take their share of the gold.

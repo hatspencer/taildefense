@@ -24,6 +24,7 @@ want('ann found 60 gold in a fire engine, and a medkit', 'lootMed', 0);
 want('ann found a Rocket launcher in a lair  ·  jackpot', 'jackpot');
 want('ann found 712 gold (and 96 for everyone else) in a army truck  ·  jackpot', 'jackpot');
 want("ann took what lay on the shrine's altar: a Katana and 300 gold  ·  legendary", 'jackpot');
+want("ann and bo opened the shrine's altar together  ·  ann took what lay on the shrine's altar: a Katana and 300 gold  ·  legendary", 'jackpot');
 want("ann emptied the military base's armoury: a Rocket launcher, a Minigun with damage 2, Pistol parts (damage → 2), a medkit  ·  jackpot", 'jackpot');
 want('bo raided an overrun outpost: a Rifle, 200 gold, boots (→ 1)  ·  rare', 'lootGun');
 want('bo raided an overrun outpost: 310 gold, boots (→ 1), 180 gold  ·  rare', 'lootParts');

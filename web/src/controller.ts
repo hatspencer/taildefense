@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { CameraRig } from './camera';
-import { artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, radioEvac, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_CORE, K_GATE, K_SNIPER } from './protocol';
+import { ALTAR_HANDS, artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, radioEvac, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_CORE, K_GATE, K_SNIPER } from './protocol';
 import type { Effects } from './scene/effects';
 import { keyboard } from './keys';
 import { coreRefusal, fixRefusal } from './hud/fixwait';
@@ -220,6 +220,12 @@ export class Controller {
         if (f.evac !== EvacStage.None) return `${name} · the evac is called`;
       }
       return `${name} · ${f.siteSearched(i) ? 'the set is still cooling' : 'throw the switch: a supply drop to the base, and the dead come to the mast'}`;
+    }
+    if (s.kind === SiteKind.Shrine && !f.siteSearched(i)) {
+      // In a team its altar opens to two at once (internal/game/altar.go).
+      const team = f.players.slice(0, f.nPlayers).filter((p) => p.flags & PF_CONNECTED), lone = team.find((p) => p.lone);
+      if (lone) return `${name} · ${lone.id === wd?.you ? 'you wait' : `${lone.name} waits`} for another hand at the altar`;
+      if (team.length >= ALTAR_HANDS) return `${name} · it takes two: kneel at the altar together`;
     }
     const wary = this.game.guardsLeft(i) === -2 ? (s.guard ?? 0) > 0 : f.siteGuards(i) > 0;
     return `${name} · ${f.siteSearched(i) ? 'searched' : wary ? 'search, if you dare' : 'search'}`;

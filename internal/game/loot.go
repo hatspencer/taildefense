@@ -258,6 +258,9 @@ type Site struct {
 	Ruin     RuinKind // a house's shape, which the page builds its walls to suit (ruins.go)
 
 	fuse   float32 // a fuel pump hit: seconds until it goes up, 0 while it stands (station.go)
+	Hands  uint8   // a looted shrine: how many opened its altar together, 0 for one alone (altar.go)
+	team   bool    // a shrine whose guards are a team's (settleShrines)
+	dealt  uint8   // guards put down, to tell whether any has fallen
 	refill int     // a looted shrine: the wave at whose start its altar and its dead come back (legend.go)
 	by     int8    // who set the pump off, -1 nobody
 	pulse  float32 // a lit fair's generator: seconds until the midway's next draw (bigsites.go)
@@ -340,7 +343,16 @@ func (w *World) OrderLoot(p *Player, si int) error {
 	if s.Searched && s.Kind != SiteFairGen {
 		return fmt.Errorf("the %s has been searched already", SiteDefs[s.Kind].lower())
 	}
-	w.order(p, Order{Kind: OrderLoot, Site: si, X: s.SX, Y: s.SY})
+	x, y := s.SX, s.SY
+	if s.Kind == SiteShrine {
+		// Asked again while kneeling at a team's altar: it carries on, as a revive does. A new
+		// order would start both survivors over.
+		if w.teamShrine() && w.kneels(p, s) {
+			return nil
+		}
+		x, y = w.altarSpot(p, si)
+	}
+	w.order(p, Order{Kind: OrderLoot, Site: si, X: x, Y: y})
 	return nil
 }
 
@@ -991,6 +1003,9 @@ func (w *World) springAmbush(si int, p *Player) {
 	grave := s.Kind == SiteCemetery
 	if grave {
 		n += n / 2 // a whole yard of graves
+	}
+	if s.Kind == SiteShrine && w.teamShrine() {
+		n *= AltarHands
 	}
 	hp := df.Guard * (1 + .15*float32(s.Guard))
 	got := 0
