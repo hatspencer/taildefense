@@ -41,6 +41,7 @@ type PlayerView struct {
 	HP, MaxHP                                  uint16
 	Order                                      game.OrderKind
 	Channel                                    float32 // how far a search or revive is, 0..1
+	Lone                                       bool    // kneeling at an altar that takes two, waiting for the other
 	Revived                                    float32 // while down: how far a revive on them is
 	Emote                                      uint8
 	EmoteLeft, TauntCool                       float32 // seconds
@@ -656,7 +657,8 @@ func (p *PlayerView) group(d *dec, g int) {
 		}
 		p.Respawn = d.u8()
 	case pgOrder:
-		p.Order = game.OrderKind(d.u8())
+		k := d.u8()
+		p.Order, p.Lone = game.OrderKind(k&^orderLone), k&orderLone != 0
 		p.Channel = float32(d.u8()) / 255
 		p.Revived = float32(d.u8()) / 255
 	case pgScore:

@@ -1130,6 +1130,27 @@ every-fifth-wave restock, whose third of a chance made the second blade luck rat
 plan. On brutal, where loot comes once, it does not come back at all. A long wait, so a blade for everyone is a long game's reward, not a habit. Pillars are walls
 to creeps and shots, so the court is a place to fight in, not just to cross.
 
+**In a team the altar takes two** (the owner, 2026-12-21). With two or more survivors connected it
+opens only while two living ones kneel at it together for the whole search. The search starts
+over when a hit, a fall, leaving or getting up leaves fewer than two; a third may kneel too. One
+alone waits, and is told once per try: "I'm too weak alone... I need another hand". The guards and
+ambushes are at about two players' strength: the champion has twice the health, every other guard
+has a second like it, and an ambush brings twice the creeps. With one survivor connected the
+shrine is as a lone survivor always had it. A downed teammate counts as connected (revive them);
+a disconnected one does not.
+
+Defaults, not confirmed by the owner:
+
+- One blade per altar, to the one who knelt first.
+- No scaling past two, for three or four survivors.
+- The guards change between lone and team strength only while all of them are asleep and unhurt
+  and nobody has entered the court. A fight begun is finished against the guards it began with,
+  so leaving or joining in it neither heals nor shrinks them; they stay so until the refill, and
+  any still alive then stay as they are. An ambush goes by who is connected when it springs.
+
+A known gap, left on purpose: a survivor can disconnect before the fight and rejoin once the
+guards are awake at lone strength.
+
 ## Noise and aggro
 
 - Gunfire wakes guards nearby and pulls wave creeps in earshot. Rain and storms muffle it.

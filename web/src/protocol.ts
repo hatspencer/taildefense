@@ -23,6 +23,9 @@ export const K_CORE = 1, K_ARMORY = 2, K_WALL = 3, K_GATE = 4, K_GUN = 5, K_CANN
 export const stickyKind = (k: number): boolean => k === K_WALL || k === K_GATE;
 export const MAX_PLAYERS = 8;
 
+// How many survivors it takes to open a shrine's altar in a team (internal/game/altar.go
+// AltarHands); one survivor connected opens it alone.
+export const ALTAR_HANDS = 2;
 export const enum Tile { Grass = 0, Dirt = 1, Floor = 2, Sand = 3, Water = 4, Tree = 5, Rock = 6 }
 // Evac: the last wave is over and the Huey is coming for the survivors at the helipad.
 export const enum Phase { Build = 0, Wave = 1, Over = 2, Evac = 3 }
@@ -511,7 +514,8 @@ export class Player {
   levels = new Uint8Array(WEAPON_SLOTS * 4); gear = new Uint8Array(4);
   // channel: the current search's (order Loot) or revive's (order Revive) progress, 0..1.
   // revived: for a downed survivor, how far someone's revive of them is, 0..1.
-  order = 0; channel = 0; revived = 0; emote = 0; emoteLeft = 0; tauntCool = 0; stamina = 1; sprinting = false; winded = false; stunned = false; held = false; airborne = false; goggles = false; shielded = false; aboard = false; look = 0; buff = 0; buffLeft = 0;
+  // lone: kneeling at a shrine's altar, waiting for another hand.
+  order = 0; lone = false; channel = 0; revived = 0; emote = 0; emoteLeft = 0; tauntCool = 0; stamina = 1; sprinting = false; winded = false; stunned = false; held = false; airborne = false; goggles = false; shielded = false; aboard = false; look = 0; buff = 0; buffLeft = 0;
   // The ultimate's meter, 0..1; buff is the weapon whose ultimate runs + 1, for buffLeft seconds.
   ult = 0;
   abLevel = new Uint8Array(4); abCool = new Float32Array(4);
@@ -706,7 +710,7 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
     const ev = d.getUint32(o, true); o += 4;
     for (let k = 0; k < WEAPON_SLOTS; k++) p.evo[k] = (ev >>> (2 * k)) & 3;
     p.gear.set(bytes.subarray(o, o + 4)); o += 4;
-    p.order = d.getUint8(o); p.channel = d.getUint8(o + 1) / 255; p.revived = d.getUint8(o + 2) / 255;
+    p.order = d.getUint8(o) & 0x7f; p.lone = (d.getUint8(o) & 0x80) !== 0; p.channel = d.getUint8(o + 1) / 255; p.revived = d.getUint8(o + 2) / 255;
     p.emote = d.getUint8(o + 3); p.emoteLeft = d.getUint8(o + 4) / 10; p.tauntCool = d.getUint16(o + 5, true) / 10;
     p.stamina = d.getUint8(o + 7) / 255; const sp = d.getUint8(o + 8); p.sprinting = (sp & 1) !== 0; p.winded = (sp & 2) !== 0; p.stunned = (sp & 4) !== 0; p.goggles = (sp & 8) !== 0; p.shielded = (sp & 16) !== 0; p.aboard = (sp & 32) !== 0; p.held = (sp & 64) !== 0; p.airborne = (sp & 128) !== 0;
     p.look = d.getUint32(o + 9, true);

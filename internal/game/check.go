@@ -109,6 +109,9 @@ func (w *World) Check() error {
 		if p.Aboard && (p.Alive || w.Phase != PhaseEvac && w.Phase != PhaseOver) {
 			return fmt.Errorf("%s aboard the Huey, alive %v in phase %s", p.Name, p.Alive, w.Phase)
 		}
+		if p.Lone() && (p.Search > 0 || w.Sites[p.Order.Site].Kind != SiteShrine) {
+			return fmt.Errorf("%s waits at site %d, %.2fs into a search", p.Name, p.Order.Site, p.Search)
+		}
 		if p.Alive && p.HP <= 0 {
 			return fmt.Errorf("%s alive on %v hp", p.Name, p.HP)
 		}

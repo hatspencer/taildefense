@@ -3,7 +3,7 @@
 // so demo mode exercises the real parsing path.
 import { dispatch, type Handlers, type Transport } from '../net';
 import {
-  CAMP_RING, type Command, MAX_CREEPS, Tile, Phase, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING,
+  ALTAR_HANDS, CAMP_RING, KATANA, type Command, MAX_CREEPS, Tile, Phase, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING,
   PF_HURT, PF_MOVING, PF_READY, PF_RELOADING, CF_BURNING, CF_SLOWED, CF_GUARD, CF_HUNTING, CF_SIEGE, CF_ASLEEP,
   CF_WINDUP, CF_STRIKE, CX_AIR, OWNED_BREAKER, OWNED_PICKING, CX_HELD, K_BAIT, K_CATAPULT, WEAPON_SLOTS, EvacStage,
   BlastKind, EffectKind, Emote, lootable, type RailLine, scenery, type SiteDef, SiteKind, TRACER_HELI, TRACER_ULT, WET, Weather, type Welcome,
@@ -16,6 +16,7 @@ import { coreRefusal } from '../hud/fixwait';
 import { type Blocker, type Fence, Wrecks, canStand, fenceStep, move, stamina, steerAngle, steerTurns, stride, tileBlocked } from '../predict';
 import { type DemoMap, generateMap, rng } from './map';
 import { BASE_PLAN, basePadAt } from '../scene/places';
+import { SHRINE_PLAN, shrineTile } from '../scene/shrine';
 import { placesMap } from './places';
 import { DEFAULT_TAUNT_LINES, TAUNT_LINES, linesOn } from '../sound/taunt';
 import { type Ground, Reach, REFUSED, mapWalk } from '../mapwalk';
@@ -66,6 +67,10 @@ export interface DemoOptions {
   // #demo&waiting: the opening as a real host plays it, before wave 1 with no clock, waiting
   // for you to ready (Y) and then 3 s.
   waiting?: boolean;
+  // #demo&altar: a shrine just north of the base, its guards dead, mira kneeling alone at its
+  // altar and you in its court, to be the other hand (E on it). #demo&altar=you: you kneel
+  // alone, and a teammate comes after a while.
+  altar?: 'mira' | 'you';
   // #demo&taunts=all: your survivor's taunt lines, all, none or a mask in hex (3fff), so the
   // taunt wheel can be looked at with each count of lines; the default lines otherwise.
   taunts?: number;
@@ -118,7 +123,8 @@ interface DPlayer {
   // buff: the weapon whose ultimate runs + 1, 0 for none; ult its meter, 0..1.
   buildKind: number; buildFacing?: number; repairId: number; buff: number; buffLeft: number; ult: number; abLevel: number[]; abCool: number[];
   ready: boolean; fireCd: number; shot: number; hurt: number; harm: number; moving: boolean; wander: number;
-  site: number; searchT: number; revTarget: number; channel: number; emoteLeft: number; tauntCool: number; taunts: number; tauntLine: number; tauntLines: number; downT: number; look: number;
+  // knelt: the tick they knelt at the shrine's altar, 0 not yet; loneT the seconds alone there, 0 with another at it.
+  site: number; searchT: number; knelt: number; loneT: number; revTarget: number; channel: number; emoteLeft: number; tauntCool: number; taunts: number; tauntLine: number; tauntLines: number; downT: number; look: number;
   medkits: number; heal: number; steerTurns: number; steerLeft: number;
   // Sprint held, and the stamina it spends, as noise.go has them.
   sprint: boolean; stamina: number; winded: boolean;
@@ -261,6 +267,7 @@ export class DemoHost implements Transport {
     this.welcome.core = { x: W / 2 + 0.5, y: H / 2 + 0.5 };
     const far = this.expanse();
     this.sites = this.placeSites(m, far).filter((s) => !far.keep.some((k) => Math.hypot(s.x + s.w / 2 - k.x, s.y + s.h / 2 - k.y) < k.r)).concat(far.sites);
+    if (opt.altar) this.shrine(m);
     let lines = [far.line];
     if (opt.places) {
       const r = m.ring, p = placesMap(this.tiles, this.sites, lines, W, H, [r.x0 - 4, r.y0 - 4, r.x1 + 4, r.y1 + 4]);
@@ -381,6 +388,14 @@ export class DemoHost implements Transport {
     if (this.opt.down) { const k = this.players[2]; k.hp = 0; k.respawn = 25; k.downT = 0; k.x = cx + 3; k.y = cy + 6; }
     this.weather = this.opt.weather !== undefined && this.opt.weather >= 0 ? this.opt.weather : 0;
     this.weatherAmt = this.weather ? 1 : 0; this.nextWeather = this.weather; this.weatherT = 30;
+    const altar = this.opt.altar ? this.sites.findIndex((s) => s.kind === SiteKind.Shrine) : -1;
+    if (altar >= 0) {
+      const s = this.sites[altar], at = this.players[this.opt.altar === 'you' ? 0 : 1];
+      this.searched[altar] = 0;
+      me.x = s.sx + 1.5; me.y = s.sy + 4;
+      at.x = s.sx; at.y = s.sy + 1.5;
+      this.lootOrder(at, altar);
+    }
     this.effects = [];
     this.crates = [];
     this.guns = [];
@@ -417,7 +432,7 @@ export class DemoHost implements Transport {
       gold: 400 + id * 150, kills: 40 + id * 17, damage: 9000 + id * 2100, owned: 1 | (1 << cur),
       levels: new Uint8Array(WEAPON_SLOTS * 4), gear: new Uint8Array(4), order: Order.Idle, tx: x, ty: y, target: -1, buildKind: 0,
       repairId: -1, buff: 0, buffLeft: 0, ult: 0, abLevel: [1, 0, 0, 0], abCool: [0, 0, 0, 0], ready: bot, fireCd: 0, shot: 0, hurt: 0, harm: 0,
-      evo: 0, rounds: 0, moving: false, wander: 2 + id, site: -1, searchT: 0, revTarget: -1, channel: 0, emoteLeft: 0, tauntCool: 0, taunts: 0, tauntLine: 0, tauntLines: bot ? DEFAULT_TAUNT_LINES : this.opt.taunts ?? DEFAULT_TAUNT_LINES, downT: 0, medkits: 1, heal: 0, steerTurns: 0, steerLeft: 0, sprint: false, stamina: 1, winded: false, gunId: 0, st: [0, 0, 0, 0, 0, 0],
+      evo: 0, rounds: 0, moving: false, wander: 2 + id, site: -1, searchT: 0, knelt: 0, loneT: 0, revTarget: -1, channel: 0, emoteLeft: 0, tauntCool: 0, taunts: 0, tauntLine: 0, tauntLines: bot ? DEFAULT_TAUNT_LINES : this.opt.taunts ?? DEFAULT_TAUNT_LINES, downT: 0, medkits: 1, heal: 0, steerTurns: 0, steerLeft: 0, sprint: false, stamina: 1, winded: false, gunId: 0, st: [0, 0, 0, 0, 0, 0],
       // A random survivor, a different outfit for each.
       look: ((Math.floor(this.rnd() * 0x10000000) << 4) | (id * 3 % 10)) >>> 0,
     };
@@ -767,6 +782,18 @@ export class DemoHost implements Transport {
     }
   }
 
+  // A shrine (internal/game/legend.go) north of the base, its gate south towards it, whatever
+  // stood there cleared.
+  private shrine(m: DemoMap): void {
+    const s: SiteDef = { kind: SiteKind.Shrine, x: W / 2 - 6, y: m.ring.y0 - 24, w: 13, h: 13, sx: W / 2 + 0.5, sy: m.ring.y0 - 20.5, tier: 1, guard: 0, yaw: Math.PI / 2 };
+    for (let y = s.y - 3; y < s.y + s.h + 3; y++) for (let x = s.x - 3; x < s.x + s.w + 3; x++) if (this.tiles[y * W + x] >= Tile.Water) this.tiles[y * W + x] = Tile.Grass;
+    SHRINE_PLAN.forEach((row, ly) => [...row].forEach((c, lx) => {
+      const [x, y] = shrineTile(s, lx, ly);
+      if (c !== ' ') this.tiles[y * W + x] = c === '.' || c === 's' ? Tile.Floor : Tile.Rock;
+    }));
+    this.sites = this.sites.filter((o) => o.x > s.x + s.w + 3 || o.x + o.w < s.x - 3 || o.y > s.y + s.h + 3 || o.y + o.h < s.y - 3).concat(s);
+  }
+
   // Guards sleep around their sites from the start: more and tougher the higher the site's guard.
   private spawnGuards(): void {
     this.guardIds = this.sites.map(() => []);
@@ -814,6 +841,42 @@ export class DemoHost implements Transport {
     }
   }
 
+  // p told to search site i. At a shrine's altar, which takes two, each has a place of their own
+  // to kneel, and asked again there they stay on it.
+  private lootOrder(p: DPlayer, i: number): void {
+    const s = this.sites[i], altar = s.kind === SiteKind.Shrine;
+    if (altar && p.order === Order.Loot && p.site === i && p.knelt) return;
+    const taken = (x: number) => this.players.some((o) => o !== p && o.hp > 0 && o.order === Order.Loot && o.site === i && o.tx === x);
+    p.tx = altar ? [s.sx - 0.75, s.sx + 0.75].find((x) => !taken(x)) ?? s.sx : s.sx; p.ty = s.sy;
+    p.order = Order.Loot; p.site = i; p.searchT = 0; p.knelt = 0; p.loneT = 0;
+  }
+
+  // A tick at the shrine's altar, as internal/game/altar.go actAltar has it: the search gets on
+  // only while another kneels there too, and one alone waits. True while the order goes on.
+  private stepAltar(p: DPlayer): boolean {
+    p.knelt ||= this.tick + 1;
+    const team = this.players.filter((o) => o.hp > 0 && o.order === Order.Loot && o.site === p.site && o.knelt);
+    if (team.length < ALTAR_HANDS) {
+      if (p.loneT === 0 && !p.bot) this.toast("I'm too weak alone... I need another hand", 0);
+      p.loneT += DT; p.searchT = 0;
+      return true;
+    }
+    for (const o of team) o.loneT = 0;
+    if (p.hurt > 0.2 || team.every((o) => o === p || o.hurt > 0.2)) { p.searchT = 0; return true; }
+    p.searchT += DT;
+    if (p.searchT < this.welcome.siteKinds[SiteKind.Shrine].search) return true;
+    // The blade is for the one who knelt first; everyone gets up.
+    team.sort((a, b) => a.knelt - b.knelt);
+    const s = this.sites[p.site], first = team[0];
+    this.searched[p.site] = 1; first.st[3]++;
+    first.owned |= 1 << KATANA; first.gold += 300;
+    this.bl.push(s.x + s.w / 2, s.y + s.h / 2, 1, 5);
+    const names = team.map((o) => o.name), last = names.pop();
+    this.notes.push({ level: 1, text: `${names.join(', ')} and ${last} opened the shrine's altar together  ·  ${first.name} took what lay on the shrine's altar: a Katana and 300 gold  ·  legendary` });
+    for (const o of team) { o.order = Order.Idle; o.searchT = 0; }
+    return false;
+  }
+
   // Walking to a site and searching it; true while the order goes on.
   private stepLoot(p: DPlayer): boolean {
     const s = this.sites[p.site];
@@ -822,7 +885,8 @@ export class DemoHost implements Transport {
     const kind = this.welcome.siteKinds[s.kind];
     const reach = s.kind === SiteKind.House ? 0.3 : 1.2;
     const ox = p.x, oy = p.y;
-    if (!this.walk(p, s.sx, s.sy, reach)) {
+    const altar = s.kind === SiteKind.Shrine && this.players.length >= ALTAR_HANDS;
+    if (altar ? !p.knelt && !this.walk(p, p.tx, p.ty, 0.1) : !this.walk(p, s.sx, s.sy, reach)) {
       // The demo has no pathfinding: squeeze through a ruin's wall rather than stick to it.
       if (p.x === ox && p.y === oy) {
         const d = Math.hypot(s.sx - p.x, s.sy - p.y), sp = Math.min(d, 4.2 * DT);
@@ -831,6 +895,7 @@ export class DemoHost implements Transport {
       p.searchT = 0;
       return true;
     }
+    if (altar) return this.stepAltar(p);
     if (p.hurt > 0.2 && p.searchT > 0) { this.toast('search interrupted'); p.searchT = 0; return false; }
     p.searchT += DT;
     if (p.searchT < kind.search) return true;
@@ -1285,7 +1350,7 @@ export class DemoHost implements Transport {
     return this.coreFixAt > this.tick ? coreRefusal((this.coreFixAt - this.tick) / DEMO_TICK_RATE) : null;
   }
 
-  private toast(text: string): void { dispatch(this.h, JSON.stringify({ t: 'toast', level: 2, text })); }
+  private toast(text: string, level = 2): void { dispatch(this.h, JSON.stringify({ t: 'toast', level, text })); }
 
   private armory(): DStruct { return this.structs[1]; }
   private atArmory(p: DPlayer): boolean {
@@ -1354,7 +1419,10 @@ export class DemoHost implements Transport {
         p.order = Order.Revive; p.revTarget = down.id; p.channel = 0;
       }
       if (this.phase === Phase.Wave && p.tauntCool <= 0 && this.rnd() < 0.004) this.taunt(p);
-      if (p.order !== Order.Revive) p.wander -= DT;
+      // You waiting alone at the altar for a while, one comes to be the other hand.
+      const lone = this.players.find((o) => !o.bot && o.hp > 0 && o.order === Order.Loot && o.loneT > 8);
+      if (lone && p.order !== Order.Revive && !this.players.some((o) => o.bot && o.order === Order.Loot)) this.lootOrder(p, lone.site);
+      if (p.order !== Order.Revive && p.order !== Order.Loot) p.wander -= DT;
       if (p.wander <= 0) {
         p.wander = 4 + this.rnd() * 6;
         const r = this.ring;
@@ -2025,9 +2093,10 @@ export class DemoHost implements Transport {
       w.u8(Math.ceil(Math.max(0, p.respawn)));
       w.u32(p.gold); w.u32(p.kills); w.u32(p.damage); w.u16(p.owned);
       w.bytes(p.levels); w.u32(p.evo); w.bytes(p.gear);
-      w.u8(p.order);
+      const lone = p.order === Order.Loot && p.loneT > 0;
+      w.u8(p.order | (lone ? 0x80 : 0));
       const kind = p.order === Order.Loot ? this.welcome.siteKinds[this.sites[p.site]?.kind] : undefined;
-      w.u8(kind ? Math.min(255, (p.searchT / kind.search) * 255) : p.order === Order.Revive || p.order === Order.Pickup ? Math.min(255, p.channel * 255) : 0);
+      w.u8(lone ? 1 : kind ? Math.min(255, (p.searchT / kind.search) * 255) : p.order === Order.Revive || p.order === Order.Pickup ? Math.min(255, p.channel * 255) : 0);
       let rev = 0;
       if (!alive) for (const o of this.players) if (o.order === Order.Revive && o.revTarget === p.id) rev = Math.max(rev, o.channel);
       w.u8(Math.min(255, rev * 255));
@@ -2183,7 +2252,7 @@ export class DemoHost implements Transport {
         if (this.fence()) { this.toast('nothing is searched before wave 1: exploring and looting open once everyone is ready'); break; }
         if (this.searched[cmd.site]) { this.toast('already searched'); break; }
         if (this.guardsLeft(cmd.site) > 0) { this.toast(`guarded: kill its ${this.guardsLeft(cmd.site)} guards first`); break; }
-        p.order = Order.Loot; p.site = cmd.site; p.searchT = 0;
+        this.lootOrder(p, cmd.site);
         break;
       case 'upgradeStruct': {
         const s = this.structs[cmd.s];

@@ -396,6 +396,7 @@ func (w *World) spawnGuards(si int) {
 		size += baseGarrison
 	}
 	n := int(math.Round(float64(float32(size+w.Wave/5) * df.Guard)))
+	s.team, s.dealt = false, 0 // a lone survivor's, until settleShrines finds a team
 	for j := 0; j < max(n, 1); j++ {
 		k := CWalker
 		r := w.rng.IntN(10)
@@ -437,8 +438,7 @@ func (w *World) spawnGuards(si int) {
 			} else if lv == 4 && j == 0 {
 				x, y = s.SX, s.SY
 			} else if s.Kind.Walled() {
-				x = float32(s.X) + 1 + w.rng.Float32()*float32(max(int(s.W)-2, 1))
-				y = float32(s.Y) + 1 + w.rng.Float32()*float32(max(int(s.H)-2, 1))
+				x, y = w.courtPost(s)
 			} else {
 				a := w.rng.Float64() * 2 * math.Pi
 				d := 1 + w.rng.Float64()*2
@@ -452,6 +452,7 @@ func (w *World) spawnGuards(si int) {
 				c.HP = w.guardHP(k, lv)
 				c.MaxHP = c.HP
 				c.Home, c.HX, c.HY, c.Asleep = int16(si+1), x, y, true
+				s.dealt++
 			}
 			break
 		}

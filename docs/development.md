@@ -222,6 +222,10 @@ yard, a survivor does these things:
 
 `World.Check` holds on every tick. A bot then plays the game on for a wave.
 
+The soak's regular games open no shrine altar. `TestBotsTakeAShrineTogether` (`shrine_test.go`)
+does, with armed bots in four games of two or three survivors. It fails if fewer than two of the
+altars open to two bots. In every playtest, a team's altar that opens to one survivor is an error.
+
 The soak's short set has three armed games: on Hard and Brutal at night, and on Normal. It
 asserts that:
 
@@ -376,6 +380,9 @@ More of the demo's hash:
 - `#demo&waiting` starts before wave 1 as a real host does, with no clock until you ready. The
   top bar says who it waits for, and the banner under it how many are ready. The demo draws the
   opening's fence, and you walk into it as on a host.
+- `#demo&altar&site=shrine` shows a shrine north of the base, where Mira kneels alone and waits
+  for another hand. Press E on its altar to open it with her. With `#demo&altar=you` you wait,
+  and a teammate comes after eight seconds.
 - `#demo&firstrun` opens the first steps (a real game shows them once per machine).
 - `#demo&phase=over` opens the field report.
 - `#demo&drop` calls a supply Huey at the start. Its crate lands east of you about 14 seconds

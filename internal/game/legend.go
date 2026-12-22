@@ -789,7 +789,8 @@ func (w *World) giveLegend(p *Player) (string, bool) {
 // church's. A walled court of broken stone, pillars down its length and a pair of gate posts
 // at its mouth, which faces the generator; an altar at the far end, and on it a legendary
 // blade. The dead keep it: a lair's guards round a champion, and more rise from the court when
-// someone first walks in and again when they kneel at the altar.
+// someone first walks in and again when they kneel at the altar. In a team it takes two to open
+// the altar, and the dead are twice as strong (altar.go).
 
 // The shrine in its own frame, as the church's: x across, y along towards its gate. '#' is
 // wall, 'o' a pillar, 'A' the altar, '.' flagstones, 's' where it is searched from, ' ' ground
@@ -952,7 +953,8 @@ func (w *World) refillShrines() {
 		if !s.Searched || s.refill == 0 || w.Wave < s.refill {
 			continue
 		}
-		s.Searched, s.Sprung, s.refill = false, 0, 0
+		s.Searched, s.Sprung, s.refill, s.Hands = false, 0, 0, 0
+		s.dealt = 0 // guards left over from the last fight stay as they are (settleShrines)
 		if s.Guards == 0 {
 			w.spawnGuards(si)
 		}
@@ -1003,6 +1005,9 @@ func (w *World) crownShrines() {
 		c.ID, w.byID[id] = id, int32(i)
 		c.Kind = CGoliath
 		c.HP = w.guardHP(CGoliath, int(s.Guard))
+		if s.team {
+			c.HP *= AltarHands
+		}
 		c.MaxHP = c.HP
 		c.slam, c.sore = 0, 0
 	}
@@ -1034,5 +1039,5 @@ func (w *World) searchShrine(p *Player, s *Site) {
 	got = append(got, w.grant(p, r, FavorNone))
 	p.Dry = 0
 	w.Blasts = append(w.Blasts, Blast{s.SX, s.SY, 2, 5})
-	w.note(1, "%s took what lay on the shrine's altar: %s  ·  legendary", p.Name, strings.Join(got, " and "))
+	w.note(1, "%s%s took what lay on the shrine's altar: %s  ·  legendary", openedBy(w.kneelers(s)), p.Name, strings.Join(got, " and "))
 }

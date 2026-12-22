@@ -28,6 +28,8 @@ import type { PathMsg } from '../protocol';
 import { Pad, focusFirst, navKey, step } from './nav';
 
 const ORDER = ['idle', 'moving', 'attack-moving', 'attacking', 'holding', 'building', 'repairing', 'searching', 'reviving', 'walking'];
+// A survivor kneeling alone at an altar that takes two (Player.lone).
+const WAITING = 'waiting for a hand';
 
 // One digit after the point below ten seconds, whole seconds above.
 const secs = (s: number) => (s < 10 ? s.toFixed(1) : String(Math.ceil(s)));
@@ -811,6 +813,7 @@ export class Hud {
       const what = p.aboard ? 'aboard the Huey' : !here ? 'away'
         : !alive ? (over ? 'down' : p.revived > 0 ? `being revived${reviving ? ' · stay close' : ''}` : `down ${at(p)}`)
         : p.order === Order.Revive && p.channel > 0 ? 'reviving'
+        : p.lone ? 'needs a hand' // the plate is narrow
         : p.order === Order.Loot && p.channel > 0 ? 'searching'
         : p.emote === Emote.Taunt && p.emoteLeft > 0 ? 'taunting'
         : p.flags & PF_RELOADING ? `${w} · reloading` : w;
@@ -1110,7 +1113,7 @@ export class Hud {
     h.reload.disabled = !alive || full || reloading;
     setClass(h.reload, 'busy', reloading);
     h.reload.title = reloading ? 'Reloading' : full ? 'The magazine is full' : `Reload now (${keyboard.label('R')})`;
-    setText(h.order, alive ? (me.held ? 'caught' : me.airborne ? 'thrown' : me.stunned ? 'stunned' : me.emote === Emote.Taunt && me.emoteLeft > 0 ? `taunting · ${me.emoteLeft.toFixed(1)}s` : ORDER[me.order] ?? '') : `down · ${me.respawn}s`);
+    setText(h.order, alive ? (me.held ? 'caught' : me.airborne ? 'thrown' : me.stunned ? 'stunned' : me.emote === Emote.Taunt && me.emoteLeft > 0 ? `taunting · ${me.emoteLeft.toFixed(1)}s` : me.lone ? WAITING : ORDER[me.order] ?? '') : `down · ${me.respawn}s`);
     setText(h.buff, me.buff && me.buffLeft > 0 ? `${wd.weapons[me.buff - 1]?.ult.name ?? 'ultimate'} · ${me.buffLeft.toFixed(1)}s` : '');
 
     const since = (now - this.ctl.game.frameAt) / 1000;
@@ -1376,7 +1379,7 @@ export class Hud {
       const down = !(p.flags & PF_ALIVE);
       head(`<span style="display:inline-block;width:8px;height:10px;margin-right:6px;background:${cssHex(playerColor(p.id))};box-shadow:0 0 0 1px #000"></span>${esc(p.name)}`, down ? `down · ${p.respawn}s` : '', down ? 'red' : '');
       el('div', 'sub', c, `HP ${p.hp} / ${p.maxHp} · ${wd.weapons[p.cur]?.name ?? ''}`);
-      el('div', 'sub', c, `${p.kills} kills · ${fmtGold(p.damage)} damage · ${ORDER[p.order] ?? ''}`);
+      el('div', 'sub', c, `${p.kills} kills · ${fmtGold(p.damage)} damage · ${p.lone ? WAITING : ORDER[p.order] ?? ''}`);
       if (down && p.id !== wd.you) {
         const btns = el('div', 'btns', c);
         const rv = el('button', 'primary', btns, 'Revive');

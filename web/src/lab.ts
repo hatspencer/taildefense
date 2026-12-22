@@ -196,7 +196,7 @@ export class Lab {
     for (let i = 0; i < 8; i++) {
       const p = f.players[i], who = ART_LIVING.findIndex((a) => a[1] === i);
       p.id = i; p.flags = 0; p.hp = 100; p.maxHp = 100; p.heal = 0;
-      p.order = Order.Idle; p.channel = 0; p.emote = Emote.None; p.emoteLeft = 0; p.sprinting = false;
+      p.order = Order.Idle; p.lone = false; p.channel = 0; p.emote = Emote.None; p.emoteLeft = 0; p.sprinting = false;
       p.held = false; p.airborne = false; p.stunned = false; p.owned = 0; p.evo.fill(0); p.art = Art.None; p.artFrac = 0; p.artCool = 0;
       if (who < 0) continue;
       const [x, y] = this.artSpot(who);
@@ -318,7 +318,7 @@ export class Lab {
     for (let n = 0; n < 12; n++) {
       const w = n >> 1, b = (n & 1) + 1, [x, y] = this.evoAt(w, b), p = f.players[base + n], id = base + n;
       p.id = id; p.look = (id * 2654435761) >>> 0; p.cur = w; p.hp = 100; p.maxHp = 100; p.heal = 0;
-      p.flags = PF_CONNECTED | PF_ALIVE | PF_FIRING; p.order = Order.Idle; p.channel = 0; p.emote = Emote.None; p.emoteLeft = 0; p.sprinting = false;
+      p.flags = PF_CONNECTED | PF_ALIVE | PF_FIRING; p.order = Order.Idle; p.lone = false; p.channel = 0; p.emote = Emote.None; p.emoteLeft = 0; p.sprinting = false;
       p.held = false; p.airborne = false; p.stunned = false; p.owned = 1 << w; p.art = Art.None; p.artFrac = 0; p.artCool = 0;
       p.evo.fill(0); p.evo[w] = b; p.x = x; p.y = y; p.aim = 0;
       g.prx[id] = x; g.pry[id] = y; g.paim[id] = 0;
@@ -405,7 +405,7 @@ export class Lab {
       if (this.arch >= 0) p.look = ((p.look & ~15) | (this.arch & 15)) >>> 0;
       p.cur = this.gun >= 0 ? this.gun : i % 6; p.hp = [80, 50, 55, 80, 22, 80, 0, 45, 70, 35, 90, 75, 60, 85, 65, 95, 70, 88, 100, 90][i]; p.maxHp = 100;
       p.heal = pose === 'sprint' ? 5 : 0;
-      p.flags = PF_CONNECTED | PF_ALIVE; p.order = Order.Idle; p.channel = 0; p.emote = Emote.None; p.emoteLeft = 0; p.sprinting = false;
+      p.flags = PF_CONNECTED | PF_ALIVE; p.order = Order.Idle; p.lone = false; p.channel = 0; p.emote = Emote.None; p.emoteLeft = 0; p.sprinting = false;
       p.held = false; p.airborne = false; p.stunned = false; p.owned = 0;
       p.evo.fill(0); p.art = Art.None; p.artFrac = 0; p.artCool = 0;
       let [x, y] = this.spot(i), aim = this.still ? 0.6 : Math.PI / 2;
@@ -775,7 +775,7 @@ export class Lab {
     f.nPlayers = ps.length;
     ps.forEach((s, i) => {
       const p = f.players[i], [x, y] = standBy(s);
-      p.id = i; p.flags = PF_CONNECTED | PF_ALIVE; p.hp = 100; p.maxHp = 100; p.heal = 0; p.order = Order.Idle; p.channel = 0;
+      p.id = i; p.flags = PF_CONNECTED | PF_ALIVE; p.hp = 100; p.maxHp = 100; p.heal = 0; p.order = Order.Idle; p.lone = false; p.channel = 0;
       p.emote = Emote.None; p.emoteLeft = 0; p.sprinting = false; p.held = false; p.airborne = false; p.stunned = false;
       p.owned = 0; p.evo.fill(0); p.art = Art.None; p.artFrac = 0; p.artCool = 0;
       p.look = ART_LIVING[i % 4][2]; p.cur = this.gun >= 0 ? this.gun : 0; p.x = x; p.y = y; p.aim = 1.2;

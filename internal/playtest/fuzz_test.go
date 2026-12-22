@@ -3,6 +3,7 @@ package playtest
 import (
 	"encoding/binary"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"testing"
 
@@ -130,12 +131,59 @@ func radioHuey(t *testing.T, s *Session) {
 	}
 }
 
+// kneelAtAltar sets the first two survivors, connected and up, at the shrine's altar, its guards
+// dead, and has both search it: both kneel, the altar not yet open.
+func kneelAtAltar(t *testing.T, s *Session) {
+	t.Helper()
+	w := s.W
+	if w.Paused >= 0 {
+		_ = s.Do(uint8(w.Paused), netplay.Cmd{Op: netplay.OpPause})
+	}
+	si, _ := w.Altar()
+	if si < 0 || w.Phase == game.PhaseOver || w.Phase == game.PhaseEvac {
+		t.Fatalf("no altar to open: site %d, phase %d", si, w.Phase)
+	}
+	st := &w.Sites[si]
+	sin, cos := math.Sincos(float64(st.Yaw))
+	clear := func() {
+		for i := range w.Creeps {
+			if c := &w.Creeps[i]; int(c.Home) == si+1 || d2(c.X, c.Y, st.SX, st.SY) < 30*30 {
+				c.HP = 0
+			}
+		}
+	}
+	clear()
+	for pl := range uint8(2) {
+		p := w.Players[pl]
+		if !p.Connected {
+			_ = s.Do(pl, netplay.Cmd{Op: OpAway}) // back
+		}
+		if !p.Alive {
+			p.Alive, p.Respawn = true, 0
+		}
+		p.HP = p.MaxHP
+		p.X, p.Y = st.SX+float32(cos)*3, st.SY+float32(sin)*3 // in the court, off the altar
+		if err := s.Do(pl, netplay.Cmd{Op: netplay.OpLoot, T: uint16(si)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Through the ambushes that setting foot in the court and kneeling spring.
+	for range 2 * game.TickRate {
+		clear()
+		if err := s.Step(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clear()
+}
+
 // mess plays a wave on a world while players give the commands in data between its ticks,
 // and fails on the first panic or broken invariant. The seed picks the map, the difficulty
 // (Hard and Brutal are played at night), the kit the survivors are armed with and, one time
 // in four, a radio game: its radio open, or (half of those) its Huey radioed and inbound.
-// One time in two the host has chosen the least taunt cooldown.
-func mess(t *testing.T, seed uint64, data []byte) {
+// One time in two the host has chosen the least taunt cooldown, and in a pad game two survivors
+// kneel at the shrine's altar, for the commands to break off or let be.
+func mess(t *testing.T, seed uint64, data []byte) *Session {
 	nd := uint64(game.NumDifficulties)
 	evac := game.EvacModePad
 	if seed/nd/64%4 == 1 {
@@ -160,6 +208,8 @@ func mess(t *testing.T, seed uint64, data []byte) {
 		if seed/nd/256%2 == 1 {
 			radioHuey(t, s)
 		}
+	} else if seed/nd/512%2 == 1 {
+		kneelAtAltar(t, s)
 	}
 	for _, p := range w.Players {
 		p.Gold = 50000
@@ -186,6 +236,23 @@ func mess(t *testing.T, seed uint64, data []byte) {
 			t.Fatal(err)
 		}
 	}
+	return s
+}
+
+// letBe is commands enough for the altar to open, every one from the third survivor, who is down.
+func letBe() []byte {
+	b := make([]byte, commandSize*30)
+	for i := 0; i < len(b); i += commandSize {
+		b[i], b[i+10] = 2, 7
+	}
+	return b
+}
+
+// The fuzzer's game with two at the altar is one: let be, the altar opens to them.
+func TestTheFuzzersAltarOpensToTwo(t *testing.T) {
+	if s := mess(t, uint64(game.NumDifficulties)*512+1, letBe()); s.Altars != 1 {
+		t.Fatalf("%d altars opened together", s.Altars)
+	}
 }
 
 // Any commands, in any order, any number between two ticks, leave the world sound. Run the
@@ -204,6 +271,8 @@ func FuzzCommands(f *testing.F) {
 	nd := uint64(game.NumDifficulties)
 	f.Add(nd*64+1, make([]byte, commandSize*8))
 	f.Add(nd*320+1, make([]byte, commandSize*8))
+	// Two at the shrine's altar.
+	f.Add(nd*512+1, letBe())
 	f.Fuzz(func(t *testing.T, seed uint64, data []byte) {
 		// A long input is many short ones played end to end; the fuzzer learns faster from these.
 		if len(data) > maxCommands*commandSize {
@@ -263,6 +332,12 @@ func randomCommands(t *testing.T, seed uint64) {
 	for i := 0; i < 2000; i++ {
 		if i == 1000 && w.RadioOpen() {
 			radioHuey(t, s)
+		}
+		if i%500 == 250 && seed == 3 && w.Phase != game.PhaseOver {
+			// Seed 3 has two at the shrine's altar now and then, till it is open.
+			if si, _ := w.Altar(); si >= 0 {
+				kneelAtAltar(t, s)
+			}
 		}
 		pl := uint8(r.IntN(len(w.Players)))
 		p := w.Players[pl]
