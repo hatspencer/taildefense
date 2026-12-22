@@ -1,8 +1,9 @@
 import {
   Art, ART_TIME, BlastKind, CROWBAR, EffectKind, FISSURE_EVERY, GREAT, OWNED_BREAKER, OWNED_TEMPERED, TRACER_HELI, TRACER_SPLIT, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, K_TESLA, KATANA, OWNED_DUAL, OWNED_DUAL_KATANA, OWNED_DUAL_SMG, SMG, TRACER_FLASH, TRACER_FOLLOW, TRACER_GREAT,
-  TRACER_KATANA, TRACER_MOON, THROW_FLIGHT, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, K_SNIPER, TURRET_TRACKS, TRACER_ARC, TRACER_NAPALM, CX_AIR, CX_HELD, K_BAIT, K_CATAPULT, K_ARMORY, K_CANNON, K_CORE, K_FROST, K_GATE, K_GUN, K_MISSILE, K_PYLON, K_WALL, CF_ASLEEP, CF_BURNING, CF_GUARD, CF_STRIKE, CF_WINDUP, Emote, EvacStage, Order, PF_ALIVE, PF_CONNECTED, PF_FIRING, PF_HURT, PF_MOVING, PF_RELOADING, Player, RIFLE, SiteKind, type SiteDef, Tile, yard,
+  TRACER_KATANA, TRACER_MOON, THROW_FLIGHT, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, K_SNIPER, TURRET_TRACKS, TRACER_ARC, TRACER_NAPALM, Weather, CX_AIR, CX_HELD, K_BAIT, K_CATAPULT, K_ARMORY, K_CANNON, K_CORE, K_FROST, K_GATE, K_GUN, K_MISSILE, K_PYLON, K_WALL, CF_ASLEEP, CF_BURNING, CF_GUARD, CF_STRIKE, CF_WINDUP, Emote, EvacStage, Order, PF_ALIVE, PF_CONNECTED, PF_FIRING, PF_HURT, PF_MOVING, PF_RELOADING, Player, RIFLE, SiteKind, type SiteDef, Tile, yard,
 } from './protocol';
 import type { Game } from './state';
+import type { Effects } from './scene/effects';
 import { BASE_LAB_ROW } from './scene/base';
 import { railLab, type RailLab } from './scene/railplan';
 import { placeSites, siteView, standBy } from './demo/places';
@@ -23,6 +24,8 @@ import { placeSites, siteView, standBy } from './demo/places';
 // and a round into it every 1.45 s, its fastest reload: the recoil, the blast and the laser
 // coming back on. A survivor ('awm', h19) holds a fully bought Rifle, the AWM, firing it at its
 // rate, holding still for three rounds at a time.
+// 'fogglow' is a view of its own too: gunfire and explosions lighting the weather fog, a teammate
+// firing where the weather fog hides them from you.
 // Past that ('traps'), a bait pit and a catapult pit going off on a loop over a stream of creeps,
 // with the state bits the host sends: the pit knotting eight walkers and letting them go, the
 // catapult throwing three at a time back up the road. It takes the demo's world over after
@@ -213,6 +216,7 @@ export class Lab {
   private solo = -1; private mate = -1; // #lab=kN: the one kind drawn, and &with's
   center(at = ''): [number, number] {
     if (at === 'places') return this.placesAt();
+    if (at === 'fogglow') { this.glowing = true; return this.glowAt(); }
     if (this.art) return this.fig >= 0 ? this.artSpot(this.fig) : this.artAt();
     if (at === 'loot' && railFig(this.fig)) { this.lootRow(); return this.rail!.center(this.fig); }
     if (at === 'loot') { const { at: xs, ys } = this.lootRow(), i = rowOf(this.fig); return this.fig >= 0 ? [xs[i] + (LOOT_ROW[i][0] === SiteKind.Shrine ? 8 : 0), ys[i] + rowGap(LOOT_ROW[i][0]) / 2] : [(xs[0] + xs[SHRINE_AT - 1]) / 2, ys[0] + 2.5]; }
@@ -352,6 +356,7 @@ export class Lab {
     let fresh = false;
     if (now - this.last >= 1000 / (wd.tickRate || 20)) { this.last = now; g.frames++; this.tick++; fresh = true; }
     if (this.art) { this.stepArt(); return fresh; }
+    if (this.glowing) { this.stepGlow(now); return false; }
     if (this.places) { this.stepPlaces(); return fresh; }
     if (this.loot) { this.stepLoot(); return fresh; }
     const kinds = wd.creeps.length;
@@ -800,5 +805,102 @@ export class Lab {
     const a = -2.6 + lap * 0.75, r = 6 + Math.sin(t * 1.7) * 2.5;
     const i = f.nTracers++;
     f.tX0[i] = x; f.tY0[i] = y; f.tX1[i] = x + Math.cos(a) * r; f.tY1[i] = y + Math.sin(a) * r; f.tKind[i] = TRACER_HELI;
+  }
+
+  // #lab=fogglow: what lights the weather fog. You stand at the lower left, a teammate in the middle
+  // of the picture, further than you see. &fire= is what fires: pistol, shotgun, smg,
+  // minigun, rocket, grenade, airstrike or turret (a gun, a cannon and a tesla coil).
+  // &amt=0..1 is how thick the weather fog is and &weather= another weather. &noglow leaves the
+  // glows out. &at=S holds the moment S seconds after the first shot, the same picture every
+  // time (add &still); window.tdAt, set later, moves it on. Without &at it fires on a loop.
+  effects: Effects | null = null;
+  private glowing = false;
+  private glowSpot: [number, number] | null = null;
+  // The view's own clock, seconds, and the ticks of 50 ms it has fired.
+  private glowT = 0; private glowTick = -1; private glowLast = 0; private glowSeed = 7;
+  // Where the teammate stands: in the thick of a bank of the weather fog, as it first lies.
+  private glowAt(): [number, number] {
+    if (!this.glowSpot) { const [x, y] = this.openAt(this.x0, this.y0, 9); this.glowSpot = [x + 5, y - 12]; }
+    return this.glowSpot;
+  }
+
+  private stepGlow(now: number): void {
+    const g = this.game, f = g.cur, fx = this.effects!, P = new URLSearchParams(location.hash.slice(1)), [x, y] = this.glowAt();
+    const fire = P.get('fire') ?? 'smg', turret = fire === 'turret', W = window as unknown as { tdAt?: number };
+    f.nCreeps = 0; f.nBlasts = 0; f.nTracers = 0; f.nDeaths = 0; f.nEffects = 0;
+    f.weather = Number(P.get('weather') ?? Weather.Fog); f.weatherAmt = f.weather ? Number(P.get('amt') ?? 1) : 0;
+    if (this.glowLast === 0) {
+      fx.clock = () => this.glowT;
+      fx.fogGlow.off = P.has('noglow');
+      if (P.has('at')) W.tdAt = Number(P.get('at'));
+      if (turret) {
+        [K_GUN, K_CANNON, K_TESLA].forEach((k, i) => {
+          const s = f.nStructs++;
+          f.sAlive[s] = 1; f.sGhost[s] = 0; f.sKind[s] = k; f.sX[s] = Math.floor(x) + i * 3 - 3; f.sY[s] = Math.floor(y); f.sW[s] = 1; f.sH[s] = 1; f.sMaxHp[s] = 100; f.sHp[s] = 100;
+          f.sLevel[s] = 1; f.sOwner[s] = 0; f.sOpen[s] = 0; f.sEvo[s] = 0; f.sTrap[s] = 0; f.sFacing[s] = 0;
+          for (let t = 0; t < TURRET_TRACKS; t++) f.sLv[s * TURRET_TRACKS + t] = 1;
+        });
+        g.updateStructGrid(); g.structsVersion++;
+      }
+      this.glowLast = now;
+    }
+    const you = g.welcome!.you, gun = { pistol: 0, shotgun: 1, smg: 2, minigun: 4, rocket: 5 }[fire] ?? 0;
+    while (f.players.length < 8) f.players.push(new Player());
+    f.nPlayers = 8;
+    for (let i = 0; i < 8; i++) {
+      const p = f.players[i], mate = i === (you + 1) % 8, at: [number, number] = i === you ? [x - 10, y + 7] : [x, turret ? y + 3 : y];
+      p.id = i; p.flags = i === you || mate ? PF_CONNECTED | PF_ALIVE : 0; p.hp = 100; p.maxHp = 100; p.heal = 0; p.order = Order.Idle; p.channel = 0;
+      p.emote = Emote.None; p.emoteLeft = 0; p.sprinting = false; p.held = false; p.airborne = false; p.stunned = false;
+      p.owned = 0; p.evo.fill(0); p.art = Art.None; p.artFrac = 0; p.artCool = 0;
+      p.look = ART_LIVING[i % 4][2]; p.cur = mate ? gun : 0; p.x = at[0]; p.y = at[1]; p.aim = mate ? -0.3 : 0;
+      g.prx[i] = p.x; g.pry[i] = p.y; g.paim[i] = p.aim;
+    }
+    const tracer = (x0: number, y0: number, a: number, r: number, k: number) => {
+      const i = f.nTracers++;
+      f.tX0[i] = x0; f.tY0[i] = y0; f.tX1[i] = x0 + Math.cos(a) * r; f.tY1[i] = y0 + Math.sin(a) * r; f.tKind[i] = k;
+    };
+    const blast = (bx: number, by: number, r: number, k: number) => {
+      const i = f.nBlasts++;
+      f.bX[i] = bx; f.bY[i] = by; f.bR[i] = r; f.bKind[i] = k;
+    };
+    // What goes off on tick n since the first shot.
+    const events = (n: number) => {
+      if (fire === 'pistol' && n === 0) tracer(x, y, -0.3, 10, 0);
+      if (fire === 'shotgun' && n === 0) for (let j = 0; j < 8; j++) tracer(x, y, -0.3 + (j - 3.5) * 0.06, 7, 1);
+      if (fire === 'smg' && n % 2 === 0) tracer(x, y, -0.3, 10, 2);
+      if (fire === 'minigun') tracer(x, y, -0.3, 11, 4);
+      if (fire === 'rocket' && n === 0) tracer(x, y, -0.3, 6, 5);
+      if (fire === 'rocket' && n === 7) blast(x + Math.cos(-0.3) * 6, y + Math.sin(-0.3) * 6, 2.5, BlastKind.Explosion);
+      if (fire === 'grenade' && n === 0) blast(x + 1, y, 2.5, BlastKind.Explosion);
+      if (fire === 'airstrike' && n % 4 === 0 && n < 24) blast(x - 3 + n / 4 * 1.6, y + (n % 8 ? 1 : -1), 3.5, BlastKind.Airstrike);
+      if (turret) {
+        const [cx, cy] = [Math.floor(x) + 0.5, Math.floor(y) + 0.5];
+        if (n % 4 === 0) tracer(cx - 3, cy, -0.8, 7, 16 + K_GUN);
+        if (n % 20 === 0) { tracer(cx, cy, -0.8, 7, 16 + K_CANNON); blast(cx + Math.cos(-0.8) * 7, cy + Math.sin(-0.8) * 7, 1.5, BlastKind.Explosion); }
+        if (n % 24 === 2) tracer(cx + 3, cy, -0.8, 5, 16 + K_TESLA);
+      }
+    };
+    const LOOP = 60, STEP = 1 / 60;
+    const goal = W.tdAt ?? this.glowT + Math.min(0.1, (now - this.glowLast) / 1000);
+    this.glowLast = now;
+    // Chance is seeded, so the same moment is the same picture with the glows and without.
+    const chance = Math.random;
+    Math.random = () => { this.glowSeed = (Math.imul(this.glowSeed, 1103515245) + 12345) >>> 0; return this.glowSeed / 2 ** 32; };
+    try {
+      if (this.glowTick < 0) fx.advance(g, 0);
+      while (this.glowT + STEP / 2 < goal || this.glowTick < 0) {
+        const n = Math.floor(this.glowT / 0.05 + 0.01);
+        if (n !== this.glowTick) {
+          this.glowTick = n;
+          f.nBlasts = 0; f.nTracers = 0;
+          events(W.tdAt === undefined ? n % LOOP : n);
+          g.frames++;
+          fx.onFrame(g, () => 0.9, () => {});
+        }
+        this.glowT += STEP;
+        fx.advance(g, STEP);
+      }
+    } finally { Math.random = chance; }
+    f.nBlasts = 0; f.nTracers = 0;
   }
 }

@@ -417,6 +417,10 @@ async function main(): Promise<void> {
   if (P.has('px')) pixelPref = P.get('px') || 'auto';
   // A lab close-up's own block size (see where the lab is made), 0 otherwise.
   let labPixel = 0, labAt = 0;
+  // A still #lab=fogglow settles in GATHER frames of half a second each, however long those take to
+  // draw: the weather fog has gathered and drifted the same on a slow machine and a fast one.
+  const GATHER = 24, gathers = still && P.get('lab') === 'fogglow';
+  let gathered = 0;
   const pixelFor = (h: number) => labPixel || (pixelPref === 'off' || pixelPref === '0' ? 0 : Number(pixelPref) > 0 ? Number(pixelPref) : World.autoPixel(h));
   input.onRetroToggle = () => {
     pixelPref = world.pixel > 0 ? 'off' : 'auto';
@@ -445,7 +449,7 @@ async function main(): Promise<void> {
     const rawDt = Math.max(0.0005, (real - last) / 1000);
     // The view still turns and zooms while a lab's poses are held.
     const viewDt = Math.min(0.1, rawDt);
-    const now = heldAt || real, dt = heldAt ? 0 : viewDt;
+    const now = heldAt || real, dt = heldAt ? 0 : gathers && labAt ? 0.5 : viewDt;
     last = real;
     // Only frames of the game itself: the splash and the shader warm-up say nothing of it.
     if (warm === 2 && !covered) detail.frame(now, rawDt * 1000);
@@ -465,6 +469,7 @@ async function main(): Promise<void> {
           terrain.group.visible = loot.group.visible = guns.group.visible = false;
           world.scene.add(stage(wd.core.x - 100, wd.core.y - 30));
         }
+        lab.effects = effects;
         const [lx, ly] = lab.center(P.get('lab') ?? '');
         // A close-up is the game's figure enlarged, not a finer one: nearer than the default
         // zoom the scene pixel grows by as much, so a survivor stays about 40 of them tall
@@ -480,7 +485,7 @@ async function main(): Promise<void> {
         labAt = now;
       }
       // still: the poses run for two seconds to settle, then hold.
-      if (lab && still && !heldAt && now - labAt > 2000) { heldAt = now; world.freezeTime(); }
+      if (lab && still && !heldAt && (gathers ? ++gathered > GATHER : now - labAt > 2000)) { heldAt = now; world.freezeTime(); }
       if (lab) {
         if (lab.step(now)) effects.onFrame(game, turretHeight, (x0, y0, x1, y1) => structs.onShot(game, x0, y0, x1, y1, now));
       } else game.interpolate(now);
@@ -534,7 +539,9 @@ async function main(): Promise<void> {
       heroes.update(game, now, dt, world.camera);
       loot.update(game, now);
       guns.update(game, now);
+      effects.fogGlow.view(rig.tx, rig.tz, rig.span());
       effects.update(game, world.camera, dt);
+      fow.glows(effects.fogGlow, world.night);
       helis.update(game, now, dt);
       // The Hueys' searchlights, as far round as a survivor's sight is cut by the weather.
       helis.dark = world.night;

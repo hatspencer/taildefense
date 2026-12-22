@@ -469,9 +469,28 @@ dying, beside the survivors' poses. Its views:
   creeps. It shows the knot and its hold, and the catapult turned to face south-west. Its plank
   snaps up that way, and the throw's arc runs along its facing. It throws three creeps, and each
   lies stunned for 1 s where it lands, then gets up and walks on. Both charge rings fill.
+- `#lab=fogglow` looks at gunfire and explosions lighting the weather fog. A teammate fires in the
+  middle of the picture, in a bank that hides them from you. Its options are below.
 - `#lab=heli` looks at the evac Huey down on a helipad, laid on the open ground nearest the
   bench. The pad is clear of trees, rocks, water and sites. The Huey's door faces the camera.
   A survivor stands by it for scale. `&dist=11` brings the camera in.
+
+`#lab=fogglow` takes these:
+
+| | |
+|---|---|
+| `&fire=NAME` | what fires: `pistol`, `shotgun`, `smg` (the default), `minigun`, `rocket`, `grenade`, `airstrike` or `turret` |
+| `&at=S` | holds the moment S seconds after the first shot. Without it the fire loops every 3 s |
+| `&amt=N` | how thick the weather fog is, 0 to 1 (the default) |
+| `&weather=N` | another weather by its number, 0 for clear |
+| `&noglow` | the same picture without the glows |
+
+With `&still` and `&at`, two shots of the same moment differ only in what the hash changes, and in
+where an idle turret points. The weather fog takes 24 drawn frames to gather, so use a longer
+`--wait` on a busy machine.
+`window.tdAt` is the moment held, in seconds. Raise it from `--eval` to make a strip:
+
+    tools/shot.py '#lab=fogglow&fire=grenade&at=0&still&nohud&vol=0&webgl' screenshots/glow.png --wait 45 --frames 8 --every 2 --each --eval 'tdAt += 0.1' --sheet
 
 `#lab=structs&plain&nohud&still` lines up one of each building on plain ground:
 

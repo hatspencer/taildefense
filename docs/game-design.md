@@ -1746,6 +1746,11 @@ fog" instead of where. The team has to talk ("I'm at the bus north of the base")
 together. This is client-side only. The host still sends everything, so it is a game feel
 choice, not a cheat guard.
 
+**Gunfire and explosions light the weather fog.** Fire glows in the haze round it, so you see where
+a fight is and how big, also when the weather fog hides who is in it. It is a look only (the owner's
+call, 2026-12-21): it gives no sight, wakes no creep and changes no range, and what stands in the
+glow is as hidden as it was in the dark.
+
 ## Survivors
 
 - **Archetypes.** Ten of them: paramedic, mechanic, hunter, student, builder, nurse, biker,
