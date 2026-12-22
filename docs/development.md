@@ -197,6 +197,10 @@ Survivor i also gets blade `(k+i)%7` of `Blades`, granted as a shrine gives it (
 pair, or tempered). The kit then buys it up and evolves it. Each survivor ends in one of seven states: katana or
 greatsword in either evolution, the greatsword with Worldbreaker on either, or no blade.
 
+The bots build no catapult pit. Where a way in passes a lake, the kit builds one there that throws
+into the water (`CatapultByWater`, `water.go`). `TestACatapultByWaterDrownsAWave` plays two waves
+with one.
+
 In an armed game:
 
 - the ultimate meter also fills every 10 s of a wave;
@@ -471,6 +475,8 @@ dying, beside the survivors' poses. Its views:
   lies stunned for 1 s where it lands, then gets up and walks on. Both charge rings fill.
 - `#lab=fogglow` looks at gunfire and explosions lighting the weather fog. A teammate fires in the
   middle of the picture, in a bank that hides them from you. Its options are below.
+- `#lab=traps&water` puts the catapult on a lake shore, facing the water. What it throws goes
+  under with a splash.
 - `#lab=heli` looks at the evac Huey down on a helipad, laid on the open ground nearest the
   bench. The pad is clear of trees, rocks, water and sites. The Huey's door faces the camera.
   A survivor stands by it for scale. `&dist=11` brings the camera in.

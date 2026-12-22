@@ -150,7 +150,7 @@ One costs 1500 and twice the gun's price (`EvoCost`); the blades' are 3000 for t
 | Shotgun | **Slug Gun**: one slug with 55% of the whole load's damage, reach 16, pierce 4, no falloff, spread .02, the shotgun's stun, 40% of the load's shove | **Street Sweeper**: magazine x2.5, rate x1.6, pellets x.8 |
 | SMG | **Armour Piercing**: ignores armour and the armoured affix, +2 pierce | **Frenzy**: a kill gives back 8 rounds (never past the magazine) and 4% rate for 3 s, stacking to 40% |
 | Rifle | **Anti-Materiel**: rate x.6, damage x2.2, through everything, +2% of a creep's full health a hit (.5% of a boss's), armour aside | **Battle Rifle**: rate x2.2, magazine x3, damage x.6 |
-| Minigun | **Hellfire**: burn x2 +4 a second (some at special 0); a creep dying in it flares up, lighting those within 1.5 tiles and the ground for 2 s; those it lights don't flare in turn, at most 3 flare-ups a tick | **Suppressor**: each round slows 4% more, to 40%, for 1.5 s; a boss half; a deeper slow is kept |
+| Minigun | **Hellfire**: burn x2 +4 a second (some at special 0); a creep dying in it flares up, lighting those within 1.5 tiles and the ground for 2 s; those it lights don't flare in turn, at most 3 flare-ups a tick; one that drowns doesn't flare | **Suppressor**: each round slows 4% more, to 40%, for 1.5 s; a boss half; a deeper slow is kept |
 | Rocket launcher | **Napalm**: damage x.75, sets what it bursts on burning, the ground burns 4 s | **Tank Buster**: blast x.5, damage x1.8 on the creep it strikes, which keeps half its armour for 5 s; never hurts its shooter, no backblast |
 
 The cluster MIRV is the ultimate's own rocket whatever the launcher evolved into, and Dead Eye

@@ -242,6 +242,9 @@ Built from what a camp would have dragged in, at true size against a 1.8 m perso
   catapult pit is a plank-lined pit edged in steel angle with yellow corner pegs, a banded timber
   arm, truck coil springs and a cut-down rusted drum for a bucket, the arrow sprayed on. The
   charge lamps are small bulbs. About 600 and 480 triangles (default).
+- **A creep going into water** (`scene/effects.ts`): a narrow spout of dull spray, a few fat
+  droplets falling back, two small rings on the surface and a bubble or two. It is over in about
+  0.9 s and leaves no body and no blood (default).
 
 ## Effects, overlays, labels and weather
 

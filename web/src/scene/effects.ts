@@ -14,6 +14,7 @@ import type { Game } from '../state';
 import { K_ARMORY, K_CORE, K_MISSILE, K_SNIPER, K_TESLA, SNIPER_DECK, SNIPER_MUZZLE } from './structs';
 import { AWM_HELD_MUZZLE } from './awm';
 import { blastTone, FogGlow, glowStrength, turretFlash } from './fogglow';
+import { WATER_Y } from './terrain';
 import { linInto, writeMatrix } from './util';
 
 // How many cracks Worldsplitter's ground breaks into round the blade.
@@ -28,6 +29,8 @@ const WASH_SAND = [0xb8a274, 0xa89266, 0xc4ae80, 0x9c845a];
 const WASH_GRASS = [0x6e6644, 0x64603e, 0x7a7048, 0x56603a];
 const WASH_WOOD = [0x4c4a30, 0x42422a, 0x565236, 0x3a4026];
 const WASH_SPRAY = [0xdfe8ec, 0xc8d6dc, 0xeef4f6];
+// A creep going into water: its spray, the few drops that catch the light, and its rings.
+const SPLASH_SPRAY = [0xc0ccc4, 0x9aaca4], SPLASH_GLINT = 0xdfe8ec, SPLASH_RING = 0x98aaa0;
 // The longest a tracer's dash is drawn, in metres.
 const LINE_MAX = 1.6;
 // Pooled muzzle lights: few, always in the scene so a shot never changes the light count.
@@ -578,6 +581,27 @@ export class Effects {
     for (let k = 0; k < (big ? 6 : 3); k++) {
       const a = heading + Math.PI + (Math.random() - 0.5) * 2.4, v = 1 + Math.random() * 2;
       this.bits.add(t, ix, 0.5 + Math.random() * 0.4, iy, Math.cos(a) * v, 1.5 + Math.random() * 2, Math.sin(a) * v, 0.35, 0x5a5040, 0.06, 0.05, 9);
+    }
+  }
+
+  // A creep of radius r going into water: a narrow spout of spray thrown up, a few fat droplets
+  // falling back round it, two small rings going out on the surface and a bubble or two after.
+  // Over in 0.9 s, and nothing of it is left on the water.
+  private splash(t: number, x: number, y: number, r: number): void {
+    const top = WATER_Y + 0.05;
+    this.rings.add(t, x, top, y, 0, 0, 0, 0.6, SPLASH_RING, r * 0.5, r * 1.8, 0, 1, 0.8, 0.8);
+    this.rings.add(t + 0.18, x, top, y, 0, 0, 0, 0.7, SPLASH_RING, r * 0.4, r * 2.6, 0, 1, 0.65, 0.75);
+    // The spout: each puff thrown faster than the last, so it stands up as a column.
+    for (let j = 0; j < 7; j++) {
+      const a = Math.random() * 6.283, v = Math.random() * 0.25;
+      this.dust.add(t, x, top + j * 0.08, y, Math.cos(a) * v, 1.2 + j * 0.65, Math.sin(a) * v, 0.4 + j * 0.03, SPLASH_SPRAY[j % 2], r * (0.75 - j * 0.05), r * 0.35, 9);
+    }
+    for (let j = 0; j < 10; j++) {
+      const a = (j + Math.random()) * 0.628, v = 0.8 + Math.random() * 1.2;
+      this.bits.add(t, x, top, y, Math.cos(a) * v, 3 + Math.random() * 2.5, Math.sin(a) * v, 0.5 + Math.random() * 0.2, j < 3 ? SPLASH_GLINT : SPLASH_SPRAY[0], 0.13, 0.08, 12);
+    }
+    for (let j = 0; j < 3; j++) {
+      this.bits.add(t + 0.3 + j * 0.08, x + (Math.random() - 0.5) * r, top, y + (Math.random() - 0.5) * r, 0, 0.1, 0, 0.3, SPLASH_SPRAY[1], 0.07, 0.1);
     }
   }
 
@@ -1159,6 +1183,7 @@ export class Effects {
         this.flashLight(x, 3, y, 120);
         return;
       }
+      case BlastKind.Splash: this.splash(t, x, y, r); return;
       case BlastKind.Revived:
         // Back on their feet: a column of green sparkles rising round them.
         this.rings.add(t, x, 0.12, y, 0, 0, 0, 0.6, 0x60ff90, 0.3, 1.4, 0, 1, 1, 1.2);

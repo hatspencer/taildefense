@@ -312,7 +312,7 @@ function wallMaterial(): THREE.MeshLambertNodeMaterial {
 }
 
 // Low, after the drought: the shore's first ring of slope stands out of it as a mud bank.
-const WATER_Y = -0.34;
+export const WATER_Y = -0.34;
 // The ground beyond the map, a little under the map's own; it frames the map and never lies
 // under it, or it would cover the lakes below it.
 const OUTER_Y = -0.12;

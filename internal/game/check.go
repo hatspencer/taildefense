@@ -49,6 +49,9 @@ func (w *World) Check() error {
 		if !w.inside(c.X, c.Y) {
 			return fmt.Errorf("creep %d (%s) at %v,%v, off the map", c.ID, Creeps[c.Kind].Name, c.X, c.Y)
 		}
+		if w.water(c.X, c.Y) && !c.Airborne() {
+			return fmt.Errorf("creep %d (%s) alive in the water at %v,%v", c.ID, Creeps[c.Kind].Name, c.X, c.Y)
+		}
 		if !finite(c.HP) || !(c.MaxHP > 0) || c.HP > c.MaxHP*1.0001 {
 			return fmt.Errorf("creep %d (%s) hp %v of %v", c.ID, Creeps[c.Kind].Name, c.HP, c.MaxHP)
 		}

@@ -1831,7 +1831,7 @@ func (w *World) reap() {
 	// Hellfire's dead flare up first, while the grid still matches the creeps.
 	flares := 0
 	for i := range w.Creeps {
-		if c := &w.Creeps[i]; c.HP <= 0 && c.hell != 0 {
+		if c := &w.Creeps[i]; c.HP <= 0 && c.hell != 0 && !w.drowned(c) {
 			w.flare(c, &flares)
 		}
 	}
@@ -1841,7 +1841,10 @@ func (w *World) reap() {
 			i++
 			continue
 		}
-		if len(w.Deaths) < 1024 {
+		wet := w.drowned(c)
+		if wet {
+			w.Blasts = append(w.Blasts, Blast{c.X, c.Y, Creeps[c.Kind].Radius, BlastSplash})
+		} else if len(w.Deaths) < 1024 {
 			w.Deaths = append(w.Deaths, Death{c.X, c.Y, c.Kind})
 		}
 		if c.LastHit >= 0 && int(c.LastHit) < len(w.Players) {
@@ -1858,7 +1861,7 @@ func (w *World) reap() {
 		}
 		w.TotalKills++
 		w.freed = append(w.freed, c.ID)
-		split, x, y := c.Aff&AffixSplitters != 0, c.X, c.Y
+		split, x, y := c.Aff&AffixSplitters != 0 && !wet, c.X, c.Y
 		last := len(w.Creeps) - 1
 		w.Creeps[i] = w.Creeps[last]
 		w.Creeps = w.Creeps[:last]

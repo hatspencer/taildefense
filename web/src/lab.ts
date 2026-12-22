@@ -28,7 +28,8 @@ import { placeSites, siteView, standBy } from './demo/places';
 // firing where the weather fog hides them from you.
 // Past that ('traps'), a bait pit and a catapult pit going off on a loop over a stream of creeps,
 // with the state bits the host sends: the pit knotting eight walkers and letting them go, the
-// catapult throwing three at a time back up the road. It takes the demo's world over after
+// catapult throwing three at a time back up the road, or, with &water, off the
+// shore of the nearest lake into it, where they drown. It takes the demo's world over after
 // its first frame and stops it, then poses everything itself.
 //
 // 'art' is another thing: the reference line-up, held beside docs/artdirection.png. Nothing of
@@ -59,6 +60,10 @@ const ART_ROWS = 3.05;
 const DX = 3.2, DY = 3.6;
 // The way #lab=traps's catapult faces: 3 eighths of a turn from east towards south.
 const LAB_FACING = 3;
+// When in the catapult's round what it threw comes down.
+const CAT_LAND = 2.1;
+// #lab=traps&water: the catapult by a lake, throwing into it (Lab.catAt).
+const LAB_WATER = typeof location !== 'undefined' && new URLSearchParams(location.hash.slice(1)).has('water');
 // #lab=loot: every loot prop in a row, unsearched, and the same row searched behind it, with
 // survivors among them for scale (&fig=N looks at prop N; &plain puts them on the stage). The
 // army's wrecks and the windmill stand after the shrine, &fig=16 to 19. Each entry is the site
@@ -243,6 +248,7 @@ export class Lab {
       this.structs();
       return i < 0 ? [sx + 11, sy + 3] : i < 7 ? [sx + i * 2 + 0.5, sy + 0.5] : ([[sx + 4.5, sy + 5], [sx + 16.5, sy + 1.5], [sx + 21.5, sy + 4.5]] as [number, number][])[i - 7];
     }
+    if (at === 'traps' && LAB_WATER) { const { x, y, f } = this.catAt(), a = f * Math.PI / 4; return [x + Math.cos(a) * 5, y + Math.sin(a) * 5]; }
     if (at === 'traps') { const [bx, by] = this.trapsAt(); return [bx + 7, by]; }
     if (at === 'heli') { this.heli = true; return this.heliAt(); }
     if (/^h\d+$/.test(at)) return this.spot(Number(at.slice(1)));
@@ -465,7 +471,7 @@ export class Lab {
       g.prx[i] = x; g.pry[i] = y; g.paim[i] = aim;
       p.x = x; p.y = y; p.aim = aim;
     }
-    if (fresh) this.shots();
+    if (fresh) { this.shots(); this.splashes(t); }
     if (this.evoOn) this.evos(t, fresh);
     this.huey(t, fresh);
     if (this.heli) this.landed();
@@ -629,6 +635,52 @@ export class Lab {
   private trapsAt(): [number, number] { return [Math.floor(this.fx() + 40) + 0.5, Math.floor(this.y0 + 2) + 0.5]; }
   private trapSlots: [number, number] | null = null;
 
+  // The catapult pit's middle and the way it faces: 16 tiles on from the bait pit; with &water
+  // the open shore nearest that whose whole throw, 6 to 10 tiles out and 15 degrees to each
+  // side, is water, the one with the fewest trees about it, so none hides the splash.
+  private cat: { x: number; y: number; f: number } | null = null;
+  private catAt(): { x: number; y: number; f: number } {
+    if (this.cat) return this.cat;
+    const g = this.game, [bx, by] = this.trapsAt();
+    let at = { x: bx + 16, y: by, f: LAB_FACING }, best = Infinity;
+    if (LAB_WATER) for (let y = 14; y < g.h - 14; y++) for (let x = 14; x < g.w - 14; x++) {
+      if (g.tile(x, y) === Tile.Water) continue;
+      let open = true;
+      for (let dy = -1; dy <= 1 && open; dy++) for (let dx = -5; dx <= 1 && open; dx++) {
+        const k = g.tile(x + dx, y + dy);
+        open = (k === Tile.Grass || k === Tile.Dirt || k === Tile.Sand) && g.structAtTile(x + dx, y + dy) < 0;
+      }
+      if (!open) continue;
+      for (let f = 0; f < 8; f++) {
+        let wet = true;
+        for (let d = 5.5; d <= 10.5 && wet; d++) for (let j = -2; j <= 2 && wet; j++) {
+          const a = f * Math.PI / 4 + j * 0.13;
+          wet = g.tile(Math.floor(x + 0.5 + Math.cos(a) * d), Math.floor(y + 0.5 + Math.sin(a) * d)) === Tile.Water;
+        }
+        if (!wet) continue;
+        let trees = 0;
+        for (let dy = -12; dy <= 12; dy++) for (let dx = -10; dx <= 10; dx++) if (g.tile(x + dx, y + dy) === Tile.Tree) trees++;
+        const score = trees * 4 + Math.hypot(x - bx, y - by);
+        if (score < best) { best = score; at = { x: x + 0.5, y: y + 0.5, f }; }
+      }
+    }
+    return this.cat = at;
+  }
+
+  // With &water, a splash for each creep of a throw as it comes down, once a round: they go
+  // from the frame with it, as the host drops the drowned.
+  private drops: [number, number][] = [];
+  private sunk = -1;
+  private splashes(t: number): void {
+    const f = this.game.cur, cyc = Math.floor(t / 5);
+    if (!LAB_WATER || !this.trapSlots || this.sunk === cyc || t % 5 < CAT_LAND) return;
+    this.sunk = cyc;
+    this.drops.forEach(([x, y], k) => {
+      const i = f.nBlasts++;
+      f.bX[i] = x; f.bY[i] = y; f.bR[i] = this.game.welcome!.creeps[k].radius; f.bKind[i] = BlastKind.Splash;
+    });
+  }
+
   // The middle of the open tile nearest x, y whose square of r tiles every way holds no tree,
   // rock, water, floor, structure or site, so nothing grows over what stands there or hides it
   // from the camera on any side; at least `away` tiles from `from` when given. Searched ring by
@@ -700,16 +752,16 @@ export class Lab {
   // dead (a creep dropped from the frame otherwise falls as a corpse).
   private traps(t: number, n: number): number {
     const g = this.game, f = g.cur;
-    const [bx, by] = this.trapsAt(), kx = bx + 16, ky = by;
+    const [bx, by] = this.trapsAt(), { x: kx, y: ky, f: face } = this.catAt();
     if (!this.trapSlots) {
       const i = f.nStructs;
       f.nStructs += 2;
       this.trapSlots = [i, i + 1];
-      [[K_BAIT, bx], [K_CATAPULT, kx]].forEach(([k, x], j) => {
+      [[K_BAIT, bx, by], [K_CATAPULT, kx, ky]].forEach(([k, x, y], j) => {
         const s = i + j;
-        f.sAlive[s] = 1; f.sGhost[s] = 0; f.sKind[s] = k; f.sX[s] = x - 1.5; f.sY[s] = by - 1.5; f.sW[s] = 3; f.sH[s] = 3;
+        f.sAlive[s] = 1; f.sGhost[s] = 0; f.sKind[s] = k; f.sX[s] = x - 1.5; f.sY[s] = y - 1.5; f.sW[s] = 3; f.sH[s] = 3;
         f.sHp[s] = 300; f.sMaxHp[s] = 300; f.sLevel[s] = 1; f.sOwner[s] = 0; f.sOpen[s] = 0; f.sEvo[s] = 0; f.sTrap[s] = 0;
-        f.sFacing[s] = k === K_CATAPULT ? LAB_FACING : 0;
+        f.sFacing[s] = k === K_CATAPULT ? face : 0;
       });
       g.updateStructGrid();
     }
@@ -735,22 +787,26 @@ export class Lab {
       else put(id, 0, nx + v * (u - 6), ny, 0, 0);
     }
     // The catapult pit.
-    const c = t % 5, air = 0.9, at = 1.2, stun = 1, cyc = Math.floor(t / 5);
+    const c = t % 5, air = 0.9, at = CAT_LAND - air, stun = 1, cyc = Math.floor(t / 5);
     if (c >= at && c < at + 0.45) f.sTrap[ks] = 1;
     else { const since = (c - at + 5) % 5; f.sTrap[ks] = (since >= 3 ? 15 : Math.min(14, Math.floor(since / 3 * 15))) << 1; }
     if (c < at + air + stun + 1.5) for (let k = 0; k < 3; k++) {
       const id = 4100 + k, kind = [0, 1, 2][k];
       const x0 = kx - 4 + k * 0.5 + 2.6 * Math.min(c, at), y0 = ky + (k - 1) * 0.7;
       const j = (((cyc * 7 + k * 3) % 5) - 2) * 0.5;
-      const a = LAB_FACING * Math.PI / 4 + (k - 1) * 0.17 + j * 0.08, d = 6.6 + 1.2 * k + j;
+      const a = face * Math.PI / 4 + (k - 1) * 0.17 + j * 0.08, d = 6.6 + 1.2 * k + j;
       const lx = kx + Math.cos(a) * d, ly = ky + Math.sin(a) * d;
+      this.drops[k] = [lx, ly];
       if (c < at) put(id, kind, x0, y0, 0, 0);
       else if (c < at + air) { const s = (c - at) / air; put(id, kind, x0 + (lx - x0) * s, y0 + (ly - y0) * s, a, CX_AIR); }
+      else if (LAB_WATER) break;
       else if (c < at + air + stun) put(id, kind, lx, ly, a, 0, 166);
       else put(id, kind, lx + 1.5 * (c - at - air - stun), ly, 0, 0, 166);
     }
     for (const id of [4000, 4001, 4002, 4003, 4004, 4005, 4006, 4007, 4100, 4101, 4102]) {
-      if (!shown.has(id)) { g.hiddenAt[id] = g.frames; g.indexById[id] = -1; }
+      // The drowned are not hidden for the frame they go in, so the page takes them as dead.
+      if (LAB_WATER && id >= 4100 && c >= CAT_LAND && c < CAT_LAND + 0.5) g.indexById[id] = -1;
+      else if (!shown.has(id)) { g.hiddenAt[id] = g.frames; g.indexById[id] = -1; }
     }
     return n;
   }

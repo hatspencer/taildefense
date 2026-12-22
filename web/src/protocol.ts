@@ -74,7 +74,10 @@ export const enum BlastKind { Explosion = 0, Frost, Tesla, Concussion, Airstrike
   // The deck's later big places (internal/game/bigsites.go): the crane's hulk landing (r how far
   // it crushes), the sawmill's logs let go (at the pile, r the lane's length along its yaw), the
   // fair's generator thrown on or its lit midway drawing the dead (r how far it is heard).
-  Hulk, Logs, Fair }
+  Hulk, Logs, Fair,
+  // A creep going into water, thrown by a catapult (internal/game/traps.go; r its radius): it
+  // comes in place of its death, so it leaves no body and no blood.
+  Splash }
 export const enum Weather { Clear = 0, Fog, Rain, Storm, Snow, Drizzle, Thunder, HeavySnow }
 // How much each weather counts as rain (internal/game/weather.go wetness).
 export const WET = [0, 0, 1, 1, 0, 0.3, 0.5, 0];

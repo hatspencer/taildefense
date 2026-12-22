@@ -174,7 +174,7 @@ func TestSoak(t *testing.T) {
 			t.Run(g.String(), func(t *testing.T) {
 				t.Parallel()
 				res, s := play(t, g)
-				t.Logf("%d waves in %ds, %d kills, %d altars opened together", res.Waves, res.Ticks/game.TickRate, res.Kills, s.Altars)
+				t.Logf("%d waves in %ds, %d kills, %d of them drowned, %d altars opened together", res.Waves, res.Ticks/game.TickRate, res.Kills, s.Drowned, s.Altars)
 				if g.evac == game.EvacModeRadio {
 					radioOut(t, g, s, res)
 				} else if res.Waves < g.waves && res.Over && res.Out == 0 {

@@ -777,8 +777,10 @@ u16  nBlasts          explosions and pulses this tick
                       25 the crane's hulk landing (r how far it crushes), 26 the sawmill's
                       logs let go (at the pile, r the lane's length along the pile's yaw),
                       27 the fair's generator thrown on or its lit midway calling (r how far
-                      it is heard)
-u16  nDeaths          creeps that died this tick
+                      it is heard), 28 a creep going into water, thrown there by a
+                      catapult (r its radius)
+u16  nDeaths          creeps that died this tick, but not those that went into water. Blast
+                      kind 28 comes in place of such a death: no body and no blood are left
   u16  x, y q8
   u8   kind
 u16  nEffects         lasting effects, the full current list every frame
