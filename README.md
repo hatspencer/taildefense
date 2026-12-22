@@ -182,6 +182,7 @@ view faces, however the camera is turned, and the camera follows while you walk.
 | V | airstrike at the cursor, at once (bought at the armory) |
 | R | reload (or the reload button) |
 | 1 | use a medkit |
+| K | drop a flare at your feet (bought at the armory, or found) |
 | 2-7 | equip pistol, shotgun, SMG, rifle, minigun, launcher |
 | 0 | equip the crowbar (on brutal and in blades games) |
 | 8, 9 | equip the katana (8) or the greatsword (9), once found |

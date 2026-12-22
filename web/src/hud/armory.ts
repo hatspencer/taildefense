@@ -48,7 +48,7 @@ export class Armory {
     show(this.root, open);
     if (!open || !me || !wd) return;
     const at = (me.flags & PF_ARMORY) !== 0;
-    const key = [this.tab, at, wd.difficulty.id, Math.floor(me.gold), me.owned, me.cur, me.levels.join(','), me.evo.join(','), me.gear.join(','), me.abLevel.join(','), me.medkits].join('|');
+    const key = [this.tab, at, wd.difficulty.id, Math.floor(me.gold), me.owned, me.cur, me.levels.join(','), me.evo.join(','), me.gear.join(','), me.abLevel.join(','), me.medkits, me.flares].join('|');
     if (key === this.key) return;
     this.key = key;
     for (const [t, b] of this.tabs) b.classList.toggle('on', t === this.tab);
@@ -121,6 +121,13 @@ export class Armory {
         el('td', '', tr, `+${Math.round(m.heal * 100)}% HP over ${m.time}s; a hit cuts it short`);
         el('td', '', tr).innerHTML = `${me.medkits}/${m.max} ${pips(me.medkits, m.max)}`;
         btn(el('td', '', tr), full ? 'full' : `Buy <span class="gold">${fmtGold(m.cost)}g</span>`, m.cost, !full, () => ctl.send({ op: 'buyMedkit' }), 'primary');
+      }
+      if (wd.flare) {
+        const fl = wd.flare, tr = el('tr', '', t), full = me.flares >= fl.max;
+        el('td', 'wname', tr).innerHTML = `Flare ${kbd('K')}`;
+        el('td', '', tr, `lights ${fl.radius} tiles for ${fl.time}s where you drop it; the wandering dead come to it`);
+        el('td', '', tr).innerHTML = `${me.flares}/${fl.max} ${pips(me.flares, fl.max)}`;
+        btn(el('td', '', tr), full ? 'full' : `Buy <span class="gold">${fmtGold(fl.cost)}g</span>`, fl.cost, !full, () => ctl.send({ op: 'buyFlare' }), 'primary');
       }
       // Only where there is a night to see through.
       if (wd.goggles && wd.dark) {

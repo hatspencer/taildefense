@@ -71,6 +71,9 @@ export interface DemoOptions {
   // altar and you in its court, to be the other hand (E on it). #demo&altar=you: you kneel
   // alone, and a teammate comes after a while.
   altar?: 'mira' | 'you';
+  // #demo&flare: a flare burning beside your survivor from the start; =3 one held at 3 seconds
+  // from its end, so each moment of its life can be looked at.
+  flare?: number;
   // #demo&taunts=all: your survivor's taunt lines, all, none or a mask in hex (3fff), so the
   // taunt wheel can be looked at with each count of lines; the default lines otherwise.
   taunts?: number;
@@ -125,7 +128,7 @@ interface DPlayer {
   ready: boolean; fireCd: number; shot: number; hurt: number; harm: number; moving: boolean; wander: number;
   // knelt: the tick they knelt at the shrine's altar, 0 not yet; loneT the seconds alone there, 0 with another at it.
   site: number; searchT: number; knelt: number; loneT: number; revTarget: number; channel: number; emoteLeft: number; tauntCool: number; taunts: number; tauntLine: number; tauntLines: number; downT: number; look: number;
-  medkits: number; heal: number; steerTurns: number; steerLeft: number;
+  medkits: number; heal: number; flares: number; flareT: number; steerTurns: number; steerLeft: number;
   // Sprint held, and the stamina it spends, as noise.go has them.
   sprint: boolean; stamina: number; winded: boolean;
   gunId: number; // Order.Pickup: the weapon on the ground's id
@@ -400,6 +403,7 @@ export class DemoHost implements Transport {
     this.crates = [];
     this.guns = [];
     if (this.opt.drop) this.callDrop();
+    if (this.opt.flare !== undefined) this.light(this.players[0].x + 3, this.players[0].y + 2, this.opt.flare || this.welcome.flare!.time, -1);
     this.wave = this.opt.wave;
     this.totalKills = 1234;
     this.bosses = 0;
@@ -432,7 +436,7 @@ export class DemoHost implements Transport {
       gold: 400 + id * 150, kills: 40 + id * 17, damage: 9000 + id * 2100, owned: 1 | (1 << cur),
       levels: new Uint8Array(WEAPON_SLOTS * 4), gear: new Uint8Array(4), order: Order.Idle, tx: x, ty: y, target: -1, buildKind: 0,
       repairId: -1, buff: 0, buffLeft: 0, ult: 0, abLevel: [1, 0, 0, 0], abCool: [0, 0, 0, 0], ready: bot, fireCd: 0, shot: 0, hurt: 0, harm: 0,
-      evo: 0, rounds: 0, moving: false, wander: 2 + id, site: -1, searchT: 0, knelt: 0, loneT: 0, revTarget: -1, channel: 0, emoteLeft: 0, tauntCool: 0, taunts: 0, tauntLine: 0, tauntLines: bot ? DEFAULT_TAUNT_LINES : this.opt.taunts ?? DEFAULT_TAUNT_LINES, downT: 0, medkits: 1, heal: 0, steerTurns: 0, steerLeft: 0, sprint: false, stamina: 1, winded: false, gunId: 0, st: [0, 0, 0, 0, 0, 0],
+      evo: 0, rounds: 0, moving: false, wander: 2 + id, site: -1, searchT: 0, knelt: 0, loneT: 0, revTarget: -1, channel: 0, emoteLeft: 0, tauntCool: 0, taunts: 0, tauntLine: 0, tauntLines: bot ? DEFAULT_TAUNT_LINES : this.opt.taunts ?? DEFAULT_TAUNT_LINES, downT: 0, medkits: 1, heal: 0, flares: 2, flareT: 0, steerTurns: 0, steerLeft: 0, sprint: false, stamina: 1, winded: false, gunId: 0, st: [0, 0, 0, 0, 0, 0],
       // A random survivor, a different outfit for each.
       look: ((Math.floor(this.rnd() * 0x10000000) << 4) | (id * 3 % 10)) >>> 0,
     };
@@ -1781,6 +1785,13 @@ export class DemoHost implements Transport {
     this.notes.push({ level: 1, text: 'supply drop inbound: a Huey is bringing a crate in' });
   }
 
+  // A flare lit at x, y with left seconds to go.
+  private light(x: number, y: number, left: number, owner: number): void {
+    x = Math.round(x * 8) / 8; y = Math.round(y * 8) / 8;
+    const fl = this.welcome.flare!;
+    this.effects.push({ kind: EffectKind.Flare, x0: x, y0: y, x, y, r: fl.radius, left: left * 10, total: fl.time * 10, owner, dmg: 0 });
+  }
+
   private stepCrates(): void {
     for (let i = 0; i < this.crates.length; i++) {
       const c = this.crates[i];
@@ -1818,6 +1829,8 @@ export class DemoHost implements Transport {
         }
         continue;
       }
+      // #demo&flare=3 holds its flare there.
+      if (e.kind === EffectKind.Flare && e.owner < 0 && this.opt.flare) { keep.push(e); continue; }
       const by = this.players[e.owner] ?? null;
       if (e.kind === 2 && this.tick % 4 === 0) {
         const ids = this.q, n = this.query(e.x, e.y, e.r, ids, 500);
@@ -2114,7 +2127,7 @@ export class DemoHost implements Transport {
       w.u8(0); // never slowed
       w.u8(p.taunts); w.u8(p.tauntLine); w.u16(p.tauntLines);
       for (let k = 0; k < 5; k++) w.u16(p.st[k]);
-      w.u32(p.st[5]); w.u32(0);
+      w.u32(p.st[5]); w.u32(0); w.u8(p.flares);
       w.str8(p.name);
     }
     w.u16(this.sites.length);
@@ -2165,7 +2178,7 @@ export class DemoHost implements Transport {
     for (let i = 0; i < de.length; i += 3) { w.q8(de[i]); w.q8(de[i + 1]); w.u8(de[i + 2]); }
     w.u16(this.effects.length);
     for (const e of this.effects) {
-      w.u8(e.kind); w.q8(e.x0); w.q8(e.y0); w.q8(e.x); w.q8(e.y); w.u8(e.r * 8); w.u8(e.left); w.u8(e.total);
+      w.u8(e.kind); w.q8(e.x0); w.q8(e.y0); w.q8(e.x); w.q8(e.y); w.u8(e.r * 8); w.u8(Math.min(255, e.left)); w.u8(Math.min(255, e.total));
     }
     w.u8(this.notes.length);
     for (const nt of this.notes) { w.u8(nt.level); w.str16(nt.text); }
@@ -2219,6 +2232,20 @@ export class DemoHost implements Transport {
         else if (p.gold < 60) this.toast(`not enough gold: need 60, have ${p.gold}`);
         else { p.gold -= 60; p.medkits++; }
         break;
+      case 'flare':
+        if (p.hp <= 0) this.toast('you are down');
+        else if (this.tick < p.flareT) this.toast('you dropped one just now');
+        else if (p.flares <= 0) this.toast('no flares; buy them at the armory');
+        else { p.flares--; p.flareT = this.tick + 12; this.light(p.x, p.y, this.welcome.flare!.time, p.id); }
+        break;
+      case 'buyFlare': {
+        const { max, cost } = this.welcome.flare!;
+        if (!this.atArmory(p)) this.toast('walk to the armory first');
+        else if (p.flares >= max) this.toast(`you carry ${max} flares already, as many as fit`);
+        else if (p.gold < cost) this.toast(`not enough gold: need ${cost}, have ${p.gold}`);
+        else { p.gold -= cost; p.flares++; }
+        break;
+      }
       case 'hold': p.order = Order.Hold; break;
       case 'reload': if (p.ammo < this.mag(p) && p.reloadLeft <= 0) p.reloadLeft = WEAPON_BASE[p.cur].reload; break;
       case 'ability': this.cast(p, cmd.slot, cmd.x, cmd.y); break;

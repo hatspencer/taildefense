@@ -803,6 +803,10 @@ func (s *session) command(p []byte) bool {
 		nc = netplay.Cmd{Op: netplay.OpExtendWaves}
 	case "buyMedkit":
 		nc = netplay.Cmd{Op: netplay.OpBuyMedkit}
+	case "flare":
+		nc = netplay.Cmd{Op: netplay.OpFlare}
+	case "buyFlare":
+		nc = netplay.Cmd{Op: netplay.OpBuyFlare}
 	case "buyGoggles":
 		nc = netplay.Cmd{Op: netplay.OpBuyGoggles}
 	case "revive":

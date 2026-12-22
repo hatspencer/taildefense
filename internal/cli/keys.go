@@ -32,6 +32,7 @@ var GameKeys = []GameKey{
 	{"fighting", "V", "airstrike at the cursor"},
 	{"fighting", "R", "reload now"},
 	{"fighting", "1", "medkit: heals over a few seconds"},
+	{"fighting", "K", "flare: lights the ground where you drop it"},
 	{"fighting", "2-7", "pistol, shotgun, SMG, rifle, minigun, launcher"},
 	{"fighting", "0 8 9", "crowbar, katana, greatsword, once you have them"},
 	{"fighting", "right-click", "on a creep: focus fire on it"},

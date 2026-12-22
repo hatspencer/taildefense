@@ -23,6 +23,7 @@ import { Loot } from './scene/loot';
 import { Overlays } from './scene/overlays';
 import { Routes } from './route';
 import { K_CANNON, K_FROST, K_GATE, K_GUN, K_MISSILE, K_SNIPER, K_TESLA, SNIPER_HEAD_Y, Structs, turretDrawnY } from './scene/structs';
+import { Flares } from './scene/flare';
 import { FogOfWar } from './scene/fow';
 import { Terrain } from './scene/terrain';
 import { Weather } from './scene/weather';
@@ -156,6 +157,7 @@ async function main(): Promise<void> {
   const effects = new Effects(world.scene);
   effects.heroMuzzle = (x, y, out) => heroes.awmMuzzle(x, y, out);
   const helis = new Helis(world.scene, effects);
+  const flares = new Flares(world.scene);
   const fow = new FogOfWar(world.scene);
   world.haze = fow.hazed;
   fow.exempt(...helis.airMaterials());
@@ -304,6 +306,7 @@ async function main(): Promise<void> {
       down: P.has('down'),
       coreHp: P.has('corehp') ? Number(P.get('corehp')) : 1,
       drop: P.has('drop'),
+      flare: P.has('flare') ? Number(P.get('flare')) || 0 : undefined,
       fog: P.has('fog'),
       evac: P.has('evac'),
       radio: P.get('evac') === 'radio',
@@ -548,6 +551,7 @@ async function main(): Promise<void> {
       const hr = HUEY_LIGHT * sightMul(game.cur.weather, game.cur.weatherAmt);
       fow.pools(world.setHueys(helis.lamps(hr), rig.tx, rig.tz, hr));
       fow.air(world.night);
+      fow.flares(flares.update(game, effects, world.camera, dt, rig.tx, rig.tz, effects.dark));
       // The Huey has moved on this frame: the ride catches up with it before the frame is
       // drawn, or it trails a frame behind, the further the faster it flies.
       if (ride) {

@@ -25,12 +25,12 @@
      V                  airstrike at the cursor                                │    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀
      R                  reload now                                             │    ▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀ ▀
      1                  medkit: heals over a few seconds                       │    ▀▀▀█▀▀█▀▀▀▀█▀▀▀█▀▀  ▀
-     2-7                pistol, shotgun, SMG, rifle, minigun, launcher         │    ▀▀▀▀▀█▀█▀█▀▀▀▀▀▀▀▀  ▀  █
-     0 8 9              crowbar, katana, greatsword, once you have them        │    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀█▀▀▀▀▀▀▀█▀▄▀▄▀ ▀ ▀
-     right-click        on a creep: focus fire on it                           │    ▀▀▀▀▀▀▀▀▀▀▀█▀▀▀▀▀█▀▀▀▀▀▀▀▀▀▄▀▄▀▄▀
-     J  twice           taunt, your favourite line: creeps come for you        │    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-     J  hold            taunt with the line you point at on the wheel          │    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▄▀
-                                                                               │    ▀▀█▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▄▀▄
-  Using                                                                        │    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀▄▀
-    keys 1–17 of 48                                                                   ▀   ▀   ▀   ▀   ▀   ▀ ▀ ▀ ▀ ▀
+     K                  flare: lights the ground where you drop it             │    ▀▀▀▀▀█▀█▀█▀▀▀▀▀▀▀▀  ▀  █
+     2-7                pistol, shotgun, SMG, rifle, minigun, launcher         │    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀█▀▀▀▀▀▀▀█▀▄▀▄▀ ▀ ▀
+     0 8 9              crowbar, katana, greatsword, once you have them        │    ▀▀▀▀▀▀▀▀▀▀▀█▀▀▀▀▀█▀▀▀▀▀▀▀▀▀▄▀▄▀▄▀
+     right-click        on a creep: focus fire on it                           │    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+     J  twice           taunt, your favourite line: creeps come for you        │    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▄▀
+     J  hold            taunt with the line you point at on the wheel          │    ▀▀█▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▄▀▄
+                                                                               │    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀▄▀
+    keys 1–18 of 49                                                                   ▀   ▀   ▀   ▀   ▀   ▀ ▀ ▀ ▀ ▀
   ↑↓ pgup pgdn scroll · esc back · ? help                                                                a quiet night

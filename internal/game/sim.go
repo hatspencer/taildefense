@@ -498,6 +498,7 @@ func (w *World) SpawnCreep(k CreepKind, x, y float32) bool {
 // ---- creeps ----------------------------------------------------------------------------
 
 func (w *World) stepCreeps() {
+	w.stepFlares()
 	for i := range w.Creeps {
 		c := &w.Creeps[i]
 		if c.HP <= 0 {
@@ -579,11 +580,13 @@ func (w *World) stepCreeps() {
 			w.goHome(c, d, speed)
 			continue
 		}
-		if tp == nil && c.Wander && !lure {
+		// A burning flare draws the wanderers near it, and nothing else.
+		flare := tp == nil && c.Wander && !lure && w.flareWay(c.X, c.Y)
+		if tp == nil && c.Wander && !lure && !flare {
 			w.wander(c, d, speed)
 			continue
 		}
-		if tp == nil && c.Siege >= 0 && !lure {
+		if tp == nil && c.Siege >= 0 && !lure && !flare {
 			s := &w.Structs[c.Siege]
 			if !s.Alive {
 				c.Siege = -1
@@ -661,7 +664,12 @@ func (w *World) stepCreeps() {
 			// it calls), at a hurry.
 			f, gx, gy := &w.flow, w.CoreX, w.CoreY
 			brk = true
-			if lure {
+			near := false
+			if flare {
+				f, brk = &w.flares.flow, false
+				near = f.dist[ti] <= flareNear*10
+				c.HX, c.HY = c.X, c.Y // where it wanders on from when the flare is out
+			} else if lure {
 				f = &w.bell.flow
 				s := &w.Sites[w.bell.site]
 				if !c.lured {
@@ -677,8 +685,8 @@ func (w *World) stepCreeps() {
 			}
 			nx := f.next[ti]
 			switch {
-			case nx < 0 && f.dist[ti] == 0:
-				// In the nave, or on the helipad the evac lands on: milling about, only the
+			case near || nx < 0 && f.dist[ti] == 0:
+				// In the nave, by a flare, or on the helipad the evac lands on: milling about, only the
 				// crowd moving it.
 			case nx < 0:
 				// Unreachable from here: walk straight at the goal and break what is in the way.

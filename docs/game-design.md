@@ -95,8 +95,8 @@ other docs. Add a term as a new entry, in the same form.
   a silhouette, the faint lines of the houses, wrecks and trees the team has found, so a
   found site stays known (its tag on hover, a walk to it, its outline) but not what moves
   round it. Only the survivors' light, the
-  base and turrets' sight show, so the dark you have just walked through is as unknown as the
-  dark ahead. The minimap keeps the
+  base, turrets' sight and burning flares show, so the dark you have just walked through is as
+  unknown as the dark ahead. The minimap keeps the
   team's map, which is the one thing brutal leaves you to find your way back by. By day the
   flashlight is off and found ground shows as on hard's day.
 - **A Huey's searchlight is only a look.** It lights the ground on screen, but puts nothing in
@@ -104,6 +104,21 @@ other docs. Add a term as a new entry, in the same form.
   it was. It did count as the team's sight for a moment; the owner wanted the light, not a free
   scout. Past the map's edge the fog of war reads the edge tile, so at night on hard and brutal
   sight and memory fade out over 4 tiles there, and the pool alone lights the forest.
+- **A flare is sight the team pays for.** It burns 45 s where a survivor drops it and lights 14
+  tiles round it for the whole team, walls and rooms counting as for any light. Unlike the
+  Huey's searchlight it is real sight: it finds the map and shows the dead to shoot. Nothing
+  shortens it, neither night nor weather fog. The page lets its light die down over the last
+  5 s, but the sight stays full to the end. The price of it is the wanderers: every one within 25
+  tiles' walk comes to it, mills about there and wanders on from that spot when it is out. Waves
+  keep going for the generator, sleeping guards sleep on, and the bell and the radio mast
+  outweigh it. Nothing attacks it and it blocks nothing. A survivor starts with none and carries
+  three. The armory sells one for 100 at Normal's prices on every difficulty, and one in four of
+  the common finds that would pay gold holds one instead. A downed survivor keeps theirs but
+  can't drop one, nor can one stunned or aboard the Huey. Two drops are at least 0.6 s apart,
+  so a double press drops one, and at most 16 burn on the map at once. The owner set the carry,
+  the burn, the light, the draw on wanderers and the key; the 16, the 0.6 s, the one in four and
+  selling it on every difficulty are the implementer's. Bots buy them only where there is a
+  night.
 - **Brutal starts in melee.** Survivors begin with a crowbar and no gun: a short swing that
   hits up to four creeps in front, never runs dry, and is quiet. Its ultimate, Berserk, doubles
   the swings, heals by the hit and can't be slowed or stunned. Guns are bought or found as usual; the crowbar is
@@ -114,13 +129,14 @@ other docs. Add a term as a new entry, in the same form.
   difficulty takes away. 80 is about wave 1's bonus (41 on brutal) and a dozen or so walkers
   at 2 each, so it is the first wave's work, not the opening's.
 - **The armory is dearer the harder the game.** A weapon, its tracks and evolution, gear and
-  abilities cost Normal's price times 0.95 on easy, 1.25 on hard and 1.6 on brutal, to the nearest
-  5 gold (`Difficulty.Price`), on top of the gold each pays (1.15 to 0.75): on brutal a gun costs
-  nearly twice the kills it does on normal. Normal keeps the prices the game was balanced at, and
-  easy comes in under them so every step up is dearer. One function prices every buy, so the
-  host, the bots and the page's tables agree; the welcome carries the game's prices and the
-  change of difficulty the new ones. Medkits, goggles and the base keep one price: the pressure
-  is meant on a survivor's own kit, and brutal's bare base already starts from 0 gold.
+  abilities and flares cost Normal's price times 0.95 on easy, 1.25 on hard and 1.6 on brutal,
+  to the nearest 5 gold (`Difficulty.Price`), on top of the gold each pays (1.15 to 0.75): on
+  brutal a gun costs nearly twice the kills it does on normal. Normal keeps the prices the game
+  was balanced at, and easy comes in under them so every step up is dearer. One function prices
+  every buy, so the host, the bots and the page's tables agree; the welcome carries the game's
+  prices and the change of difficulty the new ones. Medkits, goggles and the base keep one
+  price: the pressure is meant on a survivor's own kit, and brutal's bare base already starts
+  from 0 gold.
 - **Brutal's base starts bare.** The generator, the armory and the four gun turrets, but no walls
   and no gates: the dead walk straight in, and every wall is one the team chose to pay for.
 
@@ -1282,7 +1298,8 @@ guards are awake at lone strength.
   where it has one (Chromium) and else learnt from the presses, so the key shown is the key
   that works. `web/src/keys.ts` holds the rule; chat and every typed field type what the layout
   types.
-- **Numbers are the inventory.** 1 is the medkit, the thing reached for in a hurry; 2–7 the
+- **Numbers are the inventory.** 1 is the medkit, the thing reached for in a hurry (the flare,
+  the other consumable, is on K, beside it on the HUD); 2–7 the
   weapons in the order they are bought, 8 the katana, 9 the greatsword, 0 the crowbar. A weapon run dry reloads in
   the background, so switching to a loaded one is the fast way out of an empty magazine and
   carrying two guns pays.
@@ -1749,14 +1766,15 @@ thick, wind-driven fall that turns the ground white). Odds per wave, roughly:
 Light weather counts as a fraction of its heavy form for every effect (drizzle 0.3, thunder
 shower 0.5, snow 0.4), on screen and in the sim alike.
 
-**Weather fog hides teammates.** In thick weather fog (strength above 0.4), other players vanish from the
-minimap, and with fog of war so does what they see: the minimap lights only what your own
-survivor and the structures see, and shows only the creeps in it, so neither a moving pool of
-sight nor a crowd of creeps gives a teammate away. Their figures and names stay visible in the world, but their health bars, search and
-revive rings and respawn countdown are hidden. A downed teammate's call says "somewhere in the
-fog" instead of where. The team has to talk ("I'm at the bus north of the base") and stick
-together. This is client-side only. The host still sends everything, so it is a game feel
-choice, not a cheat guard.
+**Weather fog hides teammates.** In thick weather fog (strength above 0.4), other players
+vanish from the minimap, and with fog of war so does what they see: the minimap lights only
+what your own survivor, the structures and burning flares light, and shows only the creeps in
+it, so neither a moving pool of sight nor a crowd of creeps gives a teammate away. Their
+figures and names stay visible in the world, but their health bars, search and revive rings and
+respawn countdown are hidden. A downed teammate's call says "somewhere in the fog" instead of
+where. The team has to talk ("I'm at the bus north of the base") and stick together. This is
+client-side only. The host still sends everything, so it is a game feel choice, not a cheat
+guard.
 
 **Gunfire and explosions light the weather fog.** Fire glows in the haze round it, so you see where
 a fight is and how big, also when the weather fog hides who is in it. It is a look only (the owner's

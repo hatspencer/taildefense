@@ -7,6 +7,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"taildefense/internal/cli"
 )
 
 // listOf is a scrollList of n items, one line each.
@@ -136,7 +138,7 @@ func TestReadingScreensScroll(t *testing.T) {
 		m.frame()
 	}
 	end := m.kscroll
-	if end == 0 || !strings.Contains(ansi.Strip(m.frame()), "of 48") {
+	if end == 0 || !strings.Contains(ansi.Strip(m.frame()), fmt.Sprintf("of %d", len(cli.GameKeys))) {
 		t.Errorf("keys at the end: scroll %d\n%s", end, ansi.Strip(m.frame()))
 	}
 	send(m, typed('k'))

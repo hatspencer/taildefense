@@ -663,6 +663,7 @@ export class Sound {
         // Your own throw was sounded when you threw it.
         case EffectKind.Grenade: if (!(me && Math.hypot(x0 - me.x, y0 - me.y) < 2 && this.heard('grenade'))) at('grenade', x0, y0, 0.6); break;
         case EffectKind.Napalm: at('ignite', x, y, 0.9, 1.6); break;
+        case EffectKind.Flare: at('ignite', x, y, 0.4); break;
         // The jets are timed to be right overhead as the bombs land.
         case EffectKind.AirTarget: at('jets', x, y, 1, 5, t0 + Math.max(0, f.eLeft[i] / 10 - 2.2)); break;
         case EffectKind.Slam: at('groan3', x0, y0, 1, 1.8); break;

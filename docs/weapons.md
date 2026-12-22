@@ -47,6 +47,8 @@ everyone starts with, and free.
 Medkits, the night vision goggles, Worldbreaker (10,000 on every difficulty) and everything built
 in the base keep one price on every difficulty.
 
+A flare is not a weapon, but its price scales like one: 100 at Normal's prices.
+
 ## Upgrades
 
 Every weapon has four tracks, each up to level 5:

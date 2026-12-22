@@ -147,6 +147,8 @@ green for health. No gradients, glows or blurred shadows; bars are chunky segmen
 The bottom console is only as tall as its content and no longer has a backdrop, the top bar is
 32 px, and the map, console and orders card are separate pieces so the world shows between
 them (default).
+The medkit and flare slots show the key and count on top and the name below; the flare's slot is
+burnt orange (`#8a4a16`), the medkit's red (default).
 
 ## The base's structures
 
@@ -254,10 +256,22 @@ Effects are drawn in the scene's own pixels, in the palette, as things rather th
   their coverage against a 4x4 ordered dither (`scene/dither.ts`, alpha test at 0.5), so a
   thin puff is a sparse pattern of whole pixels, not a see-through smear. There is no additive
   blending; effects write no normal, so the outline pass leaves them alone. Colours go through
-  `tame()`: saturation pulled to 0.78 and 6% of the canvas tone over them.
+  `tame()`: saturation pulled to 0.78 and 6% of the canvas tone over them. The flare's light is
+  the exception (below).
 - **Gunfire**: a muzzle flash of two or three frames (a pale diamond, an orange one, a short
   tongue) and a wisp of smoke; short pale tracers; brass casings kicked out to the right; dust
   and a chip where a shot lands.
+- **Flare** (`scene/flare.ts`): it is light, so its hot spot and its glow are blended over the
+  scene, not dithered (default).
+  - A red stick 0.62 m long with a black cold end, and a flame about 0.44 m high that leaps in
+    steps: white in a pink-red rim, with no ink line round it (default).
+  - Sparks, and a thread of smoke, pink low down and grey higher (default).
+  - A small hot spot on the ground inside a wide, paler warm light (`#ff7856`). Only the two
+    flares nearest the view get a real light (default).
+  - It glows through weather fog (the owner's ask): the haze thins round it and turns pink, and a
+    glow in the air is never hazed.
+  - It dies down, sputtering, over its last 5 s. This is the look only: it lights in full to the
+    end (default).
 - **Gore**: dark blood (`#5a1810` and its neighbours; bile is olive) as specks that fall and a
   spatter on the ground that stays and dries away in patches.
 - **Explosions**: a short ball of flash, rising tongues of fire stepped pale, orange and ember,

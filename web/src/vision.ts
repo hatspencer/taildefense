@@ -1,4 +1,4 @@
-import { K_ARMORY, K_CORE, FLASH_CONE, PF_ALIVE, RIFLE, type Frame, TTrack, TURRET_TRACKS, type Welcome, Weather, sightMul, turretRange, walled } from './protocol';
+import { EffectKind, K_ARMORY, K_CORE, FLASH_CONE, PF_ALIVE, RIFLE, type Frame, TTrack, TURRET_TRACKS, type Welcome, Weather, sightMul, turretRange, walled } from './protocol';
 import { survivorSight } from './sight';
 
 // Fog of war: what the team sees right now, and what it has ever seen, per tile. Vision is
@@ -101,6 +101,14 @@ export class Vision {
         : d?.turret ? turretRange(d, f.sLv[i * TURRET_TRACKS + TTrack.Range], f.sEvo[i]) * mul + 2
         : f.sKind[i] === K_ARMORY ? (hard ? 7 : 9) : hard ? 2 : 3;
       this.disc(f.sX[i] + f.sW[i] / 2, f.sY[i] + f.sH[i] / 2, r, -1, true);
+    }
+    // A flare lights its ground whatever the hour and the weather, as the host's (flare.go), and
+    // the minimap with it: it is where someone was, not where they are.
+    for (let i = 0; i < f.nEffects; i++) {
+      if (f.eKind[i] !== EffectKind.Flare) continue;
+      const r = this.roomAt(f.eX[i], f.eY[i]);
+      if (r >= 0) this.entered[r] = 1;
+      this.disc(f.eX[i], f.eY[i], f.eR[i], r, true);
     }
     this.version++;
   }

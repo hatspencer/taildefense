@@ -420,6 +420,10 @@ func (w *World) stepEffects() {
 			}
 		case EffFissure:
 			w.stepFissure(&e)
+		case EffFlare:
+			if e.Left <= 0 {
+				w.flares.dirty = true
+			}
 		case EffAirstrike:
 			if e.Left <= 0 {
 				w.explode(e.X, e.Y, e.R, e.Damage, e.Owner, 4)

@@ -40,6 +40,8 @@ type Session struct {
 	Tally []Tally
 	// Drowned counts the creeps that went into water, thrown there by a catapult.
 	Drowned int
+	// Flares is how many flares the survivors dropped, armed or not.
+	Flares int
 	// NoHash spares Play hashing the world after every tick (Result.Hashes): only the last
 	// tick is hashed. A long soak game spent a tenth of its time on hashes nobody reads.
 	NoHash bool
@@ -122,6 +124,9 @@ func (s *Session) Do(pl uint8, c netplay.Cmd) error {
 		if e := held(); e != nil && s.broke == nil {
 			s.broke = fmt.Errorf("tick %d: %w, by %+v", w.Tick, e, c)
 		}
+	}
+	if err == nil && c.Op == netplay.OpFlare {
+		s.Flares++
 	}
 	if s.Tally != nil && err == nil && c.Op == netplay.OpAbility {
 		t := &s.Tally[pl]
@@ -269,9 +274,9 @@ func agreeKit(p *game.Player, v *netplay.PlayerView) error {
 	if v.Name != p.Name || v.Look != p.Look || v.TauntLines != p.TauntLines || v.TauntLine != p.TauntLine {
 		return fmt.Errorf("name %q look %x taunt lines %015b line %d, world %q %x %015b %d", v.Name, v.Look, v.TauntLines, v.TauntLine, p.Name, p.Look, p.TauntLines, p.TauntLine)
 	}
-	if v.Cur != p.Cur || int(v.Ammo) != int(max(p.Weapons[p.Cur].Ammo, 0)) || v.MaxHP != uint16(p.MaxHP) || v.Medkits != p.Medkits || v.Gear != p.Gear {
-		return fmt.Errorf("weapon %d ammo %d max hp %d medkits %d gear %v, world %d %d %.0f %d %v",
-			v.Cur, v.Ammo, v.MaxHP, v.Medkits, v.Gear, p.Cur, p.Weapons[p.Cur].Ammo, p.MaxHP, p.Medkits, p.Gear)
+	if v.Cur != p.Cur || int(v.Ammo) != int(max(p.Weapons[p.Cur].Ammo, 0)) || v.MaxHP != uint16(p.MaxHP) || v.Medkits != p.Medkits || v.Flares != p.Flares || v.Gear != p.Gear {
+		return fmt.Errorf("weapon %d ammo %d max hp %d medkits %d flares %d gear %v, world %d %d %.0f %d %d %v",
+			v.Cur, v.Ammo, v.MaxHP, v.Medkits, v.Flares, v.Gear, p.Cur, p.Weapons[p.Cur].Ammo, p.MaxHP, p.Medkits, p.Flares, p.Gear)
 	}
 	for k := range p.Weapons {
 		ws := &p.Weapons[k]

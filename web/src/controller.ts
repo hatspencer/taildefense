@@ -509,6 +509,12 @@ export class Controller {
     if (me.medkits > 0 && me.heal <= 0) this.onCue('medkit', me.x, me.y);
   }
 
+  // K: a flare at your feet.
+  flare(): void {
+    const me = this.me();
+    if (me && me.flags & PF_ALIVE) this.send({ op: 'flare' });
+  }
+
   // R: the hands go to the reload at once; the frame that starts it then stays quiet.
   reload(): void {
     const me = this.me();

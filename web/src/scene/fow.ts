@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, cameraPosition, clamp, dot, float, floor, luminance, max, min, mix, mrt, normalView, output, positionWorld, rangeFogFactor, renderGroup, smoothstep, sqrt, step, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, If, cameraPosition, clamp, dot, float, floor, luminance, max, min, mix, mrt, normalView, output, positionWorld, pow, rangeFogFactor, renderGroup, smoothstep, sqrt, step, texture, uniform, vec3, vec4 } from 'three/tsl';
 import { bayerAt, noise } from './dither';
 import { type FogGlow, GLOWS } from './fogglow';
 import { uFogAmt, uFogDrift } from './weather';
@@ -7,6 +7,7 @@ import { PF_ALIVE, RIFLE, sightMul } from '../protocol';
 import { survivorSight } from '../sight';
 import type { Game } from '../state';
 import type { HueyPool } from './world';
+import { FADE, type FlarePool } from './flare';
 
 // Fog of war on screen, and the weather's haze: the scene's fog node, which every lit material runs, darkens what
 // the team cannot see by a per-tile texture (red: in sight now, green: seen before), eased
@@ -30,6 +31,8 @@ const POOLS = 2, POOL_EDGE = 2;
 const GLOW_DAY = 0.42, GLOW_NIGHT = 0.3;
 // How soon glows on one another level off.
 const GLOW_KNEE = 1.2;
+// Flares the haze thins and glows round, at most: the nearest the view (Flares.update).
+const FLARES = 4, FLARE_THIN = 0.65;
 // How far past the map's edge sight fades out at night, in tiles.
 const OFF_MAP = 4;
 // How much of a glow shows between the wisps of the weather fog and in them, and how much finer
@@ -80,6 +83,10 @@ export class FogOfWar {
   private uGlows = Array.from({ length: GLOWS }, () => uniform(new THREE.Vector3(0, 0, 1)).setGroup(renderGroup));
   private uGlowRgb = Array.from({ length: GLOWS }, () => uniform(new THREE.Vector3()).setGroup(renderGroup));
   private uGlowOn = uniform(0).setGroup(renderGroup);
+  // The burning flares: x, z, radius and how strong, 0 for none. Weather fog thins in a flare's
+  // light, for what it shows is in sight there, and what is left of it glows pink, the more
+  // the nearer.
+  private uFlares = Array.from({ length: FLARES }, () => uniform(new THREE.Vector4()).setGroup(renderGroup));
   // 1 while a Huey's searchlight is on: what flies with it (its hull, rotor, gunner and the
   // crate on its sling, exempt()) is never cut by the fog of war, only hazed by distance and
   // weather. The fog node reads the tile under a surface, and the nose and tail of a Huey
@@ -112,17 +119,29 @@ export class FogOfWar {
     // The weather's haze gathers with distance from your survivor (or the view), heavier in
     // banks that drift with the wind, so it lies over the land in patches rather than as an
     // even wash over the whole view.
-    const hazeAt = (p: THREE.Node<'vec2'>) => {
+    // How near a flare a spot is: 1 at one, 0 at its light's edge.
+    const flareAt = (p: THREE.Node<'vec2'>) => {
+      let by: THREE.Node<'float'> = float(0);
+      for (const u of this.uFlares) by = max(by, float(1).sub(smoothstep(u.z.mul(0.35), u.z.add(1), p.sub(u.xy).length())).mul(u.w));
+      return by;
+    };
+    const hazeAt = (p: THREE.Node<'vec2'>, flare: THREE.Node<'float'>) => {
       const k = smoothstep(0.3, 0.72, noise(p.mul(0.09).add(uFogDrift)));
       const far0 = smoothstep(this.uNear, this.uFar, p.sub(this.uEye).length());
       // Even on a clear day the air is dusty: past the survivor's sight a little of it gathers
       // in the same banks, so the far ground lies a shade paler and flatter than the near.
       const dust = far0.mul(k).mul(DUST_HAZE);
-      return clamp(far0.mul(this.uHaze).mul(k.mul(0.8).add(0.3)).add(k.mul(uFogAmt).mul(0.35)).add(dust), 0, 0.92);
+      return clamp(far0.mul(this.uHaze).mul(k.mul(0.8).add(0.3)).add(k.mul(uFogAmt).mul(0.35)).add(dust), 0, 0.92)
+        .mul(float(1).sub(flare.mul(FLARE_THIN)));
     };
-    const amt = hazeAt(positionWorld.xz);
-    // The haze is the picture's dust and damp, warm grey, not the cold sky's grey.
-    const haze = mix(color, vec3(luminance(color)).mul(vec3(1.05, 1.0, 0.84)), 0.5);
+    const flare = flareAt(positionWorld.xz), amt = hazeAt(positionWorld.xz, flare);
+    // And how strongly a flare lights the weather fog there: steep, most of it in the first tiles.
+    let glare: THREE.Node<'float'> = float(0);
+    for (const u of this.uFlares) glare = max(glare, pow(max(float(1).sub(positionWorld.xz.sub(u.xy).length().div(u.z)), 0), 2.5).mul(pow(u.w, FADE)));
+    // The haze is the picture's dust and damp, warm grey, not the cold sky's grey; pink
+    // round a flare.
+    const haze = mix(mix(color, vec3(luminance(color)).mul(vec3(1.05, 1.0, 0.84)), 0.5),
+      mix(vec3(0.34, 0.12, 0.08), vec3(0.8, 0.36, 0.26), glare), max(flare.mul(0.3), glare).mul(uFogAmt));
     // Fire in the weather fog lights the haze and only the haze: a veil of light laid over the
     // picture, the same over what stands in the weather fog as over the ground round it. So it is
     // worked out at the ground behind the pixel, along the view, not at the surface's own feet: a
@@ -143,7 +162,7 @@ export class FogOfWar {
         light.divAssign(max(light.r, max(light.g, light.b)).mul(GLOW_KNEE).add(1));
         // Wisps, drifting with the banks, so a glow is no even disc.
         light.mulAssign(mix(GLOW_THIN, GLOW_THICK, smoothstep(0.2, 0.8, noise(ground.mul(0.09).add(uFogDrift).mul(GLOW_WISP)))));
-        light.mulAssign(min(hazeAt(ground), amt.mul(1.5)));
+        light.mulAssign(min(hazeAt(ground, flareAt(ground)), amt.mul(1.5)));
       });
       return light;
     })().toVar();
@@ -182,7 +201,8 @@ export class FogOfWar {
       const shade = mix(mix(this.uNever, this.uMem, mem), float(1), lit);
       const sat = mix(mix(float(0.3), float(DAY_SAT), this.uDay), float(1), lit);
       const tint = mix(vec3(0.96, 0.92, 0.66), vec3(1), this.uDay.mul(0.75));
-      const c = mix(mix(output.rgb, haze, dist), haze, amt).add(veil);
+      const c = mix(mix(output.rgb, haze, dist), haze, amt).add(veil)
+        .add(vec3(0.16, 0.055, 0.04).mul(glare).mul(uFogAmt));
       // Out of sight, the ground goes to a dark olive, not grey.
       const dark = mix(vec3(luminance(c)), c, sat).mul(shade).mul(mix(tint, vec3(1), lit))
         .add(vec3(0.02, 0.021, 0.008).mul(float(1).sub(lit)).mul(step(0.01, this.uNever)));
@@ -302,12 +322,26 @@ export class FogOfWar {
     this.uGlowOn.value = on;
   }
 
+  // The burning flares this frame, the nearest the view first, from Flares.update.
+  flares(p: readonly FlarePool[]): void {
+    for (let i = 0; i < FLARES; i++) {
+      const a = p[i];
+      if (a) this.uFlares[i].value.set(a.x, a.y, a.r, a.k);
+      else this.uFlares[i].value.w = 0;
+    }
+  }
+
   // How clearly x, z shows through the haze right now, 1 clear .. 0 lost in it, as the fog
   // node fades it: for what is drawn over the scene, the labels, to fade with it.
   clarity(x: number, z: number): number {
     const d = Math.hypot(x - this.uEye.value.x, z - this.uEye.value.y);
     const n = this.uNear.value, f = this.uFar.value, t = Math.min(1, Math.max(0, (d - n) / Math.max(1e-3, f - n)));
-    return 1 - t * t * (3 - 2 * t) * this.uHaze.value;
+    let flare = 0;
+    for (const { value: u } of this.uFlares) {
+      const e = Math.min(1, Math.max(0, (Math.hypot(x - u.x, z - u.y) - u.z * 0.35) / (u.z * 0.65 + 1)));
+      flare = Math.max(flare, (1 - e * e * (3 - 2 * e)) * u.w);
+    }
+    return 1 - t * t * (3 - 2 * t) * this.uHaze.value * (1 - flare * FLARE_THIN);
   }
 
   // The haze centres on the view even with your survivor up (#demo&site=, looking at a place

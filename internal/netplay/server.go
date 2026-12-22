@@ -1099,6 +1099,12 @@ func Exec(w *game.World, pl *game.Player, c Cmd) (string, error) {
 		if err = w.BuyMedkit(pl); err == nil {
 			msg = fmt.Sprintf("bought a medkit · %d carried", pl.Medkits)
 		}
+	case OpFlare:
+		err = w.DropFlare(pl)
+	case OpBuyFlare:
+		if err = w.BuyFlare(pl); err == nil {
+			msg = fmt.Sprintf("bought a flare · %d carried", pl.Flares)
+		}
 	case OpBuyGoggles:
 		if err = w.BuyGoggles(pl); err == nil {
 			msg = "night vision goggles on: you see by night as by day"
@@ -1455,6 +1461,8 @@ const (
 	OpEvolveWeapon // A a legendary's weapon kind, B branch 1 or 2
 	OpPickBlade    // A the weapon kind a blades game's survivor starts with
 	OpExtendWaves  // the last wave one step up the ladder; the host only
+	OpFlare        // drop one
+	OpBuyFlare
 
 	// NumOps is one past the last op, not an op: keep it last, and the fuzzers in
 	// internal/playtest send every op there is.

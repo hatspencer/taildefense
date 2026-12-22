@@ -211,6 +211,7 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		}
 		e.u32(clamp32(s.Taken))
 		e.u32(clamp32(s.Turret))
+		e.u8(p.Flares)
 		name := p.Name
 		if len(name) > 255 {
 			name = name[:255]

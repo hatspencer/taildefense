@@ -354,8 +354,14 @@ html.wheeling, html.wheeling * { cursor: none !important; }
 .wslot.legend.owned::before { content: ""; position: absolute; top: 2px; right: 3px; width: 4px; height: 4px; background: #e8c060; animation: legendglint 1.6s steps(4) infinite; }
 @keyframes legendglint { 0%, 60% { opacity: .2; } 80% { opacity: 1; } 100% { opacity: .2; } }
 b.legend { color: #e8c060; }
-.wslot.med { margin-right: 6px; }
+/* The medkit and the flare: key and count on the top line, the name under them. */
+.wslot.med { margin-right: 6px; min-width: 48px; }
+.wslot.med .key, .wslot.med .ct { line-height: 13px; top: 0; }
+.wslot.med .ct { position: absolute; right: 3px; font-size: 12px; }
+.wslot.med.owned .key { color: #e0b8a0; }
 .wslot.med.owned { color: #ffd8d0; background: #6a2a22; }
+/* The flare burns orange, the medkit is red. */
+.wslot.flare.owned { color: #ffe4b8; background: #8a4a16; }
 .wslot.med.cur { color: var(--screen); background: #e05a40; box-shadow: 0 0 0 2px #e05a40, 0 0 0 4px var(--black); }
 
 /* The command card sits on the bottom bar and grows up out of it to fit what it holds, so its

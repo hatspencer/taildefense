@@ -576,6 +576,9 @@ func (w *World) grant(p *Player, r Rarity, f Favor) string {
 				return s
 			}
 		}
+		if s, ok := w.giveFlare(p); ok {
+			return s
+		}
 		return gold(w.lootGold(30, 120))
 	case Good:
 		switch w.pick(3, good) {
@@ -1074,6 +1077,9 @@ func (w *World) grantTools(p *Player, r Rarity) string {
 		return gold(w.lootGold(5, 25))
 	case Common:
 		if s, ok := w.giveUpgrade(p, p.Cur, 1); ok {
+			return s
+		}
+		if s, ok := w.giveFlare(p); ok {
 			return s
 		}
 		return gold(w.lootGold(30, 120))

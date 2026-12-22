@@ -562,7 +562,42 @@ func (b *Bot) goShop(w *game.World, p *game.Player, do func(Cmd)) {
 		return
 	}
 	b.shop(p, do)
+	// A flare or two for the night, on a difficulty that has one, from what is left.
+	if dark(w) && p.Flares < botFlares && p.Gold >= 2*w.Diff.FlarePrice() {
+		do(Cmd{Op: OpBuyFlare})
+	}
 	b.bought = true
+}
+
+// A bot carries botFlares at most. At night it drops one where botFlareDark of the dead are
+// within its light, out of the team's sight, and none burns there already.
+const (
+	botFlares    = 2
+	botFlareDark = 3
+)
+
+func dark(w *game.World) bool { return game.Difficulties[w.Diff].Dark > 0 }
+
+// flare drops a flare when the night round the bot is thick with what it can't see.
+func (b *Bot) flare(w *game.World, p *game.Player, do func(Cmd)) {
+	if p.Flares == 0 || !w.Night() {
+		return
+	}
+	_, r, _ := game.FlareInfo()
+	for i := range w.Effects {
+		if e := &w.Effects[i]; e.Kind == game.EffFlare && d2(e.X, e.Y, p.X, p.Y) < r*r {
+			return
+		}
+	}
+	n := 0
+	for i := range w.Creeps {
+		if c := &w.Creeps[i]; d2(c.X, c.Y, p.X, p.Y) < r*r && w.HiddenTo(i, p.ID) {
+			if n++; n == botFlareDark {
+				do(Cmd{Op: OpFlare})
+				return
+			}
+		}
+	}
 }
 
 // shop spends at the armory, in a random order over everything on sale, keeping a third of
@@ -685,6 +720,7 @@ func evolveInto(k game.StructKind) uint8 {
 // fight is a bot's wave: go for the nearest creep in reach with abilities to hand, else
 // hold the ground round the generator.
 func (b *Bot) fight(w *game.World, p *game.Player, do func(Cmd)) {
+	b.flare(w, p, do)
 	ci := b.nearest(w, p, 22)
 	if ci < 0 && w.Phase == game.PhaseWave && w.CreepsLeft < exploreFew && p.HP > p.MaxHP*.5 && !w.RadioOpen() {
 		// The wave is down to its last few and none is near: the turrets have them, and the
