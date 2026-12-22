@@ -260,6 +260,14 @@ Effects are drawn in the scene's own pixels, in the palette, as things rather th
 - **Explosions**: a short ball of flash, rising tongues of fire stepped pale, orange and ember,
   black smoke, debris, a ring of dust and a scorch mark. Smoke is solid inside with a dithered
   rim, lit a step brighter on its sun side.
+- **Fire in the weather fog** (`scene/fogglow.ts`): gunfire and explosions light the haze round
+  them, amber for fire and violet for a coil. The scene's fog node lays the light over the picture
+  as a veil, worked out at the ground behind each pixel, strongest where the banks are thickest and
+  broken up by finer wisps. What stands in the weather fog gets the same veil as the ground round
+  it, and its outlines fade under it, so a glow shows where fire is and draws nobody. A shot is
+  small and brief, a blast wide and over with its flames, sustained fire one glow that flickers. It
+  never gets so bright that flames or tracers are lost in it. Only in weather fog, never in other
+  weather.
 - **Domes and auras** (taunt, frost, overload...) are sparse dithered shells, not glowing
   bubbles.
 - **Overlays** (`scene/overlays.ts`): one-pixel lines with a dark underline, dashed for range

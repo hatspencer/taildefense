@@ -13,6 +13,7 @@ import {
 import type { Game } from '../state';
 import { K_ARMORY, K_CORE, K_MISSILE, K_SNIPER, K_TESLA, SNIPER_DECK, SNIPER_MUZZLE } from './structs';
 import { AWM_HELD_MUZZLE } from './awm';
+import { blastTone, FogGlow, glowStrength, turretFlash } from './fogglow';
 import { linInto, writeMatrix } from './util';
 
 // How many cracks Worldsplitter's ground breaks into round the blade.
@@ -235,6 +236,9 @@ const MUZZLE: Record<number, number> = { 0: 0.8, 1: 1.5, 2: 0.9, 3: 1.3, 4: 1.1,
 // A hero's shot flashes 0.4 along it; the AWM's muzzle is as much further out as its barrel is
 // longer than the plain rifle's (whose muzzle is 0.74 along its hold), at the heroes' scale.
 const AWM_HERO_MUZZLE = 0.4 + (AWM_HELD_MUZZLE - 0.74) * 1.15;
+// How far ahead of the gun a shot's glow in the weather fog lies: about the fire, not on whoever
+// fires.
+const GLOW_AHEAD = 1.2;
 // The guns' evolutions' rounds, each told from its gun's and its sibling's at a glance: colour,
 // width, how much of its path the dash covers (1 or more: the whole line at once), its life
 // against the gun's, the muzzle flash against the gun's, and how bright. By tracer kind; and for
@@ -300,6 +304,12 @@ export class Effects {
   private acid: THREE.InstancedMesh; private sacs: THREE.InstancedMesh;
   // Worldsplitter's cracked ground: a scorched trench along each crack and the molten seam in it.
   private trench: THREE.InstancedMesh; private crack: THREE.InstancedMesh;
+  // What gunfire and explosions light of the weather fog, for the fog node (fow.ts). A glow goes
+  // with every shot whose tracer is drawn here, and with every explosion, and with nothing else.
+  readonly fogGlow = new FogGlow();
+  // The effects' clock in seconds when something else keeps it (the lab's held moments), and
+  // calls advance itself.
+  clock: (() => number) | null = null;
   private t0 = performance.now();
   private sec = 0;
   private lastNapalm = 0;
@@ -392,7 +402,7 @@ export class Effects {
     this.grenades.castShadow = true; this.sacs.castShadow = true;
   }
 
-  private now(): number { return (performance.now() - this.t0) / 1000; }
+  private now(): number { return this.clock ? this.clock() : (performance.now() - this.t0) / 1000; }
 
   // Spawns the per-tick events of the frame that just arrived.
   onFrame(game: Game, turretHeight: (x: number, y: number) => number, onTurretShot: (x0: number, y0: number, x1: number, y1: number) => void): void {
@@ -448,6 +458,8 @@ export class Effects {
         const sk = k - 16;
         const h = turretHeight(x0, y0);
         onTurretShot(x0, y0, x1, y1);
+        const fl = turretFlash(sk);
+        if (fl) this.fogGlow.shot(x0 + (x1 - x0) * inv * GLOW_AHEAD, y0 + (y1 - y0) * inv * GLOW_AHEAD, fl.size, fl.tone);
         if (sk === K_TESLA) { this.arc(t, x0, h, y0, x1, 0.6, y1); continue; }
         const col = TURRET[sk] ?? 0xffffff;
         const ux = (x1 - x0) * inv, uz = (y1 - y0) * inv;
@@ -506,6 +518,7 @@ export class Effects {
         else this.smoke.add(t, x0, 1.1, y0, 0, 0.6, 0, 0.8, 0x8a8478, 0.3, 0.9, 0, 1, 0.45);
       }
       const ux = (x1 - x0) * inv, uz = (y1 - y0) * inv;
+      this.fogGlow.shot(x0 + ux * GLOW_AHEAD, y0 + uz * GLOW_AHEAD, (MUZZLE[wk] ?? 1) * (awm ? 1.3 : es?.flash ?? 1));
       if (awm) {
         const ml = AWM_HERO_MUZZLE;
         const mx = am ? am.x : x0 + ux * ml, my = am ? am.y : 1.12, mz = am ? am.z : y0 + uz * ml;
@@ -527,7 +540,11 @@ export class Effects {
       }
       if (i % 2 === 0) this.impact(t + life * 0.8, x1, y1);
     }
-    for (let i = 0; i < f.nBlasts; i++) this.blast(t, f.bX[i], f.bY[i], Math.max(0.5, f.bR[i]), f.bKind[i]);
+    for (let i = 0; i < f.nBlasts; i++) {
+      const tone = blastTone(f.bKind[i]);
+      if (tone) this.fogGlow.burst(f.bX[i], f.bY[i], f.bR[i], tone);
+      this.blast(t, f.bX[i], f.bY[i], Math.max(0.5, f.bR[i]), f.bKind[i]);
+    }
     for (let i = 0; i < f.nDeaths; i++) {
       const k = f.dKind[i], def = game.welcome?.creeps[k];
       const r = def ? def.radius : 0.45;
@@ -1239,16 +1256,22 @@ export class Effects {
     return g;
   }
 
-  // Per render frame: the clock, billboard axes, and the lasting effects.
-  update(game: Game, cam: THREE.Camera, dt = 0.016): void {
-    const t = this.now();
-    this.sec = t;
+  // The lights and the glows in the weather fog, dt seconds on.
+  advance(game: Game, dt: number): void {
     for (let k = 0; k < LIGHTS; k++) {
       const left = this.lightLeft[k] = Math.max(0, this.lightLeft[k] - dt);
       const l = this.lights[k];
       l.intensity = left > 0 ? this.lightPeak[k] * Math.min(1, left / 0.04) * (0.8 + Math.random() * 0.4) : 0;
       if (left <= 0) l.distance = 7;
     }
+    this.fogGlow.update(dt, game.welcome ? glowStrength(game.cur.weather, game.cur.weatherAmt) : 0);
+  }
+
+  // Per render frame: the clock, billboard axes, and the lasting effects.
+  update(game: Game, cam: THREE.Camera, dt = 0.016): void {
+    const t = this.now();
+    this.sec = t;
+    if (!this.clock) this.advance(game, dt);
     if (t - this.lastDamage > 0.1) { this.lastDamage = t; this.damage(game, t); }
     this.uNow.value = t;
     this.uRight.value.setFromMatrixColumn(cam.matrixWorld, 0);
