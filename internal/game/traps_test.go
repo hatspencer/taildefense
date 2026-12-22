@@ -344,30 +344,24 @@ func TestTheCatapultThrowsAlongItsFacing(t *testing.T) {
 func TestABlockedThrowFallsShortOrNotAtAll(t *testing.T) {
 	w, s := aimed(t, 0)
 	x0, y0 := int(s.CX()), int(s.CY())
-	water := func(from int) {
-		for y := y0 - 6; y <= y0+6; y++ {
-			for x := x0 + from; x <= x0+14; x++ {
-				w.Terrain[y*w.W+x] = TWater
-			}
-		}
-	}
-	water(5)
+	rock := func(from int) { flood(w, x0+from, y0-6, x0+14, y0+6, TRock) }
+	rock(5)
 	n := 0
 	for range 10 {
 		for _, l := range throwFrom(w, s) {
 			n++
 			if d := l[0] - s.CX(); d > 5 || d < catapultShort-.71 || w.At(int(l[0]), int(l[1])).Solid() {
-				t.Fatalf("thrown at water 4.5 tiles off, it came down at %.1f,%.1f, %.1f out", l[0], l[1], d)
+				t.Fatalf("thrown at rock 4.5 tiles off, it came down at %.1f,%.1f, %.1f out", l[0], l[1], d)
 			}
 		}
 	}
 	if n == 0 {
-		t.Fatal("with open ground short of the water nothing was thrown")
+		t.Fatal("with open ground short of the rock nothing was thrown")
 	}
-	water(2)
+	rock(2)
 	for range 10 {
 		if got := throwFrom(w, s); len(got) > 0 {
-			t.Fatalf("with water from 1.5 tiles out, %d were thrown, to %v", len(got), got)
+			t.Fatalf("with rock from 1.5 tiles out, %d were thrown, to %v", len(got), got)
 		}
 	}
 	if s.Cool > 0 {
@@ -447,5 +441,166 @@ func TestCatapultThrowsAreDeterministic(t *testing.T) {
 		if a[i] != b[i] {
 			t.Fatalf("landing %d at %v, then %v", i, a[i], b[i])
 		}
+	}
+}
+
+// flood makes the tiles x0, y0 to x1, y1 terrain k.
+func flood(w *World, x0, y0, x1, y1 int, k Tile) {
+	for y := y0; y <= y1; y++ {
+		for x := x0; x <= x1; x++ {
+			w.Terrain[y*w.W+x] = k
+		}
+	}
+}
+
+// byWater is a catapult facing east over a lake from 4.5 tiles out, built by a survivor who
+// then goes home, out of the way, where a second one has joined.
+func byWater(t *testing.T) (*World, *Player, *Structure) {
+	t.Helper()
+	w, s := aimed(t, 0)
+	flood(w, int(s.CX())+5, int(s.CY())-6, int(s.CX())+14, int(s.CY())+6, TWater)
+	p, q := w.Players[0], mustJoin(t, w, "bo")
+	p.X, p.Y = q.X, q.Y
+	return w, p, s
+}
+
+// thrown puts a creep of kind k on catapult s and lets it go off under it.
+func thrown(t *testing.T, w *World, s *Structure, k CreepKind) *Creep {
+	t.Helper()
+	w.SpawnCreep(k, s.CX(), s.CY())
+	c := &w.Creeps[len(w.Creeps)-1]
+	stepTrapsOnce(w)
+	if !c.Airborne() {
+		t.Fatalf("the catapult did not throw the %s", Creeps[k].Name)
+	}
+	return c
+}
+
+// A throw at water is made, not shortened to the shore: every one that would reach it lands
+// in it, as far out as a throw over land.
+func TestAThrowAtWaterIsMade(t *testing.T) {
+	w, _, s := byWater(t)
+	n := 0
+	for range 20 {
+		for _, l := range throwFrom(w, s) {
+			n++
+			if !w.water(l[0], l[1]) || l[0]-s.CX() < catapultMin*.9 {
+				t.Fatalf("thrown at the lake, it came down at %.1f,%.1f, %.1f out", l[0], l[1], l[0]-s.CX())
+			}
+		}
+	}
+	if n < 50 {
+		t.Fatalf("only %d of 60 were thrown", n)
+	}
+	// Rock on the lake's far part: the throw is shortened to the water before it.
+	flood(w, int(s.CX())+6, int(s.CY())-6, int(s.CX())+14, int(s.CY())+6, TRock)
+	for _, l := range throwFrom(w, s) {
+		if !w.water(l[0], l[1]) && l[0]-s.CX() > 4.6 {
+			t.Fatalf("with rock behind the water it came down at %.1f,%.1f", l[0], l[1])
+		}
+	}
+}
+
+// What comes down in water dies at once, whatever its health or armour, and pays the team as a
+// fall kill does, the kill the builder's; one splash and no body goes out for it.
+func TestACreepThrownIntoWaterDrowns(t *testing.T) {
+	for _, k := range []CreepKind{CWalker, CRunner, CSwarmer, CBurster} {
+		w, p, s := byWater(t)
+		q := w.Players[1]
+		c := thrown(t, w, s, k)
+		c.HP, c.MaxHP, c.Aff = 1e6, 1e6, AffixArmoured
+		hp, kills, g0, h0 := p.HP, w.TotalKills, p.Gold, q.Gold
+		splashes, deaths, booms := 0, 0, 0
+		for range TickRate * 3 {
+			w.Step()
+			if err := w.Check(); err != nil {
+				t.Fatal(err)
+			}
+			for _, b := range w.Blasts {
+				if b.Kind == BlastSplash {
+					splashes++
+				} else {
+					booms++
+				}
+			}
+			deaths += len(w.Deaths)
+		}
+		name := Creeps[k].Name
+		if len(w.Creeps) != 0 {
+			t.Fatalf("the %s lived through the water", name)
+		}
+		if p.Kills != 1 || w.TotalKills != kills+1 {
+			t.Errorf("%s: the builder has %d kills, the game %d more", name, p.Kills, w.TotalKills-kills)
+		}
+		// A swarmer's one coin is less than a coin each.
+		if k != CSwarmer && (p.Gold <= g0 || q.Gold <= h0) {
+			t.Errorf("%s: the team was not paid: builder %d to %d, teammate %d to %d", name, g0, p.Gold, h0, q.Gold)
+		}
+		if splashes != 1 || deaths != 0 || booms != 0 {
+			t.Errorf("%s: %d splashes, %d deaths and %d other blasts, want one splash alone", name, splashes, deaths, booms)
+		}
+		if p.HP != hp {
+			t.Errorf("%s: its death in the water hurt the builder", name)
+		}
+	}
+}
+
+// What a creep's death sets off drowns with it: a splitter's swarmers and a Hellfire flare-up,
+// also when it burns to death on the way over the water. Over land both still go off.
+func TestWaterPutsOutWhatADeathSetsOff(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		wet, air bool
+	}{{"in water", true, false}, {"in the air over water", true, true}, {"on land", false, false}} {
+		w, _, s := byWater(t)
+		if !tc.wet {
+			flood(w, int(s.CX())+5, int(s.CY())-6, int(s.CX())+14, int(s.CY())+6, TGrass)
+		}
+		c := thrown(t, w, s, CWalker)
+		c.Aff, c.hell, c.Burn, c.BurnDPS = AffixSplitters, 1, 9, 1
+		if tc.air {
+			for !w.water(c.X, c.Y) {
+				stepTrapsOnce(w)
+			}
+			if !c.Airborne() {
+				t.Fatal("it came down before it was over the water")
+			}
+			c.HP = 0
+		} else {
+			for c.Airborne() && c.HP > 0 {
+				stepTrapsOnce(w)
+			}
+			if !tc.wet {
+				c.HP = 0
+			}
+		}
+		w.Blasts, w.Deaths = w.Blasts[:0], w.Deaths[:0]
+		w.grid.build(w.Creeps)
+		w.reap()
+		fire := len(w.Effects) > 0
+		if tc.wet && (len(w.Creeps) != 0 || fire || len(w.Deaths) != 0 || len(w.Blasts) != 1 || w.Blasts[0].Kind != BlastSplash) {
+			t.Errorf("%s: left %d creeps, fire %v, %d deaths, blasts %v", tc.name, len(w.Creeps), fire, len(w.Deaths), w.Blasts)
+		}
+		if !tc.wet && (len(w.Creeps) == 0 || !fire || len(w.Deaths) != 1) {
+			t.Errorf("%s: left %d creeps, fire %v, %d deaths", tc.name, len(w.Creeps), fire, len(w.Deaths))
+		}
+	}
+}
+
+// Check holds that nothing stands alive in water.
+func TestCheckFindsACreepInWater(t *testing.T) {
+	w, _, s := byWater(t)
+	w.SpawnCreep(CWalker, s.CX(), s.CY())
+	if err := w.Check(); err != nil {
+		t.Fatal(err)
+	}
+	c := &w.Creeps[0]
+	c.X += 7
+	if w.Check() == nil {
+		t.Fatal("Check let a creep stand in water")
+	}
+	c.air = .5
+	if err := w.Check(); err != nil {
+		t.Fatalf("a creep in the air over water: %v", err)
 	}
 }

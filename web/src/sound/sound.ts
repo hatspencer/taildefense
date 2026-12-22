@@ -473,6 +473,9 @@ export class Sound {
         case BlastKind.Logs: at('slam', 1, 4, 0.7); break;
         case BlastKind.Fair: at('switch', 0.8, 2); at('bell', 0.6, 8); break;
         case BlastKind.Bile: at('bile', 0.9, 1.6); break;
+        // A creep going into water: the bile's wet slap, lower and heavier; three thrown at once
+        // are heard as one or two.
+        case BlastKind.Splash: if (this.once('splash', 0.06)) at('bile', 0.8, 1.6, 0.7 + Math.random() * 0.1); break;
         case BlastKind.Bleed: at('bleed', 0.7, 1.4); break;
         case BlastKind.Skyfall: at('slam', 1.1, 2); break;
         // The cracked ground's bursts come four at a time every half second: one of them is heard.

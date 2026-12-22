@@ -18,13 +18,15 @@ import "math"
 //     or a boss) the way it faces, set when it was placed, each within catapultSpread of
 //     that line and catapultMin to catapultFar tiles from its middle, by the sim's own dice.
 //     A throw whose spot is no ground to land on is shortened along its line to the last
-//     that is, and one with none past catapultShort is not made. Where it aims is the
-//     builder's choice: into a bait pit, under the guns, back up the road, or into the base.
+//     that is, and one with none past catapultShort is not made. Water is a spot like any
+//     other to throw at: what comes down in it drowns, whatever its health (drowned). Where
+//     it aims is the builder's choice: into a bait pit, under the guns, back up the road,
+//     into a lake, or into the base.
 //     In the air a creep is out of reach and harms nothing; it comes down catapultAir
 //     seconds later for a share of its full health, armour or not, stunned.
 //
 // What they do counts as turret fire: it never turns a creep on anyone, and a creep the fall
-// kills pays the team, the catapult's builder credited with it.
+// or the water kills pays the team, the catapult's builder credited with it.
 
 const (
 	baitReach      = 7     // tiles from the pit's middle it drags from, at level 1
@@ -280,7 +282,8 @@ func (w *World) stepCatapult(si int, s *Structure) {
 	}
 }
 
-// throw flings creep i off catapult s the way it faces, if there is ground to land on.
+// throw flings creep i off catapult s the way it faces, if there is ground to land on or water
+// to land in.
 func (w *World) throw(i int32, s *Structure) bool {
 	c := &w.Creeps[i]
 	a := float64(s.Facing)*math.Pi/4 + float64(w.rng.Float32()*2-1)*catapultSpread
@@ -293,7 +296,7 @@ func (w *World) throw(i int32, s *Structure) bool {
 			continue
 		}
 		lx, ly := floor32(x)+.5, floor32(y)+.5
-		if !w.landsOK(lx, ly) {
+		if !w.landsOK(lx, ly) && !w.water(lx, ly) {
 			continue
 		}
 		c.air, c.ax, c.ay = catapultAir, lx, ly
@@ -304,8 +307,8 @@ func (w *World) throw(i int32, s *Structure) bool {
 	return false
 }
 
-// landsOK reports whether a thrown creep may come down at x, y: on the map, on open ground
-// (no wall, structure or water), and somewhere it can walk on from.
+// landsOK reports whether a thrown creep may come down on its feet at x, y: on the map, on open
+// ground (no wall, structure or water), and somewhere it can walk on from.
 func (w *World) landsOK(x, y float32) bool {
 	if ok, _ := w.creepFree(x, y); !ok {
 		return false
@@ -324,6 +327,14 @@ func (w *World) fly(i int32) {
 	}
 	c.air = 0
 	c.X, c.Y = c.ax, c.ay
+	if w.water(c.X, c.Y) {
+		// It drowns, whatever it has left; reap sees that nothing of it is left on the water.
+		w.noArmor = true
+		w.damage(i, c.HP, c.thrower)
+		w.noArmor = false
+		c.HP = min(c.HP, 0)
+		return
+	}
 	if ok, _ := w.creepFree(c.X, c.Y); !ok {
 		// Something was built where it was coming down: it lands beside it.
 		w.besideFree(c)
@@ -334,6 +345,19 @@ func (w *World) fly(i int32) {
 	w.noArmor = false
 	c.stunLeft, c.stunCool = max(c.stunLeft, catapultStun), max(c.stunCool, catapultStun+stunGap)
 }
+
+// BlastSplash is a creep going into water (r its radius), sent in place of its death: no body
+// and no blood is left where it went in.
+const BlastSplash = 28
+
+// water reports whether x, y is water.
+func (w *World) water(x, y float32) bool { return w.At(int(x), int(y)) == TWater }
+
+// drowned reports whether creep c, dying, went into water: thrown there by a catapult, or dead
+// of its burns or its bleeding on the way over it, since nothing on its feet is ever on water.
+// The water puts out whatever its death would have set off: a Hellfire flare-up is doused and a
+// splitter's swarmers drown inside it. A burster needs its fuse to blow up, so it only sinks.
+func (w *World) drowned(c *Creep) bool { return w.water(c.X, c.Y) }
 
 // besideFree moves c to the nearest open tile round it, within two, if there is one.
 func (w *World) besideFree(c *Creep) {

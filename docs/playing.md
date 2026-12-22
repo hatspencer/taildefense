@@ -119,7 +119,7 @@ B opens the build bar. You build between waves and during them.
 | 7 | Sniper tower | 380 | a heavy round at the toughest creep: the boss killer |
 | 8 | Missile battery | 420 | a salvo with a wide blast; wasted on a lone or quick creep |
 | 9 | Bait pit | 250 | drags 4 or more creeps into a knot and holds them 4 s; no damage |
-| 0 | Catapult pit | 450 | flings up to 3 small creeps away for 35% of their health; X turns it |
+| 0 | Catapult pit | 450 | flings up to 3 small creeps away for 35% of their health, or into water to drown; X turns it |
 | [ | Amplifier pylon | 200 | turrets within 3 tiles fire 15% faster; two don't add up |
 
 **Looking after it**
@@ -139,8 +139,9 @@ B opens the build bar. You build between waves and during them.
   counts it down.
 
 **Traps** lie flat: everyone walks over them, nothing breaks them, and they go off by
-themselves. Put a bait pit under a cannon, a battery or a tesla coil. Neither trap moves a
-boss, and the catapult doesn't throw brutes or maulers.
+themselves. Put a bait pit under a cannon, a battery or a tesla coil, or aim a catapult at
+water: what lands in it dies at once. Neither trap moves a boss, and the catapult doesn't throw
+brutes or maulers.
 
 **The generator**
 

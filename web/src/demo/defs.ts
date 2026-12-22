@@ -171,7 +171,7 @@ export const STRUCTS: StructDef[] = [
   turret(9, { name: 'Sniper tower', price: 380, hp: 200, key: '7', desc: 'A slow, heavy round from far off at the toughest creep it can see, tearing out a share of its health: the boss killer.', special: '+1 pierce' }),
   turret(10, { name: 'Missile battery', price: 420, hp: 260, key: '8', desc: 'A salvo of rockets with a wide blast, each at a different creep, coming down only near it.', special: '+1 missile' }),
   { name: 'Bait pit', price: 250, hp: 300, w: 3, h: 3, range: 7, turret: false, floor: true, key: '9', desc: 'A pit of meat. When enough creeps come within reach it drags them all into a knot at its middle and holds them there for the cannons; then it recharges.', upgrade: up(250), upgradable: true },
-  { name: 'Catapult pit', price: 450, hp: 300, w: 3, h: 3, range: 0, turret: false, floor: true, facing: true, air: 0.9, stun: 1, key: '0', desc: 'A sprung floor. It flings up to three small creeps on it the way it faces, set when it is placed, to fall hard where they land; brutes and bosses are too heavy.', upgrade: up(450), upgradable: true },
+  { name: 'Catapult pit', price: 450, hp: 300, w: 3, h: 3, range: 0, turret: false, floor: true, facing: true, air: 0.9, stun: 1, key: '0', desc: 'A sprung floor. It flings up to three small creeps on it the way it faces, set when it is placed, to fall hard (a share of their health) where they land, or to drown at once in water; brutes and bosses are too heavy.', upgrade: up(450), upgradable: true },
 ];
 
 export const WEATHERS = [

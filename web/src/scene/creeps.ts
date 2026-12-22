@@ -4,7 +4,7 @@ import {
   positionGeometry, select, sin, smoothstep, step, time, uniform, uniformArray, vec3, vertexColor,
 } from 'three/tsl';
 import {
-  CF_ASLEEP, CF_BURNING, CX_FRENZY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, CX_AIR, CX_HELD, CF_HUNTING, CF_SIEGE, CF_SLOWED, CF_STRIKE, CF_WINDUP, type CreepDef, K_CATAPULT, MAX_CREEPS, PF_ALIVE, blastBase,
+  CF_ASLEEP, CF_BURNING, CX_FRENZY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, CX_AIR, CX_HELD, CF_HUNTING, CF_SIEGE, CF_SLOWED, CF_STRIKE, CF_WINDUP, type CreepDef, K_CATAPULT, MAX_CREEPS, PF_ALIVE, blastBase, BlastKind, Tile,
 } from '../protocol';
 import { LENS } from '../camera';
 import type { Game } from '../state';
@@ -465,10 +465,10 @@ export class Creeps {
       const fl = f.cFlags[i];
       this.stamp[id] = game.frames;
       // Unseen a while, or jumped (the id went to a new creep): start afresh, and leave the
-      // old one where it fell.
+      // old one where it fell. One in the air crosses that far between two slow frames.
       const jumped = Math.abs(x - this.px[id]) + Math.abs(y - this.py[id]) > 3;
       if (sec - this.lastT[id] > 0.3 || jumped || this.kindOf[id] !== kind) {
-        if (jumped && sec - this.lastT[id] <= 0.3) this.corpse(id, now, false, false);
+        if (jumped && sec - this.lastT[id] <= 0.3 && !(f.cFx[i] & CX_AIR) && !this.wet(game, id)) this.corpse(id, now, false, false);
         this.phase[id] = hash(id, 1) * 6.28; this.yaw[id] = game.heading[id];
         this.wind[id] = 0; this.since[id] = 9; this.lead[id] = hash(id, 2) < 0.5 ? 1 : -1;
         this.hitT[id] = 9; this.hitAt[id] = game.flashUntil[id];
@@ -604,12 +604,14 @@ export class Creeps {
         if (this.stamp[id] === game.frames) continue;
         // Walked out of sight under fog of war: gone from view, not dead.
         if (game.hiddenAt[id] === game.frames) { this.lastT[id] = -1e9; continue; }
-        let thrown = false;
+        let thrown = false, sank = this.wet(game, id);
         for (let b = 0; b < f.nBlasts; b++) {
           const kb = blastBase(f.bKind[b]);
-          if ((kb === 0 || kb === 4 || kb === 8) && Math.hypot(f.bX[b] - this.px[id], f.bY[b] - this.py[id]) < f.bR[b] + 0.6) { thrown = true; break; }
+          // Last drawn a step short of where a catapult's throw came down in water.
+          if (kb === BlastKind.Splash && this.airT[id] >= 0 && Math.hypot(f.bX[b] - this.px[id], f.bY[b] - this.py[id]) < 1.5) sank = true;
+          if ((kb === 0 || kb === 4 || kb === 8) && Math.hypot(f.bX[b] - this.px[id], f.bY[b] - this.py[id]) < f.bR[b] + 0.6) thrown = true;
         }
-        this.corpse(id, now, thrown, (this.fl[id] & CF_BURNING) !== 0);
+        if (!sank) this.corpse(id, now, thrown, (this.fl[id] & CF_BURNING) !== 0);
         this.lastT[id] = -1e9;
       }
       this.nPrev = f.nCreeps;
@@ -686,6 +688,9 @@ export class Creeps {
     fx[o + 18] = this.armless[id];
     fx[o + 19] = hash(id, 12);
   }
+
+  // Creep id was last over water: what dies there goes under, and leaves no body.
+  private wet(game: Game, id: number): boolean { return game.tile(Math.floor(this.px[id]), Math.floor(this.py[id])) === Tile.Water; }
 
   private corpse(id: number, now: number, thrown: boolean, burning: boolean): void {
     const s = this.headCorpse;

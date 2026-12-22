@@ -38,6 +38,8 @@ type Session struct {
 	// Kit is how the survivors were armed (Arm), and Tally what they did with it, per player.
 	Kit   Kit
 	Tally []Tally
+	// Drowned counts the creeps that went into water, thrown there by a catapult.
+	Drowned int
 	// NoHash spares Play hashing the world after every tick (Result.Hashes): only the last
 	// tick is hashed. A long soak game spent a tenth of its time on hashes nobody reads.
 	NoHash bool
@@ -165,6 +167,11 @@ func (s *Session) Step() error {
 		}
 		if hands >= game.AltarHands {
 			s.Altars++
+		}
+	}
+	for _, b := range s.W.Blasts {
+		if b.Kind == game.BlastSplash {
+			s.Drowned++
 		}
 	}
 	s.forget()

@@ -166,6 +166,10 @@ export class Coverage {
     // lands where it was coming down.
     if (land < 0) for (const c of this.flying) {
       if (game.indexById[c.id] >= 0 || game.hiddenAt[c.id] === game.frames) continue;
+      // Into water: the splash is sound.ts's, off its blast.
+      let sank = false;
+      for (let j = 0; j < f.nBlasts && !sank; j++) sank = f.bKind[j] === BlastKind.Splash && Math.hypot(f.bX[j] - c.x, f.bY[j] - c.y) < 1.5;
+      if (sank) continue;
       const dx = c.x - ex, dy = c.y - ey;
       if (dx * dx + dy * dy <= h2 && this.once('land', LAND_GAP)) { at('fallThud', c.x, c.y, 0.6, 1.2, spread()); break; }
     }

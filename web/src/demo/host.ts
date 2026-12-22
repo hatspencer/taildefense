@@ -926,6 +926,7 @@ export class DemoHost implements Transport {
 
   // --- terrain and pathing ---
 
+  private wet(x: number, y: number): boolean { return this.tiles[Math.floor(y) * W + Math.floor(x)] === Tile.Water; }
   private blocked(x: number, y: number): boolean {
     if (x < 0 || y < 0 || x >= W || y >= H) return true;
     const i = y * W + x;
@@ -1040,7 +1041,9 @@ export class DemoHost implements Transport {
     if (!this.cAlive[id]) return;
     this.cAlive[id] = 0;
     if (boss(this.cKind[id])) this.bosses--;
-    this.de.push(this.cX[id], this.cY[id], this.cKind[id]);
+    // Into water: a splash in place of the death, as the host sends it.
+    if (this.wet(this.cX[id], this.cY[id])) this.bl.push(this.cX[id], this.cY[id], CREEPS[this.cKind[id]].radius, BlastKind.Splash);
+    else this.de.push(this.cX[id], this.cY[id], this.cKind[id]);
     if (bounty) {
       this.totalKills++;
       if (by) { by.kills++; by.gold += CREEPS[this.cKind[id]].bounty; if (boss(this.cKind[id])) by.st[4]++; }
@@ -1588,7 +1591,7 @@ export class DemoHost implements Transport {
 
   // The bait pit and the catapult pit, after the host's traps.go: the same numbers and the same
   // state bits, without its walls test (a throw here goes the way the catapult faces and comes
-  // down short of anything in the way, on open ground).
+  // down short of anything in the way, on open ground, or in water, which kills it).
   private stepTraps(): void {
     for (let id = 0; id < MAX_CREEPS; id++) {
       if (!this.cAlive[id]) continue;
@@ -1597,6 +1600,7 @@ export class DemoHost implements Transport {
         this.cX[id] += (this.cAx[id] - this.cX[id]) * k; this.cY[id] += (this.cAy[id] - this.cY[id]) * k;
         if ((this.cAir[id] -= DT) <= 0) {
           this.cAir[id] = 0; this.cStun[id] = CAT_STUN;
+          if (this.wet(this.cX[id], this.cY[id])) { this.kill(id, this.players[0] ?? null, true); continue; }
           this.hurt(id, this.cMax[id] * CAT_FALL, null);
           if (this.cHp[id] <= 0) this.kill(id, this.players[0] ?? null, true);
         }
@@ -1641,7 +1645,7 @@ export class DemoHost implements Transport {
         const a = (s.facing ?? 0) * Math.PI / 4 + (this.rnd() * 2 - 1) * CAT_SPREAD, far = CAT_NEAR + this.rnd() * (CAT_FAR - CAT_NEAR);
         for (let d = far; d >= CAT_SHORT; d -= 0.5) {
           const lx = Math.floor(mx + Math.cos(a) * d) + 0.5, ly = Math.floor(my + Math.sin(a) * d) + 0.5;
-          if (this.blocked(Math.floor(lx), Math.floor(ly))) continue;
+          if (this.blocked(Math.floor(lx), Math.floor(ly)) && !this.wet(lx, ly)) continue;
           this.cAir[id] = CAT_AIR; this.cAx[id] = lx; this.cAy[id] = ly; this.cSwing[id] = 0;
           n++;
           break;

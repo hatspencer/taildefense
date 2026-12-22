@@ -441,14 +441,15 @@ them under the guns is the team's plan, and keeping it honest is the game.
   The catapult pit throws small creeps where its builder aimed it: up to 3 on it at a time,
   every 3 s, along the facing it was placed with (one of eight, `Structure.Facing`, carried by
   the build order) within 15° of it and 6 to 10 tiles out, the fall a fixed 35% of their full
-  health, armour or not, and a second's stun. A landing on a wall, a building, water or off
-  the map is shortened along the throw's line to the last open tile; with none past 2 tiles
-  the creep is not thrown. It flies over whatever is in between: only where it comes down is
+  health, armour or not, and a second's stun. Water is a place to land like open ground, and
+  what comes down in it drowns (below). A landing on rock, a tree, a wall, a building or off
+  the map is shortened along the throw's line to the last tile that is open ground or water;
+  with none past 2 tiles the creep is not thrown. It flies over whatever is in between: only where it comes down is
   checked, so a wall or a gate in the way does not stop it. Both are permanent (no wear, no ghost, no upkeep, and
   no blast, slam, sapper or bile hurts them) and go off by themselves on a cooldown, so they
   stay worth having at wave 30: the knot is worth what the splash beside it is, and the fall
   is a share of health, not a number. What they do counts as turret fire: it never provokes,
-  and a kill pays the team, the catapult's fall kills counted to its builder.
+  and a kill pays the team, the catapult's fall and water kills counted to its builder.
   They replaced spikes, tar, the flame vent and the mine, four 1x1 traps that were cheap and
   narrow (cut, slow, a burst, one blast) and that bots and players alike left unbuilt.
   Decisions at the edges: a bait pit pulls only what has a clear straight walk to its middle,
@@ -476,6 +477,17 @@ them under the guns is the team's plan, and keeping it honest is the game.
   tesla, a missile battery or a cluster of level 3s it adds next to nothing: what gets past
   them is the brutes and bosses it cannot lift. Its levels cost by its price (360 then 720), so
   a level 3 catapult is a late, big spend.
+- **Water kills what the catapult throws in.** A small creep that lands in water dies at once,
+  whatever its health or armour; brutes, maulers and bosses stay too heavy to throw (the
+  owner's call, 2026-12-21). What its death would set off goes under with it: a Hellfire
+  flare-up is put out, a splitter's swarmers drown inside it and a burster sinks without
+  exploding. It leaves no body and no blood, only a splash. Water never freezes and has no
+  bridges, and the boathouse's jetty is only drawn, so a creep thrown onto it drowns. No price
+  or number was retuned. The caveat, from a one-off bench with a lone catapult whose whole
+  throw was over water: water makes a level 1 catapult 1.7 to 1.9 times as good per gold, and
+  at wave 29 it beats every upgraded turret tried per gold (about 1.5 times the Gatling),
+  though not a cannon with no upgrades. Upgrading it there pays badly, the kill being certain
+  already. Several side by side were not measured.
 - **The preview is the client's own.** In build mode, or with a gate picked out, the page works
   out the maze field over the build ring itself (`web/src/route.ts`) and dots the way in from
   eight points round it, with the average walk and how much the ghost adds. It ignores the
@@ -2247,7 +2259,8 @@ about -29, ambience -32 to -42, footsteps under -45.
   protocol carries no sound of its own. The recipes use the same physical parts as the rest
   of the bank. The bait pit is chains snatched taut and a wet heave of meat with a low drag
   under it. The catapult is a catch let go, a spring's twang and the arm slamming its stop.
-  A thrown creep lands with a heavy thud and a scatter of grit.
+  A thrown creep lands with a heavy thud and a scatter of grit; one that goes into water is a
+  wet slap, the bile's, lower.
   Each evolution sounds like what it became: the gatling lighter and faster, the penetrator
   harder, the mortar a hollow thoomp, the anti-materiel rifle deeper than the .50. Napalm
   burns as it flies and lands with a soft liquid whump, not a shock front. Rounds glance off
