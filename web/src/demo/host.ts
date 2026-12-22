@@ -69,6 +69,8 @@ export interface DemoOptions {
   // #demo&taunts=all: your survivor's taunt lines, all, none or a mask in hex (3fff), so the
   // taunt wheel can be looked at with each count of lines; the default lines otherwise.
   taunts?: number;
+  // #demo&favourite=scum: the line a double tap of J shouts, by name; random otherwise.
+  favourite?: string;
 }
 
 // How much each weather counts as rain, as the host's wetness.
@@ -253,6 +255,7 @@ export class DemoHost implements Transport {
   constructor(private h: Handlers, private opt: DemoOptions) {
     this.target = Math.min(opt.creeps, GUARD_ID0);
     this.welcome = demoWelcome(W, H);
+    this.welcome.tauntFavourite = opt.favourite;
     const m = generateMap(W, H, 424242);
     this.tiles = m.tiles; this.spawns = m.spawns; this.ring = m.ring;
     this.welcome.core = { x: W / 2 + 0.5, y: H / 2 + 0.5 };

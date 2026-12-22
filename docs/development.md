@@ -369,6 +369,8 @@ More of the demo's hash:
   from the top, so a slice is lit.
 - `#demo&taunts=all` gives your survivor every taunt line. It takes `all`, `none` or a mask in
   hex, such as `3fff`. The default is the default lines, 12 of 14.
+- `#demo&favourite=scum` makes that line your favourite, which a double tap of J shouts. It takes
+  a line's name.
 - `#demo&gateopen` opens the base's east gates in the frames, so the route has a way in: orange
   dots and the tiles walked. The demo's creeps walk as before.
 - `#demo&waiting` starts before wave 1 as a real host does, with no clock until you ready. The

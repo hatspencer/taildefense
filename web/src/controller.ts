@@ -7,6 +7,7 @@ import { coreRefusal, fixRefusal } from './hud/fixwait';
 import { mapWalk, REFUSED } from './mapwalk';
 import { structOnRay } from './pick';
 import { RouteHold } from './routehold';
+import { favouriteLine } from './sound/taunt';
 import { TauntKey, tauntCmd } from './tauntkey';
 import { SNIPER_DECK, SNIPER_HEAD_Y } from './scene/structs';
 
@@ -251,7 +252,7 @@ export class Controller {
   }
 
   // J: a shout that pulls the creeps around. line is the one picked on the taunt wheel (from
-  // 0), or none for the walk over the lines on (sound/taunt.ts): a double tap, the HUD's slot.
+  // 0) or the favourite, or none for the walk over the lines on (sound/taunt.ts).
   // With no line on, nothing is sent (a silent pull would spend the cooldown unheard): a word of
   // where to turn them on instead.
   taunt(line?: number): void {
@@ -266,6 +267,12 @@ export class Controller {
       if (!shout) this.fx.ping(this.game.prx[me.id], this.game.pry[me.id], 0xff9040);
       this.onCue('taunt', me.x, me.y, undefined, line);
     }
+  }
+
+  // A double tap of J, or a click on the HUD's slot: the favourite line, or the walk with none
+  // or with it off.
+  tauntTwice(): void {
+    this.taunt(favouriteLine(this.me()?.tauntLines ?? 0, this.game.welcome?.tauntFavourite));
   }
 
   // Whether my taunt now is the shout only, with no pull and no ring (internal/game

@@ -1,7 +1,7 @@
 // J: the taunt. Held, the taunt wheel (hud/wheel.ts) opens in the middle of the window, always
 // in the same place, and the way the pointer moves from then on picks a line with no click, like
-// a slice of pizza; letting go shouts it. Tapped twice, a taunt on the walk over the lines on
-// (sound/taunt.ts), at once on the second press; tapped once, a hint, once a second tap can no
+// a slice of pizza; letting go shouts it. Tapped twice, the favourite taunt or a random one
+// (Controller.tauntTwice), at once on the second press; tapped once, a hint, once a second tap can no
 // longer come. Nothing here touches the page: input.ts feeds it the keys, the pointer and the
 // clock, and acts on what it says. Checked by test/tauntkey.mts.
 
@@ -23,10 +23,10 @@ export const WHEEL_LEASH = 90;
 export const WHEEL_EDGE = 60;
 export const WHEEL_EDGE_FADE = 48;
 
-// What a key, the clock or a release asks of input.ts: a taunt on the walk now (a double tap),
+// What a key, the clock or a release asks of input.ts: a double tap's taunt now,
 // the wheel opened (input.ts places it, or cancels when no taunt can be sent), the hint for a
 // single tap, or the wheel let go (pick says which slice).
-export type TauntAct = 'random' | 'open' | 'hint' | 'release' | null;
+export type TauntAct = 'twice' | 'open' | 'hint' | 'release' | null;
 
 // The slice of a wheel of n equal slices, the first centred at the top and going clockwise, that
 // the pointer dx, dy px from its middle points at (y down, as on screen); -1 within dead px of
@@ -55,9 +55,9 @@ export function wheelRefusal(mask: number, cool: number): 'none' | number | null
   return cool > 0 ? Math.ceil(cool) : null;
 }
 
-// The command a taunt sends for a player with mask lines on: line i (from 0) picked on the wheel,
-// or none for the walk over them. Nothing with no line on: the host would pull in silence and
-// spend the cooldown unheard.
+// The command a taunt sends for a player with mask lines on: line i (from 0) picked on the wheel
+// or the favourite, or none for the walk over them. Nothing with no line on: the host would
+// pull in silence and spend the cooldown unheard.
 export function tauntCmd(mask: number, line?: number): { op: 'taunt'; line?: number } | null {
   if (!mask) return null;
   return line === undefined ? { op: 'taunt' } : { op: 'taunt', line };
@@ -92,7 +92,7 @@ export class TauntKey {
     this.held = true; this.code = code;
     if (now - this.lastTap < DOUBLE_TAP) {
       this.lastTap = -Infinity; this.hintAt = 0; this.second = true;
-      return 'random';
+      return 'twice';
     }
     this.lastTap = now; this.downAt = now; this.second = false;
     return null;

@@ -274,6 +274,7 @@ type welcomeMsg struct {
 	Affixes         []string      `json:"affixes"` // a wave's affixes, bit by bit
 	Roles           []roleDef     `json:"roles"`   // the classes, in the order of the look's low bits
 	Tiers           tiersDef      `json:"tiers"`
+	TauntFavourite  string        `json:"tauntFavourite,omitempty"` // this machine's TAUNT_FAVOURITE setting: a line's name, none for random
 }
 
 // gateDef is working a gate: seconds at it, seconds before it swings again, how near to stand.

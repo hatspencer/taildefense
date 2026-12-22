@@ -40,7 +40,7 @@ usage:
   td keys                        the game's keys and what each does
   td config [KEY [VALUE]]        show, read or set name, port, difficulty, fog, waves, mode,
                                  wipe, evac, taunt_cooldown, volume, music, end_sound, reticle, reticle_size,
-                                 taunts, browser, slack_token, slack_channel
+                                 taunts, taunt_favourite, browser, slack_token, slack_channel
                                  (td config KEY --reset returns one to its default)
   td frame [--width W] [--height H] [--view menu|join|host|settings|keys|changelog|doctor|help|splash|uninstall|links|taunts] [--at S]
                                  render one launcher frame from demo data (--at: seconds
@@ -355,7 +355,7 @@ func play(p *ui.Printer, prefs *config.Prefs, o web.Options) (web.Result, error)
 	o.Name, o.Version = prefs.Name(), version.Current()
 	o.Browser = prefs.Browser()
 	lines := prefs.Taunts()
-	o.TauntLines = &lines
+	o.TauntLines, o.TauntFavourite = &lines, prefs.TauntFavourite()
 	o.Volume = prefs.Volume()
 	o.SaveVolume = func(v int) error {
 		_, err := config.Set(config.KeyVolume, strconv.Itoa(v))

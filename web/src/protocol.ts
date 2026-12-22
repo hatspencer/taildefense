@@ -338,6 +338,9 @@ export interface Welcome {
   // and RETICLE_SIZE, its size in percent (50..300). Absent from an older td: on, at 100.
   reticle?: boolean;
   reticleSize?: number;
+  // This machine's TAUNT_FAVOURITE setting: the name of the line a double tap of J shouts
+  // (sound/taunt.ts). Absent: a random line.
+  tauntFavourite?: string;
   // Per difficulty: how far past the straight way in a creep walks a maze before it frenzies.
   patience?: number[];
   // Working a gate: seconds at it, seconds before it swings again, how near to stand.

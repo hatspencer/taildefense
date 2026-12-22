@@ -3,31 +3,31 @@
   ▀▀▀▀▀▀ ▀█  ▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀     ▀▀     ▀▀     ▀▀▀▄▀▀ ▀▀     ▀▀                               ▄
     ▀▀   ▀▀▀▀▀▀ ▀▀ ▀▀     ▀▀  ▀▀ ▀▀▀▀▀  ▀▀▀▀▀  ▀▀▀▀▀  ▀▀ ▀▀▀  ▀▀▀▀▄ ▀▀▀▀▀                                ▀▄
     ▀▀   ▀▀  ▀▀ ▀▀ ▀▀▀▀▀▀ ▀▀▄▄▀▀ ▀▀▄▄▄▄ ▀▀     ▀▀▄▄▄▄ ▀▀  ▀▀ ▄▄▄▄▀▀ ▀▀▄▄▄▄                    ▄               ▄▀█▄
-                                                                                                             ▀▀▀███
-   ● box 100.64.0.7 ╭─────────────────────────────────────────────────────────────────────────────╮           ▀▀█▀
-  ✘ could not join p│                                                                             │
-    is older: td upd│  Keys  any key closes                                                       │
-                    │                                                                             │
-▌ ▶ Host a game     │  everywhere   ↑↓ k j tab      move                                          │
-      the host's set│               enter           choose                                        │
-    Join a game     │               esc q           back; quit from the menu                      │
-      find games on │               ?               this help                                     │
-                    │               u               td update now, when one waits or a host asks  │
-    Settings        │               R               restart into the new td after an update       │
-    Keys            │               ctrl+c ctrl+z   quit; suspend to the shell (fg comes back)    │
-    Screenshots     │  host         y               copy the command friends join with            │
-                    │  join         r               look again now (it does every 5 s)            │
-    Changelog       │               a               type an address: host, host:port or IP        │
-    Doctor          │  changelog    ↑↓ pgup pgdn    scroll                                        │    ▀
-    Help & links    │               r               read the changelog again                      │▄▄▄   ▄
-    Restart into the│  doctor       r               run the checks again                          │▀▀▀
-    Uninstall       │  settings     ← → h l         slide a level, step a choice, flip on or off  │▀
-                    │               enter           type a setting, a level or a browser command  │▀▀▀  ▀▀▀▀▀
-    Quit            │               esc             cancel what is being typed                    │▀▀▀  ▀▀▀ ▀
-                    │  taunts       ← → enter       turn a taunt line on or off                   │█▀▀  ▀
-                    │               p               play the line; again once it has ended        │▀▀▀  ▀  █
-                    │                                                                             │█▀▀▀▀▀▀▀▀▀▄▀▄▀ ▀ ▀
-                    ╰─────────────────────────────────────────────────────────────────────────────╯▀▀█▀▀▀▀▀▀▀▀▀▄▀▄▀ ▀
+                  ╭─────────────────────────────────────────────────────────────────────────────────╮        ▀▀▀███
+   ● box 100.64.0.│                                                                                 │         ▀▀█▀
+  ✘ could not join│  Keys  any key closes                                                           │
+    is older: td u│                                                                                 │
+                  │  everywhere   ↑↓ k j tab      move                                              │
+▌ ▶ Host a game   │               enter           choose                                            │
+      the host's s│               esc q           back; quit from the menu                          │
+    Join a game   │               ?               this help                                         │
+      find games o│               u               td update now, when one waits or a host asks      │
+                  │               R               restart into the new td after an update           │
+    Settings      │               ctrl+c ctrl+z   quit; suspend to the shell (fg comes back)        │
+    Keys          │  host         y               copy the command friends join with                │
+    Screenshots   │  join         r               look again now (it does every 5 s)                │
+                  │               a               type an address: host, host:port or IP            │
+    Changelog     │  changelog    ↑↓ pgup pgdn    scroll                                            │
+    Doctor        │               r               read the changelog again                          │  ▀
+    Help & links  │  doctor       r               run the checks again                              │▄   ▄
+    Restart into t│  settings     ← → h l         slide a level, step a choice, flip on or off      │▀
+    Uninstall     │               enter           type a setting, a level or a browser command      │
+                  │               esc             cancel what is being typed                        │▀  ▀▀▀▀▀
+    Quit          │  taunts       ← → enter       turn a taunt line on or off                       │▀  ▀▀▀ ▀
+                  │               f               J twice shouts this line; again for a random one  │▀  ▀
+                  │               p               play the line; again once it has ended            │▀  ▀  █
+                  │                                                                                 │▀▀▀▀▀▀▀▀▄▀▄▀ ▀ ▀
+                  ╰─────────────────────────────────────────────────────────────────────────────────╯█▀▀▀▀▀▀▀▀▀▄▀▄▀ ▀
                                                                                     ▀▀▀▀▀▀▀▀▀▀▀█▀▀▀▀▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▄
                                                                                     ▀█▀▀▀▀▀▀▀▀▀▀▀▀▀█▀█▀▀▀▀▀▀▀▀▀▀▀▀▀
                                                                                     ▀▀█▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▄▀▄
