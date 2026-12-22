@@ -264,8 +264,13 @@ export class World {
   // onProgress hears how far it is, 0..1.
   async warm(onProgress?: (f: number) => void): Promise<void> {
     const scene = this.scene;
-    // One object for each material and kind of geometry: the rest share its shaders. Three
-    // builds every instanced mesh shaders of its own, so each of those is drawn.
+    // One object for each material and kind of geometry: the rest share its shaders. Instanced
+    // meshes of one material share theirs too, those with instanceColor apart from those
+    // without, while the geometry's attributes and the instance buffers are at most 8. Each is
+    // drawn all the same: one of each kind took as long (the wait is for the compiling), and
+    // left shaders for the game's first frame. Three draws the scene pass once in a frame of
+    // its own, and a batch drawn in the same one again (frame() gives up after 100 ms) is
+    // skipped without a word; the many meshes of a kind mostly make up for it.
     const reps: THREE.Object3D[] = [], seen = new Set<string>();
     const drawn: [THREE.Object3D, boolean, boolean][] = [];
     scene.traverse((o) => {
