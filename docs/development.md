@@ -318,7 +318,7 @@ sudo pfctl -f /etc/pf.conf && sudo dnctl -q flush && sudo pfctl -X <token>
 
 ## The client
 
-The client source is in `web/` (TypeScript, three.js 0.186 with `three/webgpu` and TSL,
+The client source is in `web/` (TypeScript, three.js 0.188 with `three/webgpu` and TSL,
 camera-controls, esbuild). `web/PROTOCOL.md` is the contract between `td` and the page.
 `docs/game-design.md` records the game design decisions and why they were made.
 

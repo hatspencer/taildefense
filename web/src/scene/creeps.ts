@@ -156,7 +156,10 @@ function material(r: CreepRig, scale: number, buf: THREE.InstancedInterleavedBuf
         If(rj.z.greaterThan(-0.5), () => { joint(rj.z); });
       });
     });
-    p = pv; n = nv;
+    // The position reads the normal, times nothing. Three 0.188 drops a write nobody has read
+    // yet, and normalLocal below is read only after this function: without the read here the
+    // three writes to nv in the joints went, and the creeps were lit as if unposed.
+    p = pv.add(nv.mul(0)); n = nv;
     // The pelvis: a rise and fall with each step, sinking as the knees give.
     // Winding up it crouches, if its rig says so, and the blow carries it forward.
     const bob = abs(sin(phase)).oneMinus().mul(move).mul(r.bob);

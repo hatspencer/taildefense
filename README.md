@@ -138,7 +138,7 @@ override them.
 | side | dependencies |
 |---|---|
 | Go (`go.mod`) | Bubble Tea v2, Bubbles v2, Lip Gloss v2, Ultraviolet and Harmonica for the launcher, and four small libraries (below) |
-| client (`web/package.json`, exact pins) | three 0.187 (`three/webgpu`, TSL), camera-controls; esbuild, TypeScript 7 and `@types/three` to build |
+| client (`web/package.json`, exact pins) | three 0.188 (`three/webgpu`, TSL), camera-controls; esbuild, TypeScript 7 and `@types/three` to build |
 
 The four small Go libraries are `charmbracelet/colorprofile`, `charmbracelet/x/ansi`,
 `golang.org/x/term` and `lucasb-eyer/go-colorful` (the colour picks). The standard library does

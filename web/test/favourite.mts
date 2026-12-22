@@ -42,9 +42,9 @@ g.requestAnimationFrame = () => 0;
 g.setInterval = () => 0; // the HUD's own clocks would keep the test alive
 
 const { Controller } = await load<typeof import('../src/controller.ts')>('controller.ts');
-page.__THREE__ = undefined; // each bundle brings its own three, which warns of the last
+page.__THREE__ = page.__THREE_NODES__ = undefined; // each bundle brings its own three, which warns of the last
 const { Input } = await load<typeof import('../src/input.ts')>('input.ts');
-page.__THREE__ = undefined;
+page.__THREE__ = page.__THREE_NODES__ = undefined;
 const { Hud } = await load<typeof import('../src/hud/hud.ts')>('hud/hud.ts');
 
 const SCUM = 6, ON = 1 << SCUM | 1 << 1;
