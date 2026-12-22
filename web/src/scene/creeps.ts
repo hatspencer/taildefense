@@ -24,14 +24,14 @@ type V3 = THREE.Node<'vec3'>;
 // another hue or darker, so the shirt, the arms and the face never run together into one pale
 // figure (a grey shirt on grey skin did: the crawler, sleeved to the wrists, went one grey).
 // (The order puts #lab=art's walker and grabber in the picture's pale shirts, its runner in a dark vest.)
-const CLOTHES = [0xa49e86, 0x76889a, 0x52626c, 0xa69a7a, 0x4c6660, 0x7a6a44, 0xbab090, 0x6a3a2a, 0x9aa0a0, 0x55583a, 0x3a3a36, 0x7a4a2c, 0xb4aa88, 0xa89c80];
+const CLOTHES = [0x9e9478, 0x76889a, 0x52626c, 0x9c8e70, 0x4c6660, 0x7a6a44, 0xa89a7a, 0x6a3a2a, 0x5a6e78, 0x55583a, 0x3a3a36, 0x7a4a2c, 0x968a6c, 0x9a8c70];
 // Dark worn trousers: dark denim, near black, brown, dark khaki, dark grey, faded denim, olive,
 // a grey-brown. None lighter than luma 80, so the legs always sit under the shirt.
 const PANTS = [0x343e4a, 0x2a2824, 0x433426, 0x4a4434, 0x3c3a36, 0x46525c, 0x3a3c28, 0x3e3830];
 // Dead skin, how far gone: grey-green, ashen tan, a darker grey-green, dead brown, grey, sickly
 // green, bruised tan, a dark grey. Never a living colour, never bright: luma 100 to 127, below
 // every pale shirt and above every pair of trousers.
-const SKINS = [0x7e7c5a, 0x8a7a58, 0x6e7254, 0x7c6c50, 0x848268, 0x767a5c, 0x86745a, 0x6a6650];
+const SKINS = [0x7e7e68, 0x857c68, 0x747a62, 0x7e7864, 0x868472, 0x767c64, 0x827a68, 0x70705c];
 // Hair, matted and dark; the last is bald, the scalp the skin.
 const HAIRS = [0x1c1812, 0x2e2418, 0x3a2a1a, 0x4a3822, 0x3c3832, 0x5a4a30, 0x2a2420, -1];
 

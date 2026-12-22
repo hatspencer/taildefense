@@ -451,15 +451,19 @@ skin and hair are the per-creep key colours (`creeps.ts`), chosen by value as we
 figure never goes one grey: shirts from dirty off-white (luma about 145 to 170, six in fourteen)
 through faded grey-blue, denim, khaki and olive to a dark vest; skin a sickly grey-green or tan
 a clear step darker than any pale shirt (luma 100 to 127); trousers dark (under 80); hair
-near-black to dull brown, or bald. Blood prints on the shirt are big enough to read at game
-zoom (two fresh red hand-sized plates and a gore patch over the old brown); the dark red
-blotches on arms and faces are fixed. Effects on the dead keep these colours, as light treatments: being slowed
+near-black to dull brown, or bald. The cloth is torn and soaked brown-red, the hands bloodied, and
+the blood a browner `#62381e` (the palette's fresh red glares on dead skin). The skins are
+greyer and ashier than before, the pale shirts a step duller. The burster wears a torn shirt
+over its belly; the runner's shorts are always worn denim. The dark red blotches on arms and
+faces are fixed. Effects on the dead keep these colours, as light treatments: being slowed
 multiplies them toward a cold blue (no added light), a hit brightens them for 90 ms rather
 than painting them white, burning is a weak warm cast with a faint flickering glow, and being
 hunted by you a weak red cast with a faint slow pulse, so a creep hit again and again (a frost
 pulse, a turret's stream, a burn) stays itself, and a burning or hunting one is not one flat
-orange or red. Near models 418 to 594 triangles, far ones 212 to 250: the hands, face, hems, boots and
-blotches are each under a tenth of the figure's height, so `farParts` drops them (default).
+orange or red. Near models at most 1600 triangles (hard limit 2000), far ones 250: the hands, face,
+hems, boots and
+blotches are each under a tenth of the figure's height, so `farParts` drops them. Measured: walker
+1461, runner 1505, crawler 1375, burster 1867 (default).
 
 ## The bosses
 
@@ -467,7 +471,8 @@ The abomination, the broodmother and the goliath (`web/src/scene/creeps/bosses.t
 metres against the 1.8 m survivor and set in the world by the rig's `scale`, so each stands at
 its true size: big enough to read as a boss and to cover its sim radius. They are grounded body
 horror made of people and what they wore, nothing that glows, dead skin from the palette,
-blotched with blood, and one small true accent each.
+blotched with blood, and one small true accent each. The skin is the darker dead skin in
+patches, with open wounds, torn cloth, stitches and staples.
 
 - **Abomination**, about 3.1 m and as wide: four or five of the dead grown into one heap on two
   legs that were never the same person's. A man in a bloodied white shirt leads out of the
@@ -476,14 +481,17 @@ blotched with blood, and one small true accent each.
   ones it knuckles along on. The accent is a nurse's teal scrubs sleeve on a dead arm.
 - **Broodmother**, about 2.6 m long: a woman's chest and head rising out of the front of a belly
   swollen to the ground and a back swollen behind it, the brood pressing out under the skin (a
-  hand, a face, a knee), on all fours on her own thin limbs. Her dress, burst down the back, is
+  hand, a face, a knee), on all fours on her own thin limbs. She has a chest, shoulders and a
+  face of her own, and veins and a wound on the belly. Her dress, burst down the back, is
   stretched in strips over the swell; its faded plum is her accent.
 - **Goliath**, about 4.8 m, near three survivors: a giant man still in his work clothes, a
   welder's leather apron and gauntlet, a rigger's harness, work trousers and steel-toed boots,
-  stitched where he split, a chain wound round his right fist and dragging, the welding hood
+  stitched where he split, a chain wound round his right wrist and fist and hanging from it, the
+  welding hood
   pushed up on his head with a yellow sticker on it, his accent.
 
-Each keeps under 1600 triangles near and 250 far: the big shapes are open-ended prisms and a
+Each keeps under 4000 triangles near (abomination 3990, broodmother 3724, goliath 3928) and 250
+far: the big shapes are open-ended prisms and a
 lump or two, and anything long and thin that is not silhouette (veins, straps, a dead arm) is
 made of short pieces, so the far model drops it.
 
@@ -519,7 +527,8 @@ shader's defaults for them (the notes below on those apply to the common dead an
 ## The heavy and special dead
 
 The brute, mauler, hound, spitter and hurler (`web/src/scene/creeps/heavy.ts`) are built on the
-same footing as the common dead, so all the dead read as one family: in the survivors' units (an
+same footing as the common dead, so all the dead read as one family, with faces, separate
+fingers and torn cloth: in the survivors' units (an
 ordinary man 1.33 tall, seven heads, the walker's frame), limbs and trunks as tapered prisms
 between joint points, the same head (the walker's, a seventh of the height, a little less on
 the brute), bands, stains and blotches as plates lying on the prisms' faces. `scale` stands an
@@ -529,9 +538,10 @@ Their key colours (shirt, trousers, skin, hair) vary per creep, the mauler's exc
 
 - **Spitter**: the picture's grabber, an ordinary man of a survivor's build leaning in with both
   arms out, elbows bent and hands drooping, one arm higher than the other, one foot ahead; a
-  torn bloodied shirt and dark trousers, the throat swollen into a sac under a dropped jaw, a
-  yellow-green run down the shirt from the mouth.
-- **Brute**: the picture's: about 2.05 m, a head taller and broad, but a man's head on a bull
+  torn bloodied shirt and dark trousers, a yellow-green throat sac swollen under a dropped jaw, a
+  run down the shirt from the mouth.
+- **Brute**: the picture's: about 2.05 m, hunched, a head taller and broad, in torn jeans, but a
+  man's head on a bull
   neck, sloped shoulders, long arms hanging forward with the elbows out, real legs with the
   knees soft; the trunk is the hi-vis vest itself, open down the middle on the blue-grey work
   shirt, pale bands up each front and round the belly, the sleeves rolled, a yellow hard hat
@@ -548,16 +558,18 @@ Their key colours (shirt, trousers, skin, hair) vary per creep, the mauler's exc
   quick, trunk pitched forward and dipping at each footfall, the long arms hanging in front.
   The wind-up (also the grab's reach and hold) rears on bent knees with both arms raised
   together; the blow, and the throw, which is sent as one, drives both fists into the ground;
-  it dies on its knees and then on its face. 476 near, 226 far triangles. Default: the numbers
+  it dies on its knees and then on its face. Default: the numbers
   above were the implementer's, not the owner's.
-- **Hound**: a big dead dog, 0.75 m at the shoulder: a deep chest and tucked waist in prisms, a
+- **Hound**: a big dead dog, 0.75 m at the shoulder: a deep, round-barrelled chest and tucked waist
+  in prisms, a
   tan coat with a dark saddle (the instance's hair) worn through to ribs and raw skin, the head
   carried low with the lips gone from the teeth. It gallops, crouches and leaps.
 - **Hurler**: tall and rangy in a torn canvas jacket open on the shirt, a swollen left shoulder
-  and a long thick bare arm with a lump of concrete and rebar in the hand at the knee, the right
-  arm thin in its sleeve.
+  and a long thick bare arm with a shard of its own bone in the hand at the knee (it throws it),
+  the right arm thin in its sleeve.
 
-Near models 330 to 580 triangles, far ones under 250: the far model keeps the trunk, limbs,
+Near models at most 2400 triangles, far ones under 250 (brute 2188, spitter 1989, hurler 1923,
+mauler 1954, hound 1551): the far model keeps the trunk, limbs,
 head and hat and drops the hands, boots, faces, bands and stains (default).
 
 ## The wasteland's dressing
