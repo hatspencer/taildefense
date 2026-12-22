@@ -107,3 +107,7 @@ three.js browser client embedded from `internal/web/dist`.
     ultimates and the blades (crits, mastery, arts, evolutions); update it with
     `internal/game/defs.go`.
   - `web/PROTOCOL.md`: the contract between `td` and the page; update it with the codec.
+  - `.claude/framework-diff/`: what TypeScript and three.js changed after a model's training data,
+    one item per fact with its source. The framework-diff skill writes it into the rules files
+    `.claude/rules/framework-diff/*`, which load for the client's files. Never edit a rules file
+    there: change the knowledge file, then sync. Sync after each upgrade of those libraries.
