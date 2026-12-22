@@ -246,12 +246,13 @@ export class World {
   }
 
   // Stops the shaders' clock (TSL's time), for a lab's still pose: idle sways, flickers and
-  // ripples hold where they are. Three's frame clock is reached past its private name (three
-  // is pinned).
-  freezeTime(): void {
-    const nf = (this.renderer as unknown as { _nodes?: { nodeFrame?: { update(): void; frameId: number; deltaTime: number } } })._nodes?.nodeFrame;
-    if (nf) nf.update = function () { this.frameId++; this.deltaTime = 0; };
-  }
+  // ripples hold where they are. From here on three no longer starts its frames by itself:
+  // startFrame does, or nothing updated once a frame would change again.
+  freezeTime(): void { this.renderer.frameAutoUpdate = false; }
+
+  // Call first in every frame. With the clock stopped it starts three's frame with no time
+  // gone by; otherwise three has done so already, just before the animation loop's callback.
+  startFrame(): void { if (!this.renderer.frameAutoUpdate) this.renderer.updateFrame(0); }
 
   // Builds the shaders ahead of the game, behind the splash. The first frame would otherwise
   // build every one at once, and the page would freeze for that long as the game starts.
