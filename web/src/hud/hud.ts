@@ -113,6 +113,7 @@ export class Hud {
   // J held: the taunt wheel (wheel.ts), opened and fed by input.ts.
   readonly wheel: TauntWheel;
   private med!: HTMLElement;
+  private flare!: HTMLElement;
   private wslots: HTMLElement[] = [];
   private card: HTMLElement;
   private cardKey = '';
@@ -326,10 +327,18 @@ export class Hud {
     // The medkit comes first, on 1; the weapons follow on 2 to 7, the crowbar on 0.
     const med = el('div', 'wslot med', ws);
     el('span', 'key', med, '1');
-    el('span', 'nm', med);
+    el('span', 'nm', med, 'med');
+    el('span', 'ct', med);
     med.onclick = () => { const me = ctl.me(); if (me && me.medkits > 0) ctl.medkit(); else ctl.openArmory(true); };
     this.tipOn(med, () => this.medkitTip());
     this.med = med;
+    const fl = el('div', 'wslot med flare', ws);
+    el('span', 'key', fl, keyboard.label('K'));
+    el('span', 'nm', fl, 'flare');
+    el('span', 'ct', fl);
+    fl.onclick = () => { const me = ctl.me(); if (me && me.flares > 0) ctl.flare(); else ctl.openArmory(true); };
+    this.tipOn(fl, () => this.flareTip());
+    this.flare = fl;
     for (let i = 0; i < WEAPON_SLOTS; i++) {
       const w = el('div', 'wslot', ws);
       el('span', 'key', w, weaponKey(i));
@@ -410,6 +419,12 @@ export class Hud {
     if (!wm || !me) return '';
     const m = medkitOf(wm, me.look);
     return `<b>Medkit</b><kbd>1</kbd><br>Heals ${Math.round(m.heal * 100)}% of your health over ${m.time}s. A hit cuts it short.<br><span class="muted">${me.medkits}/${m.max} carried · ${m.cost}g each at the armory · first-aid kits in the wild hold more</span>`;
+  }
+
+  private flareTip(): string {
+    const w = this.ctl.game.welcome?.flare, me = this.ctl.me();
+    if (!w || !me) return '';
+    return `<b>Flare</b>${kbd('K')}<br>Drops at your feet and lights ${w.radius} tiles round it for ${w.time}s, through the night and weather fog. The wandering dead come to it.<br><span class="muted">${me.flares}/${w.max} carried · ${w.cost}g each at the armory · found now and then in the wild</span>`;
   }
 
   private weaponTip(i: number): string {
@@ -1171,7 +1186,11 @@ export class Hud {
     }
     setClass(this.med, 'owned', me.medkits > 0);
     setClass(this.med, 'cur', me.heal > 0);
-    setText(this.med.children[1] as HTMLElement, me.heal > 0 ? `heal ${me.heal.toFixed(1)}` : `med ×${me.medkits}`);
+    setText(this.med.children[1] as HTMLElement, me.heal > 0 ? 'heal' : 'med');
+    setText(this.med.children[2] as HTMLElement, me.heal > 0 ? me.heal.toFixed(1) : `×${me.medkits}`);
+    show(this.flare, !!wd.flare);
+    setClass(this.flare, 'owned', me.flares > 0);
+    setText(this.flare.children[2] as HTMLElement, `×${me.flares}`);
   }
 
   // A hit flashes the screen's edge for a moment, brightest on the side of the nearest creep,

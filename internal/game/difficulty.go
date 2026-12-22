@@ -51,7 +51,7 @@ type DifficultyDef struct {
 	// in, before it loses patience with a maze and frenzies (maze.go).
 	Patience float32
 	// Prices is the armory's prices for weapons and what raises them and the survivor, times
-	// Normal's: a weapon, its tracks and evolution, gear and abilities (Price). Float64, so the
+	// Normal's: a weapon, its tracks and evolution, gear, abilities and flares (Price). Float64, so the
 	// page is sent the very number.
 	Prices float64
 }
@@ -90,7 +90,7 @@ func (w *World) diff() *DifficultyDef { return &Difficulties[w.Diff] }
 
 // Price is the armory's price on difficulty d of something Normal sells for cost: times d's
 // Prices, to the nearest 5 gold and never free, and cost itself where Prices is 1. Every price
-// the armory charges for a weapon, its tracks and evolution, gear and abilities comes through
+// the armory charges for a weapon, its tracks and evolution, gear, abilities and flares comes through
 // here, the host's and the bots' and the one the page is sent alike; medkits, the goggles,
 // Worldbreaker and everything built in the base keep one price on every difficulty.
 func (d Difficulty) Price(cost int32) int32 {

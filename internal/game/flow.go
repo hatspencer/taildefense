@@ -46,6 +46,7 @@ func (w *World) updateFlow() {
 		return
 	}
 	w.flowDirt = false
+	w.flares.dirty = w.flares.on
 	w.goals = w.goals[:0]
 	core := &w.Structs[w.Core]
 	for y := int(core.Y); y < int(core.Y)+int(core.H); y++ {

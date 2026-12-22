@@ -168,13 +168,17 @@ func TestSoak(t *testing.T) {
 	// The longest first, so none starts late and plays on alone at the end.
 	slices.SortStableFunc(games, func(a, b setup) int { return b.length() - a.length() })
 	var mu sync.Mutex
+	flares := 0                 // dropped in every game
 	var used [len(Blades)]Tally // what the armed set's survivors given each blade did with their kit
 	t.Run("games", func(t *testing.T) {
 		for _, g := range games {
 			t.Run(g.String(), func(t *testing.T) {
 				t.Parallel()
 				res, s := play(t, g)
-				t.Logf("%d waves in %ds, %d kills, %d of them drowned, %d altars opened together", res.Waves, res.Ticks/game.TickRate, res.Kills, s.Drowned, s.Altars)
+				t.Logf("%d waves in %ds, %d kills, %d of them drowned, %d altars opened together, %d flares dropped", res.Waves, res.Ticks/game.TickRate, res.Kills, s.Drowned, s.Altars, s.Flares)
+				mu.Lock()
+				flares += s.Flares
+				mu.Unlock()
 				if g.evac == game.EvacModeRadio {
 					radioOut(t, g, s, res)
 				} else if res.Waves < g.waves && res.Over && res.Out == 0 {
@@ -205,6 +209,9 @@ func TestSoak(t *testing.T) {
 	})
 	if t.Failed() || testing.Short() || one != "" {
 		return
+	}
+	if flares == 0 {
+		t.Error("no bot ever dropped a flare")
 	}
 	// The armed set used what it was armed with: every blade swung evolved, its ultimate fired
 	// and its art used, Worldbreaker's ultimate fired, and every gun fought with evolved.

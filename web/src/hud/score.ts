@@ -130,6 +130,7 @@ export function scoreRows(wd: Welcome, f: Frame, held?: number[]): ScoreRow[] {
       wd.gear.forEach((d, i) => { if (p.gear[i]) chips.push({ text: d.name, title: d.name, lv: String(p.gear[i]) }); });
       wd.abilities.forEach((d, i) => { if (p.abLevel[i]) chips.push({ text: d.name, title: d.name, lv: String(p.abLevel[i]), ab: true }); });
       if (p.medkits) chips.push({ text: 'Medkit', title: 'medkits carried', lv: `×${p.medkits}` });
+      if (p.flares) chips.push({ text: 'Flare', title: 'flares carried', lv: `×${p.flares}` });
       return {
         p, you: p.id === wd.you, away: !(p.flags & PF_CONNECTED),
         down: !(p.flags & PF_ALIVE) && f.phase !== Phase.Over && !p.aboard,

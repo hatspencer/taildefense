@@ -240,6 +240,7 @@ export function demoWelcome(w: number, h: number): Welcome {
     weathers: WEATHERS,
     taunt: { cool: 12, radius: 12, time: 5 },
     medkit: { heal: 0.4, time: 3, max: 3, cost: 60 },
+    flare: { time: 45, radius: 14, max: 3, cost: 100 },
     revive: { reach: 1.6, time: 2.5, hp: 0.4 },
     roles: ROLES,
   };

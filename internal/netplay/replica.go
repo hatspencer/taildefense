@@ -49,7 +49,7 @@ type PlayerView struct {
 	TauntLine                                  uint8   // the line the last taunt chose, i+1 for line i, 0 the pages' walk
 	Stamina                                    float32 // 0..1
 	SlowLeft                                   float32 // seconds left walking slowed by a creep's blow
-	Medkits                                    uint8
+	Medkits, Flares                            uint8
 	Heal                                       float32 // seconds of a medkit's healing left
 	ReloadMask                                 uint16  // a bit per weapon reloading, in hand or not
 	Swings                                     uint8   // a legendary's swings so far
@@ -669,6 +669,7 @@ func (p *PlayerView) group(d *dec, g int) {
 		for a := range p.Abil {
 			p.Abil[a].Lv = d.u8()
 		}
+		p.Flares = d.u8()
 	case pgTally:
 		s := &p.Stats
 		s.Downs, s.Revives, s.Built, s.Searched, s.Bosses = d.uv(), d.uv(), d.uv(), d.uv(), d.uv()

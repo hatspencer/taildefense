@@ -65,7 +65,7 @@ the same one. The page resets everything it knows, and a terrain message follows
 ```jsonc
 {
   "t": "welcome",
-  "proto": 42,
+  "proto": 45,
   "version": "a1b2c3d",
   "you": 0,                    // your player id; a restart's welcome may say another (below)
   "w": 480, "h": 300,          // map size in tiles
@@ -93,6 +93,7 @@ the same one. The page resets everything it knows, and a terrain message follows
   "taunt": {"cool": 12, "radius": 12, "time": 5},  // the taunt command: cooldown s (the host's TAUNT_COOLDOWN), pull radius, s hunted
   "revive": {"reach": 1.6, "time": 2.5, "hp": 0.4}, // stand within reach for time seconds; up with hp*maxHp
   "medkit": {"heal": 0.4, "time": 3, "max": 3, "cost": 60}, // one heals heal*maxHp over time s; carry max; cost gold (a nurse: heal 0.5, max 4)
+  "flare": {"time": 45, "radius": 14, "max": 3, "cost": 100}, // one burns time s and lights radius tiles; carry max; cost gold
   "goggles": 3000,             // night vision goggles' price: daytime sight at night, instead of the flashlight
   "lastWave": 40,              // the wave whose end calls the evac Huey; 0 for an endless game.
                                // The host may raise it in play (extendWaves): a page then gets
@@ -680,6 +681,7 @@ u8   nPlayers
   u16  downs, revives, built, searched, bosses    this game's tallies, capped at 65535
   u32  taken          damage taken
   u32  turret         damage their turrets dealt, part of damage
+  u8   flares         flares carried
   u8   nameLen, name (utf-8)
 
 u16  nSites           same as the welcome's site list
@@ -792,11 +794,13 @@ u16  nEffects         lasting effects, the full current list every frame
                       then it arcs to x,y and bursts within r when it ends, 7 a pool of acid,
                       8 a spitter's glob flying from x0,y0 to where its mark stood, x,y; it
                       splashes within r there when it ends, 9 Worldsplitter's cracked ground r round
-                      x,y (x0,y0 the same), erupting every 0.5 s until it ends
+                      x,y (x0,y0 the same), erupting every 0.5 s until it ends,
+                      10 a flare burning at x,y (x0,y0 the same): the ground within r is in
+                      sight and found, by night and in any weather
   u16  x0, y0, x, y q8
   u8   r              radius * 8
-  u8   left           deciseconds left
-  u8   total          deciseconds it lasts in all
+  u8   left           deciseconds left, 255 for 25.5 s or more
+  u8   total          deciseconds it lasts in all, 255 for 25.5 s or more
 u8   nNotes           announcements to everyone this tick
   u8   level          0 info, 1 good, 2 bad, 3 a player's chat line "name: text", 4 an upgrade, "name upgraded ..."
   u16  len, text (utf-8)
@@ -814,7 +818,7 @@ u8   nPings           spots players marked for the team this tick
 {"t": "end", "reason": "the host ended the game or went away"}          // then the socket closes
 {"t": "difficulty", "difficulty": {"id": 2, "name": "Hard"}, "dark": 7, "cone": 0,  // the host changed it; dark, cone as in the welcome
  "prices": {"weapons": [{"price": 0, "costs": [[70, ...], ...], "evoCost": 1800}, ...],  // the armory's prices on it, indexed as the
-             "gear": [[110, ...], ...], "abilities": [[0], [240, ...], ...]}}               // welcome's weapons, gear and abilities
+             "gear": [[110, ...], ...], "abilities": [[0], [240, ...], ...], "flare": 125}} // welcome's weapons, gear and abilities; flare is one flare
 {"t": "lastWave", "lastWave": 30}                                       // the host extended the game; 0 is endless, and the welcome's evac no longer holds
 {"t": "net", "rtt": 23.4}                                               // about every 1 s: the round trip to the host in ms, for F3
 {"t": "ack", "seq": 41, "wire": 1207, "tick": 5120, "ms": 55.2}         // the host applied your commands up to this one
@@ -911,6 +915,8 @@ The demo host acks numbered commands too. The page cannot send a command while i
                                             // on false lets go
 {"op": "medkit"}                            // use a medkit
 {"op": "buyMedkit"}                         // buy one, at the armory
+{"op": "flare"}                             // drop a flare at your feet and light it
+{"op": "buyFlare"}                          // buy one, at the armory
 {"op": "buyGoggles"}                        // night vision goggles, at the armory, on hard and brutal
 {"op": "attack",  "id": 1234}               // chase and shoot one creep
 {"op": "stop"}                               // drop the order, fight what comes in range

@@ -18,9 +18,9 @@ import (
 // crowbar the same on a Melee difficulty, every ability and gear at its top, and survivor i
 // the blade (k+i)%7 of Blades: the blade granted as a shrine gives it, half the time with a
 // second (a pair of katanas, a tempered greatsword), then bought up and evolved at the
-// armory. Everything that can be bought is bought, through netplay.Exec at the armory. Where a
-// way in passes a lake, a catapult pit goes down on it that throws into the water
-// (CatapultByWater).
+// armory, and as many flares as fit. Everything that can be bought is bought, through
+// netplay.Exec at the armory. Where a way in passes a lake, a catapult pit goes down on it that
+// throws into the water (CatapultByWater).
 type Kit uint64
 
 // Blades is what a kit puts in a survivor's hands: a blade, its evolution, and Worldbreaker.
@@ -252,6 +252,12 @@ func (s *Session) arm(pl uint8, p *game.Player) error {
 			}
 		}
 		if err := do(netplay.Cmd{Op: netplay.OpSelect, A: uint8(b.Kind)}); err != nil {
+			return err
+		}
+	}
+	_, _, flares := game.FlareInfo()
+	for p.Flares < flares {
+		if err := do(netplay.Cmd{Op: netplay.OpBuyFlare}); err != nil {
 			return err
 		}
 	}

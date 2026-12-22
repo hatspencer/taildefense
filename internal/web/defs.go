@@ -177,6 +177,13 @@ type medkitDef struct {
 	Cost int32   `json:"cost"`
 }
 
+type flareDef struct {
+	Time   float32 `json:"time"`
+	Radius float32 `json:"radius"`
+	Max    uint8   `json:"max"`
+	Cost   int32   `json:"cost"`
+}
+
 type point struct {
 	X float32 `json:"x"`
 	Y float32 `json:"y"`
@@ -264,6 +271,7 @@ type welcomeMsg struct {
 	Taunt           tauntDef      `json:"taunt"`
 	Revive          reviveDef     `json:"revive"`
 	Medkit          medkitDef     `json:"medkit"`
+	Flare           flareDef      `json:"flare"`
 	Goggles         int32         `json:"goggles"`     // night vision goggles' price
 	Volume          int           `json:"volume"`      // this machine's VOLUME setting, 0 (off) to 100
 	Music           int           `json:"music"`       // this machine's MUSIC setting, 0 (off) to 100 of the volume
@@ -449,6 +457,8 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 	m.Revive = reviveDef{reach, rt, hp}
 	mh, mt, mm, mc := game.MedkitInfo()
 	m.Medkit = medkitDef{mh, mt, mm, mc}
+	fb, fr, fm := game.FlareInfo()
+	m.Flare = flareDef{fb, fr, fm, wel.Diff.FlarePrice()}
 	m.Goggles = game.GogglesCost()
 	return m
 }
@@ -460,6 +470,7 @@ type pricesDef struct {
 	Weapons   []weaponPrices `json:"weapons"`
 	Gear      [][]int32      `json:"gear"`
 	Abilities [][]int32      `json:"abilities"`
+	Flare     int32          `json:"flare"`
 }
 
 // weaponPrices is a weapon's price, what each track costs from each level, and its evolution.
@@ -471,7 +482,7 @@ type weaponPrices struct {
 
 // prices is the armory's prices on difficulty d, each the host's own (game.Difficulty.Price).
 func prices(d game.Difficulty) pricesDef {
-	var p pricesDef
+	p := pricesDef{Flare: d.FlarePrice()}
 	for k := range game.Weapons {
 		wk := game.WeaponKind(k)
 		wp := weaponPrices{Price: d.WeaponPrice(wk)}

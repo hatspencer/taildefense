@@ -175,7 +175,7 @@ export function solid(k: number): boolean { return wreck(k) || k === SiteKind.Pl
 // spitter's glob flying from (x0, y0) to where its mark stood, (x, y), splashing within r there.
 // Fissure: Worldsplitter's cracked ground, r round (x, y) ((x0, y0) the same), erupting every
 // FISSURE_EVERY seconds until left runs out.
-export const enum EffectKind { Grenade = 1, Napalm = 2, AirTarget = 3, Drop = 4, Slam = 5, Bile = 6, Acid = 7, Spit = 8, Fissure = 9 }
+export const enum EffectKind { Grenade = 1, Napalm = 2, AirTarget = 3, Drop = 4, Slam = 5, Bile = 6, Acid = 7, Spit = 8, Fissure = 9, Flare = 10 }
 export const FISSURE_EVERY = 0.5;
 export const LOB_WINDUP = 0.7;
 // Seconds a survivor a mauler or a goliath threw is in the air (internal/game/grab.go).
@@ -330,6 +330,8 @@ export interface Welcome {
   revive: { reach: number; time: number; hp: number };
   // heal: the share of max HP one medkit gives back over time seconds; max carried; cost each.
   medkit?: { heal: number; time: number; max: number; cost: number };
+  // A flare: burns time seconds, lighting radius tiles round it; max carried; cost each.
+  flare?: { time: number; radius: number; max: number; cost: number };
   // Night vision goggles' price: daytime sight at night, worn instead of the flashlight.
   goggles?: number;
   // The wave whose end calls the evac; 0 for an endless game.
@@ -433,7 +435,7 @@ interface DifficultyMsg { t: 'difficulty'; difficulty: { id: number; name: strin
 // The armory's prices on one difficulty, indexed as the welcome's weapons, gear and abilities.
 export interface Prices {
   weapons: { price: number; costs: number[][]; evoCost?: number }[];
-  gear: number[][]; abilities: number[][];
+  gear: number[][]; abilities: number[][]; flare?: number;
 }
 // The host extended the game: the wave whose end now calls the evac, 0 for endless.
 interface LastWaveMsg { t: 'lastWave'; lastWave: number }
@@ -492,7 +494,7 @@ export type Command = (
   | { op: 'ping'; x: number; y: number; kind: number }
   // x: the walking direction in radians, in map coordinates; on false lets go.
   | { op: 'steer'; x: number; on: boolean }
-  | { op: 'medkit' } | { op: 'buyMedkit' } | { op: 'buyGoggles' }
+  | { op: 'medkit' } | { op: 'buyMedkit' } | { op: 'buyGoggles' } | { op: 'flare' } | { op: 'buyFlare' }
   // Puts weapon w down for a teammate; pickup walks to the weapon on the ground with that id.
   | { op: 'drop'; w: number }
   | { op: 'pickup'; id: number }
@@ -524,6 +526,8 @@ export class Player {
   abLevel = new Uint8Array(4); abCool = new Float32Array(4);
   // Medkits carried, and seconds of a medkit's healing left.
   medkits = 0; heal = 0;
+  // Flares carried.
+  flares = 0;
   // A bit per weapon with a reload running, the one in hand or not.
   reloading = 0;
   // Each weapon's evolution, 0 none or 1..2 (WeaponDef.evolve), by weapon kind; sent for every
@@ -725,7 +729,7 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
     p.swings = bytes[o + 4]; const art = bytes[o + 5]; p.art = art >> 5; p.artFrac = (art & 31) / 31; p.artCool = d.getUint16(o + 6, true) / 10; p.slow = bytes[o + 8] / 100; p.taunts = bytes[o + 9]; p.tauntLine = bytes[o + 10]; p.tauntLines = d.getUint16(o + 11, true); o += 13;
     p.downs = d.getUint16(o, true); p.revives = d.getUint16(o + 2, true); p.built = d.getUint16(o + 4, true);
     p.searched = d.getUint16(o + 6, true); p.bosses = d.getUint16(o + 8, true);
-    p.taken = d.getUint32(o + 10, true); p.turret = d.getUint32(o + 14, true); o += 18;
+    p.taken = d.getUint32(o + 10, true); p.turret = d.getUint32(o + 14, true); p.flares = bytes[o + 18]; o += 19;
     const nl = d.getUint8(o); o += 1;
     p.setName(bytes.subarray(o, o + nl)); o += nl;
   }

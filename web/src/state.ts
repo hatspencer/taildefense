@@ -202,6 +202,7 @@ export class Game {
         if (p.evoCost !== undefined) wd.evoCost = p.evoCost;
       });
       prices.gear.forEach((c, i) => { if (w.gear[i]) w.gear[i].costs = c; });
+      if (w.flare && prices.flare !== undefined) w.flare.cost = prices.flare;
       prices.abilities.forEach((c, i) => { if (w.abilities[i]) w.abilities[i].costs = c; });
     }
     if ((w.dark ?? 0) === dark && (w.cone ?? 0) === cone) return;

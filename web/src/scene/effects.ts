@@ -284,7 +284,8 @@ export class Effects {
   private uNow = uniform(0);
   private uRight = uniform(new THREE.Vector3(1, 0, 0));
   private uUp = uniform(new THREE.Vector3(0, 1, 0));
-  private glow: FxPool; private smoke: FxPool; private streaks: FxPool;
+  // glow, smoke and sec, the pools' clock, are the flares' too (flare.ts).
+  readonly glow: FxPool; readonly smoke: FxPool; private streaks: FxPool;
   private spheres: FxPool; private rings: FxPool; private decals: FxPool; private stars: FxPool; private dust: FxPool;
   // Hard specks: casings, chips, debris, gore.
   private bits: FxPool;
@@ -314,7 +315,7 @@ export class Effects {
   // calls advance itself.
   clock: (() => number) | null = null;
   private t0 = performance.now();
-  private sec = 0;
+  sec = 0;
   private lastNapalm = 0;
   private lastWash = 0;
 

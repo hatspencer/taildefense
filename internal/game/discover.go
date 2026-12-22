@@ -68,6 +68,7 @@ func (w *World) discover() {
 		}
 		w.lightDisc(s.CX(), s.CY(), r, -1)
 	}
+	w.lightFlares()
 	w.thermal(mul)
 	w.revealRadio()
 	slices.Sort(w.Found)

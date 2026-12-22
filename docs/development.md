@@ -146,6 +146,14 @@ line, one line and none. The one line is `loot`, the last, so the mask's highest
 wire. So the replica check covers each. A bot's taunt picks one of its own lines two times in
 three, as the taunt wheel does, and the random line otherwise. The pick takes no draw from the
 bot's dice. The fuzzers also send lines that are off and lines past the last.
+
+Flares are played too:
+
+- A bot buys them only on a difficulty with a night, and carries two at most.
+- At night it drops one when three of the dead near it are out of the team's sight.
+- The soak fails if no bot dropped a flare in any game.
+- `TestRandomCommandsBreakNothing` fails if a seed drops no flare, or has none refused.
+
 After every tick the playtest:
 
 - checks the world's invariants (`game.World.Check`);
@@ -191,7 +199,8 @@ The bots alone never get far enough to hold the late game's weapons, so some gam
 
 - every gun the armory sells, every track full and evolved (both branches of each gun between
   two survivors);
-- every ability and gear.
+- every ability and gear;
+- as many flares as fit.
 
 Survivor i also gets blade `(k+i)%7` of `Blades`, granted as a shrine gives it (half the time a
 pair, or tempered). The kit then buys it up and evolves it. Each survivor ends in one of seven states: katana or
@@ -391,6 +400,7 @@ More of the demo's hash:
 - `#demo&phase=over` opens the field report.
 - `#demo&drop` calls a supply Huey at the start. Its crate lands east of you about 14 seconds
   later.
+- `#demo&flare` lights a flare beside you. `&flare=5` holds one at 5 seconds left.
 - `&xmas` makes every supply crate a Christmas present, on `#demo` and in `#lab=huey`. `&xmas=0`
   keeps the olive crate. Without the flag, the player's date decides: 14 to 26 December.
 - `#demo&fixwait=42` starts with the team waiting 42 s for Rebuild all, as after a rebuild.

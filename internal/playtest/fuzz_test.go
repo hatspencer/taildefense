@@ -321,12 +321,20 @@ func randomCommands(t *testing.T, seed uint64) {
 	// Rebuild all is met done and refused while the team waits for it, and the generator's
 	// repair ordered and refused while it waits after a hit.
 	fixes, waits, mends, held := 0, 0, 0, 0
+	// Flares are dropped, and refused now and then.
+	unlit := 0
 	defer func() {
 		if !t.Failed() && (fixes == 0 || waits == 0) {
 			t.Errorf("seed %d: rebuild all done %d times, refused for the wait %d", seed, fixes, waits)
 		}
 		if !t.Failed() && (mends == 0 || held == 0) {
 			t.Errorf("seed %d: the generator's repair ordered %d times, refused after a hit %d", seed, mends, held)
+		}
+	}()
+	defer func() {
+		t.Logf("%d flares dropped, %d refused", s.Flares, unlit)
+		if !t.Failed() && (s.Flares == 0 || unlit == 0) {
+			t.Errorf("seed %d: flares dropped %d times, refused %d", seed, s.Flares, unlit)
 		}
 	}()
 	for i := 0; i < 2000; i++ {
@@ -377,6 +385,11 @@ func randomCommands(t *testing.T, seed uint64) {
 		case netplay.OpAbility:
 			c.A %= game.NumAbilities
 			p.Ult = 1
+		case netplay.OpFlare:
+			// One in hand most of the time: few of these survivors ever stand at the armory.
+			if p.Flares == 0 && r.IntN(4) > 0 {
+				p.Flares = 1
+			}
 		case netplay.OpRepair:
 			// The generator half the time, hurt if it is not, and now and then a brute set on
 			// it to keep hitting it while the survivors try to mend it.
@@ -403,6 +416,9 @@ func randomCommands(t *testing.T, seed uint64) {
 		}
 		waited, hit := w.FixWait() > 0, w.CoreFixWait() > 0
 		err := s.Do(pl, c)
+		if c.Op == netplay.OpFlare && err != nil {
+			unlit++
+		}
 		if c.Op == netplay.OpFixAll {
 			switch {
 			case err == nil:

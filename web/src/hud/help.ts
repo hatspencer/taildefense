@@ -18,6 +18,7 @@ const help = (): { title: string; rows: Row[] }[] => [
       [`${k('2')}–${k('7')} ${k('0')} ${k('8')} ${k('9')}`, 'equip an owned weapon; 0 the crowbar, 8 the katana, 9 the greatsword'],
       [k('R'), 'reload now'],
       [k('1'), 'medkit: heals over a few seconds unless a hit cuts it short'],
+      [k('K'), 'flare: lights the ground where you drop it; the wandering dead come to it'],
       ['Right-click', 'focus fire on a creep'],
       [`${k('J')} twice`, 'your favourite taunt (picked in the launcher, else a random line): every creep nearby comes for you'],
       [`${k('J')} hold`, 'taunt with the line you point at on the wheel, when you let go'],

@@ -547,7 +547,7 @@ const (
 	pgTimers         // emotes, taunts, buffs, healing, ability cooldowns, the respawn
 	pgOrder          // the order and how far its channel is, how far a revive on them is
 	pgScore          // gold, kills, damage
-	pgKit            // most hit points, medkits, ability levels
+	pgKit            // most hit points, medkits, ability levels, flares
 	pgTally          // the game's statistics
 	pgName           // the name
 	pgLook           // the look and the taunt lines
@@ -743,6 +743,7 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 		for _, a := range p.Abil {
 			b.u8(a.Lv)
 		}
+		b.u8(p.Flares)
 	case pgTally:
 		t := &p.Tally
 		for _, v := range [...]uint32{t.Downs, t.Revives, t.Built, t.Searched, t.Bosses} {

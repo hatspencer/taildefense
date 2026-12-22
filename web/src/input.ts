@@ -368,6 +368,7 @@ export class Input {
       case 'H': this.fixAll(); return;
       case 'T': this.nextTurret(); return;
       case 'R': ctl.reload(); return;
+      case 'K': ctl.flare(); return;
       case 'B': hud.buildCard = !hud.buildCard; if (!hud.buildCard) ctl.cancel(); return;
       case 'C': ctl.openArmory(!ctl.armoryOpen); return;
       case 'G': this.holdDrop(true); return;

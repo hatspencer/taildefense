@@ -50,6 +50,13 @@ the survivor's class and its passive.
 **Medkits (1)** heal 40% of your health over 3 s; a hit cuts it short. You start with one and
 carry three. 60 gold at the armory.
 
+**Flares (K)** light 14 tiles for the whole team for 45 s, at night and in weather fog.
+
+- K, or a click on its HUD slot, drops one at your feet.
+- Wandering packs close by walk to it. Waves and sleeping guards don't.
+- You start with none and carry three. One is 100 gold at the armory on normal, and some small
+  finds are one.
+
 **Going down**
 
 - A teammate revives you with E, standing by you a few seconds. A hit starts it over.

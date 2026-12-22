@@ -192,6 +192,8 @@ type Player struct {
 	pingFree         uint32  // the tick from which a ping costs nothing; see World.Ping
 	Stamina          float32 // 0..1
 	Medkits          uint8   // carried, used one at a time with UseMedkit
+	Flares           uint8   // carried, dropped one at a time with DropFlare
+	flareFree        uint32  // the tick from which the next can be dropped
 	Goggles          bool    // night vision: daytime sight at night, and no flashlight
 	Heal             float32 // seconds of a medkit's healing left
 	steerLeft        float32 // seconds until an OrderSteer lapses without a repeat
@@ -280,6 +282,7 @@ const (
 	EffAcid                            // a pool of acid where a sac burst, eating at survivors and structures
 	EffSpit                            // a spitter's glob in flight from X0, Y0 to where its mark stood, X, Y; it splashes within R when Left runs out
 	EffFissure                         // Worldsplitter's cracked ground, R round X, Y (X0, Y0 the same), erupting until Left runs out (greatsword.go)
+	EffFlare                           // a flare burning at X, Y (X0, Y0 the same), lighting R round it until Left runs out (flare.go)
 )
 
 // Effect is something that lasts more than a tick: a grenade in the air, a pool of napalm.
@@ -506,8 +509,9 @@ type World struct {
 	walls     uint32 // counts the changes to where creeps are stopped (creepWall): a chase field is good only for its count
 	frenzied  bool   // a creep of this wave has frenzied, and the team has been told
 	goals     []int32
-	bell      bell // the church bell (church.go)
-	mast      mast // the radio mast's switch (radio.go)
+	bell      bell   // the church bell (church.go)
+	mast      mast   // the radio mast's switch (radio.go)
+	flares    flares // the way to the burning flares (flare.go)
 	// The big places' rules this game (bigsites.go): the crane's hulk dropped, the log pile let
 	// go, the fair lit; each of the first two once a game at the most.
 	hulkDrops, logRuns, fairLights int

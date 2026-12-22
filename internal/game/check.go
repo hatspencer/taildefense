@@ -124,6 +124,9 @@ func (w *World) Check() error {
 		if p.TauntLine != TauntChoice(p.TauntLines, p.TauntLine) {
 			return fmt.Errorf("%s's last taunt chose line %d, not one of theirs %015b", p.Name, p.TauntLine, p.TauntLines)
 		}
+		if p.Flares > flareMax {
+			return fmt.Errorf("%s carries %d flares, more than %d", p.Name, p.Flares, flareMax)
+		}
 		if p.Gold < 0 {
 			return fmt.Errorf("%s has %d gold", p.Name, p.Gold)
 		}
@@ -170,6 +173,12 @@ func (w *World) Check() error {
 		if !finite(e.X) || !finite(e.Y) || !finite(e.Left) || !finite(e.R) {
 			return fmt.Errorf("effect %d at %v,%v r %v left %v", e.Kind, e.X, e.Y, e.R, e.Left)
 		}
+		if e.Kind == EffFlare && (!w.inside(e.X, e.Y) || e.Left > flareBurn || e.R != flareRadius) {
+			return fmt.Errorf("a flare at %v,%v r %v with %vs left", e.X, e.Y, e.R, e.Left)
+		}
+	}
+	if n := w.burningFlares(); n > flareMost {
+		return fmt.Errorf("%d flares burning, more than %d", n, flareMost)
 	}
 	return nil
 }
