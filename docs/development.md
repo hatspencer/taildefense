@@ -445,7 +445,9 @@ and `#lab`.
 F3's lines:
 
 - The first line is the renderer. On WebGL2 it also says why:
-  - `forced: #webgl` or `forced: GPU device lost earlier`;
+  - `forced: #webgl`;
+  - `GPU device lost at start`: the WebGPU device died at its trial frame (below);
+  - `forced: GPU device lost earlier`: this browser lost its WebGPU device in the last 30 days;
   - `no navigator.gpu`: the browser has no WebGPU;
   - `no adapter`: it has, but gives none (turned off or a blocklisted GPU);
   - `WebGPU failed: …`.
@@ -456,6 +458,19 @@ F3's lines:
   big horde from far up to measure with.
 - `sound` shows the voices playing and the most at once, and the sounds dropped and taken over
   since the last frame. It also shows the output's peak in dBFS and the compressor's pull in dB.
+
+Some browser and driver pairs lose their WebGPU device at the first frame. Chrome 159 on Linux
+with an NVIDIA card is one. The page finds that out behind the splash (`web/src/gpu.ts`):
+
+- After WebGPU starts, the page draws one trial frame and watches the device for 200 ms.
+- When the device dies in that time, the page goes on with WebGL2, without a reload.
+- When the device dies later, the page reloads on WebGL2.
+- `td.webgpu-proven` in `localStorage` names a browser version that passed. It skips the trial.
+- `td.webgpu-failed` names a browser version that lost its device, and when. For 30 days that
+  browser starts on WebGL2, in new tabs too. Delete the key to try WebGPU again.
+- Both keys belong to the page's address. td serves the page on a new port at each start, so
+  the first load of each start runs the trial.
+- `#demo&losefirst` destroys the WebGPU device at the trial frame, and records nothing.
 
 The demo leaves the sound engine at `window.tdSound`, for a browser test to read. Its
 `synth.plays`, `drops` and `steals` count every sound by name. A musical cue counts as

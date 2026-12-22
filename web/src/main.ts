@@ -23,6 +23,7 @@ import { stage } from './scene/stage';
 import { Guns } from './scene/guns';
 import { Loot } from './scene/loot';
 import { Overlays } from './scene/overlays';
+import { markFailed, markProven, webgpuFailed, webgpuProven } from './gpu';
 import { Routes } from './route';
 import { K_CANNON, K_FROST, K_GATE, K_GUN, K_MISSILE, K_SNIPER, K_TESLA, SNIPER_HEAD_Y, Structs, turretDrawnY } from './scene/structs';
 import { Flares } from './scene/flare';
@@ -37,7 +38,7 @@ import { keyboard } from './keys';
 import { showRoute } from './routehold';
 import { ALL_TAUNT_LINES } from './sound/taunt';
 
-// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&gateopen&route&churn&fixwait=42&corewait=3&altar&carpet=run&aim=3&webgl
+// #demo&vol=40&music=30&drop&fog&weather=3&down&corehp=0.3&creeps=5000&phase=build&cam=x,y,yawDeg,dist&build=5&armory&help&score&shot&f3&sel=struct:12&mouse=x,y&evo=8.1.5&breaker&searched&gateopen&route&churn&fixwait=42&corewait=3&altar&carpet=run&aim=3&webgl&losefirst
 // A malformed escape is left as typed rather than failing the start.
 function unescape(v: string): string {
   try { return decodeURIComponent(v); } catch { return v; }
@@ -65,8 +66,9 @@ function loadDemo(): Promise<TdDemo> {
   });
 }
 
-// forced: why WebGL2 was asked for, empty to try WebGPU first.
-async function makeWorld(app: HTMLElement, forced: string): Promise<World> {
+// forced: why WebGL2 was asked for, empty to try WebGPU first. lose: the WebGPU device is lost
+// at its first frame, as a faulty browser loses it (#losefirst).
+async function makeWorld(app: HTMLElement, forced: string, lose: boolean): Promise<World> {
   const mk = () => {
     const c = document.createElement('canvas');
     c.className = 'view';
@@ -78,12 +80,21 @@ async function makeWorld(app: HTMLElement, forced: string): Promise<World> {
   if (!forced && 'gpu' in navigator) {
     const canvas = mk();
     const w = new World(canvas, false);
-    try { await w.init(); return w; } catch (e) {
+    try {
+      await w.init();
+      if (w.backend !== 'WebGPU' || (webgpuProven() && !lose)) return w;
+      const lost = await w.trial(lose);
+      if (lost === null) { markProven(); return w; }
+      console.warn('taildefense: GPU device lost at its first frame, falling back to WebGL2:', lost);
+      why = 'GPU device lost at start';
+      // A loss made on purpose says nothing of the browser.
+      if (!lose) markFailed();
+    } catch (e) {
       console.warn('taildefense: WebGPU init failed, falling back to WebGL2', e);
       why = World.reason(e);
-      w.renderer.dispose();
-      canvas.remove();
     }
+    w.renderer.dispose();
+    canvas.remove();
   }
   // A fresh canvas: one that already handed out a WebGPU context cannot give a WebGL one. Older
   // GPUs can refuse a multisampled WebGL2 context, so the last try goes without antialiasing.
@@ -132,15 +143,13 @@ async function main(): Promise<void> {
   // The browser's shortcuts and menus kept off a real game; the demo, the lab and #dev keep
   // them, DevTools above all.
   const kiosk = demo || P.has('dev') ? null : new Kiosk();
-  let lostBefore = false;
-  try { lostBefore = sessionStorage.getItem('td.webgl') === '1'; } catch { /* storage blocked */ }
   splash?.progress(0.05);
   // The HUD's face (web/fonts) loads while the renderer starts, so the canvas labels are in it
   // from their first frame; the one variable file holds every weight.
   const face = document.fonts.load('600 14px "Fira Code"').catch(() => []);
   // The keyboard's layout too, so the HUD prints the keys that work on it from the start (keys.ts).
   const layout = keyboard.load();
-  const world = await makeWorld(app, P.has('webgl') ? '#webgl' : lostBefore ? 'GPU device lost earlier' : '');
+  const world = await makeWorld(app, P.has('webgl') ? '#webgl' : webgpuFailed() ? 'GPU device lost earlier' : '', P.has('losefirst'));
   await face;
   await layout;
   splash?.progress(0.15);
@@ -207,11 +216,12 @@ async function main(): Promise<void> {
   hud.onReticle = (on) => { overlays.reticleOn = on; if (!demo) send({ op: 'reticle', on }); };
   hud.onReticleSize = (v, save) => { overlays.reticleSize = v; if (save && !demo) send({ op: 'reticleSize', v }); };
   const input = new Input(canvas, ctl, rig, hud);
-  // A lost WebGPU device reloads once on WebGL2 (kept for this tab's session) instead of looping.
+  // A WebGPU device lost after its trial (makeWorld) reloads once on WebGL2, which the record
+  // keeps this browser on (gpu.ts), instead of looping.
   world.onDeviceLost((msg) => {
     console.warn('taildefense: GPU device lost:', msg);
     hud.toast('GPU device lost; restarting on WebGL2', 2);
-    try { sessionStorage.setItem('td.webgl', '1'); } catch { /* storage blocked */ }
+    markFailed();
     if (kiosk) kiosk.armed = false;
     setTimeout(() => location.reload(), 1200);
   });
