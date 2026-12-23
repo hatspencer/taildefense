@@ -360,8 +360,8 @@ const (
 
 const gravity = 70.0
 
-// casingFloor is where a spent casing comes to rest, in pixels up from the barrel's pivot:
-// the wall's top course (the pivot is four above it, view.go).
+// casingFloor is where a spent casing comes to rest, up from the barrel's pivot: on the
+// sandbags. The view stretches the way down to it to the height of its pivot (view.go).
 const casingFloor = -3.0
 
 func (w *world) stepParts() {

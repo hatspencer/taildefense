@@ -13,14 +13,14 @@
   ▶ ○ fuck-you      Fuck you!
     ● turtles       I like turtles!
     ● name          What is your name?                                                 ▄
-    ● creep         'Cause I'm a creep, I'm a weirdo...                                   ▄
-    ○ starwarz      Star Warz is overrated!                                               ▀
-    ● brother       Brother, eww!                                                      ▄  ▀
-    ● scum          Stop right there, criminal scum!                                        ▄▄▄
-    ● bankruptcy    I declare bankruptcy!                                            ▄  ▄▄▄▀▀▀▀▀▄
-    ● cookie        Put that cookie down!                                               ▀▀▀▀▀▀▀▀▀▄     ▀
-    ● britney       It's Britney, bitch!                                                   ▀▀█▀▀▀▀▀▄     ▄
-    ● christmas     Merry Christmas, you filthy animal!                                ▄▄▄▄▄▀▀▄▄▄▄ ▀▀▀         ▄
+    ● creep         'Cause I'm a creep, I'm a weirdo...
+    ○ starwarz      Star Warz is overrated!
+    ● brother       Brother, eww!                                                      ▄ ▄▀▄▄  ▀▀
+    ● scum          Stop right there, criminal scum!                                    ▄▀▀▀▀▀▄█▀
+    ● bankruptcy    I declare bankruptcy!                                            ▀   ▀▀▀▀▀▀▀▀▀
+    ● cookie        Put that cookie down!                                            █  ▀  ▄▀▀▀▀▀▀▀▄▄  ▀
+    ● britney       It's Britney, bitch!                                             █  ▀▀▀▀▀█▀▀▀▀▀▀▀▀▀  ▄
+    ● christmas     Merry Christmas, you filthy animal!                              █ ▄▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀        ▄
     ● english       English, motherfucker, do you speak it?                         ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀          ▄
     ● lobby         Back to the lobby, Bobby!                                       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀   ▄
     ● loot          Loot or shoot, that is the question.                            ▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀    ▀

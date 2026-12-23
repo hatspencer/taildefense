@@ -19,8 +19,8 @@
                   │               a               type an address: host, host:port or IP            │
     Changelog     │  changelog    ↑↓ pgup pgdn    scroll                                            │
     Doctor        │               r               read the changelog again                          │  ▀
-    Help & links  │  doctor       r               run the checks again                              │▄   ▄
-    Restart into t│  settings     ← → h l         slide a level, step a choice, flip on or off      │▀
+    Help & links  │  doctor       r               run the checks again                              │▀▀  ▄
+    Restart into t│  settings     ← → h l         slide a level, step a choice, flip on or off      │▀▀
     Uninstall     │               enter           type a setting, a level or a browser command      │
                   │               esc             cancel what is being typed                        │▀  ▀▀▀▀▀
     Quit          │  taunts       ← → enter       turn a taunt line on or off                       │▀  ▀▀▀ ▀

@@ -13,14 +13,14 @@
     the game's rules ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
     difficulty         normal
     fog                ○── off                                                         ▄
-    waves              30                                                                 ▄
-    mode               standard                                                           ▀
-    wipe               difficulty                                                      ▄  ▀
-    evac               pad                                                                  ▄▄▄
-    taunt_cooldown     ━───────────────────   12s                                    ▄  ▄▄▄▀▀▀▀▀▄
-                                                                                        ▀▀▀▀▀▀▀▀▀▄     ▀
-    slack ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌                                          ▀▀█▀▀▀▀▀▄     ▄
-    slack_token        —                                                               ▄▄▄▄▄▀▀▄▄▄▄ ▀▀▀         ▄
+    waves              30
+    mode               standard
+    wipe               difficulty                                                      ▄ ▄▀▄▄  ▀▀
+    evac               pad                                                              ▄▀▀▀▀▀▄█▀
+    taunt_cooldown     ━───────────────────   12s                                    ▀   ▀▀▀▀▀▀▀▀▀
+                                                                                     █  ▀  ▄▀▀▀▀▀▀▀▄▄  ▀
+    slack ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌                                    █  ▀▀▀▀▀█▀▀▀▀▀▀▀▀▀  ▄
+    slack_token        —                                                             █ ▄▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀        ▄
     slack_channel      —                                                            ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀          ▄
                                                                                     ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀   ▄
     ▐ ▶ Start hosting ▌   the others join with td join box  y copies                ▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀    ▀
