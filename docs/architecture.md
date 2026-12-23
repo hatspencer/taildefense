@@ -140,7 +140,9 @@ Browser                   local td (web.Session)               host td (netplay.
   interpolated. Each ack also says which host tick a command sent at a known time landed in,
   which pins where the host's ticks fall on the page's clock. When the port is right a replay
   lands where the last one did; a correction is eased out over 100 ms, and one over 1.5 tiles
-  (or a stun, a throw, death) snaps. A click's walk stays the host's: it is pathfinding. F3's
+  (or a stun, a throw, death) snaps. Paused or over, the host still acks steers but walks
+  nobody, so the replay stands where the host has you, W held or not, and its clock waits with
+  the host's ticks (`web/test/pausewalk.mts`). A click's walk stays the host's: it is pathfinding. F3's
   `pred` line has the mean correction over 10 s and the snaps. `internal/game/predict_test.go`
   walks paramedics, students and bikers with the host's code into `web/test/predict-fixture.json`, and `npm run check`
   replays them through the port, to within float rounding.
@@ -164,9 +166,18 @@ Browser                   local td (web.Session)               host td (netplay.
     geometry is indexed, so a face's shared corners run the posing shader once. The effect pools
     draw only the slots still showing something, the ground is in 64-tile pieces that are
     culled, walls and gates are instanced per 32-tile region so the camera and the shadow pass
-    cull the regions out of view, and a turret's shadowless trim is one mesh. On an empty field
+    cull the regions out of view, and a turret's shadowless trim is one mesh. Only the walls that
+    changed go up to the GPU, and three uploads a mesh's changes only when it draws it, so those
+    of a region out of view wait until it is seen again (`sendRange`). On an empty field
     that took a frame from about 950k triangles to 360k, most of the rest trees and walls with
     their shadows.
+  - **Fog of war.** Its texture has a pixel for each of the 256,000 tiles, eased towards the
+    team's sight every frame. `web/src/vision.ts` works the sight out once a host frame and marks
+    the rows of tiles it changed, and `web/src/scene/sightfade.ts` passes over only those rows
+    and the ones still easing. So the fog of war costs nothing while nobody moves, and the
+    minimap copies the sight only when it changed. A change still uploads the whole texture
+    (1 MB), for about a second until it has eased: three's `WebGPURenderer` ignores a texture's
+    `updateRanges` on both back ends (0.188).
   - **Detail.** `web/src/scene/detail.ts` watches the frame time. When frames stay slower
     than 22 ms it steps detail down, a step at a time: the far creeps from 22 and without
     shadows, the drawing buffer at 1.5 then 1 pixel a CSS pixel, no creep shadows, a

@@ -32,6 +32,26 @@ When a game ends, the page draws the field report as a PNG. It POSTs the PNG to
 12 MB. td keeps the PNG in `screenshots/` under its install folder. It answers
 `{"path": "~/…/taildefense-….png"}`.
 
+td keeps the page's flags from one game to the next (`web/src/flags.ts`). Every game has a new
+port, and the browser's `localStorage` goes by the port too. The flags belong to this machine: td
+never sends them to the host. Both requests take the same token and `Origin` checks as `/shot`:
+
+- `GET /flags?token=TOKEN` answers `{"td.pixel": "off"}`, the flags set so far. The page asks
+  before it starts the renderer, so the flags are not in the welcome.
+- `POST /flags?token=TOKEN` takes `{"key": "td.pixel", "value": "off"}` and answers 204. An empty
+  value removes the flag.
+
+| Flag | Value |
+| --- | --- |
+| `td.firstrun` | `1` once the player closed the First steps window |
+| `td.pixel` | the pixel view: `auto` or `off` |
+| `td.webgpu-failed` | JSON: `ua`, the browser that lost its WebGPU device, and `at`, when (ms) |
+| `td.webgpu-proven` | the user agent of the browser whose WebGPU passed its trial |
+
+td refuses any other key with 400. It also refuses a value over 512 bytes, or one the prefs file
+cannot hold, such as a line break. Where td gives no flags, the page keeps them in
+`localStorage`. The demo always does.
+
 On every (re)connection td sends, in this order:
 
 1. the `welcome` JSON
@@ -914,6 +934,8 @@ its own WASD walk from them (`web/src/predict.ts`):
 - From each frame it replays the steers and sprints the ack does not yet cover.
 - The ack's tick for a command sent at a known time tells it where the host's ticks fall on its
   clock.
+- While `pausedBy` is set or the phase is over, it replays no walking. The host still acks
+  commands then, but it walks nobody, and a paused host's tick stands.
 
 The demo host acks numbered commands too. The page cannot send a command while its socket to
 `td` is not open. Such a command takes no number and is not predicted (`sendNumbered` in

@@ -142,6 +142,8 @@ export class Sound {
   private crowd = 0;
   // Whether each creep was winding up a blow in the last frame, by id.
   private cWind = new Uint8Array(MAX_CREEPS);
+  // Each creep's flags in the last frame it was in, by id, and which frame that was (game.frames).
+  private cFlags = new Uint8Array(MAX_CREEPS); private cIn = new Uint32Array(MAX_CREEPS);
   private pKills = new Uint32Array(256); private pUlt = new Float32Array(256);
   private killAt = 0; private streak = 0; private heartDue = 0;
   // The later features' sounds, and the horde, the horn, the bosses and the failing generator.
@@ -346,7 +348,7 @@ export class Sound {
       const x = f.cX[i], y = f.cY[i], dx = x - this.lx, dy = y - this.ly;
       if (dx * dx + dy * dy > hear * hear) continue;
       if (!(f.cFlags[i] & CF_ASLEEP)) near++;
-      if (f.cFlags[i] & CF_STRIKE && !THROWS.has(f.cKind[i])) strikes.push({ x, y, vol: -(dx * dx + dy * dy), extra: f.cKind[i] });
+      if (this.struck(game, i) && !THROWS.has(f.cKind[i])) strikes.push({ x, y, vol: -(dx * dx + dy * dy), extra: f.cKind[i] });
     }
     const crowd = Math.min(1, Math.max(0, (near - CROWD0) / (CROWD1 - CROWD0)));
 
@@ -527,12 +529,19 @@ export class Sound {
     this.remember(game);
   }
 
+  // Whether creep i's blow lands in this frame: the flag up now and not in the frame before. A
+  // world standing still repeats the flags it stopped with every tick.
+  private struck(game: Game, i: number): boolean {
+    const f = game.cur, id = f.cId[i];
+    return (f.cFlags[i] & CF_STRIKE) !== 0 && !(this.cIn[id] === game.frames - 1 && this.cFlags[id] & CF_STRIKE);
+  }
+
   // A groan now and then from one of the dead within earshot: more of them, more often, but a
-  // crowd groans no more than about once a second.
+  // crowd groans no more than about once a second, and none while the world stands still.
   private groan(game: Game, near: number, hear: number, crowd: number): void {
     const now = performance.now() / 1000;
-    if (near === 0 || now < this.groanDue) return;
     const f = game.cur;
+    if (near === 0 || f.still || now < this.groanDue) return;
     // Pick one at random among those near enough: a few tries are plenty.
     for (let k = 0; k < 12; k++) {
       const i = Math.floor(Math.random() * f.nCreeps);
@@ -726,7 +735,7 @@ export class Sound {
         }
       }
       if (alive && p.ult >= 1 && this.pUlt[id] < 1) this.synth.play('ultReady', this.flat(0.45));
-      if (alive && p.hp > 0 && p.hp < p.maxHp * HEART) {
+      if (alive && !f.still && p.hp > 0 && p.hp < p.maxHp * HEART) {
         const now = performance.now() / 1000;
         if (now >= this.heartDue) { this.heartDue = now + HEART_GAP; this.synth.play('heart', this.flat(0.4)); }
       }
@@ -806,6 +815,7 @@ export class Sound {
       this.pFlags[id] = p.flags; this.pCur[id] = p.cur; this.pHeal[id] = p.heal; this.pStun[id] = p.stunned ? 1 : 0; this.pArt[id] = p.art;
       this.pBuys[id] = purchases(p); this.pUps[id] = upgrades(p); this.pKills[id] = p.kills; this.pUlt[id] = p.ult;
     }
+    for (let i = 0; i < f.nCreeps; i++) { const id = f.cId[i]; this.cFlags[id] = f.cFlags[i]; this.cIn[id] = game.frames; }
     this.slots.remember(f);
     this.effects.clear();
     for (let i = 0; i < f.nEffects; i++) {

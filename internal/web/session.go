@@ -869,6 +869,20 @@ func newToken() string {
 	return hex.EncodeToString(b)
 }
 
+// fromPage reports whether a request is this page's own: it has the token, and no other
+// server's Origin. It answers one that is not.
+func fromPage(w http.ResponseWriter, r *http.Request, token string, origins map[string]bool) bool {
+	if subtle.ConstantTimeCompare([]byte(r.URL.Query().Get("token")), []byte(token)) != 1 {
+		http.Error(w, "wrong token", http.StatusForbidden)
+		return false
+	}
+	if o := r.Header.Get("Origin"); o != "" && !origins[o] {
+		http.Error(w, "foreign origin", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
 // handler serves the page and the socket. The socket wants the token from the page's URL
 // and an Origin of this server: any other page open in the browser could otherwise drive
 // the game, or read it.
@@ -899,6 +913,8 @@ func handler(token string, port int, conns chan<- *browser, in chan<- inbound, d
 		"http://localhost:" + strconv.Itoa(port): true,
 	}
 	mux.HandleFunc("POST /shot", saveShot(token, origins, keep))
+	mux.HandleFunc("GET /flags", readFlags(token, origins))
+	mux.HandleFunc("POST /flags", saveFlag(token, origins))
 	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
 		if o := r.Header.Get("Origin"); o != "" && !origins[o] {
 			http.Error(w, "foreign origin", http.StatusForbidden)

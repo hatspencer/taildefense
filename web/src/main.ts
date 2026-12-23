@@ -25,7 +25,8 @@ import { stage } from './scene/stage';
 import { Guns } from './scene/guns';
 import { Loot } from './scene/loot';
 import { Overlays } from './scene/overlays';
-import { markFailed, markProven, webgpuFailed, webgpuProven } from './gpu';
+import { flags, loadFlags } from './flags';
+import { afterLoss, markFailed, markProven, webgpuFailed, webgpuProven } from './gpu';
 import { Routes } from './route';
 import { K_CANNON, K_FROST, K_GATE, K_GUN, K_MISSILE, K_SNIPER, K_TESLA, SNIPER_HEAD_Y, Structs, litMaterial, turretDrawnY } from './scene/structs';
 import { Flares } from './scene/flare';
@@ -178,6 +179,10 @@ async function main(): Promise<void> {
   const face = document.fonts.load('600 14px "Fira Code"').catch(() => []);
   // The keyboard's layout too, so the HUD prints the keys that work on it from the start (keys.ts).
   const layout = keyboard.load();
+  // The token is the hash's first part; testing flags may follow it after '&'.
+  const token = demo ? '' : location.hash.slice(1).split('&')[0];
+  // What this machine's page kept, before the renderer: whether WebGPU failed here is part of it.
+  if (!demo) await loadFlags(token);
   const world = await makeWorld(app, P.has('webgl') ? '#webgl' : webgpuFailed() ? 'GPU device lost earlier' : '', P.has('losefirst'));
   await face;
   await layout;
@@ -246,14 +251,15 @@ async function main(): Promise<void> {
   hud.onReticle = (on) => { overlays.reticleOn = on; if (!demo) send({ op: 'reticle', on }); };
   hud.onReticleSize = (v, save) => { overlays.reticleSize = v; if (save && !demo) send({ op: 'reticleSize', v }); };
   const input = new Input(canvas, ctl, rig, hud);
-  // A WebGPU device lost after its trial (makeWorld) reloads once on WebGL2, which the record
-  // keeps this browser on (gpu.ts), instead of looping.
+  // A WebGPU device lost after its trial (makeWorld), or a WebGL2 context, reloads the page. One
+  // lost again right after that would loop (gpu.ts): a cover then leaves it to the player.
   world.onDeviceLost((msg) => {
-    console.warn('taildefense: GPU device lost:', msg);
-    hud.toast('GPU device lost; restarting on WebGL2', 2);
-    markFailed();
+    console.warn(`taildefense: GPU device lost (${world.backend}):`, msg);
     if (kiosk) kiosk.armed = false;
-    setTimeout(() => location.reload(), 1200);
+    if (afterLoss(world.backend)) {
+      hud.toast(world.backend === 'WebGPU' ? 'GPU device lost; restarting on WebGL2' : 'GPU device lost; restarting', 2);
+      setTimeout(() => location.reload(), 1200);
+    } else noView('The 3D view stopped', 'The browser lost the graphics card. Reload to go on; the game carries on at the host. If this keeps coming back, restart the browser.', 'Reload the page');
   });
 
   let centredOnHero = false;
@@ -384,8 +390,6 @@ async function main(): Promise<void> {
     if (P.has('shot')) hud.keepShot = async (png) => { (window as unknown as { shot: string }).shot = URL.createObjectURL(png); return 'the page'; };
   } else {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    // The token is the hash's first part; testing flags may follow it after '&'.
-    const token = location.hash.slice(1).split('&')[0];
     transport = new WsTransport(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}`, handlers);
     hud.keepShot = async (png, wave) => {
       const r = await fetch(`/shot?token=${encodeURIComponent(token)}&wave=${wave}`, { method: 'POST', body: png, headers: { 'Content-Type': 'image/png' } });
@@ -463,7 +467,7 @@ async function main(): Promise<void> {
 
   // The 8-bit view: #px=N or the saved choice sets the block size, 0 turns it off, F4 toggles.
   let pixelPref = 'auto';
-  try { pixelPref = localStorage.getItem('td.pixel') ?? 'auto'; } catch { /* storage blocked */ }
+  try { pixelPref = flags.getItem('td.pixel') ?? 'auto'; } catch { /* storage blocked */ }
   if (P.has('px')) pixelPref = P.get('px') || 'auto';
   // A lab close-up's own block size (see where the lab is made), 0 otherwise.
   let labPixel = 0, labAt = 0, labLift = 0, labYaw = 0, spike: Spike | null = null;
@@ -474,7 +478,7 @@ async function main(): Promise<void> {
   const pixelFor = (h: number) => labPixel || (pixelPref === 'off' || pixelPref === '0' ? 0 : Number(pixelPref) > 0 ? Number(pixelPref) : World.autoPixel(h));
   input.onRetroToggle = () => {
     pixelPref = world.pixel > 0 ? 'off' : 'auto';
-    try { localStorage.setItem('td.pixel', pixelPref); } catch { /* storage blocked */ }
+    try { flags.setItem('td.pixel', pixelPref); } catch { /* storage blocked */ }
     world.setPixel(pixelFor(window.innerHeight));
     hud.toast(world.pixel > 0 ? 'Pixel view on (F4)' : 'Pixel view off (F4)', 0);
   };
@@ -673,10 +677,11 @@ async function main(): Promise<void> {
     if (wd && game.frames > 1 && warm === 0) {
       warm = 1;
       splash?.progress(0.4);
-      const p = world.warm((f) => splash?.progress(0.4 + 0.6 * f))
+      const stop = new AbortController();
+      const p = world.warm((f) => splash?.progress(0.4 + 0.6 * f), stop.signal)
         .catch((e) => console.warn('taildefense: shader warm-up failed', e));
-      // Should it hang, the game shows anyway, shaders or not.
-      void Promise.race([p, new Promise((ok) => setTimeout(ok, 20000))]).then(() => { warm = 2; });
+      // Should it hang, it is stopped and the game shows anyway, shaders or not.
+      void Promise.race([p, new Promise((ok) => setTimeout(ok, 20000))]).then(() => { stop.abort(); warm = 2; });
       splash?.holdFor(p);
     }
     // Before the game arrives only the empty world shows, and not behind the splash: drawing it
@@ -830,12 +835,20 @@ async function main(): Promise<void> {
   world.renderer.setAnimationLoop(loop);
 }
 
-main().catch((e) => {
-  console.error(e);
+// Covers the page when there is no 3D view, with a button that reloads it.
+function noView(head: string, what: string, button: string): void {
   const d = document.createElement('div');
   d.className = 'cover';
-  d.innerHTML = `<h1>taildefense</h1><div class="big bad">Could not start the 3D view</div><div class="what"></div><div class="row"><button class="primary">Try again</button></div>`;
-  (d.querySelector('.what') as HTMLElement).textContent = String(e?.message ?? e);
-  (d.querySelector('button') as HTMLButtonElement).onclick = () => location.reload();
+  d.innerHTML = `<h1>taildefense</h1><div class="big bad"></div><div class="what"></div><div class="row"><button class="primary"></button></div>`;
+  (d.querySelector('.big') as HTMLElement).textContent = head;
+  (d.querySelector('.what') as HTMLElement).textContent = what;
+  const b = d.querySelector('button') as HTMLButtonElement;
+  b.textContent = button;
+  b.onclick = () => location.reload();
   document.body.appendChild(d);
+}
+
+main().catch((e) => {
+  console.error(e);
+  noView('Could not start the 3D view', String(e?.message ?? e), 'Try again');
 });

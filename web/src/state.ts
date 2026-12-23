@@ -376,7 +376,7 @@ export class Game {
         this.fence.x = wd.core.x; this.fence.y = wd.core.y; this.fence.r = wd.openingReach;
         this.walkWorld.fence = this.fence;
       } else this.walkWorld.fence = null;
-      this.predict.frame(f.tick, v, this.walkWorld, now);
+      this.predict.frame(f.tick, v, this.walkWorld, now, f.pausedBy >= 0 || f.phase === Phase.Over);
     }
     return f;
   }

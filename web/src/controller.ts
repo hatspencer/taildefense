@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { CameraRig } from './camera';
-import { type CarpetDef, ALTAR_HANDS, artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, radioEvac, K_ARMORY, lootable, stickyKind, repairCost, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_CORE, K_GATE, K_SNIPER } from './protocol';
+import { type CarpetDef, ALTAR_HANDS, artCooldown, canTake, dualIn, GREAT, KATANA, SMG, OWNED_WEAPONS, EvacStage, radioEvac, K_ARMORY, lootable, stickyKind, repairCost, sellValue, walled, type Command, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, PingKind, SiteKind, siteX, siteY, Tile, K_CORE, K_GATE, K_SNIPER } from './protocol';
 import type { Effects } from './scene/effects';
 import { keyboard } from './keys';
 import { coreRefusal, fixRefusal } from './hud/fixwait';
@@ -52,6 +52,9 @@ const SEEK_PENDING = 1000; // ms a loot order just sent counts as on its way, un
 // round trip and the render delay, with room; past it the host must have refused it.
 const BUILD_PENDING = 1000;
 
+// ms within which a second press sells, or rebuilds all, what the first one asked about.
+export const SELL_CONFIRM = 1500;
+
 // A build sent to the host and not yet in a frame.
 interface PendingBuild { kind: number; tx: number; ty: number; w: number; h: number; facing: number; at: number }
 // What J, the HUD's taunt slot and the taunt wheel say with every taunt line turned off.
@@ -70,6 +73,7 @@ export class Controller {
   armoryOpen = false;
   // When G went down to drop the weapon in hand, 0 while it is up (input.ts).
   dropAt = 0;
+  private sellArm = { s: -1, at: 0 }; // the structure askSell last asked about, and when
   private wasAtArmory = false;
   private sought = 0; // when E twice last sent the hero to a loot site
   // Set by walkToArmory: the window opens on arrival, but not for walking past the shop.
@@ -785,10 +789,19 @@ export class Controller {
     this.send({ op: 'upgradeStruct', s, track: track ?? 0 });
   }
 
-  sellSel(): void {
-    const s = this.selectedStruct();
-    if (s >= 0) { this.send({ op: 'sell', s }); this.sel = null; }
+  // Delete, or a click on the card's Sell: the first asks, a second within SELL_CONFIRM ms sells the
+  // selected structure. how names the press, as the player is told to repeat it. Selling is not on a
+  // letter, where a wall meant for the build card's X could sell one.
+  askSell(how: string): void {
+    const s = this.selectedStruct(), f = this.game.cur, wd = this.game.welcome, d = wd?.structs[f.sKind[s]];
+    if (s < 0 || !wd || !d || f.sKind[s] <= K_ARMORY) return;
+    if (this.sellAsked(s)) { this.sellArm.s = -1; this.send({ op: 'sell', s }); this.sel = null; return; }
+    this.sellArm = { s, at: performance.now() };
+    this.onToast(`${how} again to sell the ${d.name.toLowerCase()} for ${sellValue(d, f, s, wd.sellFraction)}g`, 0);
   }
+
+  // Whether the next press sells structure s.
+  sellAsked(s: number): boolean { return this.sellArm.s === s && performance.now() - this.sellArm.at < SELL_CONFIRM; }
 
   // Walks to gate s and opens or shuts it: shut, a gate is a wall to the dead; open, they walk
   // through it.

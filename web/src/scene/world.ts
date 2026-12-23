@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { firstFrame, type TrialDevice } from '../gpu';
 import { FLASH_CONE } from '../protocol';
 import { Retro } from './retro';
+import { warmBatches } from './warmup';
 import { uMoteLight, type WeatherLook } from './weather';
 
 // A warm, dusty haze by day: the far edge of the view fades into dry ground, not into gloom.
@@ -196,10 +197,19 @@ export class World {
     return firstFrame(dev, () => { this.render(); if (lose) dev.destroy(); });
   }
 
-  // GPU device loss (WebGPU only). The host keeps the game, so a reload resumes it.
+  // Calls cb once when the GPU is lost, on either back end, also when that was before this call.
+  // Three only stops drawing then: it does not build a restored WebGL2 context up again. The
+  // host keeps the game, so a reload resumes it.
   onDeviceLost(cb: (msg: string) => void): void {
-    const be = this.renderer.backend as { device?: { lost: Promise<{ reason: string; message: string }> } };
+    const be = this.renderer.backend as unknown as {
+      device?: { lost: Promise<{ reason: string; message: string }> }; gl?: WebGL2RenderingContext;
+    };
     be.device?.lost.then((info) => { if (info.reason !== 'destroyed') cb(info.message); });
+    if (!be.gl) return;
+    let told = false;
+    const tell = (msg?: string) => { if (!told) { told = true; cb(msg || 'unknown reason'); } };
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => tell((e as WebGLContextEvent).statusMessage));
+    if (be.gl.isContextLost()) queueMicrotask(tell);
   }
 
   resize(w: number, h: number): void {
@@ -270,8 +280,9 @@ export class World {
   // compileAsync cannot, and it does not wait on each shader in turn as compileAsync does.
   // The pipelines are made off the main thread (see asyncPipelines), and waited for.
   // What is hidden or out of view now is drawn too, so it is ready when it shows.
-  // onProgress hears how far it is, 0..1.
-  async warm(onProgress?: (f: number) => void): Promise<void> {
+  // onProgress hears how far it is, 0..1. stop: abort it before the game draws while this still
+  // runs, or the batches left would be drawn between the game's frames.
+  async warm(onProgress?: (f: number) => void, stop?: AbortSignal): Promise<void> {
     const scene = this.scene;
     // One object for each material and kind of geometry: the rest share its shaders. Instanced
     // meshes of one material share theirs too, those with instanceColor apart from those
@@ -281,11 +292,11 @@ export class World {
     // its own, and a batch drawn in the same one again (frame() gives up after 100 ms) is
     // skipped without a word; the many meshes of a kind mostly make up for it.
     const reps: THREE.Object3D[] = [], seen = new Set<string>();
-    const drawn: [THREE.Object3D, boolean, boolean][] = [];
+    const parts: THREE.Object3D[] = [];
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.material || !m.geometry) return;
-      drawn.push([o, o.visible, o.frustumCulled]);
+      parts.push(o);
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       const g = m.geometry, inst = o as THREE.InstancedMesh;
       const key = [o.type, mats.map((x) => x.uuid).join(','), Object.keys(g.attributes).sort().join(','), g.index ? 'i' : '',
@@ -298,31 +309,23 @@ export class World {
     watchers.add(track);
     const report = (i: number) => onProgress?.(Math.min(1, 0.5 * (i / reps.length) + 0.5 * (made ? ready / made : i / reps.length)));
     const frame = () => new Promise<void>((ok) => { requestAnimationFrame(() => ok()); setTimeout(ok, 100); });
-    // As many objects per frame as fit in about 10 ms of building.
-    let batch = 4;
     try {
-      for (let i = 0; i < reps.length;) {
+      await warmBatches({
+        parts, reps, frame, signal: stop,
+        draw: () => this.render(),
         // A few pipelines compiling at a time: a long queue of them holds up the GPU, and
         // with it every frame of the splash.
-        while (made - ready > 4) await frame();
-        const t0 = performance.now();
-        for (const [o] of drawn) { o.visible = false; o.frustumCulled = false; }
-        for (const o of reps.slice(i, i + batch)) o.visible = true;
-        this.render();
-        i += batch;
-        const dt = performance.now() - t0;
-        batch = dt > 14 ? Math.max(1, batch >> 1) : dt < 6 ? Math.min(32, batch * 2) : batch;
-        report(i);
-        await frame();
-      }
+        busy: () => made - ready > 4,
+        onDrawn: report,
+      });
+      if (stop?.aborted) return;
+      // Then one real frame, for whatever drawing the objects together still lacks.
+      this.render();
+      // The pipelines still compiling finish off the main thread, while the splash plays on.
+      while (ready < made && !stop?.aborted) { report(reps.length); await frame(); }
     } finally {
-      for (const [o, v, f] of drawn) { o.visible = v; o.frustumCulled = f; }
+      watchers.delete(track);
     }
-    // Then one real frame, for whatever drawing the objects together still lacks.
-    this.render();
-    // The pipelines still compiling finish off the main thread, while the splash plays on.
-    while (ready < made) { report(reps.length); await frame(); }
-    watchers.delete(track);
     report(reps.length);
   }
 

@@ -194,7 +194,7 @@ view faces, however the camera is turned, and the camera follows while you walk.
 | H twice | rebuild every destroyed building (its ghost stays where it stood) and repair everything damaged. The first press shows the cost. The team then waits 30 to 180 s, by difficulty |
 | left-click | select a building, creep or player |
 | U | upgrade the selected building (a wall or gate gets 60% more HP a level). A turret upgrades a track at a time, from its card |
-| Delete (or Backspace) twice | sell the selected building |
+| Delete (or Backspace) twice | sell the selected building. Sell on its card takes two clicks too |
 | C | armory: weapons, upgrade tracks, gear, abilities (you have to be standing by it) |
 | Y | ready for the next wave |
 | T | the next turret: selects it (its upgrade and sell card shows) and looks at it. Again for the one after |

@@ -107,8 +107,10 @@ export class Ambience {
 
   // The bosses: a roar when one is first heard and every fourteen seconds or so after, and the
   // ground thumping under every stride, both carrying far past the other creeps' sounds.
+  // Neither while the world stands still.
   private boss(game: Game, t0: number): void {
     const f = game.cur, now = performance.now() / 1000;
+    if (f.still) return;
     for (let i = 0; i < f.nCreeps; i++) {
       const k = f.cKind[i];
       if (!BOSS.has(k) || f.cFlags[i] & CF_ASLEEP) continue;

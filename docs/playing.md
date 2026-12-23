@@ -135,8 +135,8 @@ B opens the build bar. You build between waves and during them.
   tracks, five levels each.
 - **Evolve:** a turret with 12 levels can evolve once, for its price again, into one of two
   branches. Needs the generator at tier III.
-- **Sell:** Delete twice. You get half of what went in, less if it is damaged. Anyone can sell
-  anything but the generator and the armory.
+- **Sell:** Delete twice, or two clicks on Sell. You get half of what went in, less if it is
+  damaged. Anyone can sell anything but the generator and the armory.
 - **Repair:** E on a damaged building. Always cheaper than selling and building again. The
   generator cannot be repaired until 5 s after its last hit. A hit ends a repair of it.
 - **Rebuild:** a destroyed building leaves a ghost. H shows the price of rebuilding and

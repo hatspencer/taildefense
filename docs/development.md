@@ -488,12 +488,21 @@ with an NVIDIA card is one. The page finds that out behind the splash (`web/src/
 - After WebGPU starts, the page draws one trial frame and watches the device for 200 ms.
 - When the device dies in that time, the page goes on with WebGL2, without a reload.
 - When the device dies later, the page reloads on WebGL2.
-- `td.webgpu-proven` in `localStorage` names a browser version that passed. It skips the trial.
-- `td.webgpu-failed` names a browser version that lost its device, and when. For 30 days that
-  browser starts on WebGL2, in new tabs too. Delete the key to try WebGPU again.
-- Both keys belong to the page's address. td serves the page on a new port at each start, so
-  the first load of each start runs the trial.
+- When the page is on WebGL2 and loses its context (a driver reset, a suspend), it reloads too.
+  It holds nothing against WebGPU.
+- When the same tab loses the context again within two minutes, the page does not reload by
+  itself. A cover with a reload button stops the loop. `td.webgl-lost` in `sessionStorage` holds
+  the time of the last loss.
+- The flag `td.webgpu-proven` names a browser version that passed. It skips the trial.
+- The flag `td.webgpu-failed` names a browser version that lost its device, and when. For 30 days
+  that browser starts on WebGL2, in later games too.
+- td keeps both flags in its prefs file, as `PAGE_WEBGPU_PROVEN` and `PAGE_WEBGPU_FAILED`. The demo
+  keeps them in `localStorage`, under the flag's own name.
+- Each flag holds one browser, the last one to pass or fail on this machine.
+- To try WebGPU again, delete the `PAGE_WEBGPU_FAILED` line, or the demo's key.
 - `#demo&losefirst` destroys the WebGPU device at the trial frame, and records nothing.
+- To lose the context on `#demo&webgl`, run this in the page's console:
+  `document.querySelector('canvas.view').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()`.
 
 The demo leaves the sound engine at `window.tdSound`, for a browser test to read. Its
 `synth.plays`, `drops` and `steals` count every sound by name. A musical cue counts as

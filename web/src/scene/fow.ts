@@ -8,6 +8,7 @@ import { survivorSight } from '../sight';
 import type { Game } from '../state';
 import type { HueyPool } from './world';
 import { FADE, type FlarePool } from './flare';
+import { SightFade } from './sightfade';
 
 // Fog of war on screen, and the weather's haze: the scene's fog node, which every lit material runs, darkens what
 // the team cannot see by a per-tile texture (red: in sight now, green: seen before), eased
@@ -61,8 +62,7 @@ export class FogOfWar {
   private uNever = uniform(0.07).setGroup(renderGroup);
   // 1 at night (hard and brutal): ground the team has never seen takes its lines with it.
   private uBlind = uniform(0).setGroup(renderGroup);
-  private shown = new Float32Array(0);
-  private seen = new Float32Array(0);
+  private fade: SightFade | null = null;
   private vision: Game['vision'] = null;
   // Textures swapped out, disposed once they have gone unused for a few frames.
   private retired: { tex: THREE.DataTexture; frames: number }[] = [];
@@ -244,6 +244,9 @@ export class FogOfWar {
       this.retired.splice(i, 1);
     }
     const v = game.vision;
+    // A new sight before its first look has everything dark: the last look stays for the few
+    // frames until then, or the whole map blinks dark at a change of difficulty or a rejoin.
+    if (v && v !== this.vision && !v.version) return;
     // On hard and brutal the sun comes up in every break: found ground shows nearly in full
     // daylight, and goes back to the night's memory (black in brutal's) when the wave starts.
     const dark = !!game.welcome?.dark, day = dark && !game.night() ? 1 : 0;
@@ -269,14 +272,7 @@ export class FogOfWar {
           this.node.value = this.tex;
           this.uSize.value.set(v.w, v.h);
         }
-        this.shown = new Float32Array(v.w * v.h);
-        this.seen = new Float32Array(v.w * v.h);
-        // The first look is instant: no fade in from black on joining.
-        const px = this.tex.image.data as Uint8Array;
-        for (let i = 0; i < v.now.length; i++) {
-          this.shown[i] = v.now[i]; this.seen[i] = v.seen[i];
-          px[i * 4] = v.now[i] * 255; px[i * 4 + 1] = v.seen[i] * 255; px[i * 4 + 3] = 255;
-        }
+        this.fade = new SightFade(v, this.tex.image.data as Uint8Array);
         this.tex.needsUpdate = true;
       }
     }
@@ -284,19 +280,9 @@ export class FogOfWar {
     const e = game.alwaysNight ? 1 : Math.min(1, dt * DAWN_RATE);
     this.uMem.value = ease(this.uMem.value, mem, e);
     this.uDay.value = ease(this.uDay.value, day, e);
-    const k = Math.min(1, dt * 6), now = v.now, seen = v.seen, sh = this.shown, se = this.seen;
-    const px = this.tex.image.data as Uint8Array;
-    let moved = false;
-    for (let i = 0; i < now.length; i++) {
-      const a = sh[i], b = se[i];
-      const na = Math.abs(now[i] - a) < 0.004 ? now[i] : a + (now[i] - a) * k;
-      const nb = Math.abs(seen[i] - b) < 0.004 ? seen[i] : b + (seen[i] - b) * k;
-      if (na === a && nb === b) continue;
-      sh[i] = na; se[i] = nb;
-      px[i * 4] = na * 255; px[i * 4 + 1] = nb * 255;
-      moved = true;
-    }
-    if (moved) this.tex.needsUpdate = true;
+    // The whole texture goes up when any of it changed: three's WebGPURenderer reads a texture's
+    // updateRanges on neither back end (three 0.188).
+    if (this.fade!.step(Math.min(1, dt * 6))) this.tex.needsUpdate = true;
   }
 
   // The Hueys' pools this frame, from World.setHueys.
