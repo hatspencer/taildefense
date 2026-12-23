@@ -13,14 +13,14 @@
     Join a game
       find games on your tailnet, or type an address
                                                                                        ▄
-    Settings                                                                              ▄
-    Keys                                                                                  ▀
-    Screenshots                                                                        ▄  ▀
-                                                                                            ▄▄▄
-    Changelog                                                                        ▄  ▄▄▄▀▀▀▀▀▄
-    Doctor                                                                              ▀▀▀▀▀▀▀▀▀▄     ▀
-    Help & links                                                                           ▀▀█▀▀▀▀▀▄▄▄   ▄
-    Restart into the new td                                                            ▄▄▄▄▄▀▀▄▄▄▄ ▀▀▀
+    Settings
+    Keys
+    Screenshots                                                                        ▄ ▄▀▄▄  ▀▀
+                                                                                        ▄▀▀▀▀▀▄█▀
+    Changelog                                                                        ▀   ▀▀▀▀▀▀▀▀▀
+    Doctor                                                                           █  ▀  ▄▀▀▀▀▀▀▀▀▄  ▀
+    Help & links                                                                     █  ▀▀▀▀▀█▀▀▀▀▀▀▀▀▀  ▄
+    Restart into the new td                                                          █ ▄▀▀▀▀▀▀▀▀▀▀▀  ▀▀
     Uninstall                                                                       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
                                                                                     ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀
     Quit                                                                            ▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀ ▀

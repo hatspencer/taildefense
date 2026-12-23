@@ -126,11 +126,34 @@ func (t *turret) shoot(w *world, g aim, odds float64) {
 	})
 }
 
-// drawTurret lays the gun, the hero of the picture: two courses of sandbags on the wall, the
-// mount, a round housing that turns on it with the ammo box on its back, and a long barrel
-// at its aim, a thick jacket at the root and a muzzle brake at the tip, drawn at the angle so
-// it swivels pixel by pixel. A round kicks the barrel back and leaves a warm flash that
-// lights the wall and the turret.
+// gunShape is the turret's measures in pixels. In the gun's own frame, s runs along the
+// barrel from the pivot and u up from its axis.
+type gunShape struct {
+	// The breech: how far back it reaches, half its thickness.
+	breech, body float64
+	// The barrels, from gun under the axis to gunUp over it.
+	gun, gunUp float64
+	// The mount: half its width at the pivot and at the foot.
+	neck, foot int
+	// The shield: its place before the pivot at the top, how far it stands over the pivot, and
+	// how far it slopes out by the foot.
+	shield, up, slope int
+	// The ammo box, and how far behind the pivot the antenna stands.
+	boxW, boxH, mast int
+}
+
+var (
+	bigGun   = gunShape{breech: -5, body: 2.2, gun: 1.5, gunUp: 1.5, neck: 1, foot: 4, shield: 2, up: 4, slope: 2, boxW: 3, boxH: 3, mast: 8}
+	smallGun = gunShape{breech: -3.6, body: 1.5, gun: 0.6, gunUp: 1.2, neck: 1, foot: 2, shield: 2, up: 3, slope: 0, boxW: 2, boxH: 2, mast: 5}
+)
+
+// drawTurret lays the gun, the hero of the picture: two courses of sandbags on the wall, a
+// squat olive mount with an upright shield, and across it the gun, a thick receiver behind the
+// shield and two barrels (one in a small pane) before it, with an ammo box under the breech.
+// The gun is drawn at the angle of its aim as one straight piece about the pivot, so it
+// swivels pixel by pixel. A round housing with one thin barrel looked like an elephant's head
+// and trunk: keep the shape flat-sided, and the gun long on both sides of the pivot. A round
+// kicks the barrels back and leaves a warm flash that lights the wall and the turret.
 func drawTurret(c *canvas, v *view, w *world) {
 	k := c.k
 	t := &w.tur
@@ -157,69 +180,15 @@ func drawTurret(c *canvas, v *view, w *world) {
 	dx, dy := ca, -sa
 	ux, uy := -sa, -ca
 	px, py := v.px, v.py
-
-	// The mount: a post from the sandbags to the housing.
-	for y := top - 4; float64(y) > py+1; y-- {
-		c.paint(v.tx, y, k.metal.mix(k.leg, 0.45), 1)
-		c.paint(v.tx+1, y, k.metal.mix(k.leg, 0.25), 1)
-	}
-
-	// The ammo box rides on the housing's back, so it swings up as the barrel dips: the
-	// housing is seen to turn.
-	rh := 2.6
+	g := smallGun
 	if v.big {
-		rh = 3.4
+		g = bigGun
 	}
-	bx, by := px-dx*(rh+0.8), py-dy*(rh+0.8)+1
-	for j := 0; j < 2; j++ {
-		for i := -1; i <= 1; i++ {
-			col := k.ammo
-			if j == 0 {
-				col = k.ammoLt
-			}
-			if i == -1 {
-				col = col.mix(k.leg, 0.3)
-			}
-			c.paintf(bx+float64(i), by+float64(j), col, 1)
-		}
-	}
-	// The housing: a disc about the pivot, dark under the belly, the roof catching the moon
-	// along the side toward the sky, and the gun's shield face lit toward where it looks.
-	r2 := rh * rh
-	for y := int(py - rh - 1); y <= int(py+rh+1); y++ {
-		for x := int(px - rh - 1); x <= int(px+rh+1); x++ {
-			fx, fy := float64(x)-px, float64(y)-py
-			if fx*fx+fy*fy > r2+0.3 {
-				continue
-			}
-			up := -(fx*0 + fy) / rh
-			face := (fx*dx + fy*dy) / rh
-			col := k.metal.mix(k.metalLit, 0.25)
-			switch {
-			case up > 0.5:
-				col = k.metalLit
-			case up > 0.1:
-				col = k.metalLit.mix(k.metal, 0.4)
-			case up < -0.55:
-				col = k.metal.mix(k.leg, 0.5)
-			}
-			if face > 0.45 && up > -0.55 {
-				col = col.mix(k.metalLit, 0.4)
-			}
-			c.paint(x, y, col, 1)
-		}
-	}
-	// The vision slit, a pixel on the housing's face toward the aim.
-	c.paintf(px+dx*(rh-1.2)+ux*0.8, py+dy*(rh-1.2)+uy*0.8, k.leg, 1)
 
-	// The antenna at the back, which blinks on a Ping in the theme's accent.
-	ax := v.tx - 2
-	base := int(py - rh)
-	tipY := base - 4
-	if v.big {
-		tipY = base - 5
-	}
-	for y := tipY + 1; y < base; y++ {
+	// The antenna stands in the sandbags behind the gun and blinks on a Ping in the theme's
+	// accent.
+	ax, tipY := int(px)-g.mast, int(py)
+	for y := tipY + 1; y < top-2; y++ {
 		c.paint(ax, y, k.metal, 1)
 	}
 	if age := w.t - w.pingT; age >= 0 && age < 1.2 {
@@ -237,21 +206,72 @@ func drawTurret(c *canvas, v *view, w *world) {
 		kick = 1.5 * (1 - fire/0.08)
 	}
 	length := v.barrel - kick
-	jacket := math.Min(4, length*0.4)
-	// The barrel: two pixels thick through the jacket, one beyond, lit along its top.
-	for i := rh - 0.5; i <= length; i += 0.5 {
-		x, y := px+i*dx, py+i*dy
-		if i <= rh+jacket {
-			c.paintf(x+ux*0.5, y+uy*0.5, k.metalLit.mix(k.metal, 0.2), 1)
-			c.paintf(x-ux*0.5, y-uy*0.5, k.metal.mix(k.leg, 0.4), 1)
-			continue
+
+	// The mount: a squat block of plate on the sandbags, narrower at the pivot, and before it
+	// the gun shield, a flat plate that slopes out toward the foot and stands still whatever
+	// the gun does.
+	y0, y1 := int(py)+1, top-4
+	for y := y0; y <= y1; y++ {
+		hw := g.neck + (g.foot-g.neck)*(y-y0)/(y1-y0)
+		for x := -hw; x <= g.shield+g.slope; x++ {
+			col := k.ammo.mix(k.leg, 0.1)
+			if y == y1 {
+				col = k.ammo.mix(k.ammoLt, 0.4)
+			}
+			c.paint(int(px)+x, y, col, 1)
 		}
-		c.paintf(x, y, k.metalLit.mix(k.metal, 0.35), 1)
 	}
-	// The brake at the tip, a pixel proud on both sides.
-	mx, my := px+length*dx, py+length*dy
-	c.paintf(mx+ux*0.9, my+uy*0.9, k.metal, 1)
-	c.paintf(mx-ux*0.9, my-uy*0.9, k.metal.mix(k.leg, 0.4), 1)
+	for y, h := int(py)-g.up, y1-int(py)+g.up; y <= y1; y++ {
+		x := int(px) + g.shield + (y-int(py)+g.up)*(g.slope+1)/(h+1)
+		c.paint(x, y, k.ammoLt, 1)
+		c.paint(x+1, y, k.ammoLt.mix(k.band, 0.4), 1)
+	}
+
+	// The ammo box, on the sandbags behind the mount, under the breech.
+	for j := 0; j < g.boxH; j++ {
+		for i := 0; i < g.boxW; i++ {
+			col := k.brass.mix(k.leg, 0.65)
+			if j == 0 {
+				col = k.brass.mix(k.leg, 0.4)
+			}
+			c.paint(int(px)-3-i, top-3-g.boxH+j, col, 1)
+		}
+	}
+
+	// The gun is one stiff piece that tips about the pivot. A pixel near it is taken into the
+	// gun's own frame, s along the barrel and u up from its axis, and given to the part it
+	// falls in. The breech reaches back nearly as far as the barrels do in front, so when
+	// the muzzle dips the breech rises: a gun tilts, it does not droop.
+	reach := int(v.barrel) + 2
+	for y := -reach; y <= reach; y++ {
+		for x := -reach; x <= reach; x++ {
+			fx, fy := float64(x), float64(y)
+			s, u := fx*dx+fy*dy, fx*ux+fy*uy
+			var col rgb
+			switch {
+			case s >= g.breech && x < g.shield && math.Abs(u) <= g.body:
+				// The receiver, lit along its top.
+				col = k.metal.mix(k.metalLit, 0.3)
+				if u > g.body-1 {
+					col = k.metalLit
+				} else if u < 1-g.body {
+					col = k.metal.mix(k.leg, 0.2)
+				}
+			case x >= g.shield && s <= length && u >= -g.gun && u <= g.gunUp:
+				// Two barrels with the dark between them, or in a small pane one, lit above
+				// and dark below.
+				col = k.metal
+				if u >= 0.5 {
+					col = k.metalLit
+				} else if u > -0.5 || !v.big {
+					col = k.metal.mix(k.leg, 0.6)
+				}
+			default:
+				continue
+			}
+			c.paint(int(px)+x, int(py)+y, col, 1)
+		}
+	}
 
 	// The flash: a warm star at the muzzle for a frame or two, and light on everything near.
 	if fire >= 0 && fire < 0.16 {

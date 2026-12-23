@@ -65,13 +65,13 @@ func layout(w, h int) view {
 	v.tx = v.half + 1 + iclamp((w-28)/3, 0, 10)
 	v.wallX = v.tx + v.half + 2
 	v.px = float64(v.tx + 1)
-	v.py = float64(v.wallTop - 7)
-	v.barrel = 7
+	v.py = float64(v.wallTop - 8)
+	v.barrel = 8
 	if v.big {
-		v.py = float64(v.wallTop - 8)
-		v.barrel = 9
+		v.py = float64(v.wallTop - 10)
+		v.barrel = 11
 		if w >= 60 {
-			v.barrel = 10
+			v.barrel = 12
 		}
 	}
 	v.lampX, v.lampY = v.wallX+5, v.wallTop+1
@@ -95,11 +95,13 @@ func (v *view) at(d, x, e float64) (float64, float64) {
 	return v.x0 + d*(v.x1-v.x0) + x, float64(v.ground) - 1 - e
 }
 
-// angle is the barrel's elevation, radians up from level, to look at a place on the field.
+// angle is the barrel's elevation, radians up from level, to look at a place on the field. It
+// dips no further than keeps the muzzle clear of the wall: a round at the wall's foot leaves
+// a little steeper than the barrel points.
 func (v *view) angle(d, x, e float64) float64 {
 	X, Y := v.at(d, x, e)
 	a := math.Atan2(v.py-Y, X-v.px)
-	return math.Max(-1.2, math.Min(0.95, a))
+	return math.Max(-0.9, math.Min(0.95, a))
 }
 
 // muzzle is the barrel's tip at angle a.
@@ -514,6 +516,10 @@ func drawParts(c *canvas, v *view, w *world) {
 		switch p.anchor {
 		case anMuzzle:
 			x, y = v.px-1+p.x, v.py-p.y
+			if p.y < 0 {
+				// Down to casingFloor is down to the sandbags, however high the pivot is.
+				y = v.py + p.y/casingFloor*(float64(v.wallTop-4)-v.py)
+			}
 		case anWall:
 			x, y = float64(v.wallX)+1+p.x, float64(v.ground)-1-p.y
 		default:

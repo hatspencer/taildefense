@@ -13,14 +13,14 @@
 
     ✔ tailscale 100.64.0.7  box  ada@example.com
       2 peers online on example.com; friends join you with: td join box                ▄
-                                                                                          ▄
-    ▲ browser: none td knows is installed; the game opens in the                          ▀
-      system's browser                                                                 ▄  ▀
-                                                                                            ▄▄▄
-    ✔ container engine podman, for td update                                         ▄  ▄▄▄▀▀▀▀▀▄
-                                                                                        ▀▀▀▀▀▀▀▀▀▄     ▀
-    ✔ git, for td update                                                                   ▀▀█▀▀▀▀▀▄▄▄   ▄
-                                                                                       ▄▄▄▄▄▀▀▄▄▄▄ ▀▀▀
+
+    ▲ browser: none td knows is installed; the game opens in the
+      system's browser                                                                 ▄ ▄▀▄▄  ▀▀
+                                                                                        ▄▀▀▀▀▀▄█▀
+    ✔ container engine podman, for td update                                         ▀   ▀▀▀▀▀▀▀▀▀
+                                                                                     █  ▀  ▄▀▀▀▀▀▀▀▀▄  ▀
+    ✔ git, for td update                                                             █  ▀▀▀▀▀█▀▀▀▀▀▀▀▀▀  ▄
+                                                                                     █ ▄▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀
     • updates: td says when a newer one is out; td update installs it               ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
                                                                                     ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀
                                                                                     ▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀ ▀

@@ -13,14 +13,14 @@
   ▲ td abc1234 is 3 commits behind    u  updates now
 
   2026-10-28  ● abc2237  The 24-th change, said in one line                    ┃       ▄
-  2026-10-27  ● abc323a  The 23-th change, said in one line                    ┃          ▄
-  2026-10-26  ● abc423d  The 22-th change, said in one line                    ┃          ▀
-  2026-10-25  ◆ abc1234  The 21-th change, said in one line         ◀ this td  ┃       ▄  ▀
-  2026-10-24  · abc6243  The 20-th change, said in one line                    ┃            ▄▄▄
-  2026-10-23  · abc7246  The 19-th change, said in one line                    ┃     ▄  ▄▄▄▀▀▀▀▀▄
-  2026-10-22  · abc8249  The 18-th change, said in one line                    ┃        ▀▀▀▀▀▀▀▀▀▄     ▀
-  2026-10-21  · abc924c  The 17-th change, said in one line                    ┃           ▀▀█▀▀▀▀▀▄▄▄   ▄
-  2026-10-20  · abca24f  The 16-th change, said in one line                    ┃       ▄▄▄▄▄▀▀▄▄▄▄ ▀▀▀
+  2026-10-27  ● abc323a  The 23-th change, said in one line                    ┃
+  2026-10-26  ● abc423d  The 22-th change, said in one line                    ┃
+  2026-10-25  ◆ abc1234  The 21-th change, said in one line         ◀ this td  ┃       ▄ ▄▀▄▄  ▀▀
+  2026-10-24  · abc6243  The 20-th change, said in one line                    ┃        ▄▀▀▀▀▀▄█▀
+  2026-10-23  · abc7246  The 19-th change, said in one line                    ┃     ▀   ▀▀▀▀▀▀▀▀▀
+  2026-10-22  · abc8249  The 18-th change, said in one line                    ┃     █  ▀  ▄▀▀▀▀▀▀▀▀▄  ▀
+  2026-10-21  · abc924c  The 17-th change, said in one line                    ┃     █  ▀▀▀▀▀█▀▀▀▀▀▀▀▀▀  ▄
+  2026-10-20  · abca24f  The 16-th change, said in one line                    ┃     █ ▄▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀
   2026-10-19  · abcb252  The 15-th change, said in one line                    ┃    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
   2026-10-18  · abcc255  The 14-th change, said in one line                    ┃    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀
   2026-10-17  · abcd258  The 13-th change, said in one line                    ┃    ▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀ ▀
