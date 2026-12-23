@@ -3,7 +3,7 @@ import { color, float, fract, max, mix, mrt, output, sin, step, time, uniform, v
 import { K_ARMORY, K_BAIT, K_CANNON, K_CATAPULT, K_CORE, K_FROST, K_GATE, K_GUN, K_MISSILE, K_SNIPER, K_PYLON, K_TESLA, K_WALL, type StructDef, TTrack, TURRET_TRACKS, turretRange } from '../protocol';
 import type { Game } from '../state';
 import { isTrapKind, trapFace, trapGhost, trapMake, trapModel, trapUpdate } from './traps';
-import { box, concat, cone, cyl, dodeca, ico, merge, part, playerColor, sphere, torus, writeMatrix, type Part } from './util';
+import { box, concat, cone, cyl, dodeca, ico, merge, part, playerColor, sendRange, sphere, torus, writeMatrix, type Part } from './util';
 import { AWM_LENS, AWM_MUZZLE, awmParts } from './awm';
 import { painted } from './paint';
 import { blend, darker, lighter, mute, PAL } from './palette';
@@ -800,7 +800,7 @@ const REGION = 32;
 // The pieces: the post, the ARMS looks of arm, the gate's post and its leaf.
 const POST = 0, GPOST = 1 + ARMS, GLEAF = 2 + ARMS, PIECES = 3 + ARMS;
 
-class WallSet {
+export class WallSet {
   private geos: THREE.BufferGeometry[];
   // Per region key, a mesh per piece (null until the region has one of it).
   private regions = new Map<number, (THREE.InstancedMesh | null)[]>();
@@ -854,7 +854,7 @@ class WallSet {
       if (lo === hi && was === s.n) continue;
       if (lo < hi) {
         a.set(s.a.subarray(lo, hi), lo);
-        m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(lo, hi - lo); m.instanceMatrix.needsUpdate = true;
+        sendRange(m.instanceMatrix, lo, hi - lo);
       }
       // Bounds from the instances, worked out again when next culled.
       m.boundingSphere = null; m.boundingBox = null;

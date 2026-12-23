@@ -4,6 +4,7 @@
 // reconciles with every frame: from the frame's position (the host has applied the commands
 // up to the last ack by then), it replays the inputs the host has yet to apply. When the port
 // and the host agree, each replay lands where the last one did and nothing moves on screen.
+// While the host walks nobody (the game paused or over) the replay stands still with it.
 //
 // No imports, and only erasable TypeScript, so `node test/predict.mts` runs this
 // file as it is (npm run check).
@@ -375,6 +376,8 @@ export class Predictor {
   private me: Me | null = null;
   private world: World | null = null;
   private frameTick = -1;
+  // Whether the host walks nobody as of that frame, and when it came (performance.now()).
+  private still = false; private frameAt = 0;
   // The last tick that walked, and whether a reconcile happened at all since the last reset.
   private lastWalkK = -1e9;
   // Smoothing: the error still carried, and when it was last let go.
@@ -394,7 +397,7 @@ export class Predictor {
     this.inputs.length = 0; this.acks.length = 0;
     this.bSteer = false; this.bSprint = false; this.bTurns = 0; this.bSteerT = 0;
     this.hasPhase = false;
-    this.me = null; this.world = null; this.frameTick = -1;
+    this.me = null; this.world = null; this.frameTick = -1; this.still = false;
     this.invalidate();
   }
 
@@ -419,7 +422,13 @@ export class Predictor {
     const bx = this.x, by = this.y;
     this.inputs.push({ seq, t: now, kind, turns, on: o });
     if (this.inputs.length > 256) this.fold(this.inputs[0].seq);
-    if (was && this.draw(now)) { this.ex += bx - this.x; this.ey += by - this.y; this.x = bx; this.y = by; }
+    if (was && this.draw(now)) this.keep(bx, by);
+  }
+
+  // keep has the hero drawn at x, y for now, where draw() found him before a change, and eases
+  // over from there.
+  private keep(x: number, y: number): void {
+    this.ex += x - this.x; this.ey += y - this.y; this.x = x; this.y = y;
   }
 
   // ack is the host's word that it applied the page's commands up to seq in the frame of tick.
@@ -450,9 +459,22 @@ export class Predictor {
   }
 
   // frame reconciles with a new frame of host tick tick, me being the page's survivor in it.
-  frame(tick: number, me: Me, world: World, now: number): void {
-    this.me = me; this.world = world; this.frameTick = tick;
+  // still says the host walks nobody: the game is paused or over. It takes and acks commands
+  // all the same.
+  frame(tick: number, me: Me, world: World, now: number, still: boolean): void {
+    // The hero is drawn a link's delay ahead of the host while walking and not at all while
+    // still: he eases over that when the one becomes the other, however long the link.
+    const was = still !== this.still && this.draw(now), bx = this.x, by = this.y;
+    if (still && tick === this.frameTick) {
+      // Paused, the host's ticks stand while the page's clock runs. The phase goes along, so
+      // the ticks carry on from here when the game does, and so does the last steer: its
+      // lapse counts ticks.
+      const d = now - this.frameAt;
+      this.phase += d; this.bSteerT += d;
+    }
+    this.me = me; this.world = world; this.frameTick = tick; this.frameAt = now; this.still = still;
     this.reconcile(tick, me, world, now, true);
+    if (was && this.draw(now)) this.keep(bx, by);
   }
 
   // count: whether the correction goes into the F3 readout, once a frame.
@@ -525,7 +547,7 @@ export class Predictor {
       else if (i.kind === IN_SPRINT) sprint = i.on;
       else if (i.kind === IN_ORDER) steer = false;
     }
-    this.st.steer = steer && k - sk < this.lapse;
+    this.st.steer = steer && !this.still && k - sk < this.lapse;
     this.st.turns = turns; this.st.sprint = sprint;
   }
 
@@ -534,8 +556,9 @@ export class Predictor {
     const p = (k - 1) % RING;
     out.x = this.rx[p]; out.y = this.ry[p]; out.st = this.rs[p]; out.winded = this.rw[p] === 1;
     this.stateAt(k);
-    walkTick(this.me!, k - this.kf, this.st.steer, this.st.turns, this.st.sprint, this.world!, this.dt, out);
     out.walked = this.st.steer;
+    if (this.still) return;
+    walkTick(this.me!, k - this.kf, this.st.steer, this.st.turns, this.st.sprint, this.world!, this.dt, out);
   }
   private step = { x: 0, y: 0, st: 0, winded: false, walked: false };
 

@@ -17,6 +17,7 @@ import { drawReport } from './shot';
 import { Compass, where } from './compass';
 import { Minimap } from './minimap';
 import { wordmarkURL } from './splash';
+import { ChatBox } from './chatbox';
 import { Cover } from './cover';
 import { FirstRun, firstRunSeen } from './firstrun';
 import { BladePick } from './pick';
@@ -102,7 +103,7 @@ export class Hud {
   // While the opening waits: why nobody can leave the base yet, and how many are ready.
   private openingEl!: { root: HTMLElement; head: HTMLElement; sub: HTMLElement };
   private toastsEl: HTMLElement;
-  private chat: { root: HTMLElement; log: HTMLElement; input: HTMLInputElement };
+  private chat: { root: HTMLElement; log: HTMLElement; input: HTMLInputElement; box: ChatBox };
   private hero: {
     name: HTMLElement; hp: HTMLElement; hpBar: HTMLElement; hpTxt: HTMLElement; gold: HTMLElement;
     stam: HTMLElement; weapon: HTMLElement; ammoNum: HTMLElement; reload: HTMLButtonElement; ammo: HTMLElement; ammoBar: HTMLElement; ammoTxt: HTMLElement;
@@ -135,7 +136,6 @@ export class Hud {
   // The connection cover: connecting, reconnecting, and the end of the game for this tab.
   cover: Cover;
   private statsEl: HTMLElement;
-  private chatTimer = 0;
   private lastSec = -1;
   private lastBoard = 0;
   // The Tab window's cards' order, held while it is open (heldOrder), empty while it is shut.
@@ -200,7 +200,6 @@ export class Hud {
     this.pauseBtn = pauseBtn;
     const chatBtn = el('button', '', top, 'Chat');
     chatBtn.title = 'Chat with the team (Enter)';
-    chatBtn.onclick = () => this.openChat();
     const armBtn = el('button', '', top, 'Armory');
     armBtn.title = `Armory (${keyboard.label('C')})`;
     armBtn.onclick = () => ctl.openArmory(!ctl.armoryOpen);
@@ -245,23 +244,12 @@ export class Hud {
     const input = el('input', 'hidden', chat);
     input.maxLength = 200;
     input.placeholder = 'Say something… Tab adds where you are · Enter sends · Esc closes';
-    input.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        const me = ctl.me(), wd = ctl.game.welcome;
-        if (me && wd) {
-          const at = `(${where(me.x, me.y, wd.core.x, wd.core.y)})`;
-          const v = input.value.trimEnd();
-          input.value = v ? `${v} ${at} ` : `${at} `;
-        }
-      } else if (e.key === 'Enter') {
-        const t = input.value.trim();
-        if (t) ctl.send({ op: 'chat', text: t });
-        this.closeChat();
-      } else if (e.key === 'Escape') this.closeChat();
+    const box = new ChatBox(chat, input, (text) => ctl.send({ op: 'chat', text }), () => {
+      const me = ctl.me(), wd = ctl.game.welcome;
+      return me && wd ? where(me.x, me.y, wd.core.x, wd.core.y) : '';
     });
-    this.chat = { root: chat, log, input };
+    box.opener(chatBtn);
+    this.chat = { root: chat, log, input, box };
 
     // Bottom console: minimap, hero, abilities and weapons, the command card.
     const bottom = el('div', 'bottom', root);
@@ -513,19 +501,8 @@ export class Hud {
     if (e.title !== b.tip) { e.title = b.tip; e.setAttribute('aria-label', `${b.text}: ${b.tip}`); }
   }
 
-  chatOpen(): boolean { return !this.chat.input.classList.contains('hidden'); }
-  openChat(): void {
-    show(this.chat.input, true);
-    setClass(this.chat.root, 'open', true);
-    this.chat.input.focus();
-    clearTimeout(this.chatTimer);
-  }
-  private closeChat(): void {
-    this.chat.input.value = '';
-    show(this.chat.input, false);
-    setClass(this.chat.root, 'open', false);
-    this.chat.input.blur();
-  }
+  chatOpen(): boolean { return this.chat.box.isOpen; }
+  openChat(): void { this.chat.box.open(); }
 
   // The game-over report carries its own scoreboard, so the window stays shut then.
   // Opening it takes the cards' order (the standing then) and its place on screen, both held
@@ -1229,7 +1206,7 @@ export class Hud {
     let key: string;
     const s = ctl.sel;
     if (this.buildCard) key = `b:${ctl.mode.k === 'build' ? ctl.mode.kind : -1}:${me ? Math.floor(me.gold) : 0}`;
-    else if (s?.t === 'struct') key = `s:${s.id}:${f.sKind[s.id]}:${f.sOwner[s.id]}:${f.sHp[s.id]}:${f.sMaxHp[s.id]}:${f.sLevel[s.id]}:${f.sOpen[s.id]}:${f.sEvo[s.id]}:${f.tier}:${f.tierPaid}:${f.tierCost}:${f.overloadReady}:${f.sLv.subarray(s.id * TURRET_TRACKS, (s.id + 1) * TURRET_TRACKS).join(',')}:${me ? Math.floor(me.gold) : 0}:${f.sKind[s.id] === K_CORE ? fixWaitSecs(f.coreWait) : 0}`;
+    else if (s?.t === 'struct') key = `s:${s.id}:${f.sKind[s.id]}:${f.sOwner[s.id]}:${f.sHp[s.id]}:${f.sMaxHp[s.id]}:${f.sLevel[s.id]}:${f.sOpen[s.id]}:${f.sEvo[s.id]}:${f.tier}:${f.tierPaid}:${f.tierCost}:${f.overloadReady}:${f.sLv.subarray(s.id * TURRET_TRACKS, (s.id + 1) * TURRET_TRACKS).join(',')}:${me ? Math.floor(me.gold) : 0}:${f.sKind[s.id] === K_CORE ? fixWaitSecs(f.coreWait) : 0}:${ctl.sellAsked(s.id)}`;
     else if (s?.t === 'creep') { const i = g.indexById[s.id]; key = `c:${s.id}:${i >= 0 ? f.cHp[i] + ':' + f.cFlags[i] : ''}`; }
     else if (s?.t === 'hero') { const p = f.player(s.id); key = `h:${s.id}:${p?.hp}:${p?.maxHp}:${p?.cur}:${p?.kills}:${Math.floor(p?.damage ?? 0)}:${p?.order}:${p?.flags}:${p?.respawn}`; }
     else { const fc = ctl.fixCost(); key = `none:${f.phase}:${fc.gold}:${fc.ghosts + fc.damaged}:${me ? Math.floor(me.gold) : 0}`; }
@@ -1329,6 +1306,7 @@ export class Hud {
         if (f.tier < tiers.max) {
           const amt = Math.min(tiers.step, f.tierCost - f.tierPaid);
           const pi = el('button', 'primary', tb); pi.innerHTML = `Pay in <span class="gold">${amt}g</span>`;
+          pi.dataset.key = 'payIn';
           pi.title = 'The whole team pays into the generator; every tier makes it tougher';
           pi.disabled = gold < amt;
           if (gold < amt) { pi.classList.add('short'); pi.title += `\nNeed ${fmtGold(Math.ceil(amt - gold))}g more`; }
@@ -1336,6 +1314,7 @@ export class Hud {
         }
         if (f.tier >= tiers.overload) {
           const ov = el('button', 'primary', tb); ov.innerHTML = 'Overload';
+          ov.dataset.key = 'overload';
           ov.title = `Shock and freeze every creep within ${tiers.overloadReach} tiles of the generator, once a wave`;
           ov.disabled = !f.overloadReady;
           ov.onclick = () => ctl.send({ op: 'overload' });
@@ -1349,26 +1328,36 @@ export class Hud {
         up.innerHTML = lvl >= wd.maxStructLevel ? 'Max level' : `Upgrade <span class="gold">${cost}g</span> ${kbd('U')}`;
         up.disabled = lvl >= wd.maxStructLevel || gold < cost;
         if (lvl < wd.maxStructLevel && gold < cost) { up.classList.add('short'); up.title = `Need ${fmtGold(Math.ceil(cost - gold))}g more`; }
+        up.dataset.key = 'upgrade';
         up.onclick = () => ctl.upgradeSel();
       }
-      if (f.sHp[id] < f.sMaxHp[id]) {
+      // Repair stays, marked off, on what is whole: were it to go, Sell would slide under a click
+      // meant for it. The armory and the traps are never hit.
+      if (f.sKind[id] !== K_ARMORY && !d?.floor) {
+        const whole = f.sHp[id] >= f.sMaxHp[id];
         const cost = d ? repairCost(d, f, id, wd.repairCostPerHP, wd.repairShare) : Math.ceil((f.sMaxHp[id] - f.sHp[id]) * wd.repairCostPerHP);
         // The generator, hit within the last few seconds, waits: the button counts it down.
-        const wait = f.sKind[id] === K_CORE ? fixWaitSecs(f.coreWait) : 0;
+        const wait = !whole && f.sKind[id] === K_CORE ? fixWaitSecs(f.coreWait) : 0;
         const rp = el('button', '', btns);
-        rp.innerHTML = wait ? `Repair <span class="wait">${wait}s</span> ${kbd('E')}` : `Repair <span class="gold">~${cost}g</span> ${kbd('E')}`;
-        rp.disabled = wait > 0;
-        if (wait) rp.title = coreWaitTitle(f.coreWait);
+        rp.innerHTML = wait ? `Repair <span class="wait">${wait}s</span> ${kbd('E')}` : `Repair <span class="gold">${whole ? '' : '~'}${cost}g</span> ${kbd('E')}`;
+        rp.dataset.key = 'repair';
+        rp.disabled = whole || wait > 0;
+        if (whole) rp.title = 'Nothing to repair';
+        else if (wait) rp.title = coreWaitTitle(f.coreWait);
         rp.onclick = () => ctl.repairSel();
       }
       if (f.sKind[id] > K_ARMORY) {
-        const sl = el('button', '', btns);
+        // The first click asks, as Delete does; a second sells.
+        const asked = ctl.sellAsked(id);
+        const sl = el('button', asked ? 'armed' : '', btns);
         const refund = d ? sellValue(d, f, id, wd.sellFraction) : 0;
-        sl.innerHTML = `Sell <span class="gold">+${refund}g</span> <kbd>Del</kbd>`;
-        sl.onclick = () => ctl.sellSel();
+        sl.dataset.key = 'sell';
+        sl.innerHTML = `Sell${asked ? '?' : ''} <span class="gold">+${refund}g</span> <kbd>Del</kbd>`;
+        sl.onclick = () => ctl.askSell('Click');
       }
       if (f.sKind[id] === K_GATE) {
         const gt = el('button', 'primary', btns); gt.innerHTML = `${f.sOpen[id] ? 'Shut' : 'Open'} gate ${kbd('E')}`;
+        gt.dataset.key = f.sOpen[id] ? 'shut' : 'open';
         gt.title = f.sOpen[id] ? 'The dead walk through an open gate; shut, it is a wall to them' : 'Open, the dead walk through it rather than break the walls; survivors pass either way';
         gt.onclick = () => ctl.swingGate(id);
       }

@@ -2,7 +2,6 @@ package web
 
 import (
 	"bytes"
-	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -49,12 +48,7 @@ func OpenScreenshots() (string, error) {
 // page can fill the disk.
 func saveShot(token string, origins map[string]bool, keep func([]byte, int)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if subtle.ConstantTimeCompare([]byte(r.URL.Query().Get("token")), []byte(token)) != 1 {
-			http.Error(w, "wrong token", http.StatusForbidden)
-			return
-		}
-		if o := r.Header.Get("Origin"); o != "" && !origins[o] {
-			http.Error(w, "foreign origin", http.StatusForbidden)
+		if !fromPage(w, r, token, origins) {
 			return
 		}
 		img, err := io.ReadAll(io.LimitReader(r.Body, maxShot+1))

@@ -1,9 +1,9 @@
 import type { CameraRig } from './camera';
-import { type Controller, KEYS, NO_TAUNT_LINES } from './controller';
+import { type Controller, KEYS, NO_TAUNT_LINES, SELL_CONFIRM } from './controller';
 import type { Hud } from './hud/hud';
 import { keyboard } from './keys';
 import { steerDue } from './predict';
-import { CROWBAR, GREAT, KATANA, K_ARMORY, PF_ALIVE, sellValue } from './protocol';
+import { CROWBAR, GREAT, KATANA, PF_ALIVE } from './protocol';
 import { favouriteWords, linesOn } from './sound/taunt';
 import { ClickGate, WHEEL_HOLD, wheelRefusal } from './tauntkey';
 import { wheelSize } from './hud/wheel';
@@ -18,8 +18,6 @@ const PAN_SPEED = 1.2;
 const STEER: Record<string, [number, number]> = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
 // How often a held direction is sent again; the host drops a steer it stops hearing about.
 const STEER_EVERY = 120;
-// Milliseconds within which a second Delete sells what the first one asked about.
-const SELL_CONFIRM = 1500;
 
 // Keyboard and mouse. Left and right clicks go to the controller; the camera library owns the
 // middle button and the wheel (see camera.ts). Keys are read through keys.ts, which says which
@@ -230,19 +228,6 @@ export class Input {
     this.hud.flash(`${keyboard.label('H')} again to ${what} for ${c.gold}g`);
   }
 
-  // Delete: the first press asks, a second within SELL_CONFIRM ms sells the selected structure.
-  // Selling is not on a letter, where a wall meant for the build card's X could sell one.
-  private sellArm = { s: -1, at: 0 };
-  private sell(): void {
-    const ctl = this.ctl, s = ctl.selectedStruct(), now = performance.now();
-    if (s < 0) return;
-    if (this.sellArm.s === s && now - this.sellArm.at < SELL_CONFIRM) { this.sellArm.s = -1; ctl.sellSel(); return; }
-    const f = ctl.game.cur, wd = ctl.game.welcome, d = wd?.structs[f.sKind[s]];
-    if (!d || f.sKind[s] <= K_ARMORY) return;
-    this.sellArm = { s, at: now };
-    this.hud.flash(`Delete again to sell the ${d.name.toLowerCase()} for ${sellValue(d, f, s, wd!.sellFraction)}g`);
-  }
-
   // N, held: the view on the generator; let go, back to how it was. Tapped twice, the hero walks
   // there. Held, it is a scan (CameraRig.scan); if the hero was moved again meanwhile, that
   // ended it and the view stays on them.
@@ -319,8 +304,9 @@ export class Input {
       hud.toggleMenu();
       return;
     }
-    if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); if (!e.repeat) this.sell(); return; }
-    if (k === 'Enter') { e.preventDefault(); this.steer.clear(); hud.openChat(); return; }
+    if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); if (!e.repeat) ctl.askSell('Delete'); return; }
+    // Not on auto-repeat: an Enter that sent a line, still held, would open the chat again.
+    if (k === 'Enter') { e.preventDefault(); if (!e.repeat) { this.steer.clear(); hud.openChat(); } return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k.startsWith('Arrow')) { e.preventDefault(); this.keys.add(k); return; }
     // Sent at once rather than on the next animation frame, which can be a whole frame late

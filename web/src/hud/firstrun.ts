@@ -1,4 +1,5 @@
 import { el, show } from './dom';
+import { flags } from '../flags';
 import { kbd } from '../keys';
 import { focusFirst } from './nav';
 
@@ -8,7 +9,7 @@ import { focusFirst } from './nav';
 const SEEN = 'td.firstrun';
 
 export function firstRunSeen(): boolean {
-  try { return localStorage.getItem(SEEN) === '1'; } catch { return true; }
+  try { return flags.getItem(SEEN) === '1'; } catch { return true; }
 }
 
 export class FirstRun {
@@ -42,7 +43,7 @@ export class FirstRun {
   // Closed is seen: it does not come back on its own.
   close(): void {
     show(this.root, false);
-    try { localStorage.setItem(SEEN, '1'); } catch { /* storage blocked */ }
+    try { flags.setItem(SEEN, '1'); } catch { /* storage blocked */ }
   }
 
   get visible(): boolean { return !this.root.classList.contains('hidden'); }

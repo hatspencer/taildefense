@@ -1894,6 +1894,9 @@ glow is as hidden as it was in the dark.
 - North is the top of the map. The compass strip shows where the camera faces, and the minimap
   is always north up. Calls like "brute from the NW" mean the same to everyone.
 - Chat with Tab inserts where you are ("NE of the base, 40 m").
+- The chat is open only while its text box has the keyboard. A click in the world or on a window
+  shuts it, so WASD, Esc and Enter are the game's again at once; before, the box stayed open and
+  every key did nothing. The line begun is kept for the next Enter; Esc drops it.
 - Every upgrade bought on a weapon, gear, turret, wall or gate is logged in the chat
   ("ana upgraded a Cannon's fire rate to 3"), so the team sees where the gold goes. The line is
   shown for only a second, because upgrades come in bursts and would push the talk off screen.
@@ -2139,9 +2142,11 @@ about -29, ambience -32 to -42, footsteps under -45.
   and deaths are played: from 6 to 30 awake they thin to about half, since a horde reads as a
   horde from a few voices. Blows landing were the commonest sound of a wave, eleven a second, a
   drum roll that hid the rest: now the nearest blow of a tick plays at most every 0.12 s alone
-  and 0.28 s in a crowd. What needs attention gets its own sound that cuts through, and the
-  world steps back a few dB under it: the siren, the generator's klaxon, the radio for pings
-  and chat, a nest waking.
+  and 0.28 s in a crowd. A world standing still, paused or over, is still sent every tick with
+  the flags it stopped with, so a blow plays only as its flag comes up, and the groans, the
+  bosses' roars and your heart, which go by the clock, wait until the world goes on. What needs
+  attention gets its own sound that cuts through, and the world steps back a few dB under it:
+  the siren, the generator's klaxon, the radio for pings and chat, a nest waking.
 - **The ear warns before the eye.** A brute, an abomination or a broodmother drawing up to
   strike breathes in and growls, the nearest one that has just started, so at night a blow
   coming out of the dark is heard first.

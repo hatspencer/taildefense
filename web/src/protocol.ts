@@ -673,6 +673,10 @@ export class Frame {
     for (let i = 0; i < 256; i++) this.players.push(new Player());
   }
 
+  // Whether the world stands still, paused or over: the host goes on sending a frame every tick,
+  // the same creeps in it with the same flags, so what is played by the clock waits.
+  get still(): boolean { return this.pausedBy >= 0 || this.phase === Phase.Over; }
+
   siteSearched(i: number): boolean {
     return i < this.nSites && (this.sites[i] & 0x80) !== 0;
   }

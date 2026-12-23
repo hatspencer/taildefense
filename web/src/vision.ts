@@ -18,8 +18,17 @@ export class Vision {
   // give away where they are (game-design.md, "Fog hides teammates").
   ownNow: Uint8Array;
   ownSeen: Uint8Array;
-  // Bumped whenever now changes, for the views that copy it.
+  // Bumped by an update that changes now or ownNow, and by the first one, for the views that
+  // copy them. 0 until the first look.
   version = 0;
+  // Per row of tiles: the version that last changed now there. seen changes only where now does.
+  readonly rowAt: Int32Array;
+  // now and ownNow four tiles to a word, and as they were before the update, to tell whether it
+  // changed them.
+  private words: Uint32Array;
+  private ownWords: Uint32Array;
+  private was: Uint32Array;
+  private ownWas: Uint32Array;
   // The walled site each tile is inside, walls excluded, -1 for open ground.
   private room: Int16Array;
   // Per site: 1 once a survivor has been inside.
@@ -32,9 +41,13 @@ export class Vision {
   private missAt: Int32Array;
 
   constructor(readonly w: number, readonly h: number, wd: Welcome) {
-    this.now = new Uint8Array(w * h);
+    const words = Math.ceil((w * h) / 4);
+    this.words = new Uint32Array(words); this.ownWords = new Uint32Array(words);
+    this.was = new Uint32Array(words); this.ownWas = new Uint32Array(words);
+    this.now = new Uint8Array(this.words.buffer, 0, w * h);
     this.seen = new Uint8Array(w * h);
-    this.ownNow = new Uint8Array(w * h);
+    this.ownNow = new Uint8Array(this.ownWords.buffer, 0, w * h);
+    this.rowAt = new Int32Array(h);
     this.room = new Int16Array(w * h).fill(-1);
     this.entered = new Uint8Array(wd.sites.length);
     this.foundSite = new Uint8Array(wd.sites.length);
@@ -73,8 +86,8 @@ export class Vision {
   // night: it is night now (Game.night, the host's World.Night): on hard and brutal, every
   // break is day.
   update(f: Frame, wd: Welcome, fogged: boolean, night: boolean): void {
-    this.now.fill(0);
-    this.ownNow.fill(0);
+    this.was.set(this.words); this.ownWas.set(this.ownWords);
+    this.words.fill(0); this.ownWords.fill(0);
     // Fog shortens the guns, and it and rain shorten a survivor's sight more (weather.go).
     const mul = f.weather === Weather.Fog ? 1 - 0.25 * f.weatherAmt : 1, see = sightMul(f.weather, f.weatherAmt);
     // At night (hard and brutal) a survivor sees only a small pool round them: the dead are on
@@ -110,7 +123,21 @@ export class Vision {
       if (r >= 0) this.entered[r] = 1;
       this.disc(f.eX[i], f.eY[i], f.eR[i], r, true);
     }
-    this.version++;
+    this.mark();
+  }
+
+  // Bumps the version if the update changed what is in sight, and marks the rows it changed.
+  private mark(): void {
+    const { w, h, words, was, ownWords, ownWas, rowAt } = this, next = this.version + 1;
+    let changed = this.version === 0;
+    for (let j = 0; j < words.length; j++) {
+      if (words[j] !== was[j]) {
+        changed = true;
+        // A word can hold the end of one row and the start of the next.
+        for (let y = Math.floor((j * 4) / w); y < h && y * w < j * 4 + 4; y++) rowAt[y] = next;
+      } else if (ownWords[j] !== ownWas[j]) changed = true;
+    }
+    if (changed) this.version = next;
   }
 
   // Whether a point is in sight now; own: by what lights the minimap.

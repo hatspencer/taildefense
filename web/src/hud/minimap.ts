@@ -1,6 +1,7 @@
 import type { Controller } from '../controller';
 import { EffectKind, EvacStage, K_ARMORY, K_CORE, K_GATE, opening, PF_ALIVE, PF_CONNECTED, PingKind } from '../protocol';
 import { PING_LIFE } from '../state';
+import type { Vision } from '../vision';
 import { cssHex, playerColor } from '../scene/util';
 import { el } from './dom';
 import { DoubleTap, mapToWorld } from '../mapwalk';
@@ -129,12 +130,14 @@ export class Minimap {
       this.fog = document.createElement('canvas');
       this.fog.width = v.w; this.fog.height = v.h;
       this.fogImg = this.fog.getContext('2d')!.createImageData(v.w, v.h);
-      this.fogVersion = -1;
+      this.fogOf = null;
     }
-    if (v.version !== this.fogVersion) {
-      this.fogVersion = v.version;
+    // Whose sight it shows changes with the weather fog, whether or not the sight itself did.
+    const fog = this.ctl.game.fogged();
+    if (v !== this.fogOf || v.version !== this.fogVersion || fog !== this.fogOwn) {
+      this.fogOf = v; this.fogVersion = v.version; this.fogOwn = fog;
       const d = this.fogImg!.data, never = this.ctl.game.welcome?.dark ? 255 : 235;
-      const fog = this.ctl.game.fogged(), now = fog ? v.ownNow : v.now, seen = fog ? v.ownSeen : v.seen;
+      const now = fog ? v.ownNow : v.now, seen = fog ? v.ownSeen : v.seen;
       for (let i = 0; i < now.length; i++) {
         d[i * 4 + 3] = now[i] ? 0 : seen[i] ? 130 : never;
       }
@@ -146,7 +149,9 @@ export class Minimap {
   }
   private fog: HTMLCanvasElement | null = null;
   private fogImg: ImageData | null = null;
+  private fogOf: Vision | null = null;
   private fogVersion = -1;
+  private fogOwn = false;
 
   draw(now: number, viewW: number, viewH: number): void {
     const g = this.ctl.game;

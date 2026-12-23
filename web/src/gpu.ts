@@ -3,35 +3,55 @@
 // just after it first draws. Found out behind the splash, that costs a moment and the page goes
 // on with WebGL2; found out later, it costs a reload and a second splash.
 
+import { flags } from './flags';
+
 const FAILED = 'td.webgpu-failed', PROVEN = 'td.webgpu-proven';
 // How long a loss is held against WebGPU: a new driver can cure it without a new browser.
 const FAILED_FOR = 30 * 24 * 3600 * 1000;
 // How long after its first frame is done a device is watched.
 const TRIAL_MS = 200;
 
-// Kept in localStorage, not sessionStorage: that is the tab's own, so each new tab would find
-// the fault again. Both records name the browser's version, whose update may bring or cure it.
+// Both records are kept from game to game (flags.ts), one of each for every browser on this
+// machine. They name the browser's version, whose update may bring or cure the fault.
 export function webgpuFailed(): boolean {
   try {
-    const r = JSON.parse(localStorage.getItem(FAILED) ?? 'null') as { ua: string; at: number } | null;
+    const r = JSON.parse(flags.getItem(FAILED) ?? 'null') as { ua: string; at: number } | null;
     return !!r && r.ua === navigator.userAgent && Math.abs(Date.now() - r.at) < FAILED_FOR;
   } catch { return false; } // storage blocked, or not ours
 }
 
 export function webgpuProven(): boolean {
-  try { return localStorage.getItem(PROVEN) === navigator.userAgent; } catch { return false; }
+  try { return flags.getItem(PROVEN) === navigator.userAgent; } catch { return false; }
 }
 
 // A loss takes back the proof too: when the 30 days are over, WebGPU goes on trial again.
 export function markFailed(): void {
   try {
-    localStorage.removeItem(PROVEN);
-    localStorage.setItem(FAILED, JSON.stringify({ ua: navigator.userAgent, at: Date.now() }));
+    // Another browser's proof stands.
+    if (webgpuProven()) flags.removeItem(PROVEN);
+    flags.setItem(FAILED, JSON.stringify({ ua: navigator.userAgent, at: Date.now() }));
   } catch { /* storage blocked */ }
 }
 
 export function markProven(): void {
-  try { localStorage.setItem(PROVEN, navigator.userAgent); } catch { /* storage blocked */ }
+  try { flags.setItem(PROVEN, navigator.userAgent); } catch { /* storage blocked */ }
+}
+
+// When this tab last lost its WebGL2 context, and how soon after that a loss counts as again.
+const CONTEXT_LOST = 'td.webgl-lost', AGAIN_MS = 2 * 60 * 1000;
+
+// Notes a GPU lost in the game, and says whether the page reloads by itself. WebGPU's record
+// puts the reload on WebGL2, so it cannot loop. WebGL2 has nothing below it and says nothing of
+// WebGPU: it reloads as it is, but not when this tab lost its context a moment ago too.
+// sessionStorage, since the loop would be this tab's; with storage blocked a loop would go
+// unseen, so then the player reloads.
+export function afterLoss(backend: 'WebGPU' | 'WebGL2'): boolean {
+  if (backend === 'WebGPU') { markFailed(); return true; }
+  try {
+    const last = Number(sessionStorage.getItem(CONTEXT_LOST) ?? NaN);
+    sessionStorage.setItem(CONTEXT_LOST, String(Date.now()));
+    return !(Math.abs(Date.now() - last) < AGAIN_MS);
+  } catch { return false; } // storage blocked
 }
 
 // The parts of a GPUDevice the trial needs.

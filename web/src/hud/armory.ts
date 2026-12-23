@@ -87,6 +87,7 @@ export class Armory {
         if ((wi === CROWBAR || w.legend) && !owned) return; // never sold
         if (this.ctl.game.welcome?.mode === 'blades' && w.fire !== 'melee') return; // no guns
         const tr = el('tr', w.legend ? 'legend' : '', t);
+        tr.dataset.key = `w${wi}`; // rows come and go above it: patch keeps each gun's own
         const n = el('td', '', tr);
         n.innerHTML = w.legend
           ? `<span class="wname">${esc(w.name)}</span> <kbd>${weaponKey(wi)}</kbd>${wi === GREAT && tempered(me.owned) ? ' <span class="legend small">tempered</span>' : ''}<br><span class="muted small">legendary · reach ${w.range} · ${keyboard.label('F')}: ${esc(w.art?.name ?? '')} · ${keyboard.label('Q')}: ${esc(w.ult.name)}</span>`
@@ -180,7 +181,7 @@ export class Armory {
   // its name and what it does on one line; and for the greatsword, Worldbreaker after it.
   private legendEvo(t: HTMLElement, w: WeaponDef, wi: number, me: Player, btn: Btn): void {
     const wd = this.ctl.game.welcome, at = wd?.tiers?.evolveAt ?? 12, evo = me.evo[wi];
-    const box = evoRow(t, wd?.tracks.length ?? 4);
+    const box = evoRow(t, wi, wd?.tracks.length ?? 4);
     if (evo) {
       const e = w.evolve![evo - 1];
       taken(box, 'evolved', e.name, e.desc);
@@ -216,8 +217,9 @@ type Btn = (parent: HTMLElement, html: string, cost: number, ok: boolean, onclic
 
 // The row under a weapon that holds its evolution block, across the whole table. The block is
 // kept out of the table's sizing, so its text wraps to the columns and never widens them.
-function evoRow(t: HTMLElement, tracks: number): HTMLElement {
-  const td = el('td', '', el('tr', 'evo', t));
+function evoRow(t: HTMLElement, wi: number, tracks: number): HTMLElement {
+  const tr = el('tr', 'evo', t), td = el('td', '', tr);
+  tr.dataset.key = `evo${wi}`;
   td.colSpan = 2 + tracks;
   return el('div', 'evob', td);
 }

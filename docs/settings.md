@@ -210,6 +210,15 @@ another one. It adds a plain link for any browser. The other values:
 - `none` only prints the links.
 - Anything else is a command run with the URL.
 
+The prefs file also holds what the game page remembers between games. These lines start with
+`PAGE_`. They are not settings, so `td config` and the launcher do not show them:
+
+- `PAGE_FIRSTRUN`: you have closed the First steps window.
+- `PAGE_PIXEL`: your choice of pixel view (F4).
+- `PAGE_WEBGPU_FAILED` and `PAGE_WEBGPU_PROVEN`: how WebGPU did in your browser.
+
+They stay on this machine and hold for every browser on it. To reset one, delete its line.
+
 In any browser the page keeps the browser's own shortcuts (save, print, find, zoom, reload,
 DevTools) out of the game. It also asks before you close a running game's page. `--no-browser` does
 the same as `none` for one run, which is handy over SSH.
@@ -415,8 +424,8 @@ Removing everything (`td uninstall --purge`) also takes what td wrote for the pl
 - the `browser` folder of profiles td's browsers keep for the game
 
 The prefs file and the `browser` folder are in the config folder: `TAILDEFENSE_CONFIG_DIR`, else
-`$XDG_CONFIG_HOME/taildefense`, else `~/.config/taildefense`. The game page's own saved state goes
-with those profiles. What a page opened in your everyday browser saved stays in that browser.
+`$XDG_CONFIG_HOME/taildefense`, else `~/.config/taildefense`. What the game page remembers is in the
+prefs file and goes with it. What an older td's page saved in your everyday browser stays there.
 
 td never removes a file it did not write, and removes a folder only once nothing is left in it. So a
 prefix or config folder pointed at a shared place loses only td's files. The output lists what it

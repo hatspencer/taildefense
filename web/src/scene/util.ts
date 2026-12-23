@@ -109,6 +109,20 @@ export const octa = (r: number) => new THREE.OctahedronGeometry(r, 0);
 export const sphere = (r: number, ws = 8, hs = 6) => new THREE.SphereGeometry(r, ws, hs);
 export const torus = (r: number, t: number, rs = 6, ts = 12) => new THREE.TorusGeometry(r, t, rs, ts);
 
+// Marks count numbers of buf from start as changed, to go up to the GPU when it is next drawn. three
+// clears the ranges once it has uploaded them; those of a mesh it has not drawn since (culled, out
+// of sight) stay, and go up with this one. Never clear them first, unless the new range covers all
+// that is drawn: the change they stood for would never go up. Many left waiting become one.
+export function sendRange(buf: THREE.BufferAttribute, start: number, count: number): void {
+  let end = start + count;
+  if (buf.updateRanges.length >= 32) {
+    for (const r of buf.updateRanges) { start = Math.min(start, r.start); end = Math.max(end, r.start + r.count); }
+    buf.clearUpdateRanges();
+  }
+  buf.addUpdateRange(start, end - start);
+  buf.needsUpdate = true;
+}
+
 // Writes a Y rotation + uniform scale + translation matrix into a column-major array.
 export function writeMatrix(a: Float32Array, o: number, x: number, y: number, z: number, heading: number, s: number, sy = s): void {
   // heading 0 faces +x; positive turns towards +z (tile +y).
