@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
+	"strings"
 
 	"taildefense/internal/game"
 	"taildefense/internal/netplay"
@@ -34,25 +36,35 @@ type Session struct {
 	// Hold keeps the generator standing and the bots in money: it is mended before every
 	// tick, and every break each survivor has gold to arm and build as the wave asks, so a
 	// game of bots that play worse than people still reaches the late waves and their bosses.
+	// Only on the tick the evac Huey leaves is it down to nothing instead, as a last blow would
+	// have it: a mended generator never tries that the evac's end stands.
 	Hold bool
 	// Kit is how the survivors were armed (Arm), and Tally what they did with it, per player.
 	Kit   Kit
 	Tally []Tally
 	// Drowned counts the creeps that went into water, thrown there by a catapult.
 	Drowned int
+	// Freed is how many times a bait pit took a creep with a survivor in its hands.
+	Freed int
 	// Flares is how many flares the survivors dropped, armed or not.
 	Flares int
 	// NoHash spares Play hashing the world after every tick (Result.Hashes): only the last
 	// tick is hashed. A long soak game spent a tenth of its time on hashes nobody reads.
 	NoHash bool
+	// Storm holds a storm over the map before every tick, its first lightning due at once and
+	// the next every few seconds: a storm of its own comes up in 3 waves of 103.
+	Storm bool
 	// Altars is how many times survivors opened a shrine's altar together.
 	Altars int
 
 	// broke is the first broken rule a command met between ticks (coreHeld), which the next
 	// Step returns: Do's own error is a refusal, which callers rightly ignore.
 	broke error
+	// end is how the game ended, once it has: it never changes after.
+	end *ending
 
 	rng     *rand.Rand      // the kit's nudges
+	stances []stance        // the armed survivors' weapon arts (swap)
 	planted map[uint16]bool // the heavies the kit set down that are still alive, by id
 	enc     netplay.Encoder
 	replica *netplay.Replica
@@ -153,17 +165,29 @@ func (s *Session) Step() error {
 	if s.Hold {
 		c := &s.W.Structs[s.W.Core]
 		c.HP = c.MaxHP
+		if e := &s.W.Evac; s.W.Phase == game.PhaseEvac && e.Stage == game.EvacDeparting && e.Left <= game.Dt {
+			c.HP = 0
+		}
 		if s.W.Phase == game.PhaseBuild {
 			for _, p := range s.W.Players {
 				p.Gold = max(p.Gold, int32(600*(s.W.Wave+1)))
 			}
 		}
 	}
+	if s.Storm {
+		s.W.Weather, s.W.WeatherAmt = game.WStorm, 1
+	}
 	s.charge()
 	s.heavies()
 	held := s.coreHeld()
 	altar, team := s.W.Altar()
+	falls := s.falls()
+	freed := s.holders()
 	s.W.Step()
+	s.Freed += freed()
+	if wiped(s.W) && s.falls() == falls {
+		return fmt.Errorf("tick %d, wave %d: everyone down ended the game on a tick nobody went down", s.W.Tick, s.W.Wave)
+	}
 	if err := held(); err != nil {
 		return fmt.Errorf("tick %d, wave %d: %w", s.W.Tick, s.W.Wave, err)
 	}
@@ -185,11 +209,53 @@ func (s *Session) Step() error {
 	if err := s.W.Check(); err != nil {
 		return fmt.Errorf("tick %d, wave %d: %w", s.W.Tick, s.W.Wave, err)
 	}
+	if err := s.ended(); err != nil {
+		return fmt.Errorf("tick %d, wave %d: %w", s.W.Tick, s.W.Wave, err)
+	}
 	if err := s.replica.Apply(s.enc.Delta(s.W, s.W.AtArmory)); err != nil {
 		return fmt.Errorf("tick %d: replica: %w", s.W.Tick, err)
 	}
 	if err := agree(s.W, s.replica); err != nil {
 		return fmt.Errorf("tick %d, wave %d: replica: %w", s.W.Tick, s.W.Wave, err)
+	}
+	return nil
+}
+
+// falls is how many times survivors have gone down.
+func (s *Session) falls() (n int) {
+	for _, p := range s.W.Players {
+		n += int(p.Tally.Downs)
+	}
+	return n
+}
+
+// wiped reports whether the last tick ended the game for everyone being down (game.World.Wipes),
+// told by the note that says so: a generator the creeps brought down leaves none.
+func wiped(w *game.World) bool {
+	return w.Phase == game.PhaseOver && slices.ContainsFunc(w.Notes, func(n game.Note) bool {
+		return strings.HasPrefix(n.Text, "everyone is down")
+	})
+}
+
+// ending is what a game over is told by.
+type ending struct {
+	best     int
+	stage    game.EvacStage
+	uncalled bool
+}
+
+// ended reports a game over that went on, or whose end changed: by a later tick, or by a command
+// since the last one.
+func (s *Session) ended() error {
+	w := s.W
+	now := ending{w.Best, w.Evac.Stage, w.Evac.Uncalled}
+	switch {
+	case s.end == nil && w.Phase == game.PhaseOver:
+		s.end = &now
+	case s.end != nil && w.Phase != game.PhaseOver:
+		return fmt.Errorf("the game was over and is in phase %s", w.Phase)
+	case s.end != nil && *s.end != now:
+		return fmt.Errorf("the game ended as %+v and is now %+v", *s.end, now)
 	}
 	return nil
 }

@@ -90,6 +90,7 @@ func play(t *testing.T, g setup) (Result, *Session) {
 		// The host's TAUNT_COOLDOWN at its least, so the bots taunt as often as a game allows.
 		s.W.TauntCool = game.MinTauntCool
 	}
+	s.Storm = g.seed%4 == 1 // one game in four is played in a storm
 	if err := s.Arm(g.kit); err != nil {
 		t.Fatalf("%v: %v\n  replay: %s", g, err, g.replay())
 	}
@@ -175,7 +176,7 @@ func TestSoak(t *testing.T) {
 			t.Run(g.String(), func(t *testing.T) {
 				t.Parallel()
 				res, s := play(t, g)
-				t.Logf("%d waves in %ds, %d kills, %d of them drowned, %d altars opened together, %d flares dropped", res.Waves, res.Ticks/game.TickRate, res.Kills, s.Drowned, s.Altars, s.Flares)
+				t.Logf("%d waves in %ds, %d kills, %d of them drowned, %d altars opened together, %d flares dropped, %d freed by a bait pit", res.Waves, res.Ticks/game.TickRate, res.Kills, s.Drowned, s.Altars, s.Flares, s.Freed)
 				mu.Lock()
 				flares += s.Flares
 				mu.Unlock()
@@ -187,8 +188,8 @@ func TestSoak(t *testing.T) {
 					t.Errorf("only %d of %d waves were played through in time", res.Waves, g.waves)
 				}
 				for i, tl := range s.Tally {
-					t.Logf("survivor %d, blade %d: ultimates %v (%d with Worldbreaker), arts %v, ticks evolved in hand %v, carpet bombing runs %d",
-						i, g.kit.Blade(i), tl.Ults, tl.Breaker, tl.Arts, tl.Evolved, tl.Carpets)
+					t.Logf("survivor %d, blade %d: ultimates %v (%d with Worldbreaker), arts %v (%d with a gun taken in hand), ticks evolved in hand %v, carpet bombing runs %d",
+						i, g.kit.Blade(i), tl.Ults, tl.Breaker, tl.Arts, tl.Swaps, tl.Evolved, tl.Carpets)
 				}
 				if !isArmed(g) {
 					return
@@ -203,6 +204,7 @@ func TestSoak(t *testing.T) {
 						u.Evolved[k] += tl.Evolved[k]
 					}
 					u.Breaker += tl.Breaker
+					u.Swaps += tl.Swaps
 					u.Carpets += tl.Carpets
 				}
 			})
@@ -215,7 +217,7 @@ func TestSoak(t *testing.T) {
 		t.Error("no bot ever dropped a flare")
 	}
 	// The armed set used what it was armed with: every blade swung evolved, its ultimate fired
-	// and its art used, Worldbreaker's ultimate fired, and every gun fought with evolved.
+	// and its art used, now and then with a gun taken in hand before it landed, Worldbreaker's ultimate fired, and every gun fought with evolved.
 	var guns [game.NumWeapons]int
 	for bi, b := range Blades {
 		u := &used[bi]
@@ -228,6 +230,9 @@ func TestSoak(t *testing.T) {
 		if u.Evolved[b.Kind] == 0 || u.Ults[b.Kind] == 0 || u.Arts[b.Kind] == 0 {
 			t.Errorf("blade %d (%s, evolution %d): %d ticks evolved in hand, %d ultimates, %d arts",
 				bi, game.Weapons[b.Kind].Name, b.Evo, u.Evolved[b.Kind], u.Ults[b.Kind], u.Arts[b.Kind])
+		}
+		if u.Swaps == 0 {
+			t.Errorf("blade %d: no gun was ever taken in hand while its art was under way", bi)
 		}
 		if b.Breaker && u.Breaker == 0 {
 			t.Errorf("blade %d: Worldbreaker's ultimate was never fired", bi)

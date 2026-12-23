@@ -177,12 +177,54 @@ func kneelAtAltar(t *testing.T, s *Session) {
 	clear()
 }
 
+// stormOverShrine leaves only the shrine's guards on the map and has a storm break on the next
+// tick: its first lightning is due then, and strikes one of them.
+func stormOverShrine(t *testing.T, s *Session) {
+	t.Helper()
+	si, _ := s.W.Altar()
+	for i := range s.W.Creeps {
+		if c := &s.W.Creeps[i]; int(c.Home) != si+1 {
+			c.HP = 0
+		}
+	}
+	if err := s.Step(); err != nil {
+		t.Fatal(err)
+	}
+	s.Storm = true
+}
+
+// ghostAhead leaves the outline of a wall destroyed in the way of the weapon art survivor pl
+// asks for with c, u of the way to where it lands, and the team's wait for Rebuild all over, so
+// whoever presses it puts the wall up under the art. It returns its tile, or false for no art or
+// no free ground there. Call it before the command.
+func (s *Session) ghostAhead(pl uint8, c netplay.Cmd, u float32) (tx, ty int, ok bool) {
+	w, p := s.W, s.W.Players[pl]
+	if c.Op != netplay.OpAbility || c.A != game.AbDash || !p.Cur.HasArt() || !p.Alive || p.Art != game.ArtNone || p.ArtCool > 0 {
+		return 0, 0, false
+	}
+	dx, dy := c.X-p.X, c.Y-p.Y
+	d := float32(math.Hypot(float64(dx), float64(dy)))
+	if d < 1 {
+		return 0, 0, false
+	}
+	u *= min(d, game.ArtRange(p)) / d
+	tx, ty = int(p.X+dx*u), int(p.Y+dy*u)
+	if w.At(tx, ty).Solid() || w.StructAt(tx, ty) >= 0 {
+		return 0, 0, false
+	}
+	w.Structs = append(w.Structs, game.Structure{Kind: game.SWall, X: int16(tx), Y: int16(ty), W: 1, H: 1, Level: 1, Owner: int8(pl), Ghost: true})
+	w.FixAt = 0
+	return tx, ty, true
+}
+
 // mess plays a wave on a world while players give the commands in data between its ticks,
 // and fails on the first panic or broken invariant. The seed picks the map, the difficulty
 // (Hard and Brutal are played at night), the kit the survivors are armed with and, one time
 // in four, a radio game: its radio open, or (half of those) its Huey radioed and inbound.
 // One time in two the host has chosen the least taunt cooldown, and in a pad game two survivors
-// kneel at the shrine's altar, for the commands to break off or let be.
+// kneel at the shrine's altar, for the commands to break off or let be. One time in two a storm
+// breaks over the shrine as the commands begin. One time in two every weapon art has a destroyed
+// wall's outline where it lands (ghostAhead), for a Rebuild all to put up.
 func mess(t *testing.T, seed uint64, data []byte) *Session {
 	nd := uint64(game.NumDifficulties)
 	evac := game.EvacModePad
@@ -196,7 +238,7 @@ func mess(t *testing.T, seed uint64, data []byte) *Session {
 	}
 	armForFuzz(t, s, seed)
 	// The third survivor is down, to be revived; the wave is under way, with creeps about.
-	w.Players[2].Alive, w.Players[2].HP = false, 0
+	w.Players[2].Alive, w.Players[2].HP, w.Players[2].Respawn = false, 0, 60
 	w.PhaseLeft = game.Dt
 	for i := 0; i < 3*game.TickRate; i++ {
 		if err := s.Step(); err != nil {
@@ -211,6 +253,9 @@ func mess(t *testing.T, seed uint64, data []byte) *Session {
 	} else if seed/nd/512%2 == 1 {
 		kneelAtAltar(t, s)
 	}
+	if seed/nd/1024%2 == 1 {
+		stormOverShrine(t, s)
+	}
 	for _, p := range w.Players {
 		p.Gold = 50000
 		p.Ult = 1
@@ -220,6 +265,9 @@ func mess(t *testing.T, seed uint64, data []byte) *Session {
 		data = data[commandSize:]
 		if away {
 			_ = s.Do(pl%uint8(len(w.Players)), netplay.Cmd{Op: OpAway})
+		}
+		if seed/nd/2048%2 == 1 {
+			s.ghostAhead(pl%uint8(len(w.Players)), c, 1)
 		}
 		_ = s.Do(pl%uint8(len(w.Players)), c)
 		if err := s.W.Check(); err != nil {
@@ -248,11 +296,99 @@ func letBe() []byte {
 	return b
 }
 
+// dropsOut is commands in which the first two survivors, all that stand, drop out one after the
+// other and come back, the third down all the while.
+func dropsOut() []byte {
+	b := make([]byte, commandSize*4)
+	for i, pl := range []byte{0, 1, 0, 1} {
+		b[i*commandSize], b[i*commandSize+10] = pl, 0xf7
+	}
+	return b
+}
+
+// The last ones up dropping out of the fuzzer's game, on Hard, does not end it.
+func TestTheFuzzersDropsEndNoGame(t *testing.T) {
+	s := mess(t, uint64(game.DiffHard), dropsOut())
+	if w := s.W; w.Phase == game.PhaseOver || w.Players[2].Alive || !w.Players[0].Connected || !w.Players[1].Connected {
+		t.Fatalf("phase %s, the third up %v, the others here %v %v", w.Phase, w.Players[2].Alive, w.Players[0].Connected, w.Players[1].Connected)
+	}
+}
+
 // The fuzzer's game with two at the altar is one: let be, the altar opens to them.
 func TestTheFuzzersAltarOpensToTwo(t *testing.T) {
 	if s := mess(t, uint64(game.NumDifficulties)*512+1, letBe()); s.Altars != 1 {
 		t.Fatalf("%d altars opened together", s.Altars)
 	}
+}
+
+// twoLeave is the second and third survivors leaving between the same two ticks.
+func twoLeave() []byte {
+	b := make([]byte, commandSize*2)
+	b[0], b[10] = 1, 0xf0
+	b[commandSize], b[commandSize+10] = 2, 0xf7
+	return b
+}
+
+// A team down to one survivor as lightning strikes: its shrine's second guards go on the tick
+// one of the others is struck, and the strike finds those still there.
+func TestLightningAsATeamLeaves(t *testing.T) {
+	for seed := uint64(1); seed <= 4; seed++ {
+		s := New(seed, game.DiffNormal, 2)
+		if err := s.Step(); err != nil {
+			t.Fatal(err)
+		}
+		stormOverShrine(t, s)
+		was := len(s.W.Creeps)
+		_ = s.Do(1, netplay.Cmd{Op: OpAway})
+		if err := s.Step(); err != nil {
+			t.Fatalf("seed %d: %v", seed, err)
+		}
+		struck := false
+		for _, b := range s.W.Blasts {
+			struck = struck || b.Kind == 8
+		}
+		if len(s.W.Creeps) >= was || !struck {
+			t.Errorf("seed %d: %d creeps became %d, lightning %v: want fewer as it strikes", seed, was, len(s.W.Creeps), struck)
+		}
+	}
+}
+
+// walledArt is a seed and commands for mess: the first survivor draws a Flash Draw out of the
+// armory's door, takes the launcher in hand, and a teammate's Rebuild all puts a wall up where
+// it lands.
+func walledArt() (uint64, []byte) {
+	seed := uint64(game.NumDifficulties) * 2048
+	for Blades[Kit(seed).Blade(0)].Kind != game.WKatana {
+		seed++
+	}
+	var b []byte
+	give := func(pl, op, a uint8, x, y float32, ticks byte) {
+		b = append(b, pl, op-1, a, 0)
+		b = binary.LittleEndian.AppendUint16(b, uint16(x*8))
+		b = binary.LittleEndian.AppendUint16(b, uint16(y*8))
+		b = append(b, 0, 0, ticks)
+	}
+	w := NewEvac(seed/uint64(game.NumDifficulties)%64, game.Difficulty(seed%uint64(game.NumDifficulties)), 1, game.EvacModePad).W
+	a := &w.Structs[w.Armory]
+	give(0, netplay.OpAbility, game.AbDash, a.CX(), a.CY()+20, 1)
+	give(0, netplay.OpSelect, uint8(game.WLauncher), 0, 0, 1)
+	give(1, netplay.OpFixAll, 0, 0, 0, 7)
+	return seed, b
+}
+
+// The fuzzer's game with a wall in an art's way is one: the art is drawn, the wall goes up.
+func TestTheFuzzersArtMeetsAWall(t *testing.T) {
+	seed, b := walledArt()
+	s := mess(t, seed, b)
+	if p := s.W.Players[0]; p.Swings == 0 || p.Cur != game.WLauncher {
+		t.Errorf("%d swings, weapon %d in hand", p.Swings, p.Cur)
+	}
+	for i := range s.W.Structs {
+		if st := &s.W.Structs[i]; st.Alive && st.Kind == game.SWall && st.Owner == 0 {
+			return
+		}
+	}
+	t.Error("no wall went up in the art's way")
 }
 
 // Any commands, in any order, any number between two ticks, leave the world sound. Run the
@@ -273,6 +409,13 @@ func FuzzCommands(f *testing.F) {
 	f.Add(nd*320+1, make([]byte, commandSize*8))
 	// Two at the shrine's altar.
 	f.Add(nd*512+1, letBe())
+	// A team down to one as a storm breaks.
+	f.Add(nd*1024+1, twoLeave())
+	// The last ones up drop out, on Hard.
+	f.Add(uint64(game.DiffHard), dropsOut())
+	// A wall rebuilt where an art lands.
+	seed, b := walledArt()
+	f.Add(seed, b)
 	f.Fuzz(func(t *testing.T, seed uint64, data []byte) {
 		// A long input is many short ones played end to end; the fuzzer learns faster from these.
 		if len(data) > maxCommands*commandSize {
@@ -291,9 +434,14 @@ func TestRandomCommandsBreakNothing(t *testing.T) {
 		n = 1
 	}
 	var carpet carpetMet
+	var arts artsMet
 	for seed := uint64(1); seed <= uint64(n); seed++ {
 		// A subtest a seed, so a panic says which.
-		t.Run(fmt.Sprintf("seed %d", seed), func(t *testing.T) { randomCommands(t, seed, &carpet) })
+		t.Run(fmt.Sprintf("seed %d", seed), func(t *testing.T) { randomCommands(t, seed, &carpet, &arts) })
+	}
+	t.Logf("another weapon taken in hand in %d arts, a wall rebuilt in the way of %d", arts.swapped, arts.walled)
+	if !t.Failed() && (arts.swapped == 0 || arts.walled == 0) {
+		t.Errorf("another weapon taken in hand in %d arts, a wall rebuilt in the way of %d", arts.swapped, arts.walled)
 	}
 	// Over the seeds together: a run is called a few times a seed, and one seed in six calls none.
 	if !t.Failed() && (carpet.locked == 0 || carpet.sold == 0 || carpet.runs == 0) {
@@ -305,8 +453,51 @@ func TestRandomCommandsBreakNothing(t *testing.T) {
 // and called.
 type carpetMet struct{ locked, sold, runs int }
 
-func randomCommands(t *testing.T, seed uint64, carpet *carpetMet) {
+// artsMet counts how often the random commands met a weapon art under way: with another weapon
+// taken in hand, and with a wall rebuilt in its way.
+type artsMet struct{ swapped, walled int }
+
+// draw has survivor pl begin the weapon art of a blade they own at a point about them. Half the
+// time another weapon is taken in hand at once, and half the time a wall is rebuilt in its way;
+// the team's wait for Rebuild all is left as it was, for the commands to meet.
+func (m *artsMet) draw(s *Session, pl uint8, r *rand.Rand) {
+	w, p := s.W, s.W.Players[pl]
+	k := game.WeaponKind(r.IntN(int(game.NumWeapons)))
+	for n := 0; n < int(game.NumWeapons) && !(k.HasArt() && p.Weapons[k].Owned); n++ {
+		k = (k + 1) % game.NumWeapons
+	}
+	if !p.Alive || w.Paused >= 0 || s.Do(pl, netplay.Cmd{Op: netplay.OpSelect, A: uint8(k)}) != nil {
+		return
+	}
+	p.ArtCool = 0
+	c := netplay.Cmd{Op: netplay.OpAbility, A: game.AbDash, X: p.X + (r.Float32()*2-1)*8, Y: p.Y + (r.Float32()*2-1)*8}
+	tx, ty, ghost, fixAt := 0, 0, false, w.FixAt
+	if r.IntN(2) == 0 {
+		tx, ty, ghost = s.ghostAhead(pl, c, .4+.6*r.Float32())
+	}
+	defer func() { w.FixAt = fixAt }()
+	if s.Do(pl, c) != nil || p.Art == game.ArtNone {
+		return
+	}
+	if in := game.WeaponKind(r.IntN(int(game.NumWeapons))); r.IntN(2) == 0 && in != k && s.Do(pl, netplay.Cmd{Op: netplay.OpSelect, A: uint8(in)}) == nil {
+		m.swapped++
+	}
+	if !ghost {
+		return
+	}
+	for i := range w.Players {
+		if s.Do(uint8(i), netplay.Cmd{Op: netplay.OpFixAll}) == nil {
+			break
+		}
+	}
+	if w.StructAt(tx, ty) >= 0 {
+		m.walled++
+	}
+}
+
+func randomCommands(t *testing.T, seed uint64, carpet *carpetMet, arts *artsMet) {
 	r := rand.New(rand.NewPCG(seed, 3))
+	ra := rand.New(rand.NewPCG(seed, 4)) // what is done to the weapon arts
 	// Seed 4 is a radio game: its radio open from the start, its Huey radioed halfway.
 	evac := game.EvacModePad
 	if seed == 4 {
@@ -372,6 +563,9 @@ func randomCommands(t *testing.T, seed uint64, carpet *carpetMet) {
 		if r.IntN(40) == 0 {
 			// Gone a while, or back: what was built and fought round them meanwhile is met.
 			_ = s.Do(pl, netplay.Cmd{Op: OpAway})
+		}
+		if ra.IntN(25) == 0 {
+			arts.draw(s, pl, ra)
 		}
 		c := netplay.Cmd{Op: 1 + uint8(r.IntN(int(numOps))), A: uint8(r.IntN(10)), B: uint8(r.IntN(5)),
 			X: p.X + (r.Float32()*2-1)*12, Y: p.Y + (r.Float32()*2-1)*12}

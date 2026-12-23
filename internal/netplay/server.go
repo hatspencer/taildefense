@@ -83,8 +83,8 @@ type ServerConfig struct {
 	Bots int
 	// NoUDP keeps every frame on TCP: no UDP socket, no offer (see udp.go). EnvNoUDP does too.
 	NoUDP bool
-	// Idle is how long the host waits for anything from a player before it lets them go; 0 is
-	// idleWait. For tests.
+	// Idle is how long the host waits for anything from a player before it lets them go, and
+	// two thirds of it for them to take what it writes; 0 is idleWait. For tests.
 	Idle time.Duration
 	// GameOver is told how a game ended, once per game: when it ends, and again for each game
 	// after a restart. It runs on the tick goroutine, so it must return at once; nil discards.
@@ -218,6 +218,8 @@ type peer struct {
 	// What it is yet to be told, each said in one message and never again unless it changes:
 	// the difficulty, the last wave, who has a soundbite (notices).
 	tellDiff, tellWaves, tellBites bool
+	// The welcomes a restart owes it that its queue had no room for yet (welcomed).
+	owed int
 }
 
 type cmdMsg struct {
@@ -339,12 +341,13 @@ const (
 	// sent and the sender is told.
 	chatEvery = time.Second
 	chatBurst = 5
-	// After the join each side takes the other for gone once nothing at all has come from it
-	// over TCP for idleWait. The host sends every player its stats every 2 s whatever else it
-	// sends, and a client an empty echo every keepaliveEvery whether or not its player does
-	// anything; a machine that slept or lost its network would otherwise hold its connection
-	// until the kernel gave up retransmitting to it, minutes later: a client frozen on a host
-	// gone, and a host refusing a player's rejoin as "already in this game".
+	// After the join each side takes the other for gone once not a byte has come from it over
+	// TCP for idleWait, and the host lets a player go who takes nothing it writes for two
+	// thirds of that (idleConn). The host sends every player its stats every 2 s whatever
+	// else it sends, and a client an empty echo every keepaliveEvery whether or not its
+	// player does anything; a machine that slept or lost its network would otherwise hold its
+	// connection until the kernel gave up retransmitting to it, minutes later: a client frozen
+	// on a host gone, and a host refusing a player's rejoin as "already in this game".
 	idleWait       = 15 * time.Second
 	keepaliveEvery = idleWait / 5
 )
@@ -499,7 +502,8 @@ func isLoopback(addr net.Addr) bool {
 
 // handshake reads the hello, answers a probe, or identifies the player and hands them to the
 // tick loop.
-func (s *Server) handshake(c net.Conn, ln int) {
+func (s *Server) handshake(nc net.Conn, ln int) {
+	c := &idleConn{Conn: nc}
 	_ = c.SetDeadline(time.Now().Add(helloWait))
 	br := bufio.NewReader(c)
 	// The writers, a 64 KB buffer and a deflater, are made once there is something to send.
@@ -589,6 +593,8 @@ func (s *Server) handshake(c net.Conn, ln int) {
 		return
 	}
 	_ = c.SetDeadline(time.Time{})
+	c.readWait = idle(s.cfg.Idle)
+	c.writeWait = c.readWait * 2 / 3
 	s.cfg.Log("%s", joinLine(name, id, c.RemoteAddr().String()))
 	writers()
 	go s.writer(pr, zw, bw)
@@ -625,7 +631,6 @@ func cleanName(n string) string {
 func (s *Server) writer(p *peer, zw *flate.Writer, bw *bufio.Writer) {
 	defer p.conn.Close()
 	for m := range p.out {
-		_ = p.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 		if err := writeMsg(zw, m.typ, m.payload); err != nil {
 			return
 		}
@@ -654,9 +659,8 @@ func (s *Server) reader(p *peer, br *bufio.Reader) {
 	bitten := false // the connection's one soundbite came
 	quiet := idle(s.cfg.Idle)
 	for {
-		// A message larger than any a client sends ends the connection, and so does nothing
-		// for the idle wait.
-		_ = p.conn.SetReadDeadline(time.Now().Add(quiet))
+		// A message larger than any a client sends ends the connection, and so does not a byte
+		// for the idle wait (idleConn).
 		typ, b, err := readMsgMax(br, msgLimit)
 		if err != nil {
 			if errors.Is(err, os.ErrDeadlineExceeded) {
@@ -810,6 +814,7 @@ func (s *Server) welcome(p *peer) outMsg {
 		b.u8(st.Tier)
 		b.u8(st.Guard)
 		b.u8(uint8(int(math.Round(float64(st.Yaw)/(2*math.Pi)*256)) & 255))
+		b.u8(uint8(st.Ruin))
 	}
 	// The railway (expanse.go): its points, where it is torn up, where roads cross it.
 	b.uv(uint64(len(w.Rails)))
@@ -998,7 +1003,8 @@ func (s *Server) command(p *peer, c Cmd) {
 // what its full queue cannot take now goes on a later tick. Nothing else ever says these, as
 // a frame says the world, so a notice dropped would leave the page wrong for the game.
 func (s *Server) notices(p *peer) {
-	if p.gone {
+	// One owed a welcome is told behind it: the soundbites go by the new game's IDs.
+	if p.gone || p.owed > 0 {
 		return
 	}
 	try := func(tell *bool, typ, v byte) {
@@ -1194,21 +1200,35 @@ func (s *Server) restart(same bool) {
 		p.applied = noSeq
 		// Over UDP it could arrive before the welcome and be dropped as of a map to come.
 		p.keyTCP = true
-		select {
-		case p.out <- s.welcome(p):
-			// The welcome says the difficulty and the last wave; after it, who has a
-			// soundbite, by the new IDs.
-			p.tellDiff, p.tellWaves, p.tellBites = false, false, true
-			s.notices(p)
-		default:
-			p.conn.Close()
-		}
+		p.owed++
+		s.welcomed(p)
 	}
 	// The bots keep their survivors, under their new IDs, and start the new game fresh.
 	for i, b := range s.bots {
 		s.bots[i] = s.newBot(byLogin[old.Players[b.ID].Login].ID)
 	}
 	s.cfg.Log("restarted on %s", on)
+}
+
+// welcomed sends a player the welcomes a restart owes them, as far as their queue has room, and
+// says whether they have them all: until then they get no frame. A queue full at the restart, of
+// frames behind the MVP's soundbite on a slow link, is tried again each tick; one that never
+// drains ends as ever, by the writer's deadline. Each restart has a welcome of its own, though
+// one overtook another, as a client counts the epochs by them (frameFlow.welcome).
+func (s *Server) welcomed(p *peer) bool {
+	for p.owed > 0 {
+		// Only the tick loop fills the queue, so room seen here is still there for the send.
+		if len(p.out) == cap(p.out) {
+			return false
+		}
+		p.out <- s.welcome(p)
+		p.owed--
+		// The welcome says the difficulty and the last wave; after it, who has a soundbite,
+		// by the new IDs.
+		p.tellDiff, p.tellWaves, p.tellBites = false, false, true
+		s.notices(p)
+	}
+	return true
 }
 
 func (s *Server) tick() {
@@ -1275,6 +1295,9 @@ func (s *Server) tick() {
 	tf := tickFrames{udp: udpFrames{s: s, seq: seq, delta: sharedF, key: keyF}}
 	s.sentAt[seq%uint32(len(s.sentAt))].seq, s.sentAt[seq%uint32(len(s.sentAt))].at = seq, now
 	for _, p := range s.peers {
+		if !s.welcomed(p) {
+			continue
+		}
 		s.sendFrame(p, &tf, now)
 		s.notices(p)
 	}

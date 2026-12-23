@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"taildefense/internal/endsound"
 	"taildefense/internal/game"
 	"taildefense/internal/netplay"
 	"taildefense/internal/netsim"
@@ -69,6 +71,59 @@ func TestNetcode(t *testing.T) {
 	fmt.Fprintf(&table, "max out: the longest gap that does not overlap an outage; on udp: the share of the\n"+
 		"case the frames came over UDP; switch: how often they moved between UDP and TCP\n")
 	t.Log(table.String())
+}
+
+// TestNetcodeSoundbite plays a player with a full soundbite and an uplink of 384 kbit/s, at the
+// waits td ships with: the megabyte takes 21 s to go up, longer than the host waits for a player
+// who says nothing, and the host must have it in the end with the player still in the game.
+// Part of ./build.sh netsim, as TestNetcode is.
+func TestNetcodeSoundbite(t *testing.T) {
+	if os.Getenv("TD_NETSIM") == "" {
+		t.Skip("set TD_NETSIM=1 to send a soundbite up a slow link (./build.sh netsim)")
+	}
+	s, err := netplay.Listen(netplay.ServerConfig{Addrs: []string{"127.0.0.1:0"}, Seed: 3,
+		Version: "test", Host: "box", LocalLogin: "me", LocalName: "me", Log: t.Logf})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	px, err := netsim.Listen(s.Addrs()[0], netsim.Profile{Delay: 40 * time.Millisecond, Bandwidth: 48 << 10}, netsim.Profile{Delay: 40 * time.Millisecond}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer px.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	c, _, err := netplay.Dial(ctx, px.Addr(), netplay.Hello{Name: "tester", Version: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	// 160 kbps frames at 48 kHz, their bodies noise.
+	rng := rand.New(rand.NewPCG(1, 2))
+	bite := make([]byte, endsound.MaxBytes/480*480)
+	for i := range bite {
+		bite[i] = byte(rng.Uint32())
+	}
+	for i := 0; i < len(bite); i += 480 {
+		copy(bite[i:], []byte{0xFF, 0xFB, 0xA4, 0x00})
+	}
+	start := time.Now()
+	go func() { _ = c.SendSoundbite(bite) }()
+	for {
+		select {
+		case m := <-c.Msgs():
+			if m.Err != nil {
+				t.Fatalf("dropped %v into the upload: %v", time.Since(start), m.Err)
+			}
+			if m.Type == netplay.MsgSoundbites && m.Payload[0] != 0 {
+				t.Logf("a soundbite of %d KiB went up in %v", len(bite)>>10, time.Since(start))
+				return
+			}
+		case <-ctx.Done():
+			t.Fatal("the soundbite never arrived")
+		}
+	}
 }
 
 // hotspot is a phone's hotspot behind a carrier's NAT as a relayed path sees it: 65±20 ms each

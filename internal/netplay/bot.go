@@ -20,7 +20,7 @@ const MaxBots = 3
 type Bot struct {
 	ID uint8
 	// Live is a bot in a game with people: it leaves pings to them, and readies up as soon as
-	// everyone else has, so it never holds back a team that wants the next wave now.
+	// every person has, so it never holds back a team that wants the next wave now.
 	Live bool
 	rng  *rand.Rand
 
@@ -206,7 +206,7 @@ func (b *Bot) between(w *game.World, p *game.Player, do func(Cmd)) {
 		b.shopped, b.builds, b.bought = w.Wave, 0, false
 		b.buildFirst, b.eager = b.rng.IntN(2) == 0, b.rng.IntN(5) == 0
 	}
-	if b.Live && !p.Ready && othersReady(w, p) {
+	if b.Live && !p.Ready && peopleReady(w) {
 		do(Cmd{Op: OpReady, A: 1})
 	}
 	// Nor does it hold the opening past the countdown it once was, busy or not: wave 1 comes
@@ -438,11 +438,12 @@ func caller(w *game.World) *game.Player {
 	return nil
 }
 
-// othersReady reports whether every other survivor in the game is ready, and there is one.
-func othersReady(w *game.World, p *game.Player) bool {
+// peopleReady reports whether every person in the game is ready, and there is one. The other
+// bots do not count: bots that waited for one another held the break nearly to its end.
+func peopleReady(w *game.World) bool {
 	n := 0
 	for _, o := range w.Players {
-		if o == p || !o.Connected {
+		if o.Bot || !o.Connected {
 			continue
 		}
 		if !o.Ready {

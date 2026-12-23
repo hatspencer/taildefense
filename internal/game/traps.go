@@ -13,7 +13,8 @@ import "math"
 //     seconds: a stream turned into the blob cannons, teslas and missiles were made for. It
 //     does no damage. A creep is dragged only along open ground in a straight line to the pit:
 //     one behind a wall is left where it is, and one that meets an obstacle on the way stops
-//     at it. A creep one pit holds no other takes.
+//     at it. A creep one pit holds no other takes. A mauler with a survivor in its hands
+//     lets go of them as it is dragged off, and one reaching for a survivor drops its arms.
 //   - The catapult pit flings up to catapultMax small creeps standing on it (never a brute
 //     or a boss) the way it faces, set when it was placed, each within catapultSpread of
 //     that line and catapultMin to catapultFar tiles from its middle, by the sim's own dice.
@@ -175,6 +176,14 @@ func (w *World) stepBait(si int, s *Structure) {
 		if c := &w.Creeps[i]; w.baitable(c, x, y, r) {
 			c.bait, c.baitLeft = int16(si+1), hold
 			c.Chase, c.Swing, c.swung, c.jam = -1, SwingNone, SwingNone, 0
+			// Its hands come open too: its own tick, which times the hold, stops in the pit.
+			if p := w.holding(c); p != nil {
+				w.letGo(c, p)
+				w.note(1, "a bait pit drags the %s off %s", Creeps[c.Kind].Name, p.Name)
+			}
+			if c.lunge > 0 {
+				c.lunge, c.grab = 0, grabs[c.Kind].miss
+			}
 		}
 		return true
 	})

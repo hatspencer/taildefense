@@ -83,6 +83,9 @@ func (w *World) slamLands(e *Effect) {
 		if d < 1e-3 {
 			dx, dy, d = 1, 0, 1
 		}
+		if p.held {
+			continue // in a creep's hands, which keep them where they are
+		}
 		// Thrown clear in small steps, so a wall stops the throw rather than being jumped.
 		for k := 0; k < 8; k++ {
 			p.X, p.Y = Move(w, p.X, p.Y, dx/d*throw/8, dy/d*throw/8)

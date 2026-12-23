@@ -11,6 +11,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -156,6 +157,10 @@ func TestTheBrowserPlaysThroughTheBridge(t *testing.T) {
 	}
 	if len(wel.Weapons) != int(game.NumWeapons) || len(wel.Abilities) != game.NumAbilities || wel.Core.X == 0 {
 		t.Fatalf("welcome defs: %d weapons, %d abilities, core %+v", len(wel.Weapons), len(wel.Abilities), wel.Core)
+	}
+	// The houses' shapes come all the way from the map: they are not all cottages.
+	if !slices.ContainsFunc(wel.Sites, func(s siteDef) bool { return s.Ruin != uint8(game.RuinCottage) }) {
+		t.Errorf("none of the welcome's %d sites is a house of any shape but a cottage", len(wel.Sites))
 	}
 	op, p, err = ws.recv()
 	if err != nil || op != opBinary || p[0] != viewTerrain || len(p) != 1+wel.W*wel.H {

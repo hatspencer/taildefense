@@ -158,12 +158,24 @@ After every tick the playtest:
 
 - checks the world's invariants (`game.World.Check`);
 - rebuilds a client replica from the wire to see it agrees;
-- fails a wave that won't end.
+- fails a wave that won't end;
+- fails a game whose end changes once it is over.
+
+Most games hold the generator (`Session.Hold`): it is mended before every tick. On the tick the
+evac Huey leaves it is down to nothing instead, so each evac tries that its end stands.
 
 A game is its seed and its command log, so it replays tick for tick.
 `TestBotsFindTheMastAndCarpetBomb` (`carpet_test.go`) has bots unlock, buy and call carpet
 bombing.
 The fuzzers play radio games too: the radio open, or the Huey already called.
+
+One soak game in four is played in a storm (`Session.Storm`), so lightning strikes all game long.
+Half of the seeds of `FuzzCommands` have a storm break over the shrine as the commands begin.
+`TestLightningAsATeamLeaves` has a survivor leave on the tick the lightning strikes.
+
+The bots of the other playtests ready on their own near a break's end, the soak's and the golden
+game's included. `TestLiveBotsHoldNoBreak` (`livebots_test.go`) plays the bots of `--bots` beside
+a person who readies at once. It fails if a break then runs on for more than 2 s.
 
 `internal/playtest/testdata/golden.txt` keeps the golden game's world hash. Any change to how the
 game plays fails it until `./build.sh golden` rewrites it, so the diff shows the change was
@@ -236,6 +248,12 @@ The bots build no catapult pit. Where a way in passes a lake, the kit builds one
 into the water (`CatapultByWater`, `water.go`). `TestACatapultByWaterDrownsAWave` plays two waves
 with one.
 
+The bots build no bait pit either. The kit digs one just outside the walls, where most ways in
+pass (`BaitByTheGate`, `bait.go`). `TestABaitPitTakesAMaulerWithItsHandsFull` has one take
+maulers that hold a survivor. A soak game logs how many survivors a bait pit freed.
+`World.Check` fails when a survivor is held by no living creep, by one in a trap, or by one out
+of reach.
+
 In an armed game:
 
 - the ultimate meter also fills every 10 s of a wave;
@@ -269,6 +287,7 @@ The soak's short set has three armed games: on Hard and Brutal at night, and on 
 asserts that:
 
 - every blade was swung evolved, its ultimate fired and its art used;
+- a survivor with each blade took a gun in hand while its art was under way;
 - Worldbreaker fired;
 - every gun fought evolved;
 - a survivor called a carpet bombing run.
@@ -282,9 +301,15 @@ the last). Player 0 is the host for a change of difficulty or a longer game. A r
 refused. The seed picks a kit to arm the fuzzers' survivors. The second survivor has its evolutions
 taken off, so evolving lands too. The seed also picks the difficulty, so the fuzzers play the
 night as well. They also have a survivor leave and come back (`playtest.OpAway`, logged and
-replayed like a command). The host refuses what an away player sends, as the server would. The
-random commands aim a wall at a teammate now and then, so they try building on someone.
-`TestRandomCommandsBreakNothing` also asks for carpet bombing while it is locked. Halfway
+replayed like a command). The host refuses what an away player sends, as the server would.
+`FuzzCommands` starts with the third survivor down, and one of its seeds has the other two
+drop out. Every playtest fails when a wipe ends the game on a tick nobody went down.
+`TestTheLastSurvivorUpDropsOut` drops the last bot standing on Hard, then lets a real wipe end
+the game. The random commands aim a wall at a teammate now and then, so they try building on
+someone. The seed can also leave a destroyed wall's outline where each weapon art lands, for
+Rebuild all to put up under it. `TestRandomCommandsBreakNothing` also begins a weapon art now
+and then. Half the time a survivor switches weapon under it, and half the time a wall is rebuilt
+in its way. The test also asks for carpet bombing while it is locked. Halfway
 through, it unlocks it, so it gets bought and called.
 
 ## Bad networks
@@ -305,7 +330,12 @@ columns:
 - `on udp`: the share of the case frames came over UDP;
 - `switch`: how often they moved.
 
-It is `TestNetcode`, skipped unless `TD_NETSIM=1`, so `check` stays fast.
+`TestNetcodeSoundbite` runs with it. A player sends a full soundbite up a link of 384 kbit/s
+(`Profile.Bandwidth`). That takes 21 s, longer than the host's idle wait of 15 s. The player must
+stay in the game, and the host must get the soundbite.
+
+Both are skipped unless `TD_NETSIM=1`, so `check` stays fast. There,
+`internal/netplay/slowlink_test.go` covers the slow link with shorter waits, in both directions.
 
 The proxy needs no hooks in the game. Point anything at `netsim.Listen(target, up, down, seed)`
 and connect to its `Addr()`. TCP cannot lose a byte. So on TCP a loss holds its direction for a

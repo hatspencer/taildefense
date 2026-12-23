@@ -20,7 +20,8 @@ import (
 // second (a pair of katanas, a tempered greatsword), then bought up and evolved at the
 // armory, and as many flares as fit. Everything that can be bought is bought, through
 // netplay.Exec at the armory. Where a way in passes a lake, a catapult pit goes down on it that
-// throws into the water (CatapultByWater). An odd kit's team has found the
+// throws into the water (CatapultByWater), and a bait pit goes down outside the walls
+// (BaitByTheGate). An odd kit's team has found the
 // radio mast, so its airstrikes are carpet bombing; an even kit's has not, and may yet.
 type Kit uint64
 
@@ -47,6 +48,7 @@ func (k Kit) Blade(i int) int { return int((uint64(k) + uint64(i)) % uint64(len(
 type Tally struct {
 	Ults    [game.NumWeapons]int // ultimates fired with each weapon in hand
 	Arts    [game.NumWeapons]int // weapon arts used with each weapon in hand
+	Swaps   int                  // times another weapon was taken in hand while an art was under way
 	Breaker int                  // ultimates fired with a greatsword that has Worldbreaker
 	Evolved [game.NumWeapons]int // ticks of a wave each weapon was in hand, evolved
 	Carpets int                  // carpet bombing runs called
@@ -55,7 +57,8 @@ type Tally struct {
 // Kit nudges: an armed survivor's ultimate meter fills in ultEvery seconds of a wave on top of
 // what fighting charges it, and every rotateEvery seconds of a wave it takes another of its
 // weapons in hand (its blade more often than not), so every evolution it carries is fought
-// with.
+// with. In every second weapon art it takes a gun in hand before the art lands, and the blade
+// again after it, as a player does who fires while the art comes back (swap).
 //
 // A short game's waves bring few of the heavies a late game is thick with, the creeps that
 // wind up a slam (brutes, maulers, the abomination), and an armed survivor's blows land on
@@ -167,6 +170,7 @@ func (s *Session) Arm(k Kit) error {
 	w := s.W
 	s.Kit = k
 	s.Tally = make([]Tally, len(w.Players))
+	s.stances = make([]stance, len(w.Players))
 	s.rng = rand.New(rand.NewPCG(uint64(k), w.Seed))
 	w.Carpet = w.Carpet || k%2 == 1
 	gold := make([]int32, len(w.Players))
@@ -203,7 +207,10 @@ func (s *Session) Arm(k Kit) error {
 		}
 		p.Gold = gold[i]
 	}
-	_, err := s.CatapultByWater()
+	if _, err := s.CatapultByWater(); err != nil {
+		return err
+	}
+	_, err := s.BaitByTheGate()
 	return err
 }
 
@@ -291,8 +298,50 @@ func (s *Session) charge() {
 		if p.Alive && p.BuffLeft <= 0 {
 			p.Ult = min(p.Ult+game.Dt/ultEvery, 1)
 		}
-		if ws := &p.Weapons[p.Cur]; p.Alive && ws.Evo != 0 {
+		// A gun in hand only while an art is under way (swap) is not fought with.
+		if ws := &p.Weapons[p.Cur]; p.Alive && ws.Evo != 0 && p.Art == game.ArtNone {
 			s.Tally[p.ID].Evolved[p.Cur]++
+		}
+	}
+}
+
+// stance is what swap knows of a survivor's weapon arts.
+type stance struct {
+	arts     int             // begun so far
+	on       bool            // one is under way
+	from, to game.WeaponKind // the weapon it was begun with and the gun taken in hand, the same for none
+}
+
+// swap has armed survivors take a gun in hand in every second art they begin, each time the next
+// they own, and what they began it with once it has landed.
+func (s *Session) swap() {
+	if s.Kit == 0 {
+		return
+	}
+	for i, p := range s.W.Players {
+		st := &s.stances[i]
+		switch on := p.Art != game.ArtNone; {
+		case on && !st.on:
+			st.on, st.from, st.to = true, p.Cur, p.Cur
+			if st.arts++; st.arts%2 == 0 {
+				continue
+			}
+			for n := range game.NumWeapons {
+				k := (game.WeaponKind(st.arts/2) + n) % game.NumWeapons
+				if !k.Sold() || !p.Weapons[k].Owned {
+					continue
+				}
+				if s.Do(uint8(i), netplay.Cmd{Op: netplay.OpSelect, A: uint8(k)}) == nil {
+					st.to = k
+					s.Tally[i].Swaps++
+				}
+				break
+			}
+		case !on && st.on:
+			st.on = false
+			if st.to != st.from && p.Alive && p.Cur == st.to {
+				_ = s.Do(uint8(i), netplay.Cmd{Op: netplay.OpSelect, A: uint8(st.from)})
+			}
 		}
 	}
 }

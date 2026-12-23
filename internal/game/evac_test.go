@@ -2,6 +2,7 @@ package game
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -411,5 +412,78 @@ func TestAGameLostRefusesATaunt(t *testing.T) {
 		if a.Taunts != 0 || b.Taunts != 0 {
 			t.Errorf("uncalled %v: taunts %d %d", uncalled, a.Taunts, b.Taunts)
 		}
+	}
+}
+
+// How the evac ends the game stands: the generator, on its last legs with the dead at it, is
+// hit on the very tick the Huey leaves, or the army gives up on a radio nobody used. Nothing
+// is lost after it, and nothing later changes it.
+func TestTheEvacsEndStandsWhenTheGeneratorIsHitOnThatTick(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		radio bool
+		out   bool // the Huey takes them; otherwise nobody radios for it in time
+	}{{"pad", false, true}, {"radio", true, true}, {"radio, nobody called", true, false}} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newBare(5)
+			w.LastWave = 20
+			if c.radio {
+				w = newRadio(t, 5, DiffNormal)
+			}
+			a := mustJoin(t, w, "ana")
+			clearLastWave(w)
+			if c.out {
+				if c.radio {
+					w.callEvac(a, w.radioMast)
+				}
+				w.Queue, w.QueueHead = nil, 0
+				w.Evac.Left = Dt
+				untilEvac(t, w, EvacLanded, 1)
+				w.board(a)
+				untilEvac(t, w, EvacDeparting, 1)
+			} else {
+				a.Alive, a.HP, a.Respawn = false, 0, 60 // down, so the brute stays at the generator
+			}
+			w.Evac.Left = 3 // long enough for the brute to be at it
+			core := &w.Structs[w.Core]
+			w.SpawnCreep(CBrute, float32(core.X)-1, core.CY())
+			for i := 0; i < 4*TickRate && w.Phase != PhaseOver; i++ {
+				b := &w.Creeps[len(w.Creeps)-1]
+				b.Siege, b.SiegeLeft = int16(w.Core), 10
+				core.HP = core.MaxHP
+				if w.Evac.Left <= Dt {
+					core.HP, b.Cool = 1, 0 // the brute's blow lands now
+				}
+				keepSafe(w)
+				w.Step()
+			}
+			if w.Phase != PhaseOver || w.Evac.Stage != EvacGone || a.Aboard != c.out || w.Evac.Uncalled == c.out {
+				t.Fatalf("phase %s evac %+v aboard %v", w.Phase, w.Evac, a.Aboard)
+			}
+			if w.CoreFixWait() != CoreRepairWait {
+				t.Fatalf("no blow landed on the generator on the last tick: its repair waits %vs", w.CoreFixWait())
+			}
+			said := 0
+			for _, n := range w.Notes {
+				if strings.Contains(n.Text, "you held out") {
+					said++
+				}
+				if strings.Contains(n.Text, "the generator is gone") {
+					t.Errorf("lost after its end: %q", n.Text)
+				}
+			}
+			if said != 1 {
+				t.Errorf("the end was told %d times: %+v", said, w.Notes)
+			}
+			for i := 0; i < TickRate; i++ {
+				if w.Best != 20 || w.Phase != PhaseOver || w.Evac.Stage != EvacGone {
+					t.Fatalf("%d ticks after the end: held out %d waves, want 20, phase %s, evac stage %d", i, w.Best, w.Phase, w.Evac.Stage)
+				}
+				if err := w.Check(); err != nil {
+					t.Fatal(err)
+				}
+				w.Step()
+			}
+		})
 	}
 }

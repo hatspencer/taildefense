@@ -169,7 +169,8 @@ other docs. Add a term as a new entry, in the same form.
   by people, and one everyone has left waits where it was for the first of them back. A pause
   whose pauser leaves still lifts; with nobody left the hold keeps the game where it is.
 - **Short breaks** (15 s on Normal) keep the pressure on: enough to shop, repair and drop a
-  turret, not enough to wander off. If everyone presses Ready, the countdown jumps to 3 s.
+  turret, not enough to wander off. If everyone presses Ready, the countdown jumps to 3 s. A
+  host's bots ready as soon as every person has, and do not wait for one another.
 - **A long break after every fifth wave** (a minute on Normal) is the time to explore and loot.
   It lines up with the restock (some searched sites refill every fifth wave, but not on brutal), so there is
   something worth going out for. 10 s before it ends, everyone is told to head back.
@@ -250,6 +251,12 @@ other docs. Add a term as a new entry, in the same form.
   brute walks 1.5, and charging like the goliath. Its slam is a brute's size but stuns 3 s; its
   grab holds 0.9 s, throws 7 tiles and the fall takes 35 and stuns 1.2 s; 12% of its health
   shot off frees whoever it holds. A level 4 site's second guard is a mauler from wave 15.
+- **Whoever is held is in arm's reach of what holds them, or free.** A mauler shoved by a
+  shotgun or a greatsword takes its survivor along, by small steps that a wall stops, and one a
+  wall keeps from its hands is let go. Another creep's slam hurts and does not knock them
+  loose. A creep that dies, or that a bait pit takes, drops them where they hang, stunned
+  0.4 s as when it is shot loose. A freeze (cryo, the Overload) only stops the hold's clock:
+  the throw comes that much later.
 - **Hounds** are the dead dogs: from wave 5, in packs of four to eight, 20 health, a quick
   weak bite. They chase at 9 tiles a second (a survivor walks 6 and sprints 9.6), half of them
   sprinters on top of that, and they bite from further than they look, leaping in. You can't
@@ -316,6 +323,8 @@ default, by the owner's decision (it was 40).
   defence has to move out of the walls for the finale.
 - **The generator can't fall during the evac.** The game is decided at the pad, not by a
   stray creep at the base the team has walked away from.
+  How the evac ends the game stands too: a blow on the generator in the tick the Huey leaves,
+  or in the tick the army gives up on the radio, takes nothing back.
 - **Boarding is a hold.** E by the landed Huey (E anywhere once it is down walks you there),
   then a second unhurt beside it; a hit starts it over, like a revive. Aboard, a survivor
   rides along, out of the fight.
@@ -471,7 +480,10 @@ them under the guns is the team's plan, and keeping it honest is the game.
   Decisions at the edges: a bait pit pulls only what has a clear straight walk to its middle,
   and a creep dragged into a wall or gate stops there, so nothing is ever pulled through one;
   bosses are never moved, brutes and maulers dragged at 3.5 tiles a second, not 8; the first
-  pit to take a creep keeps it; a held or thrown creep neither walks nor attacks, and a thrown
+  pit to take a creep keeps it; a mauler dragged off lets go of the survivor in its hands, and
+  drops its arms if it was only reaching (the pit used to take the hold with it: the survivor
+  stood pinned for its 4 to 6 s, then was hauled to it through walls and thrown; the pit saves
+  a teammate, as shooting the mauler does); a held or thrown creep neither walks nor attacks, and a thrown
   one is out of the targeting grid, so nothing can shoot it in the air. The throw's spread
   and distance come off the sim's own RNG, so the same seed throws the same way.
 - **The catapult is aimed, and so it is dear.** It used to throw any way the dice said, kept
@@ -1502,9 +1514,13 @@ melee a way to play, and give the far sites something only they hold (`internal/
   landing for 2.4 times the damage within 3 tiles with six times the stun, 9 s) is a way into
   one. Both go straight at the point and stop short of the first thing in the way: the
   survivor's whole box is swept along the line, so neither clips a rock's corner, and a wall
-  built under a leap brings the survivor down where they are. Tying the art to the blade in hand rather than a slot keeps the dash for everyone else,
-  costs no armory gold, and makes switching to the blade a decision. Q stays each weapon's
-  ultimate: Crimson Tempest and Worldsplitter (below).
+  built under a leap brings the survivor down where they are. Flash Draw's line is swept again
+  as the cut comes, so a wall a teammate rebuilt in the stance stops it short. An art is dealt
+  with its own blade's numbers, whatever was taken in hand meanwhile: switching is never
+  refused, here as under an ultimate or a stun, and it changes nothing. Tying the art to the
+  blade in hand rather than a slot keeps the dash for everyone else, costs no armory gold, and
+  makes switching to the blade a decision. Q stays each weapon's ultimate: Crimson Tempest and
+  Worldsplitter (below).
 - **Two evolutions, as a turret's.** Once the four tracks add up to 12 levels, 5000 gold (the
   crowbar's 3000) picks one of two for good: Crimson Fang (bleed that chains and heals) or Moonlit Edge (reach); Ashen
   Colossus (fire) or Stormbreaker (lightning). The same rule as the turrets', so it reads at once.
@@ -1748,7 +1764,11 @@ a downed survivor's countdown was only a pause, so a team could all go down to a
 stand up again at the base for nothing; the respawn should cost, and the harder modes are where
 it should cost most. Easy and normal keep the respawn as the safety net. The host can override it (`WIPE`, `internal/game/wipe.go`): `over` ends the game on every difficulty, `respawn` on none, and the downed come back at the base once their revive runs out; the default follows the difficulty. The rule is kept through a restart and a change of difficulty (`World.Wipes`). The evac is spared:
 whoever got aboard gets away, and those left behind are left behind already. A survivor who has
-left doesn't count, so one player dropping out doesn't hold the game up or end it.
+left doesn't count, so one player dropping out doesn't hold the game up or end it. A wipe is
+somebody going down with nobody left standing, never somebody leaving: when the last one up drops
+out, the downed wait out their countdowns and stand up at the base, and the game is lost only
+if a later fall leaves nobody standing. Someone could pull the plug on purpose to dodge a wipe;
+that is the price of a bad connection costing the team nothing.
 The bots play to it: the last one standing, with creeps on it or round the downed, breaks
 off any revive and holds at the generator until the countdowns put the others back
 (`holdOut` in `internal/netplay/bot.go`). Without that they walked one after another into the

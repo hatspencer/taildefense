@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"math/rand/v2"
 )
@@ -333,6 +334,25 @@ func (w *World) stepEvac() {
 			p.X, p.Y = e.X, e.Y
 		}
 	}
+}
+
+// checkEnd is World.Check's part for a game the evac ended: the generator did not fall on top
+// of it, and the waves held out are the evac's to say.
+func (w *World) checkEnd() error {
+	if w.Phase != PhaseOver || w.Evac.Stage != EvacGone {
+		return nil
+	}
+	if hp := w.Structs[w.Core].HP; hp <= 0 {
+		return fmt.Errorf("the generator fell, on %v hp, in a game the evac had ended", hp)
+	}
+	held := w.Wave
+	if w.RadioEvac() {
+		held = w.evacHeld
+	}
+	if !w.Evac.Uncalled && w.Best != held {
+		return fmt.Errorf("the Huey is away and the team held out %d waves, not %d", w.Best, held)
+	}
+	return nil
 }
 
 // smoothstep eases k, clamped to 0..1, in and out: 0 and 1 at the ends, still at both.
