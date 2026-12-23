@@ -45,24 +45,7 @@ func (s *Session) CatapultByWater() (bool, error) {
 	gold := p.Gold
 	p.Gold = 1 << 24
 	defer func() { p.Gold = gold }()
-
-	ways := map[[2]int]int{}
-	var tiles [][2]int // ways' keys in the order they are met, so the choice is the same every time
-	for _, sp := range w.SpawnPts {
-		x, y := int(sp[0]), int(sp[1])
-		for range 2 * (w.W + w.H) {
-			at := [2]int{x, y}
-			if ways[at] == 0 {
-				tiles = append(tiles, at)
-			}
-			ways[at]++
-			nx, ny, ok := w.StepIn(x, y)
-			if !ok {
-				break
-			}
-			x, y = nx, ny
-		}
-	}
+	ways, tiles := waysIn(w)
 	best, bx, by, bf := float32(0), 0, 0, uint8(0)
 	for _, at := range tiles {
 		if w.CanBuildFrom(p, game.STrapCatapult, at[0]-1, at[1]-1) != nil {
@@ -78,30 +61,56 @@ func (s *Session) CatapultByWater() (bool, error) {
 	if best == 0 {
 		return false, nil
 	}
-	x, y := p.X, p.Y
-	p.X, p.Y = float32(bx)+.5, float32(by)+.5
-	c := netplay.Cmd{Op: netplay.OpBuild, A: uint8(game.STrapCatapult), B: bf, X: float32(bx - 1), Y: float32(by - 1)}
-	if err := s.Do(0, c); err != nil {
-		return false, fmt.Errorf("a catapult by the water, %+v: %w", c, err)
-	}
-	for t := 0; !catapultAt(w, bx, by); t++ {
-		if t > 5*game.TickRate {
-			return false, fmt.Errorf("the catapult by the water at %d,%d was not built", bx, by)
-		}
-		if err := s.Step(); err != nil {
-			return false, err
-		}
-	}
-	p.X, p.Y = x, y
-	return true, nil
+	return true, s.buildTrap(game.STrapCatapult, bx, by, bf)
 }
 
-// catapultAt reports whether a catapult pit stands with its middle on tile x, y.
-func catapultAt(w *game.World, x, y int) bool {
-	for i := range w.Structs {
-		if s := &w.Structs[i]; s.Alive && s.Kind == game.STrapCatapult && int(s.CX()) == x && int(s.CY()) == y {
-			return true
+// waysIn is how many of the ways in to the generator pass each tile, from every place a wave
+// comes in, and those tiles in the order they are met, so a choice among them is the same every
+// time.
+func waysIn(w *game.World) (ways map[[2]int]int, tiles [][2]int) {
+	ways = map[[2]int]int{}
+	for _, sp := range w.SpawnPts {
+		x, y := int(sp[0]), int(sp[1])
+		for range 2 * (w.W + w.H) {
+			at := [2]int{x, y}
+			if ways[at] == 0 {
+				tiles = append(tiles, at)
+			}
+			ways[at]++
+			nx, ny, ok := w.StepIn(x, y)
+			if !ok {
+				break
+			}
+			x, y = nx, ny
 		}
 	}
-	return false
+	return ways, tiles
+}
+
+// buildTrap has player 0 build a trap of kind k with its middle on tile x, y, facing f, through
+// the command path. They are set down beside it to build it and put back after.
+func (s *Session) buildTrap(k game.StructKind, x, y int, f uint8) error {
+	w, p := s.W, s.W.Players[0]
+	px, py := p.X, p.Y
+	defer func() { p.X, p.Y = px, py }()
+	p.X, p.Y = float32(x)+.5, float32(y)+.5
+	c := netplay.Cmd{Op: netplay.OpBuild, A: uint8(k), B: f, X: float32(x - 1), Y: float32(y - 1)}
+	if err := s.Do(0, c); err != nil {
+		return fmt.Errorf("a %s, %+v: %w", game.Structs[k].Name, c, err)
+	}
+	for t := 0; !trapAt(w, k, x, y); t++ {
+		if t > 5*game.TickRate {
+			return fmt.Errorf("the %s at %d,%d was not built", game.Structs[k].Name, x, y)
+		}
+		if err := s.Step(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// trapAt reports whether a trap of kind k lies on tile x, y.
+func trapAt(w *game.World, k game.StructKind, x, y int) bool {
+	si := w.FloorAt(x, y)
+	return si >= 0 && w.Structs[si].Kind == k
 }

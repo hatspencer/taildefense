@@ -95,6 +95,9 @@ func (w *World) Check() error {
 	if w.Phase != PhaseOver && !w.Structs[w.Core].Alive {
 		return fmt.Errorf("the generator is gone in phase %s", w.Phase)
 	}
+	if err := w.checkEnd(); err != nil {
+		return err
+	}
 	if err := w.checkRadio(); err != nil {
 		return err
 	}
@@ -103,6 +106,9 @@ func (w *World) Check() error {
 	}
 
 	for _, p := range w.Players {
+		if err := w.checkHeld(p); err != nil {
+			return err
+		}
 		if !w.inside(p.X, p.Y) {
 			return fmt.Errorf("%s at %v,%v, off the map", p.Name, p.X, p.Y)
 		}
@@ -184,6 +190,29 @@ func (w *World) Check() error {
 	}
 	if n := w.burningFlares(); n > flareMost {
 		return fmt.Errorf("%d flares burning, more than %d", n, flareMost)
+	}
+	return nil
+}
+
+// checkHeld reports survivor p pinned by nothing: held, but not by a living creep that has them
+// in its hands, within its reach and free to throw them.
+func (w *World) checkHeld(p *Player) error {
+	if !p.held {
+		return nil
+	}
+	i := w.creepIndex(p.holder)
+	if i < 0 {
+		return fmt.Errorf("%s is held by creep %d, which is gone", p.Name, p.holder)
+	}
+	c := &w.Creeps[i]
+	name := Creeps[c.Kind].Name
+	switch {
+	case c.grip != p.ID+1:
+		return fmt.Errorf("%s is held by creep %d (%s), which holds %d", p.Name, c.ID, name, int(c.grip)-1)
+	case c.trapped():
+		return fmt.Errorf("%s is held by creep %d (%s), which a trap has", p.Name, c.ID, name)
+	case !c.reaches(p, .01):
+		return fmt.Errorf("%s at %.2f,%.2f is held by creep %d (%s) at %.2f,%.2f, out of its reach", p.Name, p.X, p.Y, c.ID, name, c.X, c.Y)
 	}
 	return nil
 }

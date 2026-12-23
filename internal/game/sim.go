@@ -79,10 +79,12 @@ func (w *World) Step() {
 
 	w.settleShrines()
 	w.stepWanderers()
-	w.stepWeather()
-	w.updateFlow()
+	// Creeps have come and gone since the last tick's end, so both are made again before the
+	// first thing that asks for the creeps near a point: the weather's lightning.
 	w.grid.build(w.Creeps)
 	w.indexCreeps()
+	w.stepWeather()
+	w.updateFlow()
 	w.stepPlayers()
 	w.stepTurrets()
 	w.stepGates()
@@ -898,6 +900,7 @@ func (w *World) hurtPlayer(p *Player, dmg float32) {
 	if p.HP <= 0 {
 		p.HP = 0
 		p.Alive = false
+		w.fell = true
 		p.Tally.Downs++
 		p.Respawn = w.diff().Revive
 		p.Firing = false
@@ -911,11 +914,12 @@ func (w *World) hurtPlayer(p *Player, dmg float32) {
 }
 
 // teamDown reports whether, in a game that ends that way (Wipes: hard and brutal, unless the
-// host chose otherwise), every survivor in the game is down at once: nobody is left standing to revive the rest,
-// so the generator falls and the game is over. Not in the evac, where the Huey is the way
-// out and those aboard still get away; a survivor who has left is not counted.
+// host chose otherwise), a survivor went down this tick and left nobody standing to revive
+// the rest, so the generator falls and the game is over. Not in the evac, where the Huey is
+// the way out and those aboard still get away. A survivor who has left is not counted, and
+// leaving is no fall: the last one up dropping out leaves the downed to wait out the revive.
 func (w *World) teamDown() bool {
-	if !w.Wipes() || w.Phase == PhaseEvac || w.Phase == PhaseOver {
+	if !w.fell || !w.Wipes() || w.Phase == PhaseEvac || w.Phase == PhaseOver {
 		return false
 	}
 	n := 0
@@ -1202,7 +1206,8 @@ func (s shot) shoveAt(t float32) float32 {
 	return s.shove*near + s.shoveFar
 }
 
-// push moves creep i up to d along dx, dy, as far as it is free to go; bosses stand firm.
+// push moves creep i up to d along dx, dy, as far as it is free to go, and whoever it holds
+// with it; bosses stand firm.
 func (w *World) push(i int32, dx, dy, d float32) {
 	c := &w.Creeps[i]
 	if c.Kind.Boss() {
@@ -1215,6 +1220,9 @@ func (w *World) push(i int32, dx, dy, d float32) {
 			break
 		}
 		c.X, c.Y = nx, ny
+	}
+	if p := w.holding(c); p != nil {
+		w.carry(c, p)
 	}
 }
 
@@ -1850,6 +1858,9 @@ func (w *World) reap() {
 			i++
 			continue
 		}
+		if p := w.holding(c); p != nil {
+			w.letGo(c, p)
+		}
 		wet := w.drowned(c)
 		if wet {
 			w.Blasts = append(w.Blasts, Blast{c.X, c.Y, Creeps[c.Kind].Radius, BlastSplash})
@@ -1882,14 +1893,16 @@ func (w *World) reap() {
 		w.Structs[w.Core].HP = 0
 		w.note(2, "everyone is down  ·  with nobody to hold it, the generator falls")
 	}
+	w.fell = false
 	for i := range w.Structs {
 		s := &w.Structs[i]
 		if !s.Alive || s.HP > 0 {
 			continue
 		}
-		if i == w.Core && w.Phase == PhaseEvac {
+		if i == w.Core && (w.Phase == PhaseEvac || w.Phase == PhaseOver) {
 			// The Huey is the way out now: the generator holds on its last legs, so a game
-			// played to the end is not lost a minute from the ride home.
+			// played to the end is not lost a minute from the ride home. Nor is one the evac
+			// ended earlier this very tick (stepEvac, stepRadio): that end stands.
 			s.HP = 1
 			continue
 		}

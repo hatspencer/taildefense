@@ -82,11 +82,14 @@ Browser                   local td (web.Session)               host td (netplay.
   - After the join a message is refused, and the connection ended, past its type's cap: 512
     bytes for a command (at most 268), 1 MiB for a soundbite, 64 for anything else (an echo
     is 12).
-  - Nothing over TCP for 15 s, either way, and the other side is taken for gone: the host
+  - Not a byte over TCP for 15 s, either way, and the other side is taken for gone: the host
     sends each player its stats every 2 s, and a player's `td` an empty echo every 3 s, which
     it drops when it comes back. Without that, a machine that slept or left the network held
     its connection until the kernel gave up retransmitting, minutes: a player frozen on a
-    host gone, and a host refusing that player's rejoin as already in the game.
+    host gone, and a host refusing that player's rejoin as already in the game. A player who
+    takes none of what the host writes for 10 s is let go too. Both waits start again as
+    bytes move, not with each message (`internal/netplay/idleconn.go`): a soundbite takes
+    longer than either on a slow link, and the echoes wait behind it.
   - A soundbite (a player's own MP3, `internal/netplay/soundbite.go`) comes at most once a
     connection: a second ends it. It is checked in the player's reader, off the tick (an MP3
     of at most 60 s, by walking its frames), and one that is not is dropped with a toast to its
@@ -94,7 +97,10 @@ Browser                   local td (web.Session)               host td (netplay.
     leaves (the field report still names them) and dropped when they come back on a new
     connection or a newcomer takes their place. A restart keeps only the connected players'
     and moves them to their new IDs: the new game holds only who is connected, numbered again
-    (`game.World.Restart`), and the host finds each peer's and each bot's player in it by login. At a game's end only the MVP's is sent, to everyone, once: up to 1 MiB a
+    (`game.World.Restart`), and the host finds each peer's and each bot's player in it by
+    login. A player whose queue is full at the restart is owed the welcome: it goes once there
+    is room, and no frame of the new game before it (`Server.welcomed`). At a game's end only
+    the MVP's is sent, to everyone, once: up to 1 MiB a
     player each game, ahead of the frame that ends it on TCP. Going up, a soundbite holds the
     player's TCP writer for as long as a megabyte takes on their link, so nothing that must
     not wait writes there itself: the session's commands and echoes go from a goroutine of

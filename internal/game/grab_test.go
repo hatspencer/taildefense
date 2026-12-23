@@ -192,3 +192,143 @@ func TestASurvivorWhoLeftIsNotHurtNorHeld(t *testing.T) {
 		t.Fatal("back, and stunned")
 	}
 }
+
+// checked steps w and fails the test on a broken invariant, or if p was moved through something
+// a survivor can't walk through, or further than a tick's flight carries them.
+func checked(t *testing.T, w *World, p *Player) {
+	t.Helper()
+	x, y := p.X, p.Y
+	w.Step()
+	if err := w.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if !sweptClear(w, x, y, p.X, p.Y) {
+		t.Fatalf("moved through a wall, from %.2f,%.2f to %.2f,%.2f", x, y, p.X, p.Y)
+	}
+	if d := abs32(p.X-x) + abs32(p.Y-y); d > 1 {
+		t.Fatalf("moved %.1f tiles in one tick, from %.2f,%.2f to %.2f,%.2f", d, x, y, p.X, p.Y)
+	}
+}
+
+// A bait pit that goes off takes the mauler and leaves the survivor it was holding: they are on
+// their feet again within the moment a drop takes, where they hung, not pinned until the pit
+// lets go nor hauled after the mauler, with open ground between or a wall put up since.
+func TestABaitPitFreesWhoTheMaulerHolds(t *testing.T) {
+	for _, walled := range []bool{false, true} {
+		w, p, c, cx := grabbed(t, CMauler)
+		pit := w.place(STrapBait, int(cx)-7, int(c.Y)-1, -1)
+		s := &w.Structs[pit]
+		for i := range baitMin - 1 {
+			w.SpawnCreep(CWalker, s.CX()-1+float32(i), s.CY())
+		}
+		c = &w.Creeps[0]
+		checked(t, w, p)
+		if !c.Held() || s.Hold <= 0 {
+			t.Fatal("the pit did not take the mauler holding the survivor")
+		}
+		x, y := p.X, p.Y
+		for i := 0; i < int(TickRate*(baitHold+1)); i++ {
+			if walled && i == TickRate*3/2 {
+				for ty := int(y) - 3; ty <= int(y)+3; ty++ {
+					w.place(SWall, int(cx)-2, ty, -1)
+				}
+			}
+			checked(t, w, p)
+			if p.Held() {
+				t.Fatalf("walled %v: still pinned %.1f s after the pit took the mauler", walled, float32(i+1)*Dt)
+			}
+			if p.Airborne() {
+				t.Fatalf("walled %v: thrown by a mauler in a bait pit", walled)
+			}
+			if i == TickRate/2 && p.Stunned() {
+				t.Fatalf("walled %v: not on their feet half a second after the drop", walled)
+			}
+		}
+		if p.X != x || p.Y != y {
+			t.Fatalf("walled %v: moved from %.2f,%.2f to %.2f,%.2f", walled, x, y, p.X, p.Y)
+		}
+		if c.grip != 0 || c.grab <= 0 {
+			t.Fatalf("walled %v: grips %d, may grab again in %.1f s", walled, c.grip, c.grab)
+		}
+	}
+}
+
+// A mauler a bait pit takes while it reaches for a survivor drops its arms: it does not close
+// its hands on whoever stands there when the pit lets go, seconds later, with nothing to see.
+func TestABaitPitStopsAReach(t *testing.T) {
+	w, _, x, y := stoodOut(t, 14)
+	w.place(STrapBait, int(x)+4, int(y)-1, -1)
+	for i := range baitMin - 1 {
+		w.SpawnCreep(CWalker, x+4.5+float32(i), y)
+	}
+	w.SpawnCreep(CMauler, x+11, y)
+	c := &w.Creeps[baitMin-1]
+	c.lunge, c.lungeAt, c.gripHP = .3, 1, c.HP
+	stepTrapsOnce(w)
+	if !c.Held() || c.lunge != 0 || c.grab <= 0 {
+		t.Fatalf("held %v, still reaching for %.2f s, may reach again in %.2f", c.Held(), c.lunge, c.grab)
+	}
+}
+
+// A mauler shoved with a survivor in its hands takes them along; a wall between stops them
+// rather than being jumped, and out of its reach they are let go.
+func TestAShoveNeverHaulsTheHeldThroughAWall(t *testing.T) {
+	for _, walled := range []bool{false, true} {
+		w, p, x, y := stoodOut(t, 14)
+		w.SpawnCreep(CMauler, x+11, y)
+		c := &w.Creeps[0]
+		for ty := int(y) - 3; ty <= int(y)+1; ty++ {
+			for tx := int(x) + 5; tx <= int(x)+13; tx++ {
+				w.Terrain[ty*w.W+tx] = TGrass
+			}
+		}
+		p.X, p.Y = c.X, c.Y-1.4
+		w.grabHold(c, &Creeps[CMauler], p)
+		w.grid.build(w.Creeps)
+		w.indexCreeps()
+		checked(t, w, p)
+		if walled {
+			w.place(SWall, int(c.X)-1, int(p.Y), -1)
+		}
+		px := p.X
+		c.stunLeft = .5 // the blow's own stun: nothing but the shove moves them
+		w.push(0, -1, 0, 4)
+		if c.X > x+9.5 {
+			t.Fatalf("shoved only to %.2f from %.2f", c.X, x+11)
+		}
+		if err := w.Check(); err != nil {
+			t.Fatalf("walled %v: %v", walled, err)
+		}
+		if p.held == walled || !walled && p.X > px-1.5 || walled && p.X < float32(int(x)+11) {
+			t.Fatalf("walled %v: held %v, at %.2f from %.2f, the mauler at %.2f", walled, p.held, p.X, px, c.X)
+		}
+		for range TickRate {
+			checked(t, w, p)
+		}
+	}
+}
+
+// Another creep's slam hurts a survivor in a mauler's hands but does not knock them out of
+// them, to be hauled back over whatever stands between.
+func TestASlamLeavesTheHeldInItsHands(t *testing.T) {
+	w, p, c, _ := grabbed(t, CMauler)
+	x, y, hp := p.X, p.Y, p.HP
+	w.slamLands(&Effect{Kind: EffSlam, X: c.X - 2, Y: c.Y, R: slams[CBrute].radius, Damage: slams[CBrute].hurt, Lv: uint8(CBrute)})
+	if p.HP >= hp || !p.held || p.X != x || p.Y != y {
+		t.Fatalf("hp %.0f of %.0f, held %v, moved from %.2f,%.2f to %.2f,%.2f", p.HP, hp, p.held, x, y, p.X, p.Y)
+	}
+	if err := w.Check(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Whoever a dying mauler holds is dropped in the tick it dies, where they hang.
+func TestADyingMaulerDropsWhoItHolds(t *testing.T) {
+	w, p, c, _ := grabbed(t, CMauler)
+	c.Burn, c.BurnDPS, c.HP = 1, 1e6, 1 // of its burns, after the survivors have acted
+	x, y := p.X, p.Y
+	checked(t, w, p)
+	if len(w.Creeps) != 0 || p.held || p.X != x || p.Y != y {
+		t.Fatalf("%d creeps left, held %v, moved from %.2f,%.2f to %.2f,%.2f", len(w.Creeps), p.held, x, y, p.X, p.Y)
+	}
+}

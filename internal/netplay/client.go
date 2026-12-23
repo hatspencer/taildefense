@@ -88,6 +88,7 @@ func DecodeWelcome(p []byte) (Welcome, error) {
 		s := game.Site{Kind: game.SiteKind(d.u8()), X: int16(d.u16()), Y: int16(d.u16()), W: d.u8(), H: d.u8()}
 		s.SX, s.SY, s.Tier, s.Guard = unq(d.u16()), unq(d.u16()), d.u8(), d.u8()
 		s.Yaw = float32(d.u8()) / 256 * 2 * math.Pi
+		s.Ruin = game.RuinKind(d.u8())
 		w.Sites = append(w.Sites, s)
 	}
 	n = int(d.uv())
@@ -177,15 +178,16 @@ func WithPort(addr string) string {
 	return net.JoinHostPort(strings.Trim(addr, "[]"), strconv.Itoa(DefaultPort))
 }
 
-func dial(ctx context.Context, addr string, h Hello) (net.Conn, *bufio.Reader, *bufio.Writer, error) {
+func dial(ctx context.Context, addr string, h Hello) (*idleConn, *bufio.Reader, *bufio.Writer, error) {
 	var d net.Dialer
-	c, err := d.DialContext(ctx, "tcp", WithPort(addr))
+	nc, err := d.DialContext(ctx, "tcp", WithPort(addr))
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if tc, ok := c.(*net.TCPConn); ok {
+	if tc, ok := nc.(*net.TCPConn); ok {
 		_ = tc.SetNoDelay(true)
 	}
+	c := &idleConn{Conn: nc}
 	bw := bufio.NewWriter(c)
 	b, _ := json.Marshal(h)
 	if err := writeMsg(bw, MsgHello, b); err != nil {
@@ -246,6 +248,7 @@ func Dial(ctx context.Context, addr string, h Hello) (*Client, Welcome, error) {
 	cl := &Client{conn: c, bw: bw, msgs: make(chan Msg, 256), ev: make(chan event, 256), ctl: make(chan byte, ctlQueue),
 		done: make(chan struct{}), udpVia: h.UDPVia}
 	quiet := idle(h.Idle)
+	c.readWait = quiet
 	go cl.read(br, quiet)
 	go cl.dispatch()
 	go cl.writeControl()
@@ -255,9 +258,8 @@ func Dial(ctx context.Context, addr string, h Hello) (*Client, Welcome, error) {
 
 func (c *Client) read(br *bufio.Reader, quiet time.Duration) {
 	for {
-		// The host sends its stats every 2 s if nothing else: nothing for the idle wait is a
-		// host gone, its machine asleep or off the network.
-		_ = c.conn.SetReadDeadline(time.Now().Add(quiet))
+		// The host sends its stats every 2 s if nothing else: not a byte for the idle wait
+		// (idleConn) is a host gone, its machine asleep or off the network.
 		typ, p, err := readMsgMax(br, hostLimit)
 		if err != nil {
 			switch {

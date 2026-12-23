@@ -10,7 +10,7 @@ import (
 // unlocks carpet bombing for the team, buy it at the armory and call runs of it on the waves.
 func TestBotsFindTheMastAndCarpetBomb(t *testing.T) {
 	t.Parallel()
-	const seed, players, waves = 1, 2, 3
+	const seed, players, waves = 1, 2, 5 // the bots may shop for two breaks before they buy it
 	s := New(seed, game.DiffNormal, players)
 	s.Hold, s.NoHash = true, true
 	if err := s.Arm(2); err != nil { // an even kit: the mast still to be found

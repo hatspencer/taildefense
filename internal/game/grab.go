@@ -11,6 +11,9 @@ import "math"
 // that hurts and stuns, or sooner against a wall, which hurts the same. Both are faster than
 // the brute and the abomination, and charge (sprint.go) to close in, so keeping clear of them
 // takes running, not walking.
+//
+// Whoever is held is in the creep's hands on every tick, within its reach (World.Check): what
+// moves the creep takes them along (carry), and what takes or kills it frees them (letGo).
 
 // grabDef is a kind's grab.
 type grabDef struct {
@@ -47,20 +50,19 @@ func (w *World) creepGrab(c *Creep, d *CreepDef, tp *Player) bool {
 		return false
 	}
 	if c.grip > 0 {
-		p := w.Players[c.grip-1]
-		if !p.Alive || !p.Connected || !p.held || p.holder != c.ID {
-			c.grip = 0
+		p := w.holding(c)
+		if p == nil {
 			return false
 		}
 		c.Swing = SwingWindup
-		// Held up in front of it: drawn in to its hands from where they stood, so never into
-		// a wall the creep stands by.
-		ax, ay := float32(math.Cos(float64(c.Face))), float32(math.Sin(float64(c.Face)))
-		p.X, p.Y = Move(w, p.X, p.Y, c.X+ax*(d.Radius+.2)-p.X, c.Y+ay*(d.Radius+.2)-p.Y)
+		if !w.carry(c, p) {
+			return true
+		}
 		if c.hold -= Dt; c.hold > 0 {
 			return true
 		}
 		// Over its shoulder, behind it.
+		ax, ay := float32(math.Cos(float64(c.Face))), float32(math.Sin(float64(c.Face)))
 		c.grip, c.grab = 0, gd.every
 		c.Swing = SwingStrike
 		p.held = false
@@ -109,9 +111,58 @@ func (w *World) grabbable(c *Creep, d *CreepDef, tp *Player) bool {
 	if tp == nil || !tp.Alive || !tp.Connected || tp.held || tp.fly > 0 || tp.Shield > 0 || tp.unstoppable() || tp.steady > 0 {
 		return false
 	}
-	dx, dy := tp.X-c.X, tp.Y-c.Y
-	r := d.Radius + PlayerRadius + grabs[c.Kind].reach
+	return c.reaches(tp, 0)
+}
+
+// reaches reports whether p is within c's arms' reach, and slack more.
+func (c *Creep) reaches(p *Player, slack float32) bool {
+	dx, dy := p.X-c.X, p.Y-c.Y
+	r := Creeps[c.Kind].Radius + PlayerRadius + grabs[c.Kind].reach + slack
 	return dx*dx+dy*dy <= r*r
+}
+
+// holding is the survivor in c's hands, or nil; its hands are empty once they have gone down
+// or left the game.
+func (w *World) holding(c *Creep) *Player {
+	if c.grip == 0 {
+		return nil
+	}
+	p := w.Players[c.grip-1]
+	if !p.Alive || !p.Connected || !p.held || p.holder != c.ID {
+		c.grip = 0
+		return nil
+	}
+	return p
+}
+
+// carryStep is the longest step, in tiles, a held survivor is drawn in by at a time.
+const carryStep = .25
+
+// carry draws p, whom c holds, in to its hands, held up in front of it: from where they stood
+// when it caught them, and along with it when something shoves it. In small steps, so never
+// into a wall nor over one; if what stands between keeps them out of its reach, it lets go,
+// and carry reports false.
+func (w *World) carry(c *Creep, p *Player) bool {
+	r := Creeps[c.Kind].Radius + .2
+	dx := c.X + float32(math.Cos(float64(c.Face)))*r - p.X
+	dy := c.Y + float32(math.Sin(float64(c.Face)))*r - p.Y
+	n := int(sqrt32(dx*dx+dy*dy)/carryStep) + 1
+	for range n {
+		p.X, p.Y = Move(w, p.X, p.Y, dx/float32(n), dy/float32(n))
+	}
+	if !c.reaches(p, 0) {
+		w.letGo(c, p)
+		return false
+	}
+	return true
+}
+
+// letGo has c open its hands: p, whom it holds, is dropped where they hang, a moment to find
+// their feet, and it waits before it grabs again.
+func (w *World) letGo(c *Creep, p *Player) {
+	c.grip, c.grab = 0, grabs[c.Kind].every
+	p.held = false
+	p.stun(.4)
 }
 
 // grabHold has c pick tp up.
@@ -129,16 +180,17 @@ func (w *World) grabHold(c *Creep, d *CreepDef, tp *Player) {
 // is over, or sooner against whatever stops them, and the fall hurts and stuns.
 func (w *World) stepHeld(p *Player) {
 	if p.held {
-		// Its holder gone, or shot loose: dropped where they hang, a moment to find their feet.
-		// Checked here rather than in the creep's tick, which a hit's stun skips.
+		// Its holder gone, or shot loose: checked here rather than in the creep's tick, which a
+		// hit's stun skips.
 		i := w.creepIndex(p.holder)
 		if i >= 0 && w.Creeps[i].grip == p.ID+1 {
 			c := &w.Creeps[i]
 			if c.HP >= c.gripHP-grabs[c.Kind].free*c.MaxHP {
 				return
 			}
-			c.grip, c.grab = 0, grabs[c.Kind].every
+			w.letGo(c, p)
 			w.note(1, "%s is free of the %s", p.Name, Creeps[c.Kind].Name)
+			return
 		}
 		p.held = false
 		p.stun(.4)
@@ -170,6 +222,9 @@ func (w *World) stepHeld(p *Player) {
 
 // Held reports whether survivor p is in a creep's hands.
 func (p *Player) Held() bool { return p.held }
+
+// Holder is the id of the creep survivor p is in the hands of, and whether they are in any.
+func (p *Player) Holder() (id uint16, ok bool) { return p.holder, p.held }
 
 // Airborne reports whether survivor p is flying through the air, thrown.
 func (p *Player) Airborne() bool { return p.fly > 0 }

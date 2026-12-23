@@ -280,8 +280,8 @@ func (w *World) breakHold(i int32) {
 		// No note: only a blade breaks a slam, in the swinger's own sight, and a cleave across
 		// a pack would fill the team's log with one line a creep.
 	}
-	if c.grip > 0 {
-		c.grip, c.grab = 0, grabs[c.Kind].every
+	if p := w.holding(c); p != nil {
+		w.letGo(c, p)
 		w.note(1, "the %s is stunned and lets go", Creeps[c.Kind].Name)
 	}
 	if c.lunge > 0 {
@@ -608,25 +608,37 @@ func (w *World) stepArt(p *Player) {
 	}
 	art := p.Art
 	p.Art, p.ArtLeft = ArtNone, 0
-	st := w.playerStats(p)
-	w.shooter, w.mastery, w.crit, w.critMul = int8(p.ID), p.mastery(), st.Crit, st.CritMul
+	// The art is its own weapon's, whatever was taken in hand while it was under way (Select).
+	k := artWeapon(art)
+	st := p.Weapons[k].Stats(k)
+	w.shooter, w.mastery, w.crit, w.critMul = int8(p.ID), st.Mastery, st.Crit, st.CritMul
 	defer func() { w.shooter, w.mastery, w.crit, w.critMul = -1, 0, 0, 0 }()
 	switch art {
 	case ArtFlash:
-		w.flashDraw(p)
+		w.flashDraw(p, st)
 	case ArtSkyfall:
-		w.skyfall(p)
+		w.skyfall(p, st)
 	case ArtHomeRun:
-		w.homeRun(p)
+		w.homeRun(p, st)
 	case ArtSplit:
 		w.worldsplit(p)
 	}
 }
 
+// artWeapon is the weapon art a is struck with.
+func artWeapon(a uint8) WeaponKind {
+	switch a {
+	case ArtFlash:
+		return WKatana
+	case ArtHomeRun:
+		return WCrowbar
+	}
+	return WGreat // Skyfall and Worldsplitter
+}
+
 // homeRun is the crowbar's swing with everything behind it: a wide arc in front (all the way
 // round, Bonebreaker's), every creep in it hit hard, stunned and hurled away.
-func (w *World) homeRun(p *Player) {
-	st := w.playerStats(p)
+func (w *World) homeRun(p *Player, st Stats) {
 	half, stun, kind := float32(homeHalf), float32(homeStun), uint8(TracerHomeRun)
 	if p.evo(WCrowbar) == 1 {
 		half, stun, kind = math.Pi, stun*boneStun, TracerHomeRound
@@ -677,10 +689,11 @@ func (w *World) scrap(p *Player, hits []int32) {
 }
 
 // flashDraw is the katana's drawn cut: the survivor goes the whole way at once, and every creep
-// within flashWidth of the line takes it.
-func (w *World) flashDraw(p *Player) {
-	st := w.playerStats(p)
-	x0, y0, x1, y1 := p.X, p.Y, p.artX, p.artY
+// within flashWidth of the line takes it. What went up in the way during the stance (a wall
+// rebuilt) stops them short of it.
+func (w *World) flashDraw(p *Player, st Stats) {
+	x0, y0 := p.X, p.Y
+	x1, y1 := w.sweepTo(x0, y0, p.artX, p.artY)
 	cands := w.inLine(w.near[:0], x0, y0, x1, y1, flashWidth)
 	w.near = cands[:0]
 	hits := append([]int32(nil), cands...)
@@ -693,10 +706,27 @@ func (w *World) flashDraw(p *Player) {
 	p.Swings++
 }
 
-// skyfall is the greatsword coming down where the leap lands.
-func (w *World) skyfall(p *Player) {
-	st := w.playerStats(p)
-	p.X, p.Y = p.artX, p.artY
+// sweepTo is how far a survivor at x0, y0 gets in a straight line to x1, y1: all the way, or to the
+// last quarter tile short of anything solid.
+func (w *World) sweepTo(x0, y0, x1, y1 float32) (float32, float32) {
+	dx, dy := x1-x0, y1-y0
+	x, y := x0, y0
+	for n, i := int(sqrt32(dx*dx+dy*dy)/.25+.5), 1; i <= n; i++ {
+		nx, ny := x1, y1
+		if i < n {
+			u := float32(i) / float32(n)
+			nx, ny = x0+dx*u, y0+dy*u
+		}
+		if !sweptClear(w, x, y, nx, ny) {
+			break
+		}
+		x, y = nx, ny
+	}
+	return x, y
+}
+
+// skyfall is the greatsword coming down where the leap has brought the survivor (stepArt).
+func (w *World) skyfall(p *Player, st Stats) {
 	r, stun := skyfallRadius+shockReachLevel*st.Mastery*.5, skyfallStun+masteryStun*st.Mastery
 	evo := p.evo(WGreat)
 	if evo == 2 {

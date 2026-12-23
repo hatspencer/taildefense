@@ -84,3 +84,82 @@ func TestTheWipeRuleOutlivesARestartAndADifficulty(t *testing.T) {
 		t.Error("never read as a rule")
 	}
 }
+
+// A wipe is a survivor going down with nobody left standing, never one leaving: the last one
+// up may drop out, and everyone may, and the downed wait out the revive as they would have.
+func TestADroppedConnectionIsNoWipe(t *testing.T) {
+	setup := func(t *testing.T, d Difficulty) (w *World, a, b *Player) {
+		w = NewGame(3, d)
+		a, _ = w.Join("ann", "ann@example")
+		b, _ = w.Join("bo", "bo@example")
+		w.Step()
+		w.hurtPlayer(a, 1e6)
+		w.Step()
+		if a.Alive || !b.Alive || w.Phase == PhaseOver {
+			t.Fatalf("ann alive %v, bo %v, phase %s", a.Alive, b.Alive, w.Phase)
+		}
+		return w, a, b
+	}
+	on := func(t *testing.T, w *World, what string) {
+		t.Helper()
+		w.Step()
+		if w.Phase == PhaseOver || w.Structs[w.Core].HP <= 0 {
+			t.Fatalf("%s: the game is over", what)
+		}
+		if err := w.Check(); err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+	}
+	for _, d := range []Difficulty{DiffHard, DiffBrutal} {
+		t.Run(Difficulties[d].Name+", the last one up drops", func(t *testing.T) {
+			w, a, b := setup(t, d)
+			w.Leave(b)
+			on(t, w, "bo left")
+			for i := 0; i < int((Difficulties[d].Revive+2)*TickRate) && !a.Alive; i++ {
+				on(t, w, "waiting out the revive")
+			}
+			if !a.Alive {
+				t.Fatal("ann never came back at the base")
+			}
+			if _, err := w.Join("bo", "bo@example"); err != nil || !b.Alive {
+				t.Fatalf("bo back: alive %v, %v", b.Alive, err)
+			}
+			on(t, w, "bo back")
+			// Dropping out is no way round a real one.
+			a.Shield = 0
+			w.hurtPlayer(a, 1e6)
+			on(t, w, "ann down again, bo up")
+			w.hurtPlayer(b, 1e6)
+			w.Step()
+			if w.Phase != PhaseOver {
+				t.Fatal("everyone down, the last by a blow, and the game goes on")
+			}
+		})
+		t.Run(Difficulties[d].Name+", everyone drops", func(t *testing.T) {
+			w, a, b := setup(t, d)
+			w.Leave(b)
+			w.Leave(a)
+			on(t, w, "both left")
+			_, _ = w.Join("ann", "ann@example")
+			on(t, w, "ann back first, still down")
+			_, _ = w.Join("bo", "bo@example")
+			on(t, w, "bo back too")
+			w.Leave(b)
+			w.hurtPlayer(b, 1e6) // nothing: they are gone
+			on(t, w, "bo gone again")
+		})
+		t.Run(Difficulties[d].Name+", the last one here goes down", func(t *testing.T) {
+			// Bo, up, has left and holds nothing up: ann alone is the team, and it is down.
+			w := NewGame(3, d)
+			a, _ := w.Join("ann", "ann@example")
+			b, _ := w.Join("bo", "bo@example")
+			w.Leave(b)
+			on(t, w, "bo left")
+			w.hurtPlayer(a, 1e6)
+			w.Step()
+			if w.Phase != PhaseOver {
+				t.Fatal("the only survivor in the game is down, and it goes on")
+			}
+		})
+	}
+}

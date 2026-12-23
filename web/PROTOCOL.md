@@ -85,7 +85,7 @@ the same one. The page resets everything it knows, and a terrain message follows
 ```jsonc
 {
   "t": "welcome",
-  "proto": 46,
+  "proto": 47,
   "version": "a1b2c3d",
   "you": 0,                    // your player id; a restart's welcome may say another (below)
   "w": 480, "h": 300,          // map size in tiles
@@ -283,7 +283,8 @@ the same one. The page resets everything it knows, and a terrain message follows
      "sx": 43.5, "sy": 32.5,                        // the spot a survivor searches from
      "tier": 2,                                     // 0 near the base .. 2 far out: better loot
      "guard": 2,                                    // 0 unguarded .. 3 a lair, 4 a garrison: how hard its guards are
-     "yaw": 0}                                      // a wreck's heading, radians from +x towards +y; survivors can't walk through it
+     "yaw": 0,                                      // a wreck's heading, radians from +x towards +y; survivors can't walk through it
+     "ruin": 0}                                     // a house's shape (below)
   ],
   "rail": {                    // absent on a map with no railway (internal/game/expanse.go)
     "lines": [

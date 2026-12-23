@@ -94,6 +94,7 @@ func TestALiveBotFollowsTheTeam(t *testing.T) {
 	w := game.NewGame(9, game.DiffNormal)
 	me, _ := w.Join("me", "me@x")
 	pl, _ := w.Join("bot-1", "bot-1@bots")
+	pl.Bot = true
 	b := NewBot(pl.ID, 9)
 	b.Live = true
 	w.SetReady(me, true)
@@ -114,6 +115,51 @@ func TestALiveBotFollowsTheTeam(t *testing.T) {
 	}
 	for i := 0; i < 5*60*game.TickRate && w.Phase != game.PhaseOver; i++ {
 		act()
+	}
+}
+
+// A break ends once the people are ready, however many bots play beside them: the bots do not
+// wait for one another. Two bots that did ran the long break after wave 5 nearly to its end,
+// unless one of them was in a hurry, so it is played on several seeds.
+func TestLiveBotsDoNotWaitForEachOther(t *testing.T) {
+	for n := 1; n <= MaxBots; n++ {
+		for seed := uint64(1); seed <= 4; seed++ {
+			w := game.NewGame(seed, game.DiffNormal)
+			me, _ := w.Join("me", "me@x")
+			var bots []*Bot
+			for i := range n {
+				pl, _ := w.Join(fmt.Sprintf("bot-%d", i+1), fmt.Sprintf("bot-%d@bots", i+1))
+				pl.Bot = true
+				b := NewBot(pl.ID, seed)
+				b.Live = true
+				bots = append(bots, b)
+			}
+			const long = 60
+			w.Wave, w.PhaseLeft = 5, long
+			play := func() {
+				for _, b := range bots {
+					pl := w.Players[b.ID]
+					b.Act(w, func(c Cmd) { _, _ = Exec(w, pl, c) })
+				}
+				w.Step()
+			}
+			// The person looks about first: no bot takes the team's word for theirs.
+			for range 2 * game.TickRate {
+				play()
+			}
+			if w.PhaseLeft < long-3 {
+				t.Fatalf("%d bots, seed %d: the break was cut to %.1f s with the person not ready", n, seed, w.PhaseLeft)
+			}
+			w.SetReady(me, true)
+			ticks := 0
+			for w.PhaseLeft > 3 && w.Phase == game.PhaseBuild {
+				play()
+				ticks++
+			}
+			if s := float64(ticks) / game.TickRate; s > 1 {
+				t.Errorf("%d bots, seed %d: the last 3 s came %.1f s after the person was ready", n, seed, s)
+			}
+		}
 	}
 }
 
