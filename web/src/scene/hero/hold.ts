@@ -441,9 +441,10 @@ function handFrame(st: ArmState, p: V3, a: V3, ga: V3, g: number, wr: number, e:
 // How badly the elbow at swivel phi sits: off the rules' way, far from where it is, higher than
 // a person's, the wrist bent sideways or the forearm twisted past their limits (a hand on its
 // grip), the elbow or forearm in the body or a weapon's proxies. sp: the shoulder; n, r0, r1 the
-// reach's axis and basis; ca, sa the upper arm's angle off the reach; hy the wrist's height over
-// the shoulder in reaches; side -1 for the right arm, 1 for the left.
-function cost(phi: number, rule: number, cur: number, sp: V3, n: V3, ua: number, ca: number, sa: number, p: V3, a: V3, g: number, wr: number, w0: V3, caps: Capsule[], hy: number, side: number): number {
+// reach's axis and basis; ca, sa the upper arm's angle off the reach; end where the reach ends,
+// the wrist fw of the way there from the elbow; hy the wrist's height over the shoulder in
+// reaches; side -1 for the right arm, 1 for the left.
+function cost(phi: number, rule: number, cur: number, sp: V3, n: V3, ua: number, ca: number, sa: number, p: V3, a: V3, g: number, wr: number, end: V3, fw: number, caps: Capsule[], hy: number, side: number): number {
   V.copy(R0).multiplyScalar(Math.cos(phi)).addScaledVector(R1, Math.sin(phi));
   E.copy(sp).addScaledVector(n, ua * ca).addScaledVector(V, ua * sa);
   let c = 8 * (1 - Math.cos(phi - rule)) + 2 * (1 - Math.cos(phi - cur));
@@ -456,7 +457,7 @@ function cost(phi: number, rule: number, cur: number, sp: V3, n: V3, ua: number,
   // The elbow and forearm out of the body and the weapons.
   let deep = 0;
   for (let k = 0; k < 3; k++) {
-    V2.copy(E).lerp(w0, k * 0.33);
+    V2.copy(E).lerp(end, k * 0.33 * fw);
     deep = Math.max(deep, inBody(V2));
     for (const cp of caps) deep = Math.max(deep, capDepth(V2, cp));
   }
@@ -497,9 +498,22 @@ function capDepth(p: V3, c: Capsule): number {
   return Math.max(0, c.r - p.distanceTo(CP.copy(c.a).addScaledVector(CD, u)));
 }
 
+// The swivel the rules ask for, as solveArm reckons them, for a wrist at w from the shoulder SP
+// round the basis R0, R1; the way itself left in PR.
+function ruleSwivel(w: V3, D: number, side: number): number {
+  const fwd = Math.max(0, w.x - SP.x) / D, high = Math.max(0, w.y - SP.y) / D;
+  PR.set(-0.6 * fwd, -1 - 0.5 * high, side * (0.6 + 0.3 * high)).normalize();
+  return Math.atan2(PR.dot(R1), PR.dot(R0));
+}
+
 // One arm onto its hand's target: palm at p round axis a, weight g on the grip, wr from the palm
 // to the wrist. The swivel chosen, solveArm stepped once and asked twice more where the elbow
 // is for the refined wrist, then the bones written.
+// The weight on a grip from which the hand's wrist, not its palm, ends the arm the elbow's place
+// is looked for on.
+const ON = 0.25;
+// The wrist, the end of the reach and the elbow the search for that place works with.
+const WS = new THREE.Vector3(), AIM = new THREE.Vector3(), EG = new THREE.Vector3();
 const PB = new THREE.Vector3(), SHO = new THREE.Vector3(), HINT = new THREE.Vector3(), PR = new THREE.Vector3(), W0 = new THREE.Vector3();
 function arm(info: RigInfo, s: number, st: ArmState, upper: THREE.Object3D, lower: THREE.Object3D, hand: THREE.Object3D, p0: V3, a: V3, ga: V3, g: number, wr: number, caps: Capsule[], held: Q, dt: number): void {
   // A hand within a thousandth of wholly on its grip is on it: the last of its spring would
@@ -513,34 +527,34 @@ function arm(info: RigInfo, s: number, st: ArmState, upper: THREE.Object3D, lowe
   // A hand not fully on something never reaches into the body: its wrist goes out to the side.
   wristOf(p, st.y, wr, W0);
   if (g < 1) { outOfBody(W0, Math.min(1, 2 - 2 * g), WRIST_ROOM); within(W0, info.shoulder[s], (1 - SOFT) * D); }
-  // The swivel the rules ask for (as solveArm reckons them), and the best one round it.
-  clavShoulder(info, s, W0, SP);
+  const side = s === 0 ? -1 : 1;
+  // The best swivel is looked for on an arm that ends at AIM. For a free hand that is its palm:
+  // the hand lies straight on the forearm, so the arm is one with a longer forearm. W0 would not
+  // do: it follows the elbow, so the best place moved away as the elbow came to it, and an arm at
+  // rest swung to and fro for ever (test/still.mts). A hand on a grip by ON or more ends at W0,
+  // which the grip turns.
+  const on = Math.min(1, g / ON), fl = fa + wr * (1 - on);
+  wristOf(p, V3_.subVectors(info.shoulder[s], p).normalize(), wr, WS).lerp(W0, on);
+  clavShoulder(info, s, WS, SP);
   SHO.copy(SP);
-  N.subVectors(W0, SP);
+  AIM.copy(p).lerp(W0, on);
+  N.subVectors(AIM, SP);
   const d = Math.max(N.length(), 1e-4);
   N.multiplyScalar(1 / d);
   basis(N, R0, R1);
-  const fwd = Math.max(0, W0.x - SP.x) / D, high = Math.max(0, W0.y - SP.y) / D, side = s === 0 ? -1 : 1;
-  PR.set(-0.6 * fwd, -1 - 0.5 * high, side * (0.6 + 0.3 * high)).normalize();
-  const rule = Math.atan2(PR.dot(R1), PR.dot(R0));
-  const len = Math.min(d, (1 - SOFT) * D);
-  const ca = Math.min(1, Math.max(-1, (ua * ua + len * len - fa * fa) / (2 * ua * len))), sa = Math.sqrt(1 - ca * ca);
-  // Last frame's elbow, measured round this frame's reach: the swivel's spring carries on from
-  // where the elbow was, however the reach's axis turned under it (a hand passing the shoulder).
-  const sw = st.limb.swivel;
-  if (st.limb.started) {
-    V.subVectors(st.elbow, SP);
-    const at = Math.atan2(V.dot(R1), V.dot(R0));
-    if (V.lengthSq() - V.dot(N) ** 2 > 1e-8) sw.x = sw.x + wrapPi(at - sw.x);
-  }
-  const cur = st.limb.started ? sw.x : rule;
+  const rule = ruleSwivel(WS, D, side);
+  const len = Math.min(d, (1 - SOFT) * (ua + fl));
+  const ca = Math.min(1, Math.max(-1, (ua * ua + len * len - fl * fl) / (2 * ua * len))), sa = Math.sqrt(1 - ca * ca);
+  // Last frame's elbow round this reach.
+  V.subVectors(st.elbow, SP);
+  const cur = st.limb.started ? Math.atan2(V.dot(R1), V.dot(R0)) : rule;
   ROLL_ON = st.rollOk && st.started; ROLL = RATE * dt;
   const rdir = st.rdir;
   if (ROLL_ON) RL.copy(st.yw).applyQuaternion(held);
   let glob = 0, gc = Infinity;
   const costs = COSTS;
   for (let k = 0; k < N_SW; k++) {
-    const phi = cur + (k / N_SW) * 2 * Math.PI, c = cost(phi, rule, cur, SP, N, ua, ca, sa, p, ga, g, wr, W0, caps, (W0.y - SP.y) / D, side);
+    const phi = cur + (k / N_SW) * 2 * Math.PI, c = cost(phi, rule, cur, SP, N, ua, ca, sa, p, ga, g, wr, AIM, fa / fl, caps, (WS.y - SP.y) / D, side);
     costs[k] = c;
     if (c < gc) { gc = c; glob = k; }
   }
@@ -569,8 +583,26 @@ function arm(info: RigInfo, s: number, st: ArmState, upper: THREE.Object3D, lowe
     if (g >= 0.5 ? (dn < up - 1e-6 || (Math.abs(dn - up) <= 1e-6 && off > Math.PI)) : off > Math.PI) off -= 2 * Math.PI;
     if (Math.abs(off) > Math.PI && st.limb.started) off = Math.max(-AHEAD, Math.min(AHEAD, off));
   }
-  const phi = cur + off;
+  // Where that puts the elbow, as a swivel round the reach solveArm turns it about (to W0),
+  // the same way round.
+  V.copy(R0).multiplyScalar(Math.cos(cur + off)).addScaledVector(R1, Math.sin(cur + off));
+  EG.copy(SP).addScaledVector(N, ua * ca).addScaledVector(V, ua * sa);
+  clavShoulder(info, s, W0, SP);
+  N.subVectors(W0, SP).normalize();
+  basis(N, R0, R1);
+  // Last frame's elbow, measured round this frame's reach: the swivel's spring carries on from
+  // where the elbow was, however the reach's axis turned under it (a hand passing the shoulder).
+  const sw = st.limb.swivel;
+  if (st.limb.started) {
+    V.subVectors(st.elbow, SP);
+    const at = Math.atan2(V.dot(R1), V.dot(R0));
+    if (V.lengthSq() - V.dot(N) ** 2 > 1e-8) sw.x = sw.x + wrapPi(at - sw.x);
+  }
+  EG.sub(SP);
+  const to = Math.atan2(EG.dot(R1), EG.dot(R0)), from = st.limb.started ? sw.x : to;
+  const phi = from + off + wrapPi(to - from - off);
   st.goal = phi;
+  ruleSwivel(W0, D, side);
   // Where the elbow is costs far more than where it would go (a hand folding on a fast swing):
   // it hurries there, faster the worse it is, on top of the spring.
   // Its speed is a swing's at most (OMEGA), so the hand on the grip is carried round, not flipped.

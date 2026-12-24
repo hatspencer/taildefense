@@ -881,7 +881,7 @@ This strip has 12 frames 0.05 s apart, from 1 s into the scene:
 
 `--each --eval 'tdClock.lab'` prints each frame's scene time.
 
-`npm run check` runs six tests on the survivors' motion:
+`npm run check` runs seven tests on the survivors' motion:
 
 - `math.mts` tests the springs, tracks and limb solvers in `web/src/scene/hero/`.
 - `clip.mts` measures how deep each part of a survivor goes into another, at 60 Hz. The pairs
@@ -902,6 +902,10 @@ This strip has 12 frames 0.05 s apart, from 1 s into the scene:
   measures the most yaw that the waist, a hip and the neck each take. For the legs, it measures
   the least gap between the ankles across the pelvis, and how much deeper a knee bends than in
   the straight run.
+- `still.mts` stands every weapon, pair and evolution idle at 30, 60 and 144 Hz and with uneven
+  frame times. It counts how often an elbow, a hand or a weapon turns back by more than 3 mm. More
+  than one turn a second fails: that arm twitches. One run is on low health. `report` also prints
+  the counts for firing, walking and running.
 
 Each test first measures cases with a known answer, and fails if its measure is wrong:
 
@@ -911,6 +915,7 @@ Each test first measures cases with a known answer, and fails if its measure is 
 - `hands.mts`: a palm on its grip measures 0 mm, and one 5 mm off measures 5 mm.
 - `twist.mts`: a pelvis pushed 5 cm aside, a chest turned 30 degrees, a leg moved 5 cm out, and
   a shin turned 20 degrees.
+- `still.mts`: a 10 mm swing at 4 Hz is counted, and a slow sway is not.
 
 Each runs a quick list of scenes in `check`. `clip.mts` and `fluid.mts` take `--full` for every
 scene and `--scene PREFIX` for some. `hands.mts` plays every scene. Run one with
