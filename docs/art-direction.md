@@ -277,7 +277,8 @@ Effects are drawn in the scene's own pixels, in the palette, as things rather th
   spatter on the ground that stays and dries away in patches.
 - **Explosions**: a short ball of flash, rising tongues of fire stepped pale, orange and ember,
   black smoke, debris, a ring of dust and a scorch mark. Smoke is solid inside with a dithered
-  rim, lit a step brighter on its sun side.
+  rim, lit a step brighter on its sun side. One close by shakes the view by whole scene pixels,
+  never turning it (`docs/game-design.md`, "What shakes the view").
 - **Fire in the weather fog** (`scene/fogglow.ts`): gunfire and explosions light the haze round
   them, amber for fire and violet for a coil. The scene's fog node lays the light over the picture
   as a veil, worked out at the ground behind each pixel, strongest where the banks are thickest and

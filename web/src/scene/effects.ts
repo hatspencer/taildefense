@@ -8,15 +8,19 @@ import { dither, noise, tame } from './dither';
 import {
   BlastKind, EffectKind, LOB_WINDUP, TRACER_ARC, TRACER_FLASH, TRACER_FOLLOW, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, TRACER_GREAT_ULT, TRACER_HELI, TRACER_KATANA,
   TRACER_KATANA_ULT, TRACER_MOON, TRACER_NAPALM, TRACER_SHARD, TRACER_SPLIT, TRACER_ULT, RIFLE, Tile, TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG,
-  TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, tracerBase,
+  TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, tracerBase, PF_ALIVE,
 } from '../protocol';
 import type { Game } from '../state';
+import { Shake } from '../camera';
 import { K_ARMORY, K_CORE, K_MISSILE, K_SNIPER, K_TESLA, SNIPER_DECK, SNIPER_MUZZLE } from './structs';
 import { AWM_HELD_MUZZLE } from './awm';
 import { blastTone, FogGlow, glowStrength, turretFlash } from './fogglow';
 import { WATER_Y } from './terrain';
 import { CarpetFx, carpetRing, lick, pall } from './carpet';
 import { linInto, writeMatrix } from './util';
+
+// A drop of this much of the generator's health in one frame shakes the view: medium, large.
+const CORE_HIT = 0.025, CORE_HIT_BIG = 0.06;
 
 // How many cracks Worldsplitter's ground breaks into round the blade.
 const SPLIT_CRACKS = 7;
@@ -329,6 +333,10 @@ export class Effects {
   sec = 0;
   private lastNapalm = 0;
   private lastWash = 0;
+  // What threatens the player or the generator shakes the view (to the camera): never their own
+  // kills and blows.
+  onShake: ((tier: Shake, x: number, y: number, own: boolean) => void) | null = null;
+  private coreHp = -1;
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
@@ -565,6 +573,7 @@ export class Effects {
       if (f.bKind[i] !== BlastKind.Airstrike || !this.carpet.land(t, f.bX[i], f.bY[i], f.bR[i], this.dark)) this.blast(t, f.bX[i], f.bY[i], Math.max(0.5, f.bR[i]), f.bKind[i]);
     }
     this.carpet.frame(f, t, EffectKind.Carpet);
+    this.quake(game);
     for (let i = 0; i < f.nDeaths; i++) {
       const k = f.dKind[i], def = game.welcome?.creeps[k];
       const r = def ? def.radius : 0.45;
@@ -904,6 +913,30 @@ export class Effects {
       if (j % 2 === 0) this.dust.add(t + 0.15, x0 + cb * r * 0.95, 0.3, y0 + sb * r * 0.95, cb * 2, 0.6, sb * 2, 1.1, 0x9a8a6c, 0.7, 1.7, 0, 1, 0.6);
       if (j % 3 === 0) this.glow.add(t, bx, 0.4, bz, cb * 6, 2 + Math.random() * 3, sb * 6, 0.5, 0xff8a20, 0.3, 0.1, 6, 1, 1, 1.3);
     }
+  }
+
+  // The frame's shakes: a blast near by, whole when it catches the player, a slam only when it
+  // does, and the generator hit hard.
+  private quake(game: Game): void {
+    const f = game.cur, me = game.me(), shake = this.onShake;
+    if (!shake) return;
+    const up = !!me && (me.flags & PF_ALIVE) !== 0;
+    for (let i = 0; i < f.nBlasts; i++) {
+      const x = f.bX[i], y = f.bY[i], r = f.bR[i], k = f.bKind[i];
+      const own = up && (x - me.x) ** 2 + (y - me.y) ** 2 <= (r + 0.5) ** 2;
+      if (k === BlastKind.Airstrike || k === BlastKind.Hulk) shake(Shake.Large, x, y, own);
+      else if (k === BlastKind.Explosion && (own || r > 2.4)) shake(r > 3 ? Shake.Large : Shake.Medium, x, y, own);
+      else if (k === BlastKind.Concussion && own) shake(Shake.Medium, x, y, true);
+    }
+    let hp = -1;
+    for (let i = 0; i < f.nStructs; i++) {
+      if (!f.sAlive[i] || f.sKind[i] !== K_CORE) continue;
+      hp = f.sHp[i];
+      const drop = this.coreHp < 0 ? 0 : (this.coreHp - hp) / Math.max(1, f.sMaxHp[i]);
+      if (drop >= CORE_HIT) shake(drop >= CORE_HIT_BIG ? Shake.Large : Shake.Medium, f.sX[i] + f.sW[i] / 2, f.sY[i] + f.sH[i] / 2, false);
+      break;
+    }
+    this.coreHp = hp;
   }
 
   private blast(t: number, x: number, y: number, r: number, kind: number): void {

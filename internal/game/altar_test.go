@@ -163,7 +163,7 @@ func dist(a, b *Player) float32 { return sqrt32((a.X-b.X)*(a.X-b.X) + (a.Y-b.Y)*
 // survivor, and the altar opens as it does for one.
 func TestAnAltarSearchStopsWithOneAtIt(t *testing.T) {
 	stops := map[string]func(w *World, b *Player){
-		"down": func(w *World, b *Player) { b.Shield = 0; w.hurtPlayer(b, 1e6) },
+		"down": func(w *World, b *Player) { b.Shield = 0; w.hurtPlayer(b, 1e6, "") },
 		"up":   func(w *World, b *Player) { w.Stop(b, false) },
 		"hit":  func(w *World, b *Player) { b.Hurt = .25 },
 		"left": func(w *World, b *Player) { w.Leave(b) },

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three/webgpu';
 import type { ConnState } from '../net';
-import { CROWBAR, KATANA, dualIn, legendary, weaponKey, EvacStage, evacUncalled, radioEvac, SiteKind, K_ARMORY, K_CORE, stickyKind, Emote, Order, PF_ALIVE, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, type Frame, type Player, TTrack, TURRET_TRACKS, type Welcome, repairCost, sellValue, turretRange, WEAPON_SLOTS, K_GATE, COMPASS, CX_ARMOURED, CX_FRENZY, CX_HASTY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, GREAT, OWNED_BREAKER, tempered } from '../protocol';
+import { WOUND_SHARE, CROWBAR, KATANA, dualIn, legendary, weaponKey, EvacStage, evacUncalled, radioEvac, SiteKind, K_ARMORY, K_CORE, stickyKind, Emote, Order, PF_ALIVE, PF_CONNECTED, PF_READY, PF_RELOADING, Phase, type Frame, type Player, TTrack, TURRET_TRACKS, type Welcome, repairCost, sellValue, turretRange, WEAPON_SLOTS, K_GATE, COMPASS, CX_ARMOURED, CX_FRENZY, CX_HASTY, CX_SAPPER, CX_SPLITTER, CX_SUNDER, GREAT, OWNED_BREAKER, tempered } from '../protocol';
 import { type Controller, KEYS } from '../controller';
 import { kbd, keyboard } from '../keys';
 import { cssHex, playerColor } from '../scene/util';
@@ -20,7 +20,8 @@ import { wordmarkURL } from './splash';
 import { ChatBox } from './chatbox';
 import { Cover } from './cover';
 import { FirstRun, firstRunSeen } from './firstrun';
-import { BladePick } from './pick';
+import { BladePick, WeaponOffer } from './pick';
+import { record, recordKey, type Record } from './report';
 import { helpHTML } from './help';
 import { linkBadge } from './link';
 import { TauntWheel } from './wheel';
@@ -47,7 +48,7 @@ const RADIO_URGENT = 30;
 
 // A teammate's frame: their name in their colour, health, what they are doing and, while down,
 // the seconds to their respawn.
-interface Mate { root: HTMLElement; resp: HTMLElement; fill: HTMLElement; what: HTMLElement }
+interface Mate { root: HTMLElement; resp: HTMLElement; fill: HTMLElement; what: HTMLElement; wounds: HTMLElement }
 
 interface Slot { root: HTMLElement; icon: HTMLElement; key: HTMLElement; lvl: HTMLElement; cool: HTMLElement; coolTxt: HTMLElement; ult: number; pipsFor: number; wasCooling: boolean }
 
@@ -92,6 +93,8 @@ export class Hud {
   private pauseBtn!: HTMLElement;
   private lookKey = '';
   private teamEl: HTMLElement;
+  // The field report's record: this game's best wave against the one kept here, once a game.
+  private rec: Record | null = null;
   private teamKey = '';
   private mates = new Map<number, Mate>();
   private paused!: { root: HTMLElement; sub: HTMLElement };
@@ -105,7 +108,7 @@ export class Hud {
   private toastsEl: HTMLElement;
   private chat: { root: HTMLElement; log: HTMLElement; input: HTMLInputElement; box: ChatBox };
   private hero: {
-    name: HTMLElement; hp: HTMLElement; hpBar: HTMLElement; hpTxt: HTMLElement; gold: HTMLElement;
+    name: HTMLElement; hp: HTMLElement; hpBar: HTMLElement; hpTxt: HTMLElement; wounds: HTMLElement; gold: HTMLElement;
     stam: HTMLElement; weapon: HTMLElement; ammoNum: HTMLElement; reload: HTMLButtonElement; ammo: HTMLElement; ammoBar: HTMLElement; ammoTxt: HTMLElement;
     order: HTMLElement; buff: HTMLElement;
   };
@@ -262,6 +265,7 @@ export class Hud {
     const gold = el('div', 'goldline gold', hero);
     const hpBar = el('div', 'bar', hero);
     const hp = el('div', 'fill', hpBar);
+    const wounds = el('div', 'wounds', hpBar);
     const hpTxt = el('div', 'txt', hpBar);
     // Stamina has its own bar under health: hold Space to sprint.
     const stamBar = el('div', 'bar stamina', hero);
@@ -281,7 +285,7 @@ export class Hud {
     const ammoTxt = el('div', 'txt', ammoBar);
     const order = el('div', 'order', hero);
     const buff = el('div', 'buff', hero);
-    this.hero = { name, hp, hpBar, hpTxt, stam, gold, weapon, ammoNum, reload, ammo, ammoBar, ammoTxt, order, buff };
+    this.hero = { name, hp, hpBar, hpTxt, wounds, stam, gold, weapon, ammoNum, reload, ammo, ammoBar, ammoTxt, order, buff };
 
     const actions = el('div', 'actions', con);
     const abil = el('div', 'abilities', actions);
@@ -361,6 +365,7 @@ export class Hud {
     this.over = el('div', 'over hidden', root);
     this.firstRun = new FirstRun(root, () => this.toggleHelp());
     this.pick = new BladePick(root, ctl);
+    this.offer = new WeaponOffer(root, ctl);
     this.tip = el('div', 'tip panel hidden', root);
     this.cover = new Cover(el('div', 'cover', root), markURL);
     this.statsEl = el('div', 'stats panel hidden', root);
@@ -406,7 +411,7 @@ export class Hud {
     const wm = this.ctl.game.welcome?.medkit, me = this.ctl.me();
     if (!wm || !me) return '';
     const m = medkitOf(wm, me.look);
-    return `<b>Medkit</b><kbd>1</kbd><br>Heals ${Math.round(m.heal * 100)}% of your health over ${m.time}s. A hit cuts it short.<br><span class="muted">${me.medkits}/${m.max} carried · ${m.cost}g each at the armory · first-aid kits in the wild hold more</span>`;
+    return `<b>Medkit</b><kbd>1</kbd><br>Heals ${Math.round(m.heal * 100)}% of your health over ${m.time}s. A hit cuts it short. Seen through, it treats a wound.<br><span class="muted">${me.medkits}/${m.max} carried · ${m.cost}g each at the armory · first-aid kits in the wild hold more</span>`;
   }
 
   private flareTip(): string {
@@ -536,6 +541,7 @@ export class Hud {
   }
   firstRun: FirstRun;
   pick: BladePick;
+  offer: WeaponOffer;
   // The first steps, on a first game on this machine (or always, with force).
   showFirstRun(force = false): void { if (force || !firstRunSeen()) this.firstRun.open(); }
 
@@ -750,6 +756,7 @@ export class Hud {
     this.updateMode();
     this.armory.update();
     this.pick.update(wd, me ?? undefined);
+    this.offer.update(wd, me ?? undefined);
     if (this.tipFor && this.tipEl && now - this.lastSec > 250) { this.placeTip(this.tipEl); this.lastSec = now; }
     const tick = now - this.lastBoard > 500;
     if (tick) this.lastBoard = now;
@@ -788,13 +795,14 @@ export class Hud {
           if (q.flags & PF_CONNECTED && !(q.flags & PF_ALIVE) && !q.aboard) ctl.send({ op: 'revive', p: id });
           else ctl.rig.lookAt(q.x, q.y);
         };
-        this.mates.set(id, { root, resp, fill, what });
+        this.mates.set(id, { root, resp, fill, what, wounds: el('b', 'wounds', fill.parentElement!) });
       }
     }
     for (const p of list) {
       const m = this.mates.get(p.id)!;
       const here = (p.flags & PF_CONNECTED) !== 0, alive = (p.flags & PF_ALIVE) !== 0;
       const frac = Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp)));
+      m.wounds.style.width = `${p.wounds * WOUND_SHARE * 100}%`;
       const down = here && !alive && !over && !p.aboard;
       m.fill.style.transform = `scaleX(${alive ? frac.toFixed(3) : down ? p.revived.toFixed(3) : 0})`;
       setClass(m.root, 'away', !here);
@@ -1012,10 +1020,18 @@ export class Hud {
     show(this.over, isOver);
     // The chat stays live over the report's dimming, for a last word.
     setClass(this.chat.root, 'ended', isOver);
-    if (!isOver) { delete this.over.dataset.shown; this.overBoard = null; return; }
+    if (!isOver) { delete this.over.dataset.shown; this.overBoard = null; if (f.phase !== Phase.Over) this.rec = null; return; }
     if (!this.over.dataset.shown) {
       this.over.dataset.shown = '1';
       show(this.score, false);
+      // The team's best wave on this machine, for this difficulty and game length, read and
+      // kept once a game.
+      if (!this.rec) {
+        let store: Storage | null = null;
+        try { store = localStorage; } catch { /* storage blocked */ }
+        this.rec = record(store, recordKey(wd.difficulty.id, wd.lastWave ?? 0), f.best);
+      }
+      const best = this.rec.before ? `<em class="rec">${this.rec.best ? 'best before' : 'best'}: wave ${this.rec.before}</em>` : '';
       const v = verdict(f, wd), n = v.n;
       const cites = awards(scoreRows(wd, f)).map((a) => `<div class="award"><span class="t">${a.title}</span><span class="who" style="color:${a.row.color}">${esc(a.row.p.name)}${a.row.you && a.row.p.name !== 'you' ? ' (you)' : ''}</span><span class="why">${esc(a.why)}</span></div>`).join('');
       this.over.innerHTML = `<div class="sheet panel${v.ok ? ' out' : ''}" role="dialog" aria-labelledby="over-head">
@@ -1025,7 +1041,7 @@ export class Hud {
         <p class="story">${esc(ending(wd, f))}</p>
         <div class="meta">${esc(wd.difficulty.name)} · ${n} ${n === 1 ? 'survivor' : 'survivors'} · map ${esc(wd.seed)}</div>
         <div class="tally">
-          <div class="crt"><b>${f.best}</b><span>${f.best === 1 ? 'wave' : 'waves'} held</span></div>
+          <div class="crt"><b>${f.best}</b><span>${f.best === 1 ? 'wave' : 'waves'} held</span>${best}</div>
           <div class="crt"><b>${fmtGold(f.totalKills)}</b><span>creeps killed</span></div>${v.evac ? `
           <div class="crt"><b>${v.out}/${n}</b><span>extracted</span></div>` : ''}
         </div>
@@ -1075,6 +1091,10 @@ export class Hud {
     setText(h.name, me.name);
     setText(h.gold, `${fmtGold(me.gold)}`);
     const frac = me.hp / Math.max(1, me.maxHp);
+    // What the wounds keep from you, dark at the bar's end.
+    h.wounds.style.width = `${me.wounds * WOUND_SHARE * 100}%`;
+    const wt = me.wounds ? `${me.wounds} ${me.wounds === 1 ? 'wound' : 'wounds'} from going down: a medkit no hit cuts short treats one` : '';
+    if (h.hpBar.title !== wt) h.hpBar.title = wt;
     h.hp.style.transform = `scaleX(${frac})`;
     h.hp.style.background = frac > 0.5 ? '' : frac > 0.25 ? 'var(--amber)' : 'var(--rust)';
     // Low health is said in words and hatching as well as red, and the screen's edge bleeds.
@@ -1424,6 +1444,8 @@ export class Hud {
     }
     // L held outside build mode: the walk in on the same line, after any other prompt.
     if (m.k !== 'build' && this.ctl.routeHold.on && this.ctl.routeNote) s += `${s ? ' · ' : ''}${this.ctl.routeNote}`;
+    // Right after a search, by the place: it can be searched deeper.
+    if (!s && this.ctl.deeperHere()) s = `${keyboard.label('E')}: search deeper · it will be heard`;
     show(this.modeEl, s !== '');
     setText(this.modeEl, s);
   }

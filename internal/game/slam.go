@@ -75,7 +75,7 @@ func (w *World) slamLands(e *Effect) {
 			continue
 		}
 		d := sqrt32(dd)
-		w.hurtPlayer(p, e.Damage*(1-.5*d/e.R))
+		w.hurtPlayer(p, e.Damage*(1-.5*d/e.R), article(Creeps[CreepKind(e.Lv)].Name)+"'s slam")
 		if !p.Alive {
 			continue
 		}

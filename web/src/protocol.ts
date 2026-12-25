@@ -263,6 +263,8 @@ export interface CreepDef { name: string; hp: number; speed: number; radius: num
 interface UltDef { name: string; desc: string; time: number; range: number; radius: number; target: string }
 export interface WeaponDef {
   name: string; short: string; price: number; range: number; fire: string; special: string;
+  // What it is good for, in a line: the choice of two shows it.
+  goodFor: string;
   costs: number[][]; values: string[][]; ult: UltDef;
   // A legendary blade: found, never sold. The blades have a weapon art on F; every weapon has
   // two evolutions, for evoCost.
@@ -495,6 +497,10 @@ export type Command = (
   | { op: 'evolveWeapon'; w: number; branch: number }
   // A blades game's survivor choosing the blade they start with: one of startBlades.
   | { op: 'pickBlade'; w: number }
+  // Takes weapon kind w of the two a find offers (frame offer); the other is lost.
+  | { op: 'pickWeapon'; w: number }
+  // Searches site deeper right after its search, loudly (frame deeperSite).
+  | { op: 'deeper'; site: number }
   | { op: 'gear'; g: number }
   | { op: 'buyAbility'; slot: number }
   | { op: 'ready'; on: boolean }
@@ -557,6 +563,13 @@ export class Player {
   tauntLines = DEFAULT_TAUNT_LINES;
   // Seconds left walking at half speed after a creep's blow.
   slow = 0;
+  // A choice of two weapons found: offer[i] is a weapon kind + 1 (0 none), offerLv the levels
+  // on one track of each, offerLeft the seconds left to pick (pickWeapon) before the first is
+  // taken. deeperSite: 1 + the site just searched that may be searched deeper (deeper), for
+  // deeperLeft seconds; deepening while that search runs. wounds: from going down, each
+  // keeping WOUND_SHARE of full health from them.
+  offer = new Uint8Array(2); offerLv = 0; offerLeft = 0;
+  deeperSite = 0; deeperLeft = 0; deepening = false; wounds = 0;
   // The game so far: times down, teammates revived, structures built, sites searched, bosses
   // finished, damage taken, damage their turrets dealt (part of damage).
   downs = 0; revives = 0; built = 0; searched = 0; bosses = 0; taken = 0; turret = 0;
@@ -586,6 +599,12 @@ function grow<T extends Uint8Array | Uint16Array | Int8Array | Float32Array>(a: 
   return b;
 }
 
+// The seconds a choice of two weapons waits before the first is taken, and the window after a
+// search to search deeper there (game.offerTime, game.deeperWindow).
+export const OFFER_TIME = 5, DEEPER_WINDOW = 4;
+// The share of full health a wound keeps a survivor from holding (game.woundShare).
+export const WOUND_SHARE = 0.15;
+
 // A weapon on the ground, upgrades and all; id names it in a pickup.
 export interface Gun { id: number; kind: number; x: number; y: number; lv: number[]; evo: number; by: number }
 
@@ -611,6 +630,10 @@ export class Frame {
   fixWait = 0;
   // The seconds before the generator can be repaired again after its last hit, 0 when it can.
   coreWait = 0;
+  // Once the game is over, its closest calls: the generator's lowest in percent in a wave the
+  // team held, and that wave, 0, 0 for none; then who got whom up with lateLeft seconds to
+  // spare, 0 for none.
+  closePct = 0; closeWave = 0; lateBy = 0; lateOf = 0; lateLeft = 0;
 
   nPlayers = 0;
   players: Player[] = [];
@@ -710,6 +733,8 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
   f.affix = bytes[o]; f.nextAffix = bytes[o + 1]; f.nextFrom = bytes[o + 2]; o += 3;
   f.tier = bytes[o]; f.tierPaid = d.getUint16(o + 1, true); f.tierCost = d.getUint16(o + 3, true); f.overloadReady = (bytes[o + 5] & 1) !== 0; o += 6;
   f.waitingOn = bytes[o]; f.people = bytes[o + 1]; f.fixWait = d.getUint16(o + 2, true) / 10; f.coreWait = d.getUint16(o + 4, true) / 10; o += 6;
+  f.closePct = bytes[o]; f.closeWave = d.getUint16(o + 1, true);
+  f.lateBy = bytes[o + 3]; f.lateOf = bytes[o + 4]; f.lateLeft = bytes[o + 5] / 10; o += 6;
 
   const np = d.getUint8(o); o += 1;
   f.nPlayers = np;
@@ -739,6 +764,9 @@ export function decodeFrame(buf: ArrayBuffer, f: Frame): void {
     }
     p.medkits = d.getUint8(o); p.heal = d.getUint8(o + 1) / 10; p.reloading = d.getUint16(o + 2, true);
     p.swings = bytes[o + 4]; const art = bytes[o + 5]; p.art = art >> 5; p.artFrac = (art & 31) / 31; p.artCool = d.getUint16(o + 6, true) / 10; p.slow = bytes[o + 8] / 100; p.taunts = bytes[o + 9]; p.tauntLine = bytes[o + 10]; p.tauntLines = d.getUint16(o + 11, true); o += 13;
+    p.offer[0] = bytes[o]; p.offer[1] = bytes[o + 1]; p.offerLv = bytes[o + 2]; p.offerLeft = bytes[o + 3] / 10;
+    p.deeperSite = d.getUint16(o + 4, true); p.deeperLeft = bytes[o + 6] / 10;
+    p.deepening = bytes[o + 7] !== 0; p.wounds = bytes[o + 8]; o += 9;
     p.downs = d.getUint16(o, true); p.revives = d.getUint16(o + 2, true); p.built = d.getUint16(o + 4, true);
     p.searched = d.getUint16(o + 6, true); p.bosses = d.getUint16(o + 8, true);
     p.taken = d.getUint32(o + 10, true); p.turret = d.getUint32(o + 14, true); p.flares = bytes[o + 18]; o += 19;

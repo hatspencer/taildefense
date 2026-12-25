@@ -16,6 +16,9 @@ func (w *World) Check() error {
 	if !finite(w.PhaseLeft) || !finite(w.WaveTime) {
 		return fmt.Errorf("phase left %v, wave time %v", w.PhaseLeft, w.WaveTime)
 	}
+	if c := w.Closest; c.Wave != 0 && (c.Wave > w.Wave || !(c.Low >= 0 && c.Low < 1)) || !(c.Left >= 0) || int(max(c.By, c.Of)) > len(w.Players) || !(w.waveDip >= 0 && w.waveDip <= 1) {
+		return fmt.Errorf("closest call %+v in wave %d, the generator down %v this wave", c, w.Wave, w.waveDip)
+	}
 	if most := maxFix(); w.FixWait() > most {
 		return fmt.Errorf("rebuild all waits %vs, longer than any difficulty's %vs", w.FixWait(), most)
 	}
@@ -154,6 +157,12 @@ func (w *World) Check() error {
 			if ws.Ammo < 0 || !finite(ws.Reload) || !finite(ws.Cool) {
 				return fmt.Errorf("%s weapon %d ammo %d reload %v cool %v", p.Name, k, ws.Ammo, ws.Reload, ws.Cool)
 			}
+		}
+		if p.Wounds > maxWounds() {
+			return fmt.Errorf("%s carries %d wounds", p.Name, p.Wounds)
+		}
+		if err := w.checkFinds(p); err != nil {
+			return err
 		}
 		if p.Alive && !CanStand(w, p.X, p.Y) {
 			return fmt.Errorf("%s stands inside something at %.2f,%.2f (tile %v, structure %s)", p.Name, p.X, p.Y,
@@ -346,6 +355,12 @@ func (w *World) Hash() uint64 {
 		u(uint64(p.Order.Kind))
 		if p.Aboard {
 			u(1)
+		}
+		if p.Offering() || p.DeeperSite > 0 {
+			u(uint64(p.Offer[0])<<40 | uint64(p.Offer[1])<<32 | uint64(p.DeeperSite))
+		}
+		if p.Wounds > 0 {
+			u(uint64(p.Wounds))
 		}
 	}
 	for _, e := range w.Effects {

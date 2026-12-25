@@ -36,6 +36,7 @@ func fixtureReplica() *netplay.Replica {
 	r.Affix, r.NextAffix, r.NextFrom = game.Affix(5), game.Affix(10), 0xA5
 	r.Tier, r.TierPaid, r.TierCost, r.OverloadReady = 3, 1234, 4321, true
 	r.WaitingOn, r.People, r.FixWait, r.CoreWait = 0x81, 0x42, 42.5, 3.5
+	r.ClosePct, r.CloseWave, r.LateBy, r.LateOf, r.LateLeft = 6, 314, 3, 5, 1.5
 
 	p0 := netplay.PlayerView{
 		ID: 3, Name: "Ana ✓", Connected: true, Alive: true, Firing: false, Ready: true,
@@ -51,6 +52,8 @@ func fixtureReplica() *netplay.Replica {
 		Stats: netplay.StatsView{Downs: 1, Revives: 2, Built: 3, Searched: 4, Bosses: 70000, Taken: 5555, Turret: 6666},
 		Dual:  true, DualKatana: false, DualSMG: true, Tempered: true, Breaker: true,
 		Buff: 4, BuffLeft: 8.5, Ult: 0.75,
+		Offer: [2]uint8{uint8(game.WRifle) + 1, uint8(game.WShotgun) + 1}, OfferLv: 2, OfferLeft: 4.5,
+		DeeperSite: 0xBEEF, DeeperLeft: 3.5, Deepening: true, Wounds: 2,
 	}
 	p0.Owned[game.WPistol], p0.Owned[game.WRifle], p0.Owned[game.WGreat] = true, true, true
 	for k := range p0.Lv {
@@ -134,6 +137,7 @@ func frameWant(r *netplay.Replica) fixtureMap {
 		"affix": int(r.Affix), "nextAffix": int(r.NextAffix), "nextFrom": r.NextFrom,
 		"tier": r.Tier, "tierPaid": r.TierPaid, "tierCost": r.TierCost, "overloadReady": r.OverloadReady,
 		"waitingOn": r.WaitingOn, "people": r.People, "fixWait": r.FixWait, "coreWait": r.CoreWait,
+		"closePct": r.ClosePct, "closeWave": r.CloseWave, "lateBy": r.LateBy, "lateOf": r.LateOf, "lateLeft": f64(r.LateLeft),
 		"nPlayers": len(r.Players), "nSites": len(r.Searched), "nStructs": len(r.Structs), "nCreeps": r.Count,
 		"nTracers": len(r.Tracers), "nBlasts": len(r.Blasts), "nDeaths": len(r.Deaths), "nEffects": len(r.Effects),
 		"evac": int(r.Evac.Stage), "evacLeft": f64(r.Evac.Left), "evacX": f64(r.Evac.X), "evacY": f64(r.Evac.Y),
@@ -195,7 +199,10 @@ func frameWant(r *netplay.Replica) fixtureMap {
 			"look": p.Look, "buff": p.Buff, "buffLeft": f64(p.BuffLeft), "ult": f64(p.Ult),
 			"abLevel": abLevel, "abCool": abCool, "medkits": p.Medkits, "flares": p.Flares, "heal": f64(p.Heal), "reloading": p.ReloadMask,
 			"swings": p.Swings, "art": p.Art, "artFrac": f64(p.ArtFrac), "artCool": f64(p.ArtCool), "slow": f64(p.SlowLeft),
-			"taunts": p.Taunts, "tauntLine": p.TauntLine, "tauntLines": p.TauntLines, "downs": p.Stats.Downs, "revives": p.Stats.Revives, "built": p.Stats.Built,
+			"taunts": p.Taunts, "tauntLine": p.TauntLine, "tauntLines": p.TauntLines,
+			"offer": ints(p.Offer[:]), "offerLv": p.OfferLv, "offerLeft": f64(p.OfferLeft), "deeperSite": p.DeeperSite,
+			"deeperLeft": f64(p.DeeperLeft), "deepening": p.Deepening, "wounds": p.Wounds,
+			"downs": p.Stats.Downs, "revives": p.Stats.Revives, "built": p.Stats.Built,
 			"searched": p.Stats.Searched, "bosses": min(p.Stats.Bosses, math.MaxUint16), "taken": p.Stats.Taken,
 			"turret": p.Stats.Turret, "name": p.Name,
 		})
