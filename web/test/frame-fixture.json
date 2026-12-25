@@ -1,5 +1,5 @@
 {
- "frame": "AQQDAgEBAQJ7AHARAQANDAsKLQEGfwMFCqUD0gThEAGBQqkBIwADA6tkAEEGHT1ZAVgCAwQARQB/CUDiAQDSHgAA/////wm9AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkgAABAAEAAgOHP78BGTEBf2nvvq3eBFW/AQAAAi0AAAUAA+MDBCMFAfqfQQAZyQxaagEAAgADAAQA//+zFQAAChoAAAIHQW5hIOKckwBVAAD//3b0AAABAAcAAAEAAP8AAAAAAAAAAAAAAACAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP+WBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcCCAAQAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///38AAAAAAAAAAAAAAAAAAAAAAAAAA2JvdAMAhQB/AlQAogAA8ABBAf8B774BLAA2AAECAwQCBgJ7ACQDGgN/22UDAAEBPAA9AAMCiBNwFwMEAwIB/3wHAgQsAQIAAQEAAEABAAAAAAAFAQAAAwEA//8BAQEAQAEAAAAAAABKAwMABQAMABQAA8j//z9AAIEMOAAAAQACAP8///8AABH/gcABAgAIABAAHAAiAC9IAEAAOAAwAP8CAFgAYAAcEmgAcAD/AAEAfACEAAkBAAmgAKgAtAC8ABQPKAICEQB3YXZlIDMg4oCUIGjDqWxsbwMAAAEEDAFiAQM=",
+ "frame": "AQQDAgEBAQJ7AHARAQANDAsKLQEGfwMFCqUD0gThEAGBQqkBIwAGOgEDBQ8DA6tkAEEGHT1ZAVgCAwQARQB/CUDiAQDSHgAA/////wm9AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkgAABAAEAAgOHP78BGTEBf2nvvq3eBFW/AQAAAi0AAAUAA+MDBCMFAfqfQQAZyQxaagQCAi3vviMBAgEAAgADAAQA//+zFQAAChoAAAIHQW5hIOKckwBVAAD//3b0AAABAAcAAAEAAP8AAAAAAAAAAAAAAACAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP+WBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcCCAAQAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA2JvdAMAhQB/AlQAogAA8ABBAf8B774BLAA2AAECAwQCBgJ7ACQDGgN/22UDAAEBPAA9AAMCiBNwFwMEAwIB/3wHAgQsAQIAAQEAAEABAAAAAAAFAQAAAwEA//8BAQEAQAEAAAAAAABKAwMABQAMABQAA8j//z9AAIEMOAAAAQACAP8///8AABH/gcABAgAIABAAHAAiAC9IAEAAOAAwAP8CAFgAYAAcEmgAcAD/AAEAfACEAAkBAAmgAKgAtAC8ABQPKAICEQB3YXZlIDMg4oCUIGjDqWxsbwMAAAEEDAFiAQM=",
  "want": {
   "blasts": [
    {
@@ -97,6 +97,8 @@
   "header": {
    "affix": 5,
    "best": 301,
+   "closePct": 6,
+   "closeWave": 314,
    "coreWait": 3.5,
    "evac": 2,
    "evacAlt": 0.5,
@@ -105,6 +107,9 @@
    "evacY": 99.25,
    "evacYaw": 2.5,
    "fixWait": 42.5,
+   "lateBy": 3,
+   "lateLeft": 1.5,
+   "lateOf": 5,
    "left": 70000,
    "nBlasts": 2,
    "nCreeps": 3,
@@ -177,6 +182,9 @@
     "channel": 0.25,
     "cur": 3,
     "damage": 4294967295,
+    "deepening": true,
+    "deeperLeft": 3.5,
+    "deeperSite": 48879,
     "downs": 1,
     "emote": 1,
     "emoteLeft": 2.5,
@@ -250,6 +258,12 @@
     "maxHp": 600,
     "medkits": 4,
     "name": "Ana ✓",
+    "offer": [
+     4,
+     2
+    ],
+    "offerLeft": 4.5,
+    "offerLv": 2,
     "order": 7,
     "owned": 48393,
     "reload": 0.5,
@@ -272,6 +286,7 @@
     "turret": 6666,
     "ult": 0.75,
     "winded": false,
+    "wounds": 2,
     "x": 12.5,
     "y": 200.125
    },
@@ -302,6 +317,9 @@
     "channel": 0,
     "cur": 7,
     "damage": 0,
+    "deepening": false,
+    "deeperLeft": 0,
+    "deeperSite": 0,
     "downs": 0,
     "emote": 0,
     "emoteLeft": 0,
@@ -375,6 +393,12 @@
     "maxHp": 1,
     "medkits": 0,
     "name": "",
+    "offer": [
+     0,
+     0
+    ],
+    "offerLeft": 0,
+    "offerLv": 0,
     "order": 0,
     "owned": 16512,
     "reload": 0,
@@ -397,6 +421,7 @@
     "turret": 0,
     "ult": 0,
     "winded": true,
+    "wounds": 0,
     "x": 0,
     "y": 8191.875
    },
@@ -427,6 +452,9 @@
     "channel": 0,
     "cur": 0,
     "damage": 0,
+    "deepening": false,
+    "deeperLeft": 0,
+    "deeperSite": 0,
     "downs": 0,
     "emote": 0,
     "emoteLeft": 0,
@@ -500,6 +528,12 @@
     "maxHp": 0,
     "medkits": 0,
     "name": "bot",
+    "offer": [
+     0,
+     0
+    ],
+    "offerLeft": 0,
+    "offerLv": 0,
     "order": 0,
     "owned": 1,
     "reload": 0,
@@ -522,6 +556,7 @@
     "turret": 0,
     "ult": 0,
     "winded": false,
+    "wounds": 0,
     "x": 1,
     "y": 2
    }

@@ -78,6 +78,11 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 	e.u8(r.People)
 	e.u16(deci16(r.FixWait))
 	e.u16(deci16(r.CoreWait))
+	e.u8(r.ClosePct)
+	e.u16(uint16(min(r.CloseWave, 65535)))
+	e.u8(r.LateBy)
+	e.u8(r.LateOf)
+	e.u8(deci8(r.LateLeft))
 
 	e.u8(uint8(len(r.Players)))
 	for i := range r.Players {
@@ -205,6 +210,19 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		e.u8(p.Taunts)
 		e.u8(p.TauntLine)
 		e.u16(p.TauntLines)
+		// A choice of two weapons found, the window to search deeper and the wounds (web/PROTOCOL.md).
+		e.u8(p.Offer[0])
+		e.u8(p.Offer[1])
+		e.u8(p.OfferLv)
+		e.u8(deci8(p.OfferLeft))
+		e.u16(p.DeeperSite)
+		e.u8(deci8(p.DeeperLeft))
+		var deepening uint8
+		if p.Deepening {
+			deepening = 1
+		}
+		e.u8(deepening)
+		e.u8(p.Wounds)
 		s := &p.Stats
 		for _, v := range [...]uint64{s.Downs, s.Revives, s.Built, s.Searched, s.Bosses} {
 			e.u16(uint16(min(v, math.MaxUint16)))

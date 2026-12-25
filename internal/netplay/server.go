@@ -64,11 +64,12 @@ type ServerConfig struct {
 	Seed       uint64
 	Difficulty game.Difficulty
 	FogOfWar   bool
-	Mode       game.Mode     // standard, or blades: no guns
-	Wipe       game.Wipe     // what every survivor down at once does: the difficulty's rule, over or respawn
-	Evac       game.EvacMode // how the game is got out of: the Huey to the pad by the generator, or radioed for from the mast
-	LastWave   int           // the wave that ends the game with the evac; 0 endless
-	TauntCool  int           // the seconds between a survivor's taunts; 0 is game.DefaultTauntCool
+	Mode       game.Mode       // standard, or blades: no guns
+	Wipe       game.Wipe       // what every survivor down at once does: the difficulty's rule, over or respawn
+	Evac       game.EvacMode   // how the game is got out of: the Huey to the pad by the generator, or radioed for from the mast
+	SecondLoot game.SecondLoot // how often searching a site deeper finds anything
+	LastWave   int             // the wave that ends the game with the evac; 0 endless
+	TauntCool  int             // the seconds between a survivor's taunts; 0 is game.DefaultTauntCool
 	Version    string
 	Host       string // this machine's name, for the join list
 	Owner      string // the hosting login
@@ -255,6 +256,7 @@ func Listen(cfg ServerConfig) (*Server, error) {
 	s.lastStats = s.started // the first stats once there are 2 s of ticks to tell of
 	s.world.Mode = cfg.Mode
 	s.world.Wipe = cfg.Wipe
+	s.world.SecondLoot = cfg.SecondLoot
 	s.world.LastWave = cfg.LastWave
 	s.world.TauntCool = float32(cfg.TauntCool)
 	for _, a := range cfg.Addrs {
@@ -1133,6 +1135,10 @@ func Exec(w *game.World, pl *game.Player, c Cmd) (string, error) {
 		err = w.EvolveWeapon(pl, game.WeaponKind(c.A), c.B)
 	case OpPickBlade:
 		err = w.PickBlade(pl, game.WeaponKind(c.A))
+	case OpPickWeapon:
+		err = w.PickOffer(pl, game.WeaponKind(c.A))
+	case OpDeeper:
+		err = w.SearchDeeper(pl, int(c.T))
 	case OpDropWeapon:
 		err = w.DropWeapon(pl, game.WeaponKind(c.A))
 	case OpPickup:
@@ -1486,6 +1492,8 @@ const (
 	OpExtendWaves  // the last wave one step up the ladder; the host only
 	OpFlare        // drop one
 	OpBuyFlare
+	OpPickWeapon // A the weapon kind taken from a choice of two found (game.World.PickOffer)
+	OpDeeper     // T the site just searched: search it again, loudly (game.World.SearchDeeper)
 
 	// NumOps is one past the last op, not an op: keep it last, and the fuzzers in
 	// internal/playtest send every op there is.

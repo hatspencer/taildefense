@@ -216,7 +216,7 @@ func (w *World) stepHeld(p *Player) {
 	p.fly = 0
 	p.walk.reset()
 	w.Blasts = append(w.Blasts, Blast{p.X, p.Y, 1.2, 3})
-	w.hurtPlayer(p, p.flyHurt)
+	w.hurtPlayer(p, p.flyHurt, "the fall")
 	p.stun(p.flyStun)
 }
 

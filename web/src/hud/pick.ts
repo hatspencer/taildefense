@@ -1,5 +1,5 @@
 import type { Controller } from '../controller';
-import { OWNED_PICKING, type Player, type Welcome } from '../protocol';
+import { OFFER_TIME, OWNED_PICKING, type Player, type Welcome } from '../protocol';
 import { kbd, keyboard } from '../keys';
 import { el, esc, show } from './dom';
 import { focusFirst } from './nav';
@@ -51,6 +51,56 @@ export class BladePick {
     if (on === this.visible) return;
     show(this.root, on);
     if (on) setTimeout(() => focusFirst(this.root), 0);
+  }
+
+  get visible(): boolean { return !this.root.classList.contains('hidden'); }
+}
+
+// A find's choice of two weapons (frame offer): each gun's name, the levels it comes with and
+// what it is good for, on 1 and 2 or a click. It takes no focus, so WASD and the fight go on
+// round it; the bar runs down the OFFER_TIME before the first is taken. The other is lost.
+export class WeaponOffer {
+  root: HTMLElement;
+  private cards: HTMLElement;
+  private bar: HTMLElement;
+  private shown = '';
+  private kinds: number[] = [];
+
+  constructor(parent: HTMLElement, private ctl: Controller) {
+    const r = el('div', 'offer panel hidden', parent);
+    r.setAttribute('role', 'group');
+    r.setAttribute('aria-label', 'Choose a weapon');
+    el('div', 'muted small', r, 'You can carry one of them out');
+    this.cards = el('div', 'choices', r);
+    this.bar = el('div', 'bar', el('div', 'clock', r));
+    this.root = r;
+  }
+
+  // Takes the i-th of the two (0 or 1), if they are up.
+  pick(i: number): boolean {
+    const k = this.kinds[i];
+    if (!this.visible || k === undefined) return false;
+    this.ctl.pickWeapon(k);
+    return true;
+  }
+
+  update(wd: Welcome, me: Player | undefined): void {
+    const on = !!me && me.offer[0] > 0 && me.offer[1] > 0 && me.offerLeft > 0;
+    show(this.root, on);
+    if (!on || !me) { this.shown = ''; this.kinds = []; return; }
+    this.bar.style.width = `${Math.min(100, me.offerLeft / OFFER_TIME * 100)}%`;
+    const key = `${me.offer[0]},${me.offer[1]},${me.offerLv}`;
+    if (key === this.shown) return;
+    this.shown = key;
+    this.kinds = [me.offer[0] - 1, me.offer[1] - 1];
+    this.cards.textContent = '';
+    this.kinds.forEach((k, i) => {
+      const w = wd.weapons[k];
+      const b = el('button', 'choice', this.cards);
+      b.innerHTML = `<span class="head">${kbd(String(i + 1))}<b class="wname">${esc(w?.name ?? 'Weapon')}</b>${me.offerLv ? `<span class="tag">+${me.offerLv} ${me.offerLv === 1 ? 'level' : 'levels'}</span>` : ''}</span>
+        <span class="muted small">${esc(w?.goodFor ?? '')}</span>`;
+      b.onclick = () => this.pick(i);
+    });
   }
 
   get visible(): boolean { return !this.root.classList.contains('hidden'); }

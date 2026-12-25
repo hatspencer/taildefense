@@ -20,7 +20,13 @@ func (w *World) noiseRange(p *Player) float32 {
 
 // noise is p's gunfire reaching the creeps around them.
 func (w *World) noise(p *Player) {
-	r := w.noiseRange(p)
+	w.noiseOf(p, w.noiseRange(p), "the shooting woke the guards nearby")
+}
+
+// noiseOf is a noise p makes, heard r tiles round them: the guards that hear it wake and come
+// for p, and a creep of the waves or a wanderer may turn to it. woke is what p is told when it
+// woke guards.
+func (w *World) noiseOf(p *Player, r float32, wokeThem string) {
 	woke := false
 	w.grid.each(p.X, p.Y, r, func(i int32) bool {
 		c := &w.Creeps[i]
@@ -42,7 +48,7 @@ func (w *World) noise(p *Player) {
 		return true
 	})
 	if woke {
-		w.toast(p, 0, "the shooting woke the guards nearby")
+		w.toast(p, 0, "%s", wokeThem)
 	}
 }
 

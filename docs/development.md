@@ -221,9 +221,11 @@ say so.
 A soak failure, a stuck wave included, prints a `TD_SOAK_ONE=seed,diff,players,waves,kit` line
 that plays that game again. A game played with a WIPE rule of the host's gets a sixth number, the
 rule: 0 by difficulty, 1 over, 2 respawn. A radio game gets a seventh, the evac: 0 pad, 1 radio.
-A radio game needs all seven. The soak also plays:
+A radio game needs all seven. A game with a `SECOND_LOOT` other than the default gets an eighth
+number: 1 is always, 2 is off. It needs all eight. The soak also plays:
 
 - Brutal with `respawn`;
+- Easy with `SECOND_LOOT always`, and Hard with it `off`, where no deeper search may happen;
 - the armed Normal game with `over`;
 - an armed Normal game with `EVAC radio`, and every fourth random game: the bots must open the
   radio, call the Huey from the mast, reach the pad and get out. On the way the caller walks
@@ -478,6 +480,9 @@ More of the demo's hash:
 - `#demo&help`, `#demo&menu` and `#demo&score` open the windows.
 - `#demo&armory` opens the armory. `#demo&armory=abilities` opens it on a tab: `weapons`, `gear`
   or `abilities`.
+- `#demo&offer` starts with a find of two weapons up, the shotgun or the rifle. Its clock waits
+  for a pick.
+- `#demo&wounds=2` gives you two wounds.
 - `#demo&carpet=locked&armory=abilities` shows the locked "???" row under the level 3 airstrike.
 - `#demo&carpet=open&armory=abilities&gold=9000` shows carpet bombing unlocked and ready to buy.
 - `#demo&carpet=run` calls a carpet bombing run every six seconds, the first at once.

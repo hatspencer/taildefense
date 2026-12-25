@@ -49,6 +49,13 @@ export const WEAPON_BASE: W0[] = [
     ult: { name: 'Worldsplitter', desc: 'The blade raised, untouchable, then slammed into the ground: a shockwave every way round you, everything in it crushed, stunned and thrown back, then the cracked ground round the blade erupts.', time: 5, range: 0, radius: 0, target: 'self' } },
 ];
 
+// What each is good for, as game.WeaponFor and docs/playing.md have it: the line a find's choice of two shows.
+const GOOD_FOR = [
+  'free, cheap to upgrade', 'stopping a crowd up close; weak at range', 'steady fire from the first round',
+  'brutes, bosses, armour, a line of creeps', 'the most damage, once spun up', 'a whole pack at once',
+  'four creeps a swing', 'fast cuts that bleed creeps out', 'slow blows that stun and shove a crowd',
+];
+
 function upgradeCost(price: number, level: number): number {
   return Math.round((60 + price * 0.25) * Math.pow(1.55, level));
 }
@@ -68,7 +75,7 @@ function weaponDefs(): WeaponDef[] {
       }
       costs.push(c); values.push(v);
     }
-    return { name: w.name, short: w.short, price: w.price, range: w.range, fire: w.fire, special: w.special, costs, values, ult: w.ult, ...EVOLVE[k] };
+    return { name: w.name, short: w.short, price: w.price, range: w.range, fire: w.fire, special: w.special, goodFor: GOOD_FOR[k] ?? '', costs, values, ult: w.ult, ...EVOLVE[k] };
   });
 }
 

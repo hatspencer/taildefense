@@ -78,7 +78,7 @@ func TestASecondPistolMakesAPair(t *testing.T) {
 	lv := [NumTracks]uint8{2, 1, 0, 1}
 	a.Weapons[WPistol] = WeaponState{Owned: true, Lv: lv, Ammo: 3}
 	one := a.Weapons[WPistol].Stats(WPistol)
-	if s, ok := w.giveWeapon(a, w.unowned(a, 0), 0); !ok {
+	if s, ok := w.weaponFind(a, w.guns(a, 0), 0); !ok {
 		t.Fatalf("no second pistol: %q", s)
 	}
 	ws := a.Weapons[WPistol]
@@ -89,7 +89,7 @@ func TestASecondPistolMakesAPair(t *testing.T) {
 	if two.Damage != one.Damage || two.Pierce != one.Pierce || two.Rate != 2*one.Rate || two.Mag != 2*one.Mag || ws.Ammo != two.Mag {
 		t.Fatalf("one pistol %+v, the pair %+v, %d rounds in them", one, two, ws.Ammo)
 	}
-	if k := w.unowned(a, 0); k == WPistol {
+	if len(w.guns(a, 0)) > 0 {
 		t.Fatal("a third pistol on offer")
 	}
 	// Dropping one of the pair: the other stays in hand, the dropped one pairs with bo's.

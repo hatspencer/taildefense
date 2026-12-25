@@ -19,12 +19,12 @@ func TestTeamDownEndsHardGames(t *testing.T) {
 			c, _ := w.Join("cy", "cy@example")
 			w.Leave(c)
 			w.Step()
-			w.hurtPlayer(a, 1e6)
+			w.hurtPlayer(a, 1e6, "")
 			w.Step()
 			if w.Phase == PhaseOver {
 				t.Fatalf("%s, %s: over with %s still standing", r, w.diff().Name, b.Name)
 			}
-			w.hurtPlayer(b, 1e6)
+			w.hurtPlayer(b, 1e6, "")
 			w.Step()
 			over := w.Phase == PhaseOver
 			want := map[Wipe]bool{WipeDifficulty: Difficulties[d].Wipe, WipeOver: true, WipeRespawn: false}[r]
@@ -93,7 +93,7 @@ func TestADroppedConnectionIsNoWipe(t *testing.T) {
 		a, _ = w.Join("ann", "ann@example")
 		b, _ = w.Join("bo", "bo@example")
 		w.Step()
-		w.hurtPlayer(a, 1e6)
+		w.hurtPlayer(a, 1e6, "")
 		w.Step()
 		if a.Alive || !b.Alive || w.Phase == PhaseOver {
 			t.Fatalf("ann alive %v, bo %v, phase %s", a.Alive, b.Alive, w.Phase)
@@ -127,9 +127,9 @@ func TestADroppedConnectionIsNoWipe(t *testing.T) {
 			on(t, w, "bo back")
 			// Dropping out is no way round a real one.
 			a.Shield = 0
-			w.hurtPlayer(a, 1e6)
+			w.hurtPlayer(a, 1e6, "")
 			on(t, w, "ann down again, bo up")
-			w.hurtPlayer(b, 1e6)
+			w.hurtPlayer(b, 1e6, "")
 			w.Step()
 			if w.Phase != PhaseOver {
 				t.Fatal("everyone down, the last by a blow, and the game goes on")
@@ -145,7 +145,7 @@ func TestADroppedConnectionIsNoWipe(t *testing.T) {
 			_, _ = w.Join("bo", "bo@example")
 			on(t, w, "bo back too")
 			w.Leave(b)
-			w.hurtPlayer(b, 1e6) // nothing: they are gone
+			w.hurtPlayer(b, 1e6, "") // nothing: they are gone
 			on(t, w, "bo gone again")
 		})
 		t.Run(Difficulties[d].Name+", the last one here goes down", func(t *testing.T) {
@@ -155,7 +155,7 @@ func TestADroppedConnectionIsNoWipe(t *testing.T) {
 			b, _ := w.Join("bo", "bo@example")
 			w.Leave(b)
 			on(t, w, "bo left")
-			w.hurtPlayer(a, 1e6)
+			w.hurtPlayer(a, 1e6, "")
 			w.Step()
 			if w.Phase != PhaseOver {
 				t.Fatal("the only survivor in the game is down, and it goes on")

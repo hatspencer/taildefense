@@ -285,6 +285,17 @@ html.wheeling, html.wheeling * { cursor: none !important; }
 .minimap.big canvas { position: fixed; left: 50%; top: var(--mm-top); transform: translateX(-50%); z-index: 40; width: var(--mm-big) !important; box-shadow: 0 0 0 1px var(--line), 0 0 0 100vmax rgba(7,8,10,0.45); }
 .minimap.big .mmcap { display: block; position: fixed; left: 50%; top: calc(var(--mm-top) - 24px); transform: translateX(-50%); z-index: 41; font-family: var(--small); font-size: 15px; color: var(--bone); text-shadow: 2px 2px 0 #000; pointer-events: none; }
 
+/* A find's choice of two weapons: under the compass, clear of the hero and the toasts, taking no focus. */
+.offer { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); padding: 8px 10px 6px; z-index: var(--z-windows);
+  display: flex; flex-direction: column; gap: 6px; font-family: var(--small); color: var(--bone); }
+.offer .choices { display: flex; gap: 8px; }
+.offer .choice { display: flex; flex-direction: column; gap: 4px; width: 190px; text-align: left; white-space: normal; padding: 5px 8px 6px; font: 13px/1.3 var(--small); color: var(--bone); }
+.offer .choice .head { display: flex; align-items: center; gap: 8px; }
+.offer .choice kbd { margin: 0; flex: none; }
+.offer .choice .wname { font: 700 15px/1.2 var(--font); color: #e8d49a; text-shadow: var(--hard); }
+.offer .choice .tag { margin-left: auto; font: 700 12px/1 var(--font); color: var(--amber); }
+.offer .clock { height: 3px; background: rgba(147, 138, 102, 0.25); }
+.offer .clock .bar { height: 100%; border: 0; background: var(--amber); }
 .console { flex: 0 1 auto; display: flex; gap: 12px; padding: 8px 12px 8px 10px; min-width: 0; align-self: flex-end; }
 .hero { width: var(--hero-w); flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .hero .name { font: 700 17px/1.15 var(--font); text-shadow: var(--hard); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -292,6 +303,8 @@ html.wheeling, html.wheeling * { cursor: none !important; }
 .hero .goldline::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: var(--amber); box-shadow: 0 0 0 2px var(--black); vertical-align: 2px; }
 
 .bar { position: relative; height: 14px; background: #2a1810; border: 2px solid var(--black); overflow: hidden; }
+/* What a survivor's wounds keep from them, at their health's end. */
+.wounds { position: absolute; right: 0; top: 0; bottom: 0; width: 0; background: repeating-linear-gradient(135deg, #5a2a1c 0 2px, #1c100a 2px 5px); }
 .bar .fill { position: absolute; inset: 0; transform-origin: left; background: var(--moss); box-shadow: inset 0 2px 0 rgba(255, 245, 200, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.25); }
 .bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 7px, rgba(0, 0, 0, 0.42) 7px 9px); pointer-events: none; }
 .bar.ammo .fill { background: var(--amber); }
@@ -544,6 +557,7 @@ body.cine canvas.view { cursor: default !important; }
 .over .tally .crt { flex: 1; padding: 6px 12px 8px; }
 .over .tally .crt b { display: block; font: 400 34px/1 var(--crt); color: var(--amber); }
 .over .tally .crt span { font-size: 18px; color: #a8894a; }
+.over .tally .crt .rec { display: block; margin-top: 4px; font: 14px/1 var(--font); font-style: normal; color: var(--khaki); }
 .over .row { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 .over .row button { padding: 8px 18px 9px; font-size: 17px; }
 .over .note { margin-top: 8px; font-family: var(--small); font-size: 14px; color: var(--khaki); }

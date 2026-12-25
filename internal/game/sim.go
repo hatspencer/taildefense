@@ -86,6 +86,7 @@ func (w *World) Step() {
 	w.stepWeather()
 	w.updateFlow()
 	w.stepPlayers()
+	w.stepFinds()
 	w.stepTurrets()
 	w.stepGates()
 	w.stepTraps()
@@ -103,6 +104,7 @@ func (w *World) Step() {
 	w.stepBrood()
 	w.keepIn()
 	w.reap()
+	w.watchCore()
 	// Reaping moves creeps about in the slice; commands run between ticks query the grid
 	// and find creeps by id too, so both must match what is left.
 	w.grid.build(w.Creeps)
@@ -178,6 +180,7 @@ func (w *World) startWave() {
 	w.QueueHead = 0
 	w.stall, w.aliveLast = 0, 0
 	w.frenzied = false
+	w.waveDip = 0
 	if w.Wave%rushEvery == 0 {
 		w.rushAt = rushFrom + w.rng.Float32()*rushSpread
 	}
@@ -249,6 +252,7 @@ func (w *World) endWave() {
 			p.Respawn = 0
 		}
 	}
+	w.heldWave()
 	if w.lastWave() && !w.RadioEvac() {
 		w.startEvac()
 		return
@@ -622,7 +626,7 @@ func (w *World) stepCreeps() {
 						w.spit(c, d, tp)
 						continue
 					}
-					w.hurtPlayer(tp, d.Damage)
+					w.hurtPlayer(tp, d.Damage, article(d.Name))
 					tp.slow(playerSlow[c.Kind])
 					kind := uint8(TracerSpit)
 					if c.Kind == CHurler {
@@ -636,7 +640,7 @@ func (w *World) stepCreeps() {
 				// A chaser swings on the run: it keeps after a survivor who moves while it
 				// winds up, and the blow lands on them if they are still within a lunge.
 				if c.swing(d, tp.X, tp.Y) {
-					w.hurtPlayer(tp, d.Damage)
+					w.hurtPlayer(tp, d.Damage, article(d.Name))
 					tp.slow(playerSlow[c.Kind])
 				}
 				close := d.Radius + PlayerRadius + .1
@@ -880,7 +884,7 @@ func (w *World) attackStruct(c *Creep, d *CreepDef, si int) {
 	}
 }
 
-func (w *World) hurtPlayer(p *Player, dmg float32) {
+func (w *World) hurtPlayer(p *Player, dmg float32, by string) {
 	if !p.Connected {
 		return // gone, they are out of the fight until they come back: a dropped connection costs nothing
 	}
@@ -902,6 +906,7 @@ func (w *World) hurtPlayer(p *Player, dmg float32) {
 		p.Alive = false
 		w.fell = true
 		p.Tally.Downs++
+		w.wound(p)
 		p.Respawn = w.diff().Revive
 		p.Firing = false
 		p.Order = Order{}
@@ -910,6 +915,7 @@ func (w *World) hurtPlayer(p *Player, dmg float32) {
 		p.held, p.fly = false, 0
 		p.Art, p.ArtLeft = ArtNone, 0
 		w.note(2, "%s is down  ·  revive them within %.0fs or they are back at the base", p.Name, p.Respawn)
+		w.toast(p, 2, "%s put you down%s", by, p.woundsNote())
 	}
 }
 
@@ -957,7 +963,7 @@ func (w *World) standNear(x, y float32) (float32, float32) {
 
 func (w *World) respawn(p *Player) {
 	p.Alive = true
-	p.HP = p.MaxHP
+	p.HP = p.HPCap()
 	p.Shield = 0
 	p.X, p.Y = w.standNear(w.CoreX+.5, w.CoreY+3.8)
 	p.Order = Order{}
@@ -1127,7 +1133,7 @@ func (w *World) shoot(p *Player, st Stats, ang float32) {
 		}
 		hits := w.melee(owner, p.X, p.Y, ang, st.Range, st.Spread, st.Damage, kind, st.Hits, stun)
 		if ult && p.Cur == WCrowbar {
-			p.HP = min(p.MaxHP, p.HP+float32(len(hits))*st.Damage*berserkLeech)
+			p.heal(float32(len(hits)) * st.Damage * berserkLeech)
 		}
 		if p.Cur == WCrowbar {
 			w.swingCrowbar(p, hits)
@@ -1814,7 +1820,7 @@ func (w *World) backblast(r *Projectile) {
 	if !p.Alive || dx*dx+dy*dy > r.Blast*r.Blast {
 		return
 	}
-	w.hurtPlayer(p, rocketSelf*(1-.5*sqrt32(dx*dx+dy*dy)/r.Blast))
+	w.hurtPlayer(p, rocketSelf*(1-.5*sqrt32(dx*dx+dy*dy)/r.Blast), "your own rocket")
 }
 
 // ---- bookkeeping -----------------------------------------------------------------------

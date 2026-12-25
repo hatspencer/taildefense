@@ -176,6 +176,7 @@ func (w *World) resetPlayer(p *Player) {
 	p.Gear = [NumGear]uint8{}
 	p.Medkits, p.Heal = 1, 0
 	p.Flares, p.flareFree = 0, 0
+	p.Offer, p.OfferLeft, p.DeeperSite, p.DeeperLeft, p.Wounds = [2]WeaponKind{}, 0, 0, 0, 0
 	p.Goggles = false
 	p.MaxHP = p.baseHP()
 	p.Kills, p.Damage, p.Tally = 0, 0, Tally{}
@@ -295,7 +296,7 @@ func (w *World) BuyGear(p *Player, g Gear) error {
 	p.Gear[g]++
 	if g == GearArmor {
 		p.MaxHP += 25
-		p.HP += 25
+		p.heal(25)
 	}
 	w.note(NoteBrief, "%s upgraded their %s to %d", p.Name, strings.ToLower(GearNames[g]), p.Gear[g])
 	return nil
@@ -363,7 +364,7 @@ func (w *World) UseMedkit(p *Player) error {
 		return errors.New("no medkits; buy them at the armory")
 	case p.Heal > 0:
 		return errors.New("already patching up")
-	case p.HP >= p.MaxHP:
+	case p.HP >= p.MaxHP && p.Wounds == 0:
 		return errors.New("you are not hurt")
 	}
 	p.Medkits--
@@ -718,6 +719,7 @@ func (w *World) Restart(seed uint64) *World {
 	nw.FogOfWar = w.FogOfWar
 	nw.Mode = w.Mode
 	nw.Wipe = w.Wipe
+	nw.SecondLoot = w.SecondLoot
 	nw.LastWave = w.LastWave
 	nw.TauntCool = w.TauntCool
 	for _, p := range w.Players {

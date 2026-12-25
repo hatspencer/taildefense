@@ -125,7 +125,7 @@ func TestFramesSayWhatMatters(t *testing.T) {
 		}
 	}
 	host := ansi.Strip(Frame(Options{}, 120, 36, FrameHost))
-	for _, want := range []string{"Host a game", "▶ Start hosting", "the others join with", "difficulty", "fog", "waves", "mode", "wipe", "slack_token", "slack_channel"} {
+	for _, want := range []string{"Host a game", "▶ Start hosting", "the others join with", "difficulty", "fog", "waves", "mode", "wipe", "second_loot", "slack_token", "slack_channel"} {
 		if !strings.Contains(host, want) {
 			t.Errorf("host at 120x36 lacks %q:\n%s", want, host)
 		}

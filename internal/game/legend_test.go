@@ -159,7 +159,7 @@ func TestSkyfallLandsAndStuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	hp := p.HP
-	w.hurtPlayer(p, 50)
+	w.hurtPlayer(p, 50, "")
 	if p.HP != hp {
 		t.Error("hurt in the air")
 	}

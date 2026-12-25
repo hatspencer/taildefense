@@ -20,5 +20,5 @@
      F                  dash at the cursor; a blade's weapon art               │
      V                  airstrike at the cursor                                │
      R                  reload now                                             │
-    keys 1–11 of 49
+    keys 1–11 of 51
   ↑↓ pgup pgdn scroll · esc back · ? help

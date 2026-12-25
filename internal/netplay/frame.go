@@ -487,6 +487,16 @@ func (e *Encoder) header(b *enc, w *game.World, atArmory func(*game.Player) bool
 	b.u16(uint16(min(math.Ceil(float64(w.CoreFixWait()*10)), 65535)))
 	// Whether the team has found carpet bombing, for the armory's window.
 	b.flag(w.Carpet)
+	// The game's closest calls, for the field report: sent once it is over. The generator's
+	// lowest and its wave, then who got whom up with how little to spare.
+	if w.Phase == game.PhaseOver {
+		c := w.Closest
+		b.u8(c.CorePct())
+		b.u16(uint16(min(c.Wave, 65535)))
+		b.u8(c.By)
+		b.u8(c.Of)
+		b.u8(deci(c.Left))
+	}
 	// Per loot site: searched in bit 7, living guards below; small enough to send whole.
 	b.uv(uint64(len(w.Sites)))
 	for i := range w.Sites {
@@ -554,7 +564,8 @@ const (
 	pgName           // the name
 	pgLook           // the look and the taunt lines
 	pgArsenal        // weapons owned, their levels and evolutions
-	pgGear           // gear levels
+	pgGear           // gear levels and wounds
+	pgFinds          // a choice of two weapons found, and the window to search deeper
 	numGroups
 )
 
@@ -799,6 +810,22 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 		b.u32(evo)
 	case pgGear:
 		b.b = append(b.b, p.Gear[:]...)
+		b.u8(p.Wounds)
+	case pgFinds:
+		// The two weapons offered, each kind + 1 (0 none), their levels and the deciseconds
+		// left to choose; then the site that may be searched deeper + 1, the deciseconds left
+		// to, and 1 while a deeper search is under way.
+		var o0, o1, lv uint8
+		if p.Offering() {
+			o0, o1, lv = uint8(p.Offer[0])+1, uint8(p.Offer[1])+1, p.OfferLevels()
+		}
+		b.u8(o0)
+		b.u8(o1)
+		b.u8(lv)
+		b.u8(deci(p.OfferLeft))
+		b.u16(uint16(p.DeeperSite))
+		b.u8(deci(p.DeeperLeft))
+		b.flag(p.Order.Kind == game.OrderLoot && p.Order.Deeper)
 	}
 }
 

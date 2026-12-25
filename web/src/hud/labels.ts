@@ -293,7 +293,7 @@ export class Labels {
         if (hide) continue;
         this.bar(x, y, 14, p.hp / Math.max(1, p.maxHp));
         if (p.order === Order.Loot && p.lone) rings.push({ x, y: y - lift, frac: 0, col: AMBER, caption: 'waiting for another hand' });
-        else if (p.order === Order.Loot && p.channel > 0) rings.push({ x, y: y - lift, frac: p.channel, col: AMBER, caption: 'searching…' });
+        else if (p.order === Order.Loot && p.channel > 0) rings.push({ x, y: y - lift, frac: p.channel, col: AMBER, caption: p.deepening ? 'searching deeper…' : 'searching…' });
         else if (p.order === Order.Revive && p.channel > 0) rings.push({ x, y: y - lift, frac: p.channel, col: MOSS, caption: 'reviving…' });
         else if (p.order === Order.Pickup && p.channel > 0) rings.push({ x, y: y - lift, frac: p.channel, col: AMBER, caption: 'picking up…' });
         else if (mine && (focus.dropHold ?? 0) > 0) rings.push({ x, y: y - lift, frac: focus.dropHold!, col: AMBER, caption: 'dropping…' });

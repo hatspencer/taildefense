@@ -89,7 +89,7 @@ func (w *World) bileLands(e *Effect) {
 		}
 		dx, dy := p.X-e.X, p.Y-e.Y
 		if dd := dx*dx + dy*dy; dd <= e.R*e.R {
-			w.hurtPlayer(p, e.Damage*(1-.5*sqrt32(dd)/e.R))
+			w.hurtPlayer(p, e.Damage*(1-.5*sqrt32(dd)/e.R), "a burst of bile")
 			p.slow(bileSlow)
 		}
 	}
@@ -111,7 +111,7 @@ func (w *World) stepAcid(e *Effect) {
 		}
 		dx, dy := p.X-e.X, p.Y-e.Y
 		if dx*dx+dy*dy <= e.R*e.R {
-			w.hurtPlayer(p, e.Damage*Dt)
+			w.hurtPlayer(p, e.Damage*Dt, "a pool of acid")
 		}
 	}
 	w.structsIn(e.X, e.Y, e.R, acidStruct*Dt)
