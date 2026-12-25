@@ -47,8 +47,8 @@ the survivor's class and its passive.
 | Ex-soldier | reloads 15% faster |
 | Office worker | 10% more gold from their own kills |
 
-**Medkits (1)** heal 40% of your health over 3 s; a hit cuts it short. You start with one and
-carry three. 60 gold at the armory.
+**Medkits (1)** heal 40% of your health over 3 s and treat one wound; a hit cuts it short. You
+start with one and carry three. 60 gold at the armory.
 
 **Flares (K)** light 14 tiles for the whole team for 45 s, at night and in weather fog.
 
@@ -61,6 +61,9 @@ carry three. 60 gold at the armory.
 
 - A teammate revives you with E, standing by you a few seconds. A hit starts it over.
 - If nobody comes, you are back at the base when the countdown ends, safe for 5 s.
+- Every time you go down you take a **wound**. Each keeps 15% of your health from you until it is
+  treated: up to two on normal, three on hard and brutal, none on easy. A medkit treats one, and
+  an ambulance or the quarantine camp treats them all.
 - On hard and brutal, if everyone is down at once the game is over, unless the host set `WIPE`:
   `over` ends it on every difficulty, `respawn` on none.
 
@@ -180,6 +183,11 @@ brutes or maulers.
 - Further from the base is better loot. Searching during a wave is luckier.
 - Some searched sites are restocked every fifth wave, and shrines refill after a while; on
   brutal nothing comes back.
+- **Two weapons, one pair of hands.** Some finds show two. Press 1 or 2, or click one, within 5 s;
+  otherwise you take the first. The other is lost.
+- **Search deeper:** E again within 4 s of a search. It takes as long again, everything within 15
+  tiles hears it, a hit ends it, and most of the time there is nothing left. The host can change
+  that (`SECOND_LOOT`).
 
 **Guards**
 

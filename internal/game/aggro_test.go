@@ -185,7 +185,7 @@ func TestADownedSurvivorCanBeRevivedWhereTheyFell(t *testing.T) {
 	a, _ := w.Join("ana", "ana@example")
 	b, _ := w.Join("bo", "bo@example")
 	w.Step()
-	w.hurtPlayer(b, 1e6)
+	w.hurtPlayer(b, 1e6, "")
 	if b.Alive || b.Respawn != Difficulties[DiffNormal].Revive {
 		t.Fatalf("alive %v, respawn %.1f", b.Alive, b.Respawn)
 	}
@@ -203,7 +203,7 @@ func TestADownedSurvivorCanBeRevivedWhereTheyFell(t *testing.T) {
 		t.Error("revived someone standing")
 	}
 	// Asked again and again, as a player pressing E keeps doing, a revive carries on.
-	w.hurtPlayer(b, 1e6)
+	w.hurtPlayer(b, 1e6, "")
 	for i := 0; !b.Alive && i < TickRate*6; i++ {
 		if i%5 == 0 {
 			if err := w.OrderRevive(a, int(b.ID)); err != nil {
@@ -216,9 +216,9 @@ func TestADownedSurvivorCanBeRevivedWhereTheyFell(t *testing.T) {
 		t.Fatalf("a revive asked for every 5 ticks never finished; channel %.2f", a.Search)
 	}
 	// Left alone, a downed survivor is back at the base when the window closes.
-	w.hurtPlayer(b, 1e6)
+	w.hurtPlayer(b, 1e6, "")
 	run(w, int(TickRate*(Difficulties[DiffNormal].Revive+.5)), func() bool { return false })
-	if !b.Alive || b.HP != b.MaxHP {
+	if !b.Alive || b.HP != b.HPCap() {
 		t.Error("did not respawn at the base")
 	}
 }
@@ -573,18 +573,18 @@ func TestASurvivorBackAtTheBaseIsShieldedForAWhile(t *testing.T) {
 	w := newBare(9)
 	p, _ := w.Join("ana", "ana@example")
 	w.Step()
-	w.hurtPlayer(p, 1e6)
+	w.hurtPlayer(p, 1e6, "")
 	if !run(w, TickRate*int(Difficulties[DiffNormal].Revive+2), func() bool { return p.Alive }) {
 		t.Fatal("never back at the base")
 	}
-	w.hurtPlayer(p, 1e6)
+	w.hurtPlayer(p, 1e6, "")
 	p.slow(5)
 	p.stun(5)
-	if !p.Alive || p.HP != p.MaxHP || p.slowLeft > 0 || p.Stunned() {
+	if !p.Alive || p.HP != p.HPCap() || p.slowLeft > 0 || p.Stunned() {
 		t.Fatalf("shield let through: alive %v, hp %.0f, slowed %.1f, stunned %v", p.Alive, p.HP, p.slowLeft, p.Stunned())
 	}
 	run(w, TickRate*spawnShield+1, func() bool { return false })
-	if w.hurtPlayer(p, 10); p.HP == p.MaxHP {
+	if w.hurtPlayer(p, 10, ""); p.HP == p.MaxHP {
 		t.Fatal("still shielded after the shield ran out")
 	}
 }

@@ -177,14 +177,16 @@ func (w *World) actRevive(p *Player, o *Order) bool {
 		return true
 	}
 	p.Search = 0
+	spare := m.Respawn
 	m.Alive = true
-	m.HP = m.MaxHP * reviveHP
+	m.HP = min(m.MaxHP*reviveHP, m.HPCap())
 	m.Respawn, m.Revived = 0, 0
 	m.Order = Order{}
 	m.walk.reset()
 	w.Blasts = append(w.Blasts, Blast{m.X, m.Y, 1, 9})
 	p.Tally.Revives++
 	p.charge(ultPerRevive)
+	w.gotUp(p, m, spare)
 	w.note(1, "%s got %s back on their feet", p.Name, m.Name)
 	return false
 }

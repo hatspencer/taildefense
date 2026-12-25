@@ -338,7 +338,7 @@ func TestMedkitsHealUnlessAHitCutsThemShort(t *testing.T) {
 	p.HP, p.Medkits = 20, 1
 	w.UseMedkit(p)
 	w.Step()
-	w.hurtPlayer(p, 1)
+	w.hurtPlayer(p, 1, "")
 	run(w, TickRate*medkitTime, func() bool { return false })
 	if p.HP > 25 {
 		t.Fatalf("a hit did not stop the healing: %.0f", p.HP)

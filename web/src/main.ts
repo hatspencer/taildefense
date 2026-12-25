@@ -371,6 +371,8 @@ async function main(): Promise<void> {
       churn: P.has('churn'),
       fixWait: Number(P.get('fixwait') ?? 0) || 0,
       coreWait: Number(P.get('corewait') ?? 0) || 0,
+      offer: P.has('offer'),
+      wounds: Number(P.get('wounds') ?? 0) || 0,
       waiting: P.has('waiting'),
       altar: P.has('altar') ? (P.get('altar') === 'you' ? 'you' : 'mira') : undefined,
       carpet: P.get('carpet') as DemoOptions['carpet'],
@@ -476,6 +478,15 @@ async function main(): Promise<void> {
   const GATHER = 24, gathers = still && P.get('lab') === 'fogglow';
   let gathered = 0;
   const pixelFor = (h: number) => labPixel || (pixelPref === 'off' || pixelPref === '0' ? 0 : Number(pixelPref) > 0 ? Number(pixelPref) : World.autoPixel(h));
+  // Screen shake: on unless the saved choice or #shake=0 says off; F2 toggles and saves it.
+  effects.onShake = (tier, x, y, own) => rig.shake(tier, x, y, own);
+  try { rig.shakeOn = localStorage.getItem('td.shake') !== 'off'; } catch { /* storage blocked */ }
+  if (P.has('shake')) rig.shakeOn = P.get('shake') !== '0' && P.get('shake') !== 'off';
+  input.onShakeToggle = () => {
+    rig.shakeOn = !rig.shakeOn;
+    try { localStorage.setItem('td.shake', rig.shakeOn ? 'on' : 'off'); } catch { /* storage blocked */ }
+    hud.toast(rig.shakeOn ? 'Screen shake on (F2)' : 'Screen shake off (F2)', 0);
+  };
   input.onRetroToggle = () => {
     pixelPref = world.pixel > 0 ? 'off' : 'auto';
     try { flags.setItem('td.pixel', pixelPref); } catch { /* storage blocked */ }
@@ -686,7 +697,9 @@ async function main(): Promise<void> {
     }
     // Before the game arrives only the empty world shows, and not behind the splash: drawing it
     // there would only build its shaders while the page waits.
-    if (warm === 2 || (!wd && !covered)) world.render();
+    // The shake moves only the camera the frame is drawn with (and its labels), after the
+    // frame's picking, and is taken back before the minimap and the next frame read it.
+    if (warm === 2 || (!wd && !covered)) { rig.beginShake(viewDt, H / (world.pixel || 2)); world.render(); }
     if (wd) {
       const sel = ctl.sel;
       labels.draw(game, world.camera, {
@@ -698,6 +711,9 @@ async function main(): Promise<void> {
         hoverGun: hovered('gun'), gunHint: ctl.hover?.t === 'gun' ? ctl.gunHint(ctl.hover.id) : '',
         creepTop: (k) => creeps.top(k),
       }, now, rig.dist, (x, z) => fow.clarity(x, z));
+    }
+    rig.endShake();
+    if (wd) {
       hud.minimap.draw(now, W, H);
       hud.update(now);
     }

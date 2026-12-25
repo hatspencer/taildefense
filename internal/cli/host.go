@@ -24,14 +24,15 @@ var tailnetStatus = tailnet.Status
 
 // HostOptions are how a game is hosted.
 type HostOptions struct {
-	Port  int    // 0 is netplay.DefaultPort
-	Seed  uint64 // 0 picks one from the clock
-	Diff  game.Difficulty
-	Fog   bool // fog of war
-	Mode  game.Mode
-	Wipe  game.Wipe     // what every survivor down at once does
-	Evac  game.EvacMode // how the game is got out of: the pad by the generator, or radioed for
-	Waves int           // the last wave, the one that ends with the evac; 0 endless
+	Port       int    // 0 is netplay.DefaultPort
+	Seed       uint64 // 0 picks one from the clock
+	Diff       game.Difficulty
+	Fog        bool // fog of war
+	Mode       game.Mode
+	Wipe       game.Wipe       // what every survivor down at once does
+	SecondLoot game.SecondLoot // how often searching a site deeper finds anything
+	Evac       game.EvacMode   // how the game is got out of: the pad by the generator, or radioed for
+	Waves      int             // the last wave, the one that ends with the evac; 0 endless
 	// TauntCool is the seconds between a survivor's taunts; 0 is game.DefaultTauntCool.
 	TauntCool int
 	Name      string // the hosting player's name; "" is the tailnet first name
@@ -149,6 +150,7 @@ func hostConfig(ctx context.Context, status func(context.Context) (tailnet.Self,
 		FogOfWar:   o.Fog,
 		Mode:       o.Mode,
 		Wipe:       o.Wipe,
+		SecondLoot: o.SecondLoot,
 		Evac:       o.Evac,
 		LastWave:   o.Waves,
 		TauntCool:  o.TauntCool,

@@ -28,7 +28,7 @@ func (w *World) spitLands(e *Effect) {
 			continue
 		}
 		if dx, dy := p.X-e.X, p.Y-e.Y; dx*dx+dy*dy <= r*r {
-			w.hurtPlayer(p, e.Damage)
+			w.hurtPlayer(p, e.Damage, article(Creeps[CreepKind(e.Lv)].Name)+"'s spit")
 			p.slow(playerSlow[CreepKind(e.Lv)])
 		}
 	}

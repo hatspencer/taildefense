@@ -199,9 +199,21 @@ type Player struct {
 	steerLeft        float32 // seconds until an OrderSteer lapses without a repeat
 	noise            float32 // seconds until firing makes noise again
 	Dry              uint8   // searches in a row that found little, which makes the next luckier
-	lastAct          uint32  // the tick of the player's last command
-	leftAt           uint32  // the tick they last left, for a newcomer to a full game (Join)
-	Look             uint32  // what the survivor looks like, dealt on joining; see Look
+	// A choice of two weapons found (offer.go): the two, valid while OfferLeft seconds run, and
+	// the levels on each.
+	Offer     [2]WeaponKind
+	OfferLeft float32
+	offerLv   uint8
+	Wounds    uint8 // from going down, each taking some of the health they can hold (wounds.go)
+	// Searching deeper (deeper.go): 1 + the site just searched that may be searched again, for
+	// DeeperLeft more seconds; 0 none. deeperNoise is the seconds until one under way makes its
+	// next noise.
+	DeeperSite  int
+	DeeperLeft  float32
+	deeperNoise float32
+	lastAct     uint32 // the tick of the player's last command
+	leftAt      uint32 // the tick they last left, for a newcomer to a full game (Join)
+	Look        uint32 // what the survivor looks like, dealt on joining; see Look
 
 	// A legendary in hand (legend.go): swings so far, for the page to time each; the
 	// greatsword's swings in a row and the seconds before that chain lapses; the weapon art
@@ -379,6 +391,9 @@ type World struct {
 	// Wipe is what every survivor down at once does to the game (wipe.go): the difficulty's
 	// rule, the end, or a wait for the respawn. Chosen by the host and kept, like Mode.
 	Wipe Wipe
+	// SecondLoot is how often searching a site deeper finds anything
+	// (secondloot.go). Chosen by the host and kept, like Wipe.
+	SecondLoot SecondLoot
 	// LastWave is the wave whose end calls the evac Huey and so ends the game (evac.go); 0 for
 	// an endless game, which goes on until the generator falls.
 	LastWave int
@@ -492,6 +507,11 @@ type World struct {
 	TotalKills uint32
 	Weather    WeatherKind
 	WeatherAmt float32 // 0..1, how strongly it holds
+
+	// The game's closest calls (closest.go), and the most of its hp the generator was down this
+	// wave (0..1).
+	Closest Closest
+	waveDip float32
 
 	weatherNext WeatherKind
 	lightning   float32

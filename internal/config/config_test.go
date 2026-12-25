@@ -157,7 +157,7 @@ func TestSetWritesAndKeepsOtherKeys(t *testing.T) {
 	if _, err := Set("browser", "a\nb"); err == nil {
 		t.Error("a two-line browser accepted")
 	}
-	if _, err := Set("colour", "red"); err == nil || !strings.Contains(err.Error(), "name, port, difficulty, fog, waves, mode, wipe, evac, taunt_cooldown, volume, music, end_sound, reticle, reticle_size, taunts, taunt_favourite, browser, slack_token, slack_channel") {
+	if _, err := Set("colour", "red"); err == nil || !strings.Contains(err.Error(), "name, port, difficulty, fog, waves, mode, wipe, second_loot, evac, taunt_cooldown, volume, music, end_sound, reticle, reticle_size, taunts, taunt_favourite, browser, slack_token, slack_channel") {
 		t.Errorf("unknown key: %v", err)
 	}
 	if v, err := Set("difficulty", "HARD"); err != nil || v != "hard" {

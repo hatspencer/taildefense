@@ -106,7 +106,7 @@ func TestSearchPaysOnceAndAHitStartsItOver(t *testing.T) {
 	if p.Search <= 0 {
 		t.Fatal("the search did not start")
 	}
-	w.hurtPlayer(p, 1)
+	w.hurtPlayer(p, 1, "")
 	w.Step()
 	if p.Search != 0 {
 		t.Fatalf("a hit left the search at %.2fs", p.Search)

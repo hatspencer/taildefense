@@ -38,6 +38,7 @@ type weaponDef struct {
 	Range   float32    `json:"range"`
 	Fire    string     `json:"fire"`
 	Special string     `json:"special"`
+	For     string     `json:"goodFor"` // what it is good for, in a line: the choice of two shows it
 	Costs   [][]int32  `json:"costs"`
 	Values  [][]string `json:"values"`
 	Ult     ultDef     `json:"ult"`
@@ -324,7 +325,7 @@ func welcome(wel netplay.Welcome, core point, host, hint string, hosting bool) w
 	for k, d := range game.Weapons {
 		wk := game.WeaponKind(k)
 		wp := pr.Weapons[k]
-		wd := weaponDef{Name: d.Name, Short: d.Short, Price: wp.Price, Costs: wp.Costs, Range: d.Range, Fire: fireNames[d.Fire], Special: d.Special}
+		wd := weaponDef{Name: d.Name, Short: d.Short, Price: wp.Price, Costs: wp.Costs, Range: d.Range, Fire: fireNames[d.Fire], Special: d.Special, For: game.WeaponFor[k]}
 		for t := game.Track(0); t < game.NumTracks; t++ {
 			var values []string
 			for l := uint8(0); l <= game.MaxLevel; l++ {

@@ -838,6 +838,10 @@ func (s *session) command(p []byte) bool {
 		nc = netplay.Cmd{Op: netplay.OpEvolveWeapon, A: u8(c.W), B: u8(c.Branch)}
 	case "pickBlade":
 		nc = netplay.Cmd{Op: netplay.OpPickBlade, A: u8(c.W)}
+	case "pickWeapon":
+		nc = netplay.Cmd{Op: netplay.OpPickWeapon, A: u8(c.W)}
+	case "deeper":
+		nc = netplay.Cmd{Op: netplay.OpDeeper, T: u16(c.Site)}
 	case "ready":
 		nc = netplay.Cmd{Op: netplay.OpReady}
 		if c.On {

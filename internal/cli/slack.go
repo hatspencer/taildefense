@@ -250,6 +250,9 @@ func AnnounceText(plan HostPlan) string {
 	if l := c.Wipe.Label(); l != "" {
 		kind = append(kind, l)
 	}
+	if l := c.SecondLoot.Label(); l != "" {
+		kind = append(kind, l)
+	}
 	if l := c.Evac.Label(); l != "" && c.LastWave > 0 {
 		kind = append(kind, l)
 	}

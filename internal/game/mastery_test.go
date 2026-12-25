@@ -148,7 +148,7 @@ func TestAMasteredBladeGuards(t *testing.T) {
 	p.Weapons[WKatana] = fullBlade(true)
 	p.Cur = WKatana
 	p.HP, p.MaxHP = 1000, 1000
-	w.hurtPlayer(p, 100)
+	w.hurtPlayer(p, 100, "")
 	if got, want := 1000-p.HP, float32(100*(1-masteryGuard)); math.Abs(float64(got-want)) > .01 {
 		t.Errorf("took %.1f of 100, want %.1f", got, want)
 	}

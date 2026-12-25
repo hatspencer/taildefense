@@ -11,9 +11,9 @@
     waves              30
     mode               standard
     wipe               difficulty
+    second_loot        sometimes
     evac               pad
     taunt_cooldown     ━───────────────────   12s
-
     slack_token        —
     slack_channel      —
 

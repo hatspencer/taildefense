@@ -31,6 +31,7 @@ func serveRows(addrs []string, plan HostPlan, version string) [][2]string {
 		{"waves", config.FormatWaves(plan.Config.LastWave)},
 		{"mode", plan.Config.Mode.String()},
 		{"everyone down", plan.Config.Wipe.String()},
+		{"second loot", plan.Config.SecondLoot.String()},
 		{"evac", plan.Config.Evac.String()},
 		{"taunt cooldown", fmt.Sprintf("%ds", cmp.Or(plan.Config.TauntCool, game.DefaultTauntCool))},
 		{"bots", fmt.Sprint(plan.Config.Bots)},

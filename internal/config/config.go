@@ -50,6 +50,7 @@ const (
 	KeyWaves        = "WAVES"
 	KeyMode         = "MODE"
 	KeyWipe         = "WIPE"
+	KeySecondLoot   = "SECOND_LOOT"
 	KeyEvac         = "EVAC"
 	KeyEndSound     = "END_SOUND"
 	KeyVolume       = "VOLUME"
@@ -176,6 +177,8 @@ var Keys = []Key{
 		Parse: parseMode, Choices: modeChoices, Default: func() string { return game.ModeStandard.String() }},
 	{Name: KeyWipe, Host: true, Env: "TAILDEFENSE_WIPE", Help: "what happens in the games you host when every survivor is down at once: difficulty (hard and brutal end the game, easy and normal wait out the revive), over (the game ends), or respawn (they come back at the base)",
 		Parse: parseWipe, Choices: wipeChoices, Default: func() string { return game.WipeDifficulty.String() }},
+	{Name: KeySecondLoot, Host: true, Env: "TAILDEFENSE_SECOND_LOOT", Help: "how often searching a place a second time (searching deeper) finds something in the games you host: sometimes (about 30%), always or off (no second search)",
+		Parse: parseSecondLoot, Choices: secondLootChoices, Default: func() string { return game.SecondLootSometimes.String() }},
 	{Name: KeyEvac, Host: true, Env: "TAILDEFENSE_EVAC", Help: "how the games you host are got out of after the last wave: pad (the Huey comes to a helipad by the generator) or radio (someone calls it from the radio mast before a deadline, and it lands at the military base)",
 		Parse: parseEvac, Choices: evacChoices, Default: func() string { return game.EvacModePad.String() }},
 	{Name: KeyTauntCool, Host: true, Env: "TAILDEFENSE_TAUNT_COOLDOWN", Help: "the seconds between a survivor's taunts (J) in the games you host, " + strconv.Itoa(game.MinTauntCool) + " to " + strconv.Itoa(game.MaxTauntCool),
@@ -228,6 +231,14 @@ func wipeChoices() []string {
 	var out []string
 	for r := game.Wipe(0); r < game.NumWipes; r++ {
 		out = append(out, r.String())
+	}
+	return out
+}
+
+func secondLootChoices() []string {
+	var out []string
+	for l := game.SecondLoot(0); l < game.NumSecondLoots; l++ {
+		out = append(out, l.String())
 	}
 	return out
 }
@@ -437,6 +448,12 @@ func (p *Prefs) Mode() game.Mode {
 func (p *Prefs) Wipe() game.Wipe {
 	r, _ := game.ParseWipe(p.Get(KeyWipe).Value)
 	return r
+}
+
+// SecondLoot is how often a second search of a site finds anything in the games hosted.
+func (p *Prefs) SecondLoot() game.SecondLoot {
+	l, _ := game.ParseSecondLoot(p.Get(KeySecondLoot).Value)
+	return l
 }
 
 // Evac is how the games hosted are got out of: the pad by the generator, or radioed for.
@@ -745,6 +762,14 @@ func parseWipe(s string) (string, error) {
 		return "", err
 	}
 	return r.String(), nil
+}
+
+func parseSecondLoot(s string) (string, error) {
+	l, err := game.ParseSecondLoot(s)
+	if err != nil {
+		return "", err
+	}
+	return l.String(), nil
 }
 
 func parseEvac(s string) (string, error) {

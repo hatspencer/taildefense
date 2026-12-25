@@ -280,6 +280,64 @@ func TestABotPicksUpADroppedWeapon(t *testing.T) {
 	}
 }
 
+// A bot offered a choice of two takes the later kind, as it ranks guns, and the other is lost;
+// right after a search, with nothing awake near, it searches deeper there; and wounded, it
+// treats it with a medkit.
+func TestABotChoosesAWeaponSearchesDeeperAndTreatsAWound(t *testing.T) {
+	w := game.NewGame(9, game.DiffNormal)
+	w.Join("me", "me@x")
+	pl, _ := w.Join("bot-1", "bot-1@bots")
+	b := NewBot(pl.ID, 9)
+	b.Live = true
+	// One choice in six a bot lets run out: laid out again until it picks, short of the time-out.
+	for try, picked := 0, false; try < 10 && !picked; try++ {
+		pl.Offer, pl.OfferLeft = [2]game.WeaponKind{game.WRifle, game.WShotgun}, game.OfferTime()
+		for i := 0; i < int(game.OfferTime()*game.TickRate)-2 && pl.Offering(); i++ {
+			b.Act(w, func(c Cmd) { _, _ = Exec(w, pl, c) })
+			w.Step()
+		}
+		picked = !pl.Offering()
+	}
+	if pl.Offering() || !pl.Weapons[game.WRifle].Owned || pl.Weapons[game.WShotgun].Owned || len(w.Guns) != 0 {
+		t.Fatalf("offering %v, rifle %v, shotgun %v, %d on the ground", pl.Offering(), pl.Weapons[game.WRifle].Owned, pl.Weapons[game.WShotgun].Owned, len(w.Guns))
+	}
+	// A searched site the bot stands at, its window to search deeper open, the creeps all gone.
+	for i := range w.Creeps {
+		w.Creeps[i].HP = 0
+	}
+	w.Step()
+	si := -1
+	for i := range w.Sites {
+		if s := &w.Sites[i]; s.Kind == game.SiteHouse {
+			si = i
+			s.Searched = true
+			pl.X, pl.Y = s.SX, s.SY
+			break
+		}
+	}
+	w.SecondLoot = game.SecondLootAlways
+	deeper := false
+	for try := 0; try < 20 && !deeper; try++ {
+		pl.DeeperSite, pl.DeeperLeft = si+1, game.DeeperWindow()
+		for i := 0; i < int(game.DeeperWindow()*game.TickRate)-2 && !deeper; i++ {
+			b.Act(w, func(c Cmd) { _, _ = Exec(w, pl, c) })
+			deeper = pl.Order.Kind == game.OrderLoot && pl.Order.Deeper
+			w.Step()
+		}
+	}
+	if !deeper {
+		t.Fatal("the bot never searched deeper")
+	}
+	pl.Wounds, pl.Medkits, pl.Hurt, pl.HP = 1, 1, 0, pl.MaxHP*.8
+	for i := 0; i < 10*game.TickRate && pl.Wounds > 0; i++ {
+		b.Act(w, func(c Cmd) { _, _ = Exec(w, pl, c) })
+		w.Step()
+	}
+	if pl.Wounds > 0 || pl.Medkits > 0 {
+		t.Fatalf("the bot left its wound: %d wounds, %d medkits", pl.Wounds, pl.Medkits)
+	}
+}
+
 // Three bots and a teammate down: one revives, the others guard, and the teammate gets up.
 func TestOneBotRevivesAndTheOthersGuard(t *testing.T) {
 	w := game.NewGame(9, game.DiffNormal)

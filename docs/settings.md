@@ -13,7 +13,7 @@ Host a game, on the menu, opens the host screen:
 
 - Start hosting is first and picked out, so enter, enter hosts.
 - Below it are the settings only a hosted game reads (`DIFFICULTY`, `FOG`, `WAVES`, `MODE`,
-  `WIPE`, `EVAC`, `TAUNT_COOLDOWN`, `SLACK_TOKEN`, `SLACK_CHANNEL`). They change there and nowhere else in the launcher.
+  `WIPE`, `SECOND_LOOT`, `EVAC`, `TAUNT_COOLDOWN`, `SLACK_TOKEN`, `SLACK_CHANNEL`). They change there and nowhere else in the launcher.
 - y copies the command the others join with.
 - esc goes back.
 
@@ -29,7 +29,7 @@ in.
 - Sliders: `VOLUME`, `MUSIC`, `RETICLE_SIZE` and `TAUNT_COOLDOWN`. ←/→ (or h/l) move one by 5
   (the reticle's size by 10, the taunt cooldown by 1) to the next step, no further than its range. Press enter to type an exact number.
 - Switches: `FOG` (the fog of war) and `RETICLE`. ←/→, enter or space flip them.
-- Pickers: `DIFFICULTY`, `WAVES`, `MODE`, `WIPE` and `EVAC`. ←/→ step through their values, round the
+- Pickers: `DIFFICULTY`, `WAVES`, `MODE`, `WIPE`, `SECOND_LOOT` and `EVAC`. ←/→ step through their values, round the
   end, and enter or space goes to the next.
 - `BROWSER` is a picker too, through `auto`, `default`, each browser installed and `none`. Press
   enter on it to type a command instead.
@@ -94,6 +94,16 @@ A restart keeps it.
 `--wipe` sets it for one run. A rule other than the default shows on the launcher's host line and
 in the Slack announcement. A restart and a change of difficulty keep it.
 
+`SECOND_LOOT` is how often searching a place deeper, right after its search, finds something:
+
+- `sometimes` (the default): about 30% of deeper searches do. The rest find nothing.
+- `always`: every deeper search that no hit breaks off finds something.
+- `off`: a place is searched once, and the game offers no deeper search.
+
+A deeper search never finds a jackpot or a legendary blade, whatever the setting.
+`--second-loot` sets it for one run. A value other than the default shows in the Slack
+announcement. A restart and a change of difficulty keep it.
+
 `EVAC` is how the games you host end with the evac Huey, after the last wave:
 
 - `pad` (the default): clearing the last wave calls the Huey to a helipad near the generator.
@@ -122,6 +132,13 @@ there.
 `MUSIC` is the game's music, `0` to `100` of the volume, `50` by default. `0` (or `off`) turns the
 music off and leaves the sound. It is this machine's own too, with its own slider under the
 volume's in the menu.
+
+Screen shake is a setting of the game page, not of td. It is on by default. A blast near you, a
+slam that hits you and a hard hit on the generator shake the view.
+
+- Press F2 in the game to turn screen shake off or on.
+- The page saves your choice in the browser, so the next game keeps it.
+- Add `&shake=0` to the page's address to start one game without it.
 
 `END_SOUND` is your soundbite: the path of an MP3 that every player hears when a game ends with you
 as its MVP. The MVP is the field report's, with the most kills. The soundbite plays whether the
@@ -251,7 +268,8 @@ With `SLACK_TOKEN` and `SLACK_CHANNEL` both set, td announces a game you host (`
 
 The announcement always carries the join command and the td version the host runs, since the host
 refuses a player on another version. The difficulty and the number of waves always show. The mode,
-the wipe rule, the evac, fog of war and bots follow, each only when it is not the default.
+the wipe rule, the second loot, the evac, fog of war and bots follow, each only when it is not
+the default.
 
 When a game ends, td posts the final scoreboard picture as a reply in the announcement's thread.
 The host's page draws that picture and keeps it in the screenshots folder. Every game of the same

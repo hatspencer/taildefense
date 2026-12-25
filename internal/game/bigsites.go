@@ -375,7 +375,7 @@ func (w *World) dropHulk(i int) {
 	w.crush(by, func(px, py, r float32) bool {
 		dx, dy := px-hx, py-hy
 		return dx*dx+dy*dy <= (hulkR+r)*(hulkR+r)
-	}, hulkDamage, hulkHurt)
+	}, hulkDamage, hulkHurt, "a falling hulk")
 	w.din(hx, hy, hulkDin)
 	w.Blasts = append(w.Blasts, Blast{hx, hy, hulkR, BlastHulk})
 	w.trapNote(by, "dropped the scrapyard crane's hulk", "the scrapyard crane's hulk came down")
@@ -392,14 +392,14 @@ func (w *World) releaseLogs(i int) {
 	mx, my := s.SX+c*(hl+logLane/2), s.SY+sn*(hl+logLane/2)
 	w.crush(by, func(px, py, r float32) bool {
 		return boxDist(mx, my, s.Yaw, logLane/2, logHalfW, px, py) <= r
-	}, logDamage, logHurt)
+	}, logDamage, logHurt, "a rolling log")
 	w.Blasts = append(w.Blasts, Blast{s.SX, s.SY, logLane, BlastLogs})
 	w.trapNote(by, "kicked the sawmill's log pile loose", "the sawmill's log pile came loose")
 }
 
 // crush deals dmg to every creep and hurt to every survivor standing where in says, by whoever
-// set it off.
-func (w *World) crush(by int8, in func(x, y, r float32) bool, dmg, hurt float32) {
+// set it off; what is what hit them.
+func (w *World) crush(by int8, in func(x, y, r float32) bool, dmg, hurt float32, what string) {
 	w.shooter, w.trap = by, true
 	was := w.blasting
 	w.blasting = true
@@ -412,7 +412,7 @@ func (w *World) crush(by int8, in func(x, y, r float32) bool, dmg, hurt float32)
 	w.shooter, w.trap = -1, false
 	for _, p := range w.Players {
 		if p.Alive && in(p.X, p.Y, PlayerRadius) {
-			w.hurtPlayer(p, hurt)
+			w.hurtPlayer(p, hurt, what)
 			p.slow(blastSlow)
 		}
 	}

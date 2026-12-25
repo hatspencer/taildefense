@@ -29,18 +29,20 @@ const usage = `td: co-op wave defense in your browser, over your tailnet
 usage:
   td                             the launcher: host, join, settings
   td host [--port N] [--seed S] [--name NAME] [--difficulty D] [--waves W] [--mode M]
-          [--wipe R] [--evac E] [--taunt-cooldown S] [--bots N]
+          [--wipe R] [--second-loot L] [--evac E]
+          [--taunt-cooldown S] [--bots N]
                                  host a game and play it in the browser
   td join HOST[:PORT] [--name NAME]             join a friend's game in the browser
   td serve [--port N] [--seed S] [--difficulty D] [--waves W] [--mode M] [--wipe R]
-          [--evac E] [--taunt-cooldown S] [--bots N]
+           [--second-loot L] [--evac E] [--taunt-cooldown S] [--bots N]
                                  a dedicated game with no player of its own, until ctrl+c
   td ls [--json] [--port N]      the games on your tailnet
   td doctor                      check tailscale, the browser and what updates need
   td keys                        the game's keys and what each does
   td config [KEY [VALUE]]        show, read or set name, port, difficulty, fog, waves, mode,
-                                 wipe, evac, taunt_cooldown, volume, music, end_sound, reticle, reticle_size,
-                                 taunts, taunt_favourite, browser, slack_token, slack_channel
+                                 wipe, second_loot, evac, taunt_cooldown, volume, music, end_sound,
+                                 reticle, reticle_size, taunts, taunt_favourite, browser,
+                                 slack_token, slack_channel
                                  (td config KEY --reset returns one to its default)
   td frame [--width W] [--height H] [--view menu|join|host|settings|keys|changelog|doctor|help|splash|uninstall|links|taunts] [--at S]
                                  render one launcher frame from demo data (--at: seconds
@@ -67,6 +69,9 @@ flags:
   --wipe R         what every survivor down at once does in games you host: difficulty
                    (the default: hard and brutal end the game), over or respawn
                    (or TAILDEFENSE_WIPE, td config wipe)
+  --second-loot L  how often searching a place a second time finds something in games you
+                   host: sometimes (the default, about 30%), always or off
+                   (or TAILDEFENSE_SECOND_LOOT, td config second_loot)
   --evac E         pad (the default: the Huey comes to a helipad by the generator) or
                    radio (someone calls it from the radio mast before a deadline, and it
                    lands at the military base), in games you host
@@ -100,7 +105,7 @@ type opts struct {
 	wave, seconds, players, bots                           int
 	seed                                                   uint64
 	name, theme, view, difficulty, waves, mode, wipe, evac string
-	tauntCool                                              string
+	tauntCool, secondLoot                                  string
 }
 
 func main() {
@@ -151,6 +156,7 @@ func run(args []string) int {
 	fs.StringVar(&o.waves, "waves", "", "")
 	fs.StringVar(&o.mode, "mode", "", "")
 	fs.StringVar(&o.wipe, "wipe", "", "")
+	fs.StringVar(&o.secondLoot, "second-loot", "", "")
 	fs.StringVar(&o.evac, "evac", "", "")
 	fs.StringVar(&o.tauntCool, "taunt-cooldown", "", "")
 	fs.StringVar(&o.theme, "theme", os.Getenv("TAILDEFENSE_THEME"), "")
@@ -211,7 +217,7 @@ func run(args []string) int {
 			return 2
 		}
 	}
-	for flagName, key := range map[string]string{"port": config.KeyPort, "name": config.KeyName, "difficulty": config.KeyDifficulty, "waves": config.KeyWaves, "mode": config.KeyMode, "wipe": config.KeyWipe, "evac": config.KeyEvac, "taunt-cooldown": config.KeyTauntCool} {
+	for flagName, key := range map[string]string{"port": config.KeyPort, "name": config.KeyName, "difficulty": config.KeyDifficulty, "waves": config.KeyWaves, "mode": config.KeyMode, "wipe": config.KeyWipe, "second-loot": config.KeySecondLoot, "evac": config.KeyEvac, "taunt-cooldown": config.KeyTauntCool} {
 		if set[flagName] {
 			if err := prefs.Override(key, fs.Lookup(flagName).Value.String()); err != nil {
 				ui.Errorf("%v", err)
@@ -260,7 +266,7 @@ func run(args []string) int {
 			p.Warn("%s", news)
 			p.Detail("%s", how)
 		}
-		return cli.Serve(os.Stdout, cli.HostOptions{Port: prefs.Port(), Seed: o.seed, Diff: prefs.Difficulty(), Fog: prefs.Fog(), Waves: prefs.Waves(), Mode: prefs.Mode(), Wipe: prefs.Wipe(), Evac: prefs.Evac(), TauntCool: prefs.TauntCool(), Name: prefs.Name(), Version: version.Current(), Bots: o.bots}, prefs)
+		return cli.Serve(os.Stdout, cli.HostOptions{Port: prefs.Port(), Seed: o.seed, Diff: prefs.Difficulty(), Fog: prefs.Fog(), Waves: prefs.Waves(), Mode: prefs.Mode(), Wipe: prefs.Wipe(), SecondLoot: prefs.SecondLoot(), Evac: prefs.Evac(), TauntCool: prefs.TauntCool(), Name: prefs.Name(), Version: version.Current(), Bots: o.bots}, prefs)
 	case "ls":
 		if o.json {
 			ui.SetJSON(true)
@@ -433,7 +439,7 @@ func hostAndPlay(p *ui.Printer, prefs *config.Prefs, seed uint64, bots int) (web
 	sl := cli.NewSlack(prefs, func(format string, a ...any) { p.Warn(format, a...) })
 	defer sl.Close()
 	srv, plan, err := cli.StartHost(context.Background(), cli.HostOptions{
-		Port: prefs.Port(), Seed: seed, Diff: prefs.Difficulty(), Fog: prefs.Fog(), Waves: prefs.Waves(), Mode: prefs.Mode(), Wipe: prefs.Wipe(), Evac: prefs.Evac(), TauntCool: prefs.TauntCool(), Name: prefs.Name(), Version: version.Current(),
+		Port: prefs.Port(), Seed: seed, Diff: prefs.Difficulty(), Fog: prefs.Fog(), Waves: prefs.Waves(), Mode: prefs.Mode(), Wipe: prefs.Wipe(), SecondLoot: prefs.SecondLoot(), Evac: prefs.Evac(), TauntCool: prefs.TauntCool(), Name: prefs.Name(), Version: version.Current(),
 		Bots: bots, Slack: sl,
 	}, nil)
 	for _, n := range plan.Notes {

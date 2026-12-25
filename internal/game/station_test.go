@@ -91,6 +91,9 @@ func TestTheStationAlwaysGivesAGun(t *testing.T) {
 			}
 		}
 		w.searchStation(p, s)
+		if p.Offering() {
+			w.takeOffer(p, k%2) // a choice of two of the dearer guns: either is a gun
+		}
 		n := 0
 		for i := range p.Weapons {
 			if p.Weapons[i].Owned {

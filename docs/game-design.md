@@ -33,6 +33,11 @@ other docs. Add a term as a new entry, in the same form.
   scene pixels tall, one warm low sun with long shadows, every figure outlined in a darker
   shade of itself. Every threat has to be readable at a glance by its silhouette and posture,
   even with thousands of creeps on screen.
+- **Survival, not a show.** The team is outnumbered, short of everything and afraid of the dark.
+  What is found is never enough, what is lost stays lost for a while, and the game does not
+  applaud. Events reach the team as plain lines in the notes; there are no banners, streaks,
+  score pops or light shows over them. A feature that makes the player feel rich, safe or
+  celebrated has to be turned round until it costs something.
 - **Risk for reward.** The good stuff is far out, guarded and noisy to get. Staying home is safe
   and poor.
 - **Room to build.** Building is allowed within 40 tiles of the generator, well past the
@@ -886,6 +891,25 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
   adds it to what you carry and leaves the weapon you hold where it is; you switch to it
   yourself. A gun swapped in mid-fight, maybe empty or the wrong one for the range, was a
   surprise the player hadn't chosen. Bots switch to a weapon they get, as a person would.
+- **Two weapons, one pair of hands** (`offer.go`). Where a find rolls a weapon and the finder
+  lacks two or more of the kinds it could give, two different ones are shown at the same levels
+  and the finder takes one with 1, 2 or a click. The other is lost. At first it was left on the
+  ground for the team, which made every weapon find two weapons: the choice cost nothing and the
+  map got richer. Now taking the rifle is giving up the shotgun. Nobody waits on it: after 5 s
+  (`offerTime`) the first is taken, and a hit does not call it off. The team reads one line, that
+  a choice was found; what was taken is said to the finder alone. One kind to be had is handed
+  over, as is a second find while a choice waits. Bots take the later kind and now and then let
+  the clock run out, so the playtests meet both.
+- **Searching deeper** (`deeper.go`). A search done and paid, the searcher has 4 s
+  (`deeperWindow`) to press E there again: the same search once more, heard 15 tiles round every
+  second (`deeperLoud`, a shotgun's shot), waking guards and turning wanderers. A hit ends it. It
+  began as "push your luck", with better luck and its odds on the prompt; the owner found the
+  double loot too easy, and odds in percent read as a slot machine. Now it is what a desperate
+  person does: no luck added, nothing better than a rare, and seven times in ten there is nothing
+  left (`SECOND_LOOT` `sometimes`, the default; the host may choose `always` or `off`). The
+  prompt says only that it will be heard. Coming up empty is told to the searcher alone. A
+  shrine's altar can't be searched deeper. Once a site, until it is filled again. Bots do it one
+  time in three when nothing awake is within 18 tiles.
 
 ### Ruined houses
 
@@ -1774,6 +1798,27 @@ off any revive and holds at the generator until the countdowns put the others ba
 (`holdOut` in `internal/netplay/bot.go`). Without that they walked one after another into the
 crowd that had downed the first, and lost every hard and brutal game by the fourth wave.
 
+**Going down leaves a wound** (`wounds.go`). Health comes back by itself in every break, so on
+normal a fall used to cost nothing but the countdown. Now each fall leaves a wound that keeps 15%
+of full health from the survivor (`woundShare`), revived or back at the base alike, until a
+medkit is seen through without a hit (one wound) or a place patches them up (all of them). Most
+carried: none on easy, two on normal, three on hard and brutal, so the worst off still stands at
+55%. That gives a medkit a use at full health and makes the third one worth carrying, and it puts
+fear in the next walk out. It is capped and a medkit is always for sale, so a team that is losing
+is pressed, not finished. The dark end of the health bar shows it, on the teammates' frames too.
+The wound goes when the medkit ends. Bots treat a wound when nothing awake is near, and buy a
+medkit for each wound before anything else. Over 12 Hard games of 12 waves with four bots, wounds
+cost them about one wave: 7.2 held on average against 8.4 without. A cap of two on hard did not
+change that (6.8), so it stays at three.
+
+**What got you is told to you alone**: "a hound put you down". The team reads the one line it
+always did. A death should teach something, and that is nobody else's business.
+
+**Close calls are told afterwards.** The game keeps the generator's lowest in a wave the team
+held and the revive with the least time left (`closest.go`), and the field report ends its story
+with them. They were said live at first, four kinds of them, in notes that already tell the team
+everything that happens; a team one hit from losing does not need to be told that it was exciting.
+
 ## Weather
 
 The weather changes between waves and is the same for everyone. Weather fog shortens everyone's range,
@@ -1936,6 +1981,20 @@ glow is as hidden as it was in the dark.
 - **Loot sites are not on the map**, on any difficulty. Finding them is the point of going out:
   marked on the map, every site is a known errand and the wastes stop being unknown. The glint
   over a site in the world still shows which ones nobody has searched.
+
+## What shakes the view
+
+Only what threatens you (`web/src/camera.ts`, `web/src/scene/effects.ts`): a blast near by, whole
+when it catches you, a slam that hits you, an airstrike or a falling hulk, and the generator losing
+2.5% of its health in a frame. Your own blows and kills never do, nor does a boss dying: shake is a
+fright, not a reward. It moves the picture by whole scene pixels, at most 5, drains in under half
+a second, and never touches aim or clicks. F2 turns it off.
+
+Tried and taken out with it, because each made the game cheer or gave away what should be feared: a
+banner and a column of light for a jackpot, a flare in the find's colour before it, a kill streak
+counter, hit-stop on critical blows, a pulse on a nearly full ultimate, "your luck is rising", and
+a boss's health bar at the top of the screen. How much is left in a goliath is found out by
+fighting it.
 
 ## HUD
 

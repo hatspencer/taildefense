@@ -217,14 +217,15 @@ func (w *World) stationPost(s *Site, j int) (float32, float32) {
 func (w *World) searchStation(p *Player, s *Site) {
 	var guns []WeaponKind
 	for k := WeaponKind(0); k < NumWeapons; k++ {
-		if !p.Weapons[k].Owned && k.Sold() && w.allows(k) {
+		if !p.Weapons[k].Owned && k.Sold() && w.allows(k) && !p.offered(k) {
 			guns = append(guns, k)
 		}
 	}
 	slices.SortFunc(guns, func(a, b WeaponKind) int { return int(Weapons[b].Price - Weapons[a].Price) })
 	var got []string
 	if len(guns) > 0 {
-		g, _ := w.giveWeapon(p, guns[w.rng.IntN((len(guns)+1)/2)], 1+uint8(w.rng.IntN(2)))
+		// One of the dearer half, or a choice of two of them.
+		g, _ := w.weaponFind(p, guns[:(len(guns)+1)/2], 1+uint8(w.rng.IntN(2)))
 		got = append(got, g)
 	} else if g, ok := w.giveUpgrade(p, p.Cur, 3); ok {
 		got = append(got, g)
@@ -336,7 +337,7 @@ func (w *World) blowPump(i int) {
 		}
 		dx, dy := p.X-x, p.Y-y
 		if dd := dx*dx + dy*dy; dd < pumpBlast*pumpBlast {
-			w.hurtPlayer(p, pumpHurt*(1-.5*sqrt32(dd)/pumpBlast))
+			w.hurtPlayer(p, pumpHurt*(1-.5*sqrt32(dd)/pumpBlast), "a blast of fuel")
 			p.slow(blastSlow)
 		}
 	}

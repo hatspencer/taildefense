@@ -106,8 +106,15 @@ func (b *Bot) Act(w *game.World, do func(Cmd)) {
 		// A blades game: pick a blade, as a person does on joining.
 		do(Cmd{Op: OpPickBlade, A: uint8(game.StartBlades[b.rng.IntN(len(game.StartBlades))])})
 	}
-	if p.HP < p.MaxHP*.4 && p.Medkits > 0 && p.Heal == 0 {
+	// Low on health, or wounded with nothing near to cut the medkit short.
+	if p.Medkits > 0 && p.Heal == 0 && (p.HP < p.MaxHP*.4 || p.Wounds > 0 && p.Hurt <= 0 && b.nearest(w, p, deeperNear) < 0) {
 		do(Cmd{Op: OpMedkit})
+	}
+	// A find's choice of two: the better weapon, as the bot ranks them in shop (the later kind),
+	// after a look at it, so the time-out is met now and then too (one time in 6). The other
+	// is lost.
+	if p.Offering() && b.rng.IntN(12) == 0 {
+		do(Cmd{Op: OpPickWeapon, A: uint8(max(p.Offer[0], p.Offer[1]))})
 	}
 	// A weapon found or picked up is not put in hand for anyone; a bot switches to it, as a
 	// person would.
@@ -156,6 +163,11 @@ func (b *Bot) Act(w *game.World, do func(Cmd)) {
 
 	// A radio game's evac is the bots' to call and get to (radioEvac).
 	if b.radioEvac(w, p, do) {
+		return
+	}
+
+	// Right after a search: search deeper now and then, with nothing awake near to hear it.
+	if b.deeper(w, p, do) {
 		return
 	}
 
@@ -639,8 +651,12 @@ func (b *Bot) flare(w *game.World, p *game.Player, do func(Cmd)) {
 }
 
 // shop spends at the armory, in a random order over everything on sale, keeping a third of
-// its gold back for building.
+// its gold back for building. A medkit for each wound comes before any of it, as it would for
+// a person who can hold only half their health.
 func (b *Bot) shop(p *game.Player, do func(Cmd)) {
+	for n := int(p.Wounds) - int(p.Medkits); n > 0; n-- {
+		do(Cmd{Op: OpBuyMedkit})
+	}
 	var buys []Cmd
 	for k := 1; k < int(game.NumWeapons); k++ {
 		buys = append(buys, Cmd{Op: OpBuyWeapon, A: uint8(k)})
@@ -906,6 +922,24 @@ func (b *Bot) pickup(w *game.World, p *game.Player, do func(Cmd)) bool {
 	}
 	b.gun = w.Guns[bi].ID
 	return true
+}
+
+// deeperNear is how far a bot looks for a creep awake before it searches deeper or treats a
+// wound: further than the search is heard, so nothing it would bring is already at hand.
+const deeperNear = 18
+
+// deeper has the bot search the site it just searched deeper, one time in three, when nothing
+// awake is within deeperNear, and reports whether it did. One under way is seen through.
+func (b *Bot) deeper(w *game.World, p *game.Player, do func(Cmd)) bool {
+	if p.Order.Kind == game.OrderLoot && p.Order.Deeper {
+		return true
+	}
+	si := p.DeeperSite - 1
+	if si < 0 || !w.CanDeepen(p, si) || b.nearest(w, p, deeperNear) >= 0 || p.HP < p.MaxHP*.7 || b.rng.IntN(3) > 0 {
+		return false
+	}
+	do(Cmd{Op: OpDeeper, T: uint16(si)})
+	return p.Order.Kind == game.OrderLoot
 }
 
 // lying reports whether weapon id is still on the ground.

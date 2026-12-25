@@ -278,7 +278,7 @@ func parseFrame(t *testing.T, p []byte) frameSummary {
 		t.Fatal("not a frame")
 	}
 	f.tick = u32()
-	skip(1 + 2 + 2 + 4 + 4 + 2 + 2 + 1 + 3 + 6 + 2 + 2 + 2)
+	skip(1 + 2 + 2 + 4 + 4 + 2 + 2 + 1 + 3 + 6 + 2 + 2 + 2 + 6) // ... fixWait, coreWait, the closest calls
 	np := u8()
 	for k := 0; k < np; k++ {
 		skip(2)
@@ -286,13 +286,13 @@ func parseFrame(t *testing.T, p []byte) frameSummary {
 		if k == 0 {
 			f.x, f.y = float32(x)/8, float32(y)/8
 		}
-		skip(2 + 4 + 1 + 4 + 1 + 1 + 12 + 2 + int(game.NumWeapons)*int(game.NumTracks) + 4 + 4 + 1 + 1 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 4 + 1 + 4*3 + 1 + 1 + 2 + 1 + 1 + 2 + 1 + 1 + 1 + 2 + 5*2 + 4 + 4 + 1) // ... slow, taunts, tauntLine, tauntLines, the tallies, flares
+		skip(2 + 4 + 1 + 4 + 1 + 1 + 12 + 2 + int(game.NumWeapons)*int(game.NumTracks) + 4 + 4 + 1 + 1 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 4 + 1 + 4*3 + 1 + 1 + 2 + 1 + 1 + 2 + 1 + 1 + 1 + 2 + 9 + 5*2 + 4 + 4 + 1) // ... slow, taunts, tauntLine, tauntLines, the finds and wounds, the tallies, flares
 		skip(u8())
 	}
 	f.sites = u16()
 	skip(f.sites)
 	skip(u8() * 5)
-	skip(u8() * (2 + 1 + 4 + int(game.NumTracks) + 1 + 1))
+	skip(u8() * (2 + 1 + 4 + int(game.NumTracks) + 1 + 1 + 1))
 	if u8() != 0 {
 		skip(2 + 4 + 1 + 2)
 	}

@@ -66,7 +66,7 @@ func (w *World) burst(c *Creep, by int8) {
 			continue
 		}
 		dist := sqrt32(dd)
-		w.hurtPlayer(p, hurt*(1-.5*dist/burstReach))
+		w.hurtPlayer(p, hurt*(1-.5*dist/burstReach), "a burster's blast")
 		p.slow(blastSlow)
 		if dist < burstStunR {
 			p.stun(burstStun)

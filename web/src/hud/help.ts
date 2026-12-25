@@ -29,6 +29,8 @@ const help = (): { title: string; rows: Row[] }[] => [
     rows: [
       [k('E'), 'use what is beside you: revive a downed teammate, pick up a weapon, search loot, repair, shop'],
       [`${k('E')} twice`, 'walk to the nearest loot site'],
+      [`${k('E')} after a search`, 'search deeper: loud, and often nothing; a hit ends it'],
+      [`${k('1')} ${k('2')}`, 'a find of two weapons: take one, the other is lost'],
       [`${k('G')} hold`, 'drop the weapon in hand for a teammate'],
       [k('C'), 'armory: weapons, gear, abilities'],
     ],
@@ -72,6 +74,7 @@ const help = (): { title: string; rows: Row[] }[] => [
       [`${k('F10')} · ${k('Esc')}`, 'menu (Esc first closes a window or cancels)'],
       [k('F1'), 'this list'],
       [k('F3'), 'performance readout'],
+      [k('F2'), 'screen shake on or off'],
       [k('F4'), 'pixel view on or off'],
       [k('F11'), 'full screen'],
     ],
