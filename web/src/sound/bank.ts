@@ -1770,6 +1770,98 @@ function hum(sr: number, r: R): Buf {
   return b.normalize(0.7);
 }
 
+// The fair's generator: a small, worn, one-cylinder set in a sheet-metal housing, told from the
+// base's steady hum by its waver and the putter in it. A sagging 2600 rpm: it fires 21.7 times a second (the base's
+// 25, the Huey's blades 11), turns twice for each, and its alternator hums at four times that.
+// Layers: the windings' hum (the body, and what it is first of all: 87, 173 and 260 Hz), tied to
+// the crank so it wavers with it and loads up as the governor hunts; under it the exhaust, a puff
+// of pressure and gas through a small muffler at every firing, no two alike and one now and then
+// missed, over the muffler's steady rush; the fan's air and the valve gear ticking faintly in it
+// (900 Hz to 3 kHz), what places it; the housing buzzing in fits. Every layer runs through a wide
+// filter or wavers, so nothing rings and no line stands still.
+//
+// speed is the firing rate at each sample and load how hard each firing pushes (0 compressed
+// only, 1 burning). ring makes b a loop: the noise and the wander close on themselves and the
+// filters run in over its end; speed then has to add up to a whole number of firings.
+function engine(b: Buf, r: R, speed: (i: number) => number, load: (i: number) => number, ring: boolean): void {
+  const sr = b.sr, n = b.len, sec = n / sr;
+  // A slow wander, -1..1, that ends where it began.
+  const wander = (rate: number): ((i: number) => number) => {
+    const k = Math.max(2, Math.round(sec * rate)), at = Float32Array.from({ length: k }, () => r() * 2 - 1);
+    return (i) => { const p = i / n * k, a = Math.floor(p) % k, u = p - Math.floor(p), s = u * u * (3 - 2 * u); return at[a] + (at[(a + 1) % k] - at[a]) * s; };
+  };
+  // What drives the filters, laid out first: the exhaust's pressure and gas, the valve gear.
+  const push = new Float32Array(n), gas = new Float32Array(n), tick = new Float32Array(n), phase = new Float64Array(n);
+  const add = (d: Float32Array, i: number, x: number): void => { if (ring) d[(i + n) % n] += x; else if (i >= 0 && i < n) d[i] += x; };
+  let ph = 0, weak = false;
+  const fires = (i: number): void => {
+    const o = i + Math.floor((r() - 0.5) * 0.005 * sr), f = load(i);
+    // A missed firing blows through unburnt; the one after it burns the richer.
+    const miss = f > 0.8 && !weak && r() < 0.05;
+    const g = (miss ? 0.3 : weak ? 1.25 : 0.8 + 0.4 * r()) * (0.25 + 0.75 * f), T = (0.0045 + 0.002 * r()) * sr;
+    weak = miss;
+    for (let k = 0; k < T * 5; k++) add(push, o + k, (1 - k / T) * Math.exp(-k / T) * Math.min(1, k / (0.0008 * sr)) * g);
+    const tau = (0.009 + 0.005 * r()) * sr;
+    for (let k = 0; k < tau * 6; k++) add(gas, o + k, (r() * 2 - 1) * Math.exp(-k / tau) * Math.min(1, k / (0.001 * sr)) * g);
+    // The valves' tappets, two a firing, and the injector's knock with it.
+    for (const [u, w] of [[0, 0.7], [0.31, 0.5], [0.58, 0.8]]) {
+      const at = i + Math.floor((u + (r() - 0.5) * 0.05) * sr / speed(i)), h = w * (0.4 + 0.8 * r()), t = (0.0012 + 0.0015 * r()) * sr;
+      for (let k = 0; k < t * 6; k++) add(tick, at + k, (r() * 2 - 1) * Math.exp(-k / t) * h);
+    }
+  };
+  fires(0);
+  for (let i = 0; i < n; i++) { phase[i] = ph; const was = Math.floor(ph); ph += speed(i) / sr; if (Math.floor(ph + 1e-6) > was && i < n - sr / speed(i) / 2) fires(i); }
+  const noise = Float32Array.from({ length: n }, () => r() * 2 - 1);
+  const slip = wander(4), loose = wander(2.3), surge = wander(0.9), draft = wander(1.7);
+  const pipe = new SVF(sr), can = new SVF(sr), throat = new SVF(sr), gear = new SVF(sr), gear2 = new SVF(sr), sheet = new SVF(sr), fan = new SVF(sr), top = new LP1(sr);
+  for (let i = ring ? -Math.floor(sr * 0.3) : 0; i < n; i++) {
+    const j = (i + n) % n, p = phase[j], u = p - Math.floor(p), f = load(j), rush = noise[j] * Math.min(1, speed(j) / 18) * f, x = push[j] * 1.1 + gas[j] * 0.32 + rush * 0.12;
+    const beat = Math.exp(-u * 3.5);
+    let y = pipe.run(x, 150, 0.9).band * 0.55 + can.run(x, 360, 1.1).band * 1.6 + throat.run(gas[j] * 0.75 + push[j] * 0.3 + rush * 0.2, 700, 0.9).band * 1.2;
+    const w = TAU * p * 4 + slip(j) * 1.3, sag = 0.75 + 0.14 * surge(j) + 0.15 * beat;
+    y += (Math.sin(w) * 0.32 + Math.sin(2 * w + 0.7) * 0.46 + Math.sin(3 * w + slip(j)) * 0.26 + Math.sin(4 * w) * 0.16) * 0.62 * sag * f;
+    y += (gear.run(tick[j], 1500, 1.3).band + gear2.run(tick[j], 2700, 1.2).band * 0.6) * 0.26;
+    y += sheet.run(noise[j] * (0.5 + 0.5 * beat), 820, 1.6).band * Math.max(0, loose(j)) * 0.3;
+    y += fan.run(noise[j], 1050, 0.6).band * (0.17 + 0.03 * draft(j) + 0.02 * Math.sin(TAU * p * 2)) * Math.min(1, speed(j) / 18);
+    // Driven a little, as a small muffler full of gas is: the hardest firings round off.
+    y = top.run(sat(y * 0.55, 1.6), 4200) * 0.7;
+    if (i >= 0) b.d[i] += y;
+  }
+}
+
+// How fast it fires, running, and how long its loop is: long enough that no miss or surge is
+// known when it comes round.
+const FAIR_HZ = 21.7, FAIR_LEN = 12;
+function fairgen(sr: number, r: R): Buf {
+  const b = new Buf(sr, FAIR_LEN), n = b.len, a = r() * TAU, c = r() * TAU;
+  // The governor hunting: up and down a percent or two, in waves that divide the loop, about a
+  // mean that gives it a whole number of firings.
+  const mean = Math.round(FAIR_HZ * FAIR_LEN) / FAIR_LEN;
+  engine(b, r, (i) => mean * (1 + 0.006 * Math.sin(TAU * 3 * i / n + a) + 0.004 * Math.sin(TAU * 7 * i / n + c)), () => 1, true);
+  return b;
+}
+
+// The same set started: the starter labouring it over three or four compressions, the first
+// charges catching, the engine racing past its speed and settling; its last second fades as the
+// loop comes in under it (FAIR_CATCH and FAIR_OVER in sound.ts).
+function fairStart(sr: number, r: R): Buf {
+  const b = new Buf(sr, 2.8), sm = (t: number, x: number, y: number) => { const u = Math.min(1, Math.max(0, (t - x) / (y - x))); return u * u * (3 - 2 * u); };
+  engine(b, r, (i) => { const t = i / sr; return 6 + (FAIR_HZ - 6) * sm(t, 0.65, 1.25) + 3 * bump(t, 1.3, 0.25); }, (i) => { const t = i / sr; return 0.1 + 0.9 * sm(t, 0.6, 0.95); }, false);
+  // The starter: its pinion's teeth meshing and its brushes, dragged down by each compression.
+  const teeth = new SVF(sr), brush = new SVF(sr);
+  let g = 0;
+  for (let i = 0; i < sr; i++) {
+    const t = i / sr, drag = 0.5 + 0.5 * Math.cos(TAU * 6 * t);
+    g += (150 - 45 * drag) / sr;
+    let x = 0;
+    if (g >= 1) { g -= 1; x = 1.5 + r(); }
+    b.d[i] += (teeth.run(x, 760, 1.4).band * 0.6 + brush.run(r() * 2 - 1, 1500, 0.8).band * 0.1) * sm(t, 0, 0.05) * (1 - sm(t, 0.72, 1)) * (0.6 + 0.4 * drag);
+  }
+  // Neither is normalized: the start has to leave at the level the loop comes in at.
+  for (let i = Math.floor(1.7 * sr); i < b.len; i++) b.d[i] *= Math.cos(Math.PI / 2 * Math.min(1, (i / sr - 1.7) / 1));
+  return b;
+}
+
 // --- the base grown, traps, affixes, evolutions -----------------------------------------------
 //
 // The features that came after the first sound pass (web/src/sound/coverage.ts and
@@ -2412,6 +2504,8 @@ export const RECIPES: Record<string, [number, Maker, number?]> = {
   wind: [1, wind, LOW],
   crickets: [1, crickets],
   hum: [1, hum, LOW],
+  fairgen: [1, fairgen, LOW],
+  fairStart: [2, fairStart, LOW],
   kill: [4, kill],
   ultReady: [1, ultReady],
   heart: [1, heart, LOW],
@@ -2426,7 +2520,7 @@ for (const [name, rec] of Object.entries(RECIPES)) {
 }
 RECIPES.dry = [2, dryFire];
 // The sounds that loop: played with Synth.loop, made whole, never cut short.
-export const LOOPS = new Set(['rotor', 'fire', 'spin', 'rain', 'wind', 'crickets', 'hum']);
+export const LOOPS = new Set(['rotor', 'fire', 'spin', 'rain', 'wind', 'crickets', 'hum', 'fairgen']);
 
 // Level corrections in dB, from measuring every sound's loudness (K-weighted, 400 ms) against
 // the level it is played at, where one stood far out of line with the rest of its kind: the

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Art, BlastKind, CF_ASLEEP, CF_WINDUP, MAX_CREEPS, CF_STRIKE, EffectKind, EvacStage, Phase, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING, PF_HURT,
-  PF_RELOADING, PingKind, TRACER_ARC, TRACER_FOLLOW, TRACER_HELI, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, TRACER_KATANA, TRACER_MOON, TRACER_NAPALM, TRACER_SHARD, TRACER_SPLIT, TRACER_ULT, type Player, TURRET_TRACKS, WET, Weather, tracerBase,
+  PF_RELOADING, PingKind, SiteKind, TRACER_ARC, TRACER_FOLLOW, TRACER_HELI, TRACER_HOMERUN, TRACER_HOMERUN_ROUND, TRACER_KATANA, TRACER_MOON, TRACER_NAPALM, TRACER_SHARD, TRACER_SPLIT, TRACER_ULT, type Player, TURRET_TRACKS, WET, Weather, siteX, siteY, tracerBase,
   TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER,
 } from '../protocol';
 import { K_CANNON, K_CORE, K_GUN, K_MISSILE, K_SNIPER, K_TESLA } from '../scene/structs';
@@ -73,6 +73,11 @@ const DRY = 0.14;
 const HAUL = 0.4;
 // How loud the ambience is at most: the rain, the wind, the night and the generator.
 const RAIN = 0.16, WIND = 0.12, NIGHT = 0.05, HUM = 0.12;
+// The fair's generator: how loud its engine is beside it and how far it reaches, the tiles past
+// which it is not heard and over how many before them it goes; and, once started, how long until
+// its loop comes in under the start and over how long (fairStart in bank.ts fades by the same). The
+// starter turns FAIR_CLACK after the switch.
+const FAIR = 0.17, FAIR_REACH = 0.4, FAIR_EDGE = 22, FAIR_FADE = 10, FAIR_CATCH = 1.7, FAIR_OVER = 1, FAIR_CLACK = 0.12;
 
 interface Shot { x: number; y: number; vol: number; extra?: number; p?: Placed; mine?: boolean; name?: string; rate?: number }
 
@@ -132,9 +137,13 @@ export class Sound {
   private pSeen = new Uint32Array(256);
   private cWalk = new Float32Array(MAX_CREEPS); private cSx = new Float32Array(MAX_CREEPS); private cSy = new Float32Array(MAX_CREEPS);
   private cSeen = new Uint32Array(MAX_CREEPS);
-  // The Huey's rotor, a fire, and each player's minigun spinning.
+  // The Huey's rotor, a fire, the fair's generator, and each player's minigun spinning.
   private rotor: Loop | null = null;
   private fire: Loop | null = null;
+  private fair: Loop | null = null;
+  // Which sites had their searched bit up in the last frame, and when a fair's generator was last
+  // heard started.
+  private searched = new Set<number>(); private fairAt = -1e9;
   private spins = new Map<number, { loop: Loop; until: number; rate: number }>();
   // The ambience: rain and wind in two loops each, apart in time and either side, so they
   // are wide rather than a point in the middle; the night's crickets; the generator's hum.
@@ -166,7 +175,7 @@ export class Sound {
     this.primed = false;
     this.effects.clear();
     this.taunts.forget();
-    this.hushLoops();
+    this.hushLoops(); this.fairAt = -1e9;
     this.slots.reset(); this.cover.reset(); this.amb2.reset();
   }
 
@@ -174,6 +183,7 @@ export class Sound {
   private hushLoops(): void {
     this.rotor?.stop(); this.rotor = null;
     this.fire?.stop(); this.fire = null;
+    this.fair?.stop(); this.fair = null; this.synth.cut('fairStart');
     for (const s of this.spins.values()) s.loop.stop();
     this.spins.clear();
     for (const l of this.amb.values()) l.stop();
@@ -207,6 +217,10 @@ export class Sound {
     this.rotor = this.keep(this.rotor, 'rotor', paused ? null : heli);
     if (fire) fire.vol *= Math.min(1.6, 1 + 0.2 * (fires - 1));
     this.fire = this.keep(this.fire, 'fire', paused ? null : fire);
+    // The start of an engine stopped as it starts goes with its loop.
+    const engine = this.fairEngine(game);
+    if (!engine) this.synth.cut('fairStart');
+    this.fair = this.keep(this.fair, 'fairgen', engine);
     for (const [id, s] of this.spins) {
       const p = game.cur.player(id);
       const on = !paused && now < s.until;
@@ -216,6 +230,44 @@ export class Sound {
       s.loop.set(at, s.rate);
     }
     this.ambience(game, paused);
+  }
+
+  // The nearest running generator of a fair, as its loop is placed: null while none is in earshot
+  // or the world stands still. One just started comes in as its start goes.
+  private fairEngine(game: Game): Placed | null {
+    const f = game.cur, sites = game.welcome!.sites;
+    if (f.still) return null;
+    let best: Placed | null = null;
+    for (let i = 0; i < sites.length; i++) {
+      if (sites[i].kind !== SiteKind.FairGen || !f.siteSearched(i)) continue;
+      const p = this.fairPlace(siteX(sites[i]), siteY(sites[i]));
+      if (p && (!best || p.vol > best.vol)) best = p;
+    }
+    if (best) best.vol *= Math.sin(Math.PI / 2 * Math.min(1, Math.max(0, (this.synth.now - this.fairAt - FAIR_CATCH) / FAIR_OVER)));
+    return best;
+  }
+
+  // Where the fair's engine at (x, y) is heard: about the fair and a little past it, no further.
+  private fairPlace(x: number, y: number): Placed | null {
+    const p = this.place(x, y, FAIR, FAIR_REACH), left = FAIR_EDGE - Math.hypot(x - this.lx, y - this.ly);
+    if (!p || left <= 0) return null;
+    p.vol *= Math.min(1, left / FAIR_FADE);
+    return p;
+  }
+
+  // A fair's generator thrown on or off, by its searched bit: the blast that comes with it comes
+  // again every 20 s while it runs, for the dead it draws, and is not heard.
+  private fairSwitch(game: Game, t0: number): void {
+    const f = game.cur, sites = game.welcome!.sites;
+    for (let i = 0; i < sites.length; i++) {
+      if (sites[i].kind !== SiteKind.FairGen || f.siteSearched(i) === this.searched.has(i)) continue;
+      const x = siteX(sites[i]), y = siteY(sites[i]), p = this.place(x, y, 0.8, 2);
+      if (p) this.synth.play('switch', p, t0);
+      if (!f.siteSearched(i)) continue;
+      this.fairAt = t0 + FAIR_CLACK;
+      const q = this.fairPlace(x, y);
+      if (q) this.synth.play('fairStart', q, this.fairAt);
+    }
   }
 
   // The weather heard as well as seen, the night's insects (quiet when the dead are about),
@@ -470,11 +522,10 @@ export class Sound {
         case BlastKind.Bell: at('bell', 1, 12); break;
         // The mast's switch: the knife switch home, the set squawking into life.
         case BlastKind.Mast: at('switch', 0.9, 2); at('radio_chat', 0.8, 4); break;
-        // The deck's later big places: the hulk's crash and the logs' run carry, the midway's
-        // switch and its bell call the dead.
+        // The deck's later big places: the hulk's crash and the logs' run carry. The fair's blast
+        // is not heard: its generator is (fairSwitch, fairEngine).
         case BlastKind.Hulk: at('slam', 1.2, 6); at('explosionS', 0.6, 4); break;
         case BlastKind.Logs: at('slam', 1, 4, 0.7); break;
-        case BlastKind.Fair: at('switch', 0.8, 2); at('bell', 0.6, 8); break;
         case BlastKind.Bile: at('bile', 0.9, 1.6); break;
         // A creep going into water: the bile's wet slap, lower and heavier; three thrown at once
         // are heard as one or two.
@@ -520,6 +571,7 @@ export class Sound {
     this.playerSounds(game, loot);
     this.structSounds(game);
     this.gameSounds(game);
+    this.fairSwitch(game, t0);
     this.cover.onFrame(game, t0, crowd, hear);
     this.amb2.onFrame(game, t0, crowd);
     // The loops (the rotor, a fire, a minigun spinning, the weather) are moved along by listen,
@@ -817,6 +869,8 @@ export class Sound {
     }
     for (let i = 0; i < f.nCreeps; i++) { const id = f.cId[i]; this.cFlags[id] = f.cFlags[i]; this.cIn[id] = game.frames; }
     this.slots.remember(f);
+    this.searched.clear();
+    for (let i = 0; i < f.nSites; i++) if (f.siteSearched(i)) this.searched.add(i);
     this.effects.clear();
     for (let i = 0; i < f.nEffects; i++) {
       const key = `${f.eKind[i]}:${Math.round(f.eX0[i] * 8)}:${Math.round(f.eY0[i] * 8)}:${Math.round(f.eX[i] * 8)}:${Math.round(f.eY[i] * 8)}`;

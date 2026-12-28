@@ -2307,6 +2307,23 @@ about -29, ambience -32 to -42, footsteps under -45.
   rather than a point in the middle. The ambience is far under everything else and steps back
   as a fight fills the mix. Rain also muffles the whole world a little, as it muffles gunfire
   for the creeps, and a pause muffles it a lot.
+- **The fair's generator hums, it does not toll.** Lit, the midway draws the dead every 20 s for
+  as long as it runs. The page used to ring the church's bell for each draw, over most of the map
+  and all game, so the bell no longer meant the church. Now the generator itself is heard while
+  its searched bit is up, and only about the fair: about -31 LUFS beside it, 3 dB over the base's
+  hum, 9 dB down at 10 tiles and 16 at 15, silent from 22 (with the camera 30 tiles off). It is a
+  small worn one-cylinder set in a sheet-metal housing. Its windings' hum comes first, near 87,
+  173 and 260 Hz and wavering with the crank, with nearly three quarters of the energy from 60 to
+  400 Hz. Under it the exhaust putters 21.7 times a second, no two firings alike and one now and
+  then missed, with the muffler's rush, a fan, faint tappets and a housing that buzzes in fits. A
+  first version had the exhaust on top and read as a motor puttering, not a generator. The base's
+  hum is steady lines from 25 to 300 Hz, two thirds of it under 120; the fair's lines waver and a
+  quarter of it is under 120, so the two are told apart, and nothing in it rings. Its loop is 12
+  s, so no miss is known when it comes round. Thrown on, the switch clacks, a starter labours and
+  the engine catches, races and settles into the loop (2.7 s); off, the switch alone, and a start
+  still going is cut with the loop. Both are read off the bit turning, not off the blast, so a
+  draw plays nothing (the rings on the ground show it) and a player who joins late hears it
+  already running. It stops in a pause and at the end.
 - **Music that follows the fight, never in its way.** Four CC0 loops (credits in
   `web/src/sound/music/CREDITS.md`): an ambient piece for the build, a light and a pressing
   fight for a wave, and a boss's on every tenth. A wave's intensity (the dead awake, those
