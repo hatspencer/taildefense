@@ -55,6 +55,8 @@ function prioOf(name: string): Prio {
 // a recording's pitch spread is its set's, at least REC_JITTER.
 const JITTER = 0.15, VOICE_JITTER = 0.05, VOL_JITTER = 0.25, VOICE_VOL_JITTER = 0.1, REC_JITTER = 0.05;
 const VOICES = /^(shout|hurt|down|revived)_/;
+// Nor does what hands over to a loop, which plays as it was made.
+const EXACT = new Set(['fairStart']);
 // The loops that play a recording of their own when one is registered (see loop).
 const REC_LOOPS = new Set(['rain', 'wind', 'crickets', 'horde']);
 // Rendered first in the idle warm-up: what is heard in the first seconds of a fight.
@@ -278,12 +280,12 @@ export class Synth {
     const now = ctx.currentTime;
     if ((this.playing.get(name) ?? 0) >= (SAME_OF[name] ?? SAME) && !this.giveWay(name, now)) return this.drop(name);
     if (this.voices.length >= MAX_VOICES && !this.makeRoom(prio, p.vol, now)) return this.drop(name);
-    const cue = prio === Prio.Cue, voice = VOICES.test(name);
+    const cue = prio === Prio.Cue, exact = cue || EXACT.has(name), voice = VOICES.test(name);
     // Pitch and level are varied apart, so no two plays of a sound are the same. A recording
     // keeps its set's pitch spread (a real shot pitched far sounds wrong) but never less than
     // REC_JITTER, and its level varies as a recipe's does.
-    const j = cue ? 0 : set?.jitter !== undefined ? Math.max(REC_JITTER, set.jitter) : voice ? VOICE_JITTER : JITTER;
-    const jv = cue ? 0 : voice ? VOICE_VOL_JITTER : VOL_JITTER;
+    const j = exact ? 0 : set?.jitter !== undefined ? Math.max(REC_JITTER, set.jitter) : voice ? VOICE_JITTER : JITTER;
+    const jv = exact ? 0 : voice ? VOICE_VOL_JITTER : VOL_JITTER;
     const at = Math.max(now, t);
     const r = rate * jitter(j);
     const vol = p.vol * jitter(jv);
@@ -330,11 +332,20 @@ export class Synth {
 
   // A voice taken over fades out in a few milliseconds rather than clicking off.
   private steal(v: Voice, now: number): void {
-    this.release(v);
     this.stolen++;
     this.steals.set(v.name, (this.steals.get(v.name) ?? 0) + 1);
-    v.g.gain.setTargetAtTime(0, now, 0.008);
-    for (const src of v.src) try { src.stop(now + 0.05); } catch { /* already stopped */ }
+    this.fade(v, now, 0.008);
+  }
+
+  private fade(v: Voice, now: number, tau: number): void {
+    this.release(v);
+    v.g.gain.setTargetAtTime(0, now, tau);
+    for (const src of v.src) try { src.stop(now + tau * 6.5); } catch { /* already stopped */ }
+  }
+
+  // cut ends every play of name, fading as a loop does when it stops.
+  cut(name: string): void {
+    for (const v of this.voices.filter((v) => v.name === name)) this.fade(v, this.now, 0.12);
   }
 
   // giveWay ends the oldest of name's voices playing, once it is past its first third (the
