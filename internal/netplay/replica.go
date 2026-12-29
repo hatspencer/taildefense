@@ -59,16 +59,13 @@ type PlayerView struct {
 	Look                                       uint32  // see game.dealLook
 	TauntLines                                 uint16  // the lines their taunts shout, a bit a line (game.TauntLines)
 	Sprinting, Winded, Goggles, Shielded       bool
-	Aboard                                     bool     // got aboard the evac Huey
-	Picking                                    bool     // a blades game's survivor yet to pick their blade
-	Offer                                      [2]uint8 // a choice of two weapons found: each kind + 1, 0 none
-	OfferLv                                    uint8    // the levels on them
-	OfferLeft                                  float32  // seconds left to choose
-	DeeperSite                                 uint16   // the site that may be searched deeper + 1, 0 none
-	DeeperLeft                                 float32  // seconds left to start on it
-	Deepening                                  bool     // searching deeper now
-	Wounds                                     uint8    // from going down (game/wounds.go)
-	Stunned, Held, Airborne                    bool     // stunned; in a creep's hands; thrown
+	Aboard                                     bool    // got aboard the evac Huey
+	Picking                                    bool    // a blades game's survivor yet to pick their blade
+	DeeperSite                                 uint16  // the site that may be searched deeper + 1, 0 none
+	DeeperLeft                                 float32 // seconds left to start on it
+	Deepening                                  bool    // searching deeper now
+	Wounds                                     uint8   // from going down (game/wounds.go)
+	Stunned, Held, Airborne                    bool    // stunned; in a creep's hands; thrown
 	Cur                                        game.WeaponKind
 	Ammo                                       uint16
 	ReloadFrac                                 float32 // 1 just started, 0 done
@@ -730,8 +727,6 @@ func (p *PlayerView) group(d *dec, g int) {
 		}
 		p.Wounds = d.u8()
 	case pgFinds:
-		p.Offer[0], p.Offer[1], p.OfferLv = d.u8(), d.u8(), d.u8()
-		p.OfferLeft = float32(d.u8()) / 10
 		p.DeeperSite = d.u16()
 		p.DeeperLeft = float32(d.u8()) / 10
 		p.Deepening = d.u8() != 0

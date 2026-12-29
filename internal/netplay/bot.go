@@ -110,12 +110,6 @@ func (b *Bot) Act(w *game.World, do func(Cmd)) {
 	if p.Medkits > 0 && p.Heal == 0 && (p.HP < p.MaxHP*.4 || p.Wounds > 0 && p.Hurt <= 0 && b.nearest(w, p, deeperNear) < 0) {
 		do(Cmd{Op: OpMedkit})
 	}
-	// A find's choice of two: the better weapon, as the bot ranks them in shop (the later kind),
-	// after a look at it, so the time-out is met now and then too (one time in 6). The other
-	// is lost.
-	if p.Offering() && b.rng.IntN(12) == 0 {
-		do(Cmd{Op: OpPickWeapon, A: uint8(max(p.Offer[0], p.Offer[1]))})
-	}
 	// A weapon found or picked up is not put in hand for anyone; a bot switches to it, as a
 	// person would.
 	var owned uint32

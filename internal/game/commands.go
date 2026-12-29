@@ -176,7 +176,7 @@ func (w *World) resetPlayer(p *Player) {
 	p.Gear = [NumGear]uint8{}
 	p.Medkits, p.Heal = 1, 0
 	p.Flares, p.flareFree = 0, 0
-	p.Offer, p.OfferLeft, p.DeeperSite, p.DeeperLeft, p.Wounds = [2]WeaponKind{}, 0, 0, 0, 0
+	p.DeeperSite, p.DeeperLeft, p.Wounds = 0, 0, 0
 	p.Goggles = false
 	p.MaxHP = p.baseHP()
 	p.Kills, p.Damage, p.Tally = 0, 0, Tally{}

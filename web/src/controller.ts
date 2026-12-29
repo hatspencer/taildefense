@@ -401,9 +401,6 @@ export class Controller {
     return s && Math.hypot(siteX(s) - me.x, siteY(s) - me.y) <= DEEPER_REACH ? s : undefined;
   }
 
-  // Picks weapon kind w of a choice of two found (frame offer).
-  pickWeapon(w: number): void { this.send({ op: 'pickWeapon', w }); }
-
   // E once the evac Huey is down: the hero walks to it and gets aboard, wherever they are. A
   // downed teammate right at hand comes first, to be picked up and brought along.
   board(): boolean {

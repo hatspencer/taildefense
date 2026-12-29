@@ -180,21 +180,21 @@ func TestSoak(t *testing.T) {
 	// The longest first, so none starts late and plays on alone at the end.
 	slices.SortStableFunc(games, func(a, b setup) int { return b.length() - a.length() })
 	var mu sync.Mutex
-	flares := 0                             // dropped in every game
-	var used [len(Blades)]Tally             // what the armed set's survivors given each blade did with their kit
-	var picked, deeper, lapsed, treated int // the choices of two made and run out, the deeper searches and the wounds treated, in every game
+	flares := 0                 // dropped in every game
+	var used [len(Blades)]Tally // what the armed set's survivors given each blade did with their kit
+	var deeper, treated int     // the deeper searches and the wounds treated, in every game
 	t.Run("games", func(t *testing.T) {
 		for _, g := range games {
 			t.Run(g.String(), func(t *testing.T) {
 				t.Parallel()
 				res, s := play(t, g)
-				t.Logf("%d waves in %ds, %d kills, %d of them drowned, %d altars opened together, %d flares dropped, %d freed by a bait pit, %d weapons chosen, %d choices run out, %d searches deeper, %d downs, %d wounds treated", res.Waves, res.Ticks/game.TickRate, res.Kills, s.Drowned, s.Altars, s.Flares, s.Freed, s.Picked, s.Lapsed, s.Deeper, s.falls(), s.Treated)
+				t.Logf("%d waves in %ds, %d kills, %d of them drowned, %d altars opened together, %d flares dropped, %d freed by a bait pit, %d searches deeper, %d downs, %d wounds treated", res.Waves, res.Ticks/game.TickRate, res.Kills, s.Drowned, s.Altars, s.Flares, s.Freed, s.Deeper, s.falls(), s.Treated)
 				if g.loot == game.SecondLootOff && s.Deeper > 0 {
 					t.Errorf("%d searches deeper with second loot off\n  replay: %s", s.Deeper, g.replay())
 				}
 				mu.Lock()
 				flares += s.Flares
-				picked, deeper, lapsed, treated = picked+s.Picked, deeper+s.Deeper, lapsed+s.Lapsed, treated+s.Treated
+				deeper, treated = deeper+s.Deeper, treated+s.Treated
 				mu.Unlock()
 				if g.evac == game.EvacModeRadio {
 					radioOut(t, g, s, res)
@@ -232,12 +232,9 @@ func TestSoak(t *testing.T) {
 	if flares == 0 {
 		t.Error("no bot ever dropped a flare")
 	}
-	// The bots met the finds' choice of two and a deeper search, and they treated a wound. The
-	// short set meets a handful of choices, so only the long soak is sure to see one picked and
-	// one run out; internal/netplay/bot_test.go holds the bot's pick and
-	// internal/game/offer_test.go the time-out.
-	if picked+lapsed == 0 || soak() > 0 && (picked == 0 || lapsed == 0) || deeper == 0 || treated == 0 {
-		t.Errorf("in every game: %d choices of two picked, %d run out, %d deeper searches, %d wounds treated", picked, lapsed, deeper, treated)
+	// The bots searched deeper, and they treated a wound.
+	if deeper == 0 || treated == 0 {
+		t.Errorf("in every game: %d deeper searches, %d wounds treated", deeper, treated)
 	}
 	// The armed set used what it was armed with: every blade swung evolved, its ultimate fired
 	// and its art used, now and then with a gun taken in hand before it landed, Worldbreaker's ultimate fired, and every gun fought with evolved.

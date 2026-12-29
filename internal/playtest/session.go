@@ -62,10 +62,9 @@ type Session struct {
 	broke error
 	// end is how the game ended, once it has: it never changes after.
 	end *ending
-	// Picked and Deeper count the choices of two made and the deeper searches begun, by command;
-	// Lapsed the choices that ran out and took the first; Treated the wounds a medkit or a place
-	// treated. The soak checks the bots meet them all.
-	Picked, Deeper, Lapsed, Treated int
+	// Deeper counts the deeper searches begun, by command; Treated the wounds a medkit or a place
+	// treated. The soak checks the bots meet both.
+	Deeper, Treated int
 
 	rng     *rand.Rand      // the kit's nudges
 	stances []stance        // the armed survivors' weapon arts (swap)
@@ -144,9 +143,6 @@ func (s *Session) Do(pl uint8, c netplay.Cmd) error {
 	if err == nil && c.Op == netplay.OpFlare {
 		s.Flares++
 	}
-	if err == nil && c.Op == netplay.OpPickWeapon {
-		s.Picked++
-	}
 	if err == nil && c.Op == netplay.OpDeeper {
 		s.Deeper++
 	}
@@ -192,18 +188,14 @@ func (s *Session) Step() error {
 	held := s.coreHeld()
 	altar, team := s.W.Altar()
 	falls := s.falls()
-	var offering [game.MaxPlayers]bool
 	var wounds [game.MaxPlayers]uint8
 	for i, p := range s.W.Players {
-		offering[i], wounds[i] = p.Offering(), p.Wounds
+		wounds[i] = p.Wounds
 	}
 	freed := s.holders()
 	s.W.Step()
 	s.Freed += freed()
 	for i, p := range s.W.Players {
-		if offering[i] && !p.Offering() {
-			s.Lapsed++ // a pick is a command, between ticks: in a tick a choice only runs out
-		}
 		if p.Wounds < wounds[i] {
 			s.Treated++
 		}
@@ -381,15 +373,11 @@ func agreeKit(p *game.Player, v *netplay.PlayerView) error {
 			return fmt.Errorf("weapon %d owned %v levels %v, world %v %v", k, v.Owned[k], v.Lv[k], ws.Owned, ws.Lv)
 		}
 	}
-	var offer [2]uint8
-	if p.Offering() {
-		offer = [2]uint8{uint8(p.Offer[0]) + 1, uint8(p.Offer[1]) + 1}
-	}
 	if v.Wounds != p.Wounds {
 		return fmt.Errorf("%d wounds, world %d", v.Wounds, p.Wounds)
 	}
-	if v.Offer != offer || int(v.DeeperSite) != p.DeeperSite || v.Deepening != (p.Order.Kind == game.OrderLoot && p.Order.Deeper) {
-		return fmt.Errorf("offer %v, deeper site %d, deepening %v, world %v %d %v", v.Offer, v.DeeperSite, v.Deepening, offer, p.DeeperSite, p.Order.Deeper)
+	if int(v.DeeperSite) != p.DeeperSite || v.Deepening != (p.Order.Kind == game.OrderLoot && p.Order.Deeper) {
+		return fmt.Errorf("deeper site %d, deepening %v, world %d %v", v.DeeperSite, v.Deepening, p.DeeperSite, p.Order.Deeper)
 	}
 	for a := range p.Abil {
 		if v.Abil[a].Lv != p.Abil[a].Lv {

@@ -480,8 +480,6 @@ More of the demo's hash:
 - `#demo&help`, `#demo&menu` and `#demo&score` open the windows.
 - `#demo&armory` opens the armory. `#demo&armory=abilities` opens it on a tab: `weapons`, `gear`
   or `abilities`.
-- `#demo&offer` starts with a find of two weapons up, the shotgun or the rifle. Its clock waits
-  for a pick.
 - `#demo&wounds=2` gives you two wounds.
 - `#demo&carpet=locked&armory=abilities` shows the locked "???" row under the level 3 airstrike.
 - `#demo&carpet=open&armory=abilities&gold=9000` shows carpet bombing unlocked and ready to buy.

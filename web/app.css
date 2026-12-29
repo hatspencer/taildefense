@@ -285,17 +285,6 @@ html.wheeling, html.wheeling * { cursor: none !important; }
 .minimap.big canvas { position: fixed; left: 50%; top: var(--mm-top); transform: translateX(-50%); z-index: 40; width: var(--mm-big) !important; box-shadow: 0 0 0 1px var(--line), 0 0 0 100vmax rgba(7,8,10,0.45); }
 .minimap.big .mmcap { display: block; position: fixed; left: 50%; top: calc(var(--mm-top) - 24px); transform: translateX(-50%); z-index: 41; font-family: var(--small); font-size: 15px; color: var(--bone); text-shadow: 2px 2px 0 #000; pointer-events: none; }
 
-/* A find's choice of two weapons: under the compass, clear of the hero and the toasts, taking no focus. */
-.offer { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); padding: 8px 10px 6px; z-index: var(--z-windows);
-  display: flex; flex-direction: column; gap: 6px; font-family: var(--small); color: var(--bone); }
-.offer .choices { display: flex; gap: 8px; }
-.offer .choice { display: flex; flex-direction: column; gap: 4px; width: 190px; text-align: left; white-space: normal; padding: 5px 8px 6px; font: 13px/1.3 var(--small); color: var(--bone); }
-.offer .choice .head { display: flex; align-items: center; gap: 8px; }
-.offer .choice kbd { margin: 0; flex: none; }
-.offer .choice .wname { font: 700 15px/1.2 var(--font); color: #e8d49a; text-shadow: var(--hard); }
-.offer .choice .tag { margin-left: auto; font: 700 12px/1 var(--font); color: var(--amber); }
-.offer .clock { height: 3px; background: rgba(147, 138, 102, 0.25); }
-.offer .clock .bar { height: 100%; border: 0; background: var(--amber); }
 .console { flex: 0 1 auto; display: flex; gap: 12px; padding: 8px 12px 8px 10px; min-width: 0; align-self: flex-end; }
 .hero { width: var(--hero-w); flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .hero .name { font: 700 17px/1.15 var(--font); text-shadow: var(--hard); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

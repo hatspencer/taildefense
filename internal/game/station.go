@@ -217,15 +217,14 @@ func (w *World) stationPost(s *Site, j int) (float32, float32) {
 func (w *World) searchStation(p *Player, s *Site) {
 	var guns []WeaponKind
 	for k := WeaponKind(0); k < NumWeapons; k++ {
-		if !p.Weapons[k].Owned && k.Sold() && w.allows(k) && !p.offered(k) {
+		if !p.Weapons[k].Owned && k.Sold() && w.allows(k) {
 			guns = append(guns, k)
 		}
 	}
 	slices.SortFunc(guns, func(a, b WeaponKind) int { return int(Weapons[b].Price - Weapons[a].Price) })
 	var got []string
 	if len(guns) > 0 {
-		// One of the dearer half, or a choice of two of them.
-		g, _ := w.weaponFind(p, guns[:(len(guns)+1)/2], 1+uint8(w.rng.IntN(2)))
+		g, _ := w.giveWeapon(p, guns[w.rng.IntN((len(guns)+1)/2)], 1+uint8(w.rng.IntN(2)))
 		got = append(got, g)
 	} else if g, ok := w.giveUpgrade(p, p.Cur, 3); ok {
 		got = append(got, g)

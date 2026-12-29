@@ -584,12 +584,12 @@ func (w *World) grant(p *Player, r Rarity, f Favor) string {
 	case Good:
 		switch w.pick(3, good) {
 		case 0:
-			if f == FavorHunt && !p.Weapons[WRifle].Owned && !p.offered(WRifle) {
+			if f == FavorHunt && !p.Weapons[WRifle].Owned {
 				if s, ok := w.giveWeapon(p, WRifle, 0); ok {
 					return s // the hunter's rifle, still on its pegs
 				}
 			}
-			if s, ok := w.weaponFind(p, w.guns(p, Weapons[WRifle].Price), 0); ok {
+			if s, ok := w.giveWeapon(p, w.unowned(p, Weapons[WRifle].Price), 0); ok {
 				return s
 			}
 		case 1:
@@ -605,7 +605,7 @@ func (w *World) grant(p *Player, r Rarity, f Favor) string {
 				return s
 			}
 		case 1:
-			if s, ok := w.weaponFind(p, w.guns(p, Weapons[WMinigun].Price), 2); ok {
+			if s, ok := w.giveWeapon(p, w.unowned(p, Weapons[WMinigun].Price), 2); ok {
 				return s
 			}
 		case 2:
@@ -616,7 +616,7 @@ func (w *World) grant(p *Player, r Rarity, f Favor) string {
 		return gold(w.lootGold(300, 500))
 	}
 	// Jackpot.
-	if w.rng.IntN(2) == 0 && !p.Weapons[WLauncher].Owned && w.allows(WLauncher) && !p.offered(WLauncher) {
+	if w.rng.IntN(2) == 0 && !p.Weapons[WLauncher].Owned && w.allows(WLauncher) {
 		s, _ := w.giveWeapon(p, WLauncher, 0)
 		return s
 	}
@@ -627,6 +627,21 @@ func (w *World) grant(p *Player, r Rarity, f Favor) string {
 		}
 	}
 	return gold(w.lootGold(500, 900)) + fmt.Sprintf(" (and %d for everyone else)", share)
+}
+
+// unowned picks a weapon p does not own, priced up to most, or NumWeapons when there is none.
+// A second pistol or SMG, for one who carries a single one, is among them.
+func (w *World) unowned(p *Player, most int32) WeaponKind {
+	var c []WeaponKind
+	for k := WeaponKind(0); k < NumWeapons; k++ {
+		if (!p.Weapons[k].Owned || k.Paired() && !p.Weapons[k].Dual) && k.Sold() && w.allows(k) && Weapons[k].Price <= most {
+			c = append(c, k)
+		}
+	}
+	if len(c) == 0 {
+		return NumWeapons
+	}
+	return c[w.rng.IntN(len(c))]
 }
 
 // giveWeapon hands over weapon k with levels on one random track, without putting it in p's

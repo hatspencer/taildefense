@@ -199,12 +199,7 @@ type Player struct {
 	steerLeft        float32 // seconds until an OrderSteer lapses without a repeat
 	noise            float32 // seconds until firing makes noise again
 	Dry              uint8   // searches in a row that found little, which makes the next luckier
-	// A choice of two weapons found (offer.go): the two, valid while OfferLeft seconds run, and
-	// the levels on each.
-	Offer     [2]WeaponKind
-	OfferLeft float32
-	offerLv   uint8
-	Wounds    uint8 // from going down, each taking some of the health they can hold (wounds.go)
+	Wounds           uint8   // from going down, each taking some of the health they can hold (wounds.go)
 	// Searching deeper (deeper.go): 1 + the site just searched that may be searched again, for
 	// DeeperLeft more seconds; 0 none. deeperNoise is the seconds until one under way makes its
 	// next noise.

@@ -634,11 +634,6 @@ func randomCommands(t *testing.T, seed uint64, carpet *carpetMet, arts *artsMet)
 					b.Siege, b.SiegeLeft = int16(w.Core), 10
 				}
 			}
-		case netplay.OpPickWeapon:
-			// One of the two when a choice is up, most of the time; else whatever A was.
-			if p.Offering() && r.IntN(4) > 0 {
-				c.A = uint8(p.Offer[r.IntN(2)])
-			}
 		case netplay.OpDeeper:
 			if p.DeeperSite > 0 && r.IntN(4) > 0 {
 				c.T = uint16(p.DeeperSite - 1)

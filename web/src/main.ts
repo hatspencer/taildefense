@@ -371,7 +371,6 @@ async function main(): Promise<void> {
       churn: P.has('churn'),
       fixWait: Number(P.get('fixwait') ?? 0) || 0,
       coreWait: Number(P.get('corewait') ?? 0) || 0,
-      offer: P.has('offer'),
       wounds: Number(P.get('wounds') ?? 0) || 0,
       waiting: P.has('waiting'),
       altar: P.has('altar') ? (P.get('altar') === 'you' ? 'you' : 'mira') : undefined,

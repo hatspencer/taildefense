@@ -280,27 +280,14 @@ func TestABotPicksUpADroppedWeapon(t *testing.T) {
 	}
 }
 
-// A bot offered a choice of two takes the later kind, as it ranks guns, and the other is lost;
-// right after a search, with nothing awake near, it searches deeper there; and wounded, it
+// Right after a search, with nothing awake near, a bot searches deeper there; and wounded, it
 // treats it with a medkit.
-func TestABotChoosesAWeaponSearchesDeeperAndTreatsAWound(t *testing.T) {
+func TestABotSearchesDeeperAndTreatsAWound(t *testing.T) {
 	w := game.NewGame(9, game.DiffNormal)
 	w.Join("me", "me@x")
 	pl, _ := w.Join("bot-1", "bot-1@bots")
 	b := NewBot(pl.ID, 9)
 	b.Live = true
-	// One choice in six a bot lets run out: laid out again until it picks, short of the time-out.
-	for try, picked := 0, false; try < 10 && !picked; try++ {
-		pl.Offer, pl.OfferLeft = [2]game.WeaponKind{game.WRifle, game.WShotgun}, game.OfferTime()
-		for i := 0; i < int(game.OfferTime()*game.TickRate)-2 && pl.Offering(); i++ {
-			b.Act(w, func(c Cmd) { _, _ = Exec(w, pl, c) })
-			w.Step()
-		}
-		picked = !pl.Offering()
-	}
-	if pl.Offering() || !pl.Weapons[game.WRifle].Owned || pl.Weapons[game.WShotgun].Owned || len(w.Guns) != 0 {
-		t.Fatalf("offering %v, rifle %v, shotgun %v, %d on the ground", pl.Offering(), pl.Weapons[game.WRifle].Owned, pl.Weapons[game.WShotgun].Owned, len(w.Guns))
-	}
 	// A searched site the bot stands at, its window to search deeper open, the creeps all gone.
 	for i := range w.Creeps {
 		w.Creeps[i].HP = 0

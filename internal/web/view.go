@@ -210,11 +210,7 @@ func (e *viewEncoder) frame(r *netplay.Replica) []byte {
 		e.u8(p.Taunts)
 		e.u8(p.TauntLine)
 		e.u16(p.TauntLines)
-		// A choice of two weapons found, the window to search deeper and the wounds (web/PROTOCOL.md).
-		e.u8(p.Offer[0])
-		e.u8(p.Offer[1])
-		e.u8(p.OfferLv)
-		e.u8(deci8(p.OfferLeft))
+		// The window to search deeper and the wounds (web/PROTOCOL.md).
 		e.u16(p.DeeperSite)
 		e.u8(deci8(p.DeeperLeft))
 		var deepening uint8

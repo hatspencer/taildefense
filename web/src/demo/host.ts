@@ -5,7 +5,7 @@ import { dispatch, type Handlers, type Transport } from '../net';
 import {
   ALTAR_HANDS, CAMP_RING, KATANA, type Command, MAX_CREEPS, Tile, Phase, Order, PF_ALIVE, PF_ARMORY, PF_CONNECTED, PF_FIRING,
   PF_HURT, PF_MOVING, PF_READY, PF_RELOADING, CF_BURNING, CF_SLOWED, CF_GUARD, CF_HUNTING, CF_SIEGE, CF_ASLEEP,
-  CF_WINDUP, CF_STRIKE, CX_AIR, OWNED_BREAKER, OWNED_PICKING, OFFER_TIME, DEEPER_WINDOW, WOUND_SHARE, CX_HELD, K_BAIT, K_CATAPULT, WEAPON_SLOTS, EvacStage,
+  CF_WINDUP, CF_STRIKE, CX_AIR, OWNED_BREAKER, OWNED_PICKING, DEEPER_WINDOW, WOUND_SHARE, CX_HELD, K_BAIT, K_CATAPULT, WEAPON_SLOTS, EvacStage,
   BlastKind, EffectKind, Emote, lootable, type RailLine, scenery, type SiteDef, SiteKind, TRACER_HELI, TRACER_ULT, WET, Weather, type Welcome,
   TRACER_CANNON, TRACER_SIXTH, TRACER_SLUG, TRACER_AP, TRACER_AM, TRACER_HELL, TRACER_SUPPR, TRACER_BUSTER, TRACER_NAPALM,
 } from '../protocol';
@@ -56,9 +56,6 @@ export interface DemoOptions {
   // most, so the standing keeps changing under a Tab window held open (its cards hold their
   // places; a give pressed during it goes to the card's teammate).
   churn?: boolean;
-  // #demo&offer: you start with a find's choice of two weapons up, the shotgun or the rifle,
-  // so the panel can be looked at (its clock is held until a pick).
-  offer?: boolean;
   // #demo&wounds=2: you carry that many wounds.
   wounds?: number;
   // #demo&fixwait=42: the team starts waiting that many seconds for Rebuild all, as if someone
@@ -149,10 +146,9 @@ interface DPlayer {
   boardT?: number; // Order.Board: seconds spent climbing in
   // The scoreboard's tally: downs, revives, built, searched, bosses, damage taken.
   st: number[];
-  // A find's choice of two weapons (kinds, -1 none) and the seconds left to pick; the site
-  // just searched that may be searched deeper (-1 none) and the seconds left to; one under way, and
+  // The site just searched that may be searched deeper (-1 none) and the seconds left to; one under way, and
   // the seconds to its next noise.
-  offer: number[]; offerLeft: number; deeperSite: number; deeperLeft: number; deepening: boolean; deeperNoise: number;
+  deeperSite: number; deeperLeft: number; deepening: boolean; deeperNoise: number;
   // Wounds carried, each keeping WOUND_SHARE of full health; a medkit treats one.
   wounds: number;
 }
@@ -208,8 +204,6 @@ export class DemoHost implements Transport {
   private effects: DEffect[] = [];
   private crates: { x: number; y: number; open: number }[] = [];
   // Weapons dropped for a teammate, as the host keeps them (internal/game/handoff.go).
-  // #demo&offer: the first choice of two waits for a pick.
-  private holdOffer = false;
   private guns: { id: number; kind: number; x: number; y: number; lv: number[]; by: number }[] = [];
   private gunSerial = 0;
   private notes: { level: number; text: string }[] = [];
@@ -388,7 +382,6 @@ export class DemoHost implements Transport {
     if (this.opt.carpet) me.abLevel[3] = run ? CARPET.level : CARPET.level - 1;
     if (run) { me.x = me.tx = r.x1 + 4; me.y = me.ty = cy; }
     if (this.opt.wounds) { me.wounds = this.opt.wounds; me.hp = this.hpCap(me); }
-    if (this.opt.offer) { me.offer = [1, 3]; me.offerLeft = OFFER_TIME; this.holdOffer = true; }
     if (this.opt.blades) { me.owned = OWNED_PICKING | (1 << 6); me.cur = 6; me.ammo = WEAPON_BASE[6].mag; } // the crowbar till they choose
     for (const pair of (this.opt.evo ?? '').split(',')) {
       const [w, b, lv = 3] = pair.split('.').map(Number);
@@ -461,7 +454,7 @@ export class DemoHost implements Transport {
       levels: new Uint8Array(WEAPON_SLOTS * 4), gear: new Uint8Array(4), order: Order.Idle, tx: x, ty: y, target: -1, buildKind: 0,
       repairId: -1, buff: 0, buffLeft: 0, ult: 0, abLevel: [1, 0, 0, 0], abCool: [0, 0, 0, 0], ready: bot, fireCd: 0, shot: 0, hurt: 0, harm: 0,
       evo: 0, rounds: 0, moving: false, wander: 2 + id, site: -1, searchT: 0, knelt: 0, loneT: 0, revTarget: -1, channel: 0, emoteLeft: 0, tauntCool: 0, taunts: 0, tauntLine: 0, tauntLines: bot ? DEFAULT_TAUNT_LINES : this.opt.taunts ?? DEFAULT_TAUNT_LINES, downT: 0, medkits: 1, heal: 0, flares: 2, flareT: 0, steerTurns: 0, steerLeft: 0, sprint: false, stamina: 1, winded: false, gunId: 0, st: [0, 0, 0, 0, 0, 0],
-      offer: [-1, -1], offerLeft: 0, deeperSite: -1, deeperLeft: 0, deepening: false, deeperNoise: 0, wounds: 0,
+      deeperSite: -1, deeperLeft: 0, deepening: false, deeperNoise: 0, wounds: 0,
       // A random survivor, a different outfit for each.
       look: ((Math.floor(this.rnd() * 0x10000000) << 4) | (id * 3 % 10)) >>> 0,
     };
@@ -948,14 +941,6 @@ export class DemoHost implements Transport {
     const luck = 1 + 0.1 * p.gear[3] + (this.phase === Phase.Wave ? 0.5 : 0);
     const rare = this.rnd() < 0.12 * luck;
     p.deeperSite = p.site; p.deeperLeft = DEEPER_WINDOW;
-    // Now and then a weapon instead: a choice of two when two are still to be had.
-    const guns = [1, 2, 3, 4, 5].filter((k) => !(p.owned & (1 << k)) && !p.offer.includes(k));
-    if (p.offerLeft <= 0 && guns.length >= 2 && this.rnd() < 0.35) {
-      const a = guns.splice(Math.floor(this.rnd() * guns.length), 1)[0], b = guns[Math.floor(this.rnd() * guns.length)];
-      this.offerWeapons(p, a, b);
-      this.notes.push({ level: 1, text: `${p.name} found a choice of a ${this.welcome.weapons[a].name} or a ${this.welcome.weapons[b].name} in a ${name}` });
-      return false;
-    }
     const gold = Math.round([60, 40, 25][s.kind] * (1 + s.tier) * luck * (0.7 + this.rnd() * 0.6) * (rare ? 3 : 1));
     p.gold += gold;
     this.bl.push(x, y, rare ? 1 : 0.5, 5);
@@ -992,19 +977,6 @@ export class DemoHost implements Transport {
 
   // The most health p's wounds let them hold.
   private hpCap(p: DPlayer): number { return Math.round(p.maxHp * (1 - WOUND_SHARE * p.wounds)); }
-
-  // Lays a choice of two weapons out for p.
-  private offerWeapons(p: DPlayer, a: number, b: number): void {
-    p.offer = [a, b]; p.offerLeft = OFFER_TIME;
-  }
-
-  // p takes the i-th weapon offered; the other is lost.
-  private takeOffer(p: DPlayer, i: number): void {
-    const k = p.offer[i];
-    if (p.id === 0) { this.holdOffer = false; this.toast(`you took a ${this.welcome.weapons[k].name}`); }
-    p.offer = [-1, -1]; p.offerLeft = 0;
-    p.owned |= 1 << k; p.levels[k * 4] = Math.max(p.levels[k * 4], 1);
-  }
 
   // --- terrain and pathing ---
 
@@ -1466,10 +1438,8 @@ export class DemoHost implements Transport {
   }
 
   private stepPlayer(p: DPlayer): void {
-    // A choice of two nobody makes takes the first; the window to search deeper closes.
-    if (p.offerLeft > 0 && !(this.holdOffer && p.id === 0) && (p.offerLeft -= DT) <= 0) this.takeOffer(p, 0);
+    // The window to search deeper closes.
     if (p.deeperLeft > 0 && (p.deeperLeft -= DT) <= 0) { p.deeperLeft = 0; p.deeperSite = -1; }
-    if (p.bot && p.offerLeft > 0 && p.offerLeft < OFFER_TIME - 1) this.takeOffer(p, p.offer[0] > p.offer[1] ? 0 : 1);
     if (p.aboard) {
       p.x = this.evac.x; p.y = this.evac.y; p.moving = false;
       // Aboard, the taunt still cools and shows, and a bot shouts down from the Huey now and then.
@@ -2246,7 +2216,6 @@ export class DemoHost implements Transport {
       w.u8(0); w.u8(0); w.u16(0); // no legendary swings, art or its cooldown
       w.u8(0); // never slowed
       w.u8(p.taunts); w.u8(p.tauntLine); w.u16(p.tauntLines);
-      w.u8(p.offerLeft > 0 ? p.offer[0] + 1 : 0); w.u8(p.offerLeft > 0 ? p.offer[1] + 1 : 0); w.u8(p.offerLeft > 0 ? 1 : 0); w.u8(Math.ceil(p.offerLeft * 10));
       w.u16(p.deeperLeft > 0 ? p.deeperSite + 1 : 0); w.u8(Math.ceil(p.deeperLeft * 10)); w.u8(p.deepening ? 1 : 0); w.u8(p.wounds);
       for (let k = 0; k < 5; k++) w.u16(p.st[k]);
       w.u32(p.st[5]); w.u32(0); w.u8(p.flares);
@@ -2416,13 +2385,6 @@ export class DemoHost implements Transport {
         if (p.gold < c) { this.toast(`not enough gold: need ${c}, have ${p.gold}`); break; }
         p.gold -= c; s.level++; if (turret) s.lv[tr]++;
         s.maxHp = Math.round(STRUCTS[s.kind].hp * (1 + (turret ? 0.06 : 0.6) * (s.level - 1))); s.hp = s.maxHp;
-        break;
-      }
-      case 'pickWeapon': {
-        const i = p.offer.indexOf(cmd.w);
-        if (p.offerLeft <= 0) { this.toast('no weapons to choose between'); break; }
-        if (i < 0) { this.toast('that weapon is not one of the two'); break; }
-        this.takeOffer(p, i);
         break;
       }
       case 'deeper': {

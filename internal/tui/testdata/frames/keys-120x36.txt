@@ -32,5 +32,5 @@
      J  twice           taunt, your favourite line: creeps come for you        │    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▄▀
      J  hold            taunt with the line you point at on the wheel          │    ▀▀█▀█▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▄▀▄
                                                                                │    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀▄▀
-    keys 1–18 of 51                                                                   ▀   ▀   ▀   ▀   ▀   ▀ ▀ ▀ ▀ ▀
+    keys 1–18 of 50                                                                   ▀   ▀   ▀   ▀   ▀   ▀ ▀ ▀ ▀ ▀
   ↑↓ pgup pgdn scroll · esc back · ? help                                                                a quiet night

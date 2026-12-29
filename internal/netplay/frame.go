@@ -565,7 +565,7 @@ const (
 	pgLook           // the look and the taunt lines
 	pgArsenal        // weapons owned, their levels and evolutions
 	pgGear           // gear levels and wounds
-	pgFinds          // a choice of two weapons found, and the window to search deeper
+	pgFinds          // the window to search deeper, and a deeper search under way
 	numGroups
 )
 
@@ -812,17 +812,8 @@ func playerGroup(b *enc, g int, w *game.World, p *game.Player) {
 		b.b = append(b.b, p.Gear[:]...)
 		b.u8(p.Wounds)
 	case pgFinds:
-		// The two weapons offered, each kind + 1 (0 none), their levels and the deciseconds
-		// left to choose; then the site that may be searched deeper + 1, the deciseconds left
-		// to, and 1 while a deeper search is under way.
-		var o0, o1, lv uint8
-		if p.Offering() {
-			o0, o1, lv = uint8(p.Offer[0])+1, uint8(p.Offer[1])+1, p.OfferLevels()
-		}
-		b.u8(o0)
-		b.u8(o1)
-		b.u8(lv)
-		b.u8(deci(p.OfferLeft))
+		// The site that may be searched deeper + 1, the deciseconds left to, and 1 while a
+		// deeper search is under way.
 		b.u16(uint16(p.DeeperSite))
 		b.u8(deci(p.DeeperLeft))
 		b.flag(p.Order.Kind == game.OrderLoot && p.Order.Deeper)

@@ -183,8 +183,6 @@ brutes or maulers.
 - Further from the base is better loot. Searching during a wave is luckier.
 - Some searched sites are restocked every fifth wave, and shrines refill after a while; on
   brutal nothing comes back.
-- **Two weapons, one pair of hands.** Some finds show two. Press 1 or 2, or click one, within 5 s;
-  otherwise you take the first. The other is lost.
 - **Search deeper:** E again within 4 s of a search. It takes as long again, everything within 15
   tiles hears it, a hit ends it, and most of the time there is nothing left. The host can change
   that (`SECOND_LOOT`).

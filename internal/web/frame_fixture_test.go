@@ -52,7 +52,6 @@ func fixtureReplica() *netplay.Replica {
 		Stats: netplay.StatsView{Downs: 1, Revives: 2, Built: 3, Searched: 4, Bosses: 70000, Taken: 5555, Turret: 6666},
 		Dual:  true, DualKatana: false, DualSMG: true, Tempered: true, Breaker: true,
 		Buff: 4, BuffLeft: 8.5, Ult: 0.75,
-		Offer: [2]uint8{uint8(game.WRifle) + 1, uint8(game.WShotgun) + 1}, OfferLv: 2, OfferLeft: 4.5,
 		DeeperSite: 0xBEEF, DeeperLeft: 3.5, Deepening: true, Wounds: 2,
 	}
 	p0.Owned[game.WPistol], p0.Owned[game.WRifle], p0.Owned[game.WGreat] = true, true, true
@@ -200,7 +199,7 @@ func frameWant(r *netplay.Replica) fixtureMap {
 			"abLevel": abLevel, "abCool": abCool, "medkits": p.Medkits, "flares": p.Flares, "heal": f64(p.Heal), "reloading": p.ReloadMask,
 			"swings": p.Swings, "art": p.Art, "artFrac": f64(p.ArtFrac), "artCool": f64(p.ArtCool), "slow": f64(p.SlowLeft),
 			"taunts": p.Taunts, "tauntLine": p.TauntLine, "tauntLines": p.TauntLines,
-			"offer": ints(p.Offer[:]), "offerLv": p.OfferLv, "offerLeft": f64(p.OfferLeft), "deeperSite": p.DeeperSite,
+			"deeperSite": p.DeeperSite,
 			"deeperLeft": f64(p.DeeperLeft), "deepening": p.Deepening, "wounds": p.Wounds,
 			"downs": p.Stats.Downs, "revives": p.Stats.Revives, "built": p.Stats.Built,
 			"searched": p.Stats.Searched, "bosses": min(p.Stats.Bosses, math.MaxUint16), "taken": p.Stats.Taken,

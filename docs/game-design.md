@@ -891,15 +891,8 @@ the Overload killing every small creep at waves 10 to 30 but no brute.
   adds it to what you carry and leaves the weapon you hold where it is; you switch to it
   yourself. A gun swapped in mid-fight, maybe empty or the wrong one for the range, was a
   surprise the player hadn't chosen. Bots switch to a weapon they get, as a person would.
-- **Two weapons, one pair of hands** (`offer.go`). Where a find rolls a weapon and the finder
-  lacks two or more of the kinds it could give, two different ones are shown at the same levels
-  and the finder takes one with 1, 2 or a click. The other is lost. At first it was left on the
-  ground for the team, which made every weapon find two weapons: the choice cost nothing and the
-  map got richer. Now taking the rifle is giving up the shotgun. Nobody waits on it: after 5 s
-  (`offerTime`) the first is taken, and a hit does not call it off. The team reads one line, that
-  a choice was found; what was taken is said to the finder alone. One kind to be had is handed
-  over, as is a second find while a choice waits. Bots take the later kind and now and then let
-  the clock run out, so the playtests meet both.
+- **A find gives one weapon.** A choice of two, one taken and the other lost, was built and played,
+  and the owner dropped it.
 - **Searching deeper** (`deeper.go`). A search done and paid, the searcher has 4 s
   (`deeperWindow`) to press E there again: the same search once more, heard 15 tiles round every
   second (`deeperLoud`, a shotgun's shot), waking guards and turning wanderers. A hit ends it. It

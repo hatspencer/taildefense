@@ -234,7 +234,6 @@ E uses what is under the cursor, or else the nearest thing:
 
 Tap E twice to walk to the nearest loot site in sight and search it.
 Press E again within 4 s of a search to search the place deeper. It is loud, and often finds nothing.
-When a search finds two weapons, press 1 or 2 to take one. The other one is lost.
 
 ### The build bar
 

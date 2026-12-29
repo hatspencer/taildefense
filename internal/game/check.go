@@ -161,7 +161,7 @@ func (w *World) Check() error {
 		if p.Wounds > maxWounds() {
 			return fmt.Errorf("%s carries %d wounds", p.Name, p.Wounds)
 		}
-		if err := w.checkFinds(p); err != nil {
+		if err := w.checkDeeper(p); err != nil {
 			return err
 		}
 		if p.Alive && !CanStand(w, p.X, p.Y) {
@@ -356,8 +356,8 @@ func (w *World) Hash() uint64 {
 		if p.Aboard {
 			u(1)
 		}
-		if p.Offering() || p.DeeperSite > 0 {
-			u(uint64(p.Offer[0])<<40 | uint64(p.Offer[1])<<32 | uint64(p.DeeperSite))
+		if p.DeeperSite > 0 {
+			u(uint64(p.DeeperSite))
 		}
 		if p.Wounds > 0 {
 			u(uint64(p.Wounds))

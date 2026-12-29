@@ -41,7 +41,6 @@ var GameKeys = []GameKey{
 
 	{"using", "E", "revive, pick up, search, repair, shop or board"},
 	{"using", "E after a search", "search deeper: loud, and often nothing"},
-	{"using", "1 2", "a find of two weapons: take one, the other is lost"},
 	{"using", "G hold", "drop the weapon in hand for a teammate"},
 	{"using", "C", "armory: weapons, gear, abilities"},
 

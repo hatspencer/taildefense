@@ -39,6 +39,17 @@ func (w *World) openDeeper(p *Player, si int) {
 	p.DeeperSite, p.DeeperLeft = si+1, deeperWindow
 }
 
+// stepDeeperWindows runs out every survivor's window to search deeper, connected or not.
+func (w *World) stepDeeperWindows() {
+	for _, p := range w.Players {
+		if p.DeeperLeft > 0 {
+			if p.DeeperLeft -= Dt; p.DeeperLeft <= 0 {
+				p.DeeperSite, p.DeeperLeft = 0, 0
+			}
+		}
+	}
+}
+
 // CanDeepen reports whether p can search site si deeper now, for the bots.
 func (w *World) CanDeepen(p *Player, si int) bool { return w.deeperRefusal(p, si) == nil }
 
@@ -149,17 +160,10 @@ func (w *World) beingDeepened(si int) bool {
 	return false
 }
 
-// checkFinds reports a broken invariant of p's choice of two or deeper search, or nil: a choice
-// of two different weapons that can be found, its clock within offerTime; a window on a site
-// that can be searched deeper, within deeperWindow; a deeper search under way on a site marked
-// so; neither in a game with second loot off.
-func (w *World) checkFinds(p *Player) error {
-	if !finite(p.OfferLeft) || p.OfferLeft < 0 || p.OfferLeft > offerTime {
-		return fmt.Errorf("%s has %vs to choose a weapon", p.Name, p.OfferLeft)
-	}
-	if o := p.Offer; p.Offering() && (o[0] == o[1] || o[0] >= NumWeapons || o[1] >= NumWeapons || !o[0].Sold() || !o[1].Sold()) {
-		return fmt.Errorf("%s is offered weapons %d and %d", p.Name, o[0], o[1])
-	}
+// checkDeeper reports a broken invariant of p's deeper search, or nil: a window on a site that
+// can be searched deeper, within deeperWindow; a deeper search under way on a site marked so;
+// neither in a game with second loot off.
+func (w *World) checkDeeper(p *Player) error {
 	if !finite(p.DeeperLeft) || p.DeeperLeft < 0 || p.DeeperLeft > deeperWindow || (p.DeeperLeft > 0) != (p.DeeperSite > 0) || p.DeeperSite > len(w.Sites) {
 		return fmt.Errorf("%s may search site %d deeper for %vs", p.Name, p.DeeperSite-1, p.DeeperLeft)
 	}

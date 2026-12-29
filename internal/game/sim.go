@@ -86,7 +86,7 @@ func (w *World) Step() {
 	w.stepWeather()
 	w.updateFlow()
 	w.stepPlayers()
-	w.stepFinds()
+	w.stepDeeperWindows()
 	w.stepTurrets()
 	w.stepGates()
 	w.stepTraps()

@@ -336,9 +336,6 @@ export class Input {
     }
     if (e.repeat) return;
 
-    // A find's choice of two is up: 1 and 2 take one, before the medkit and the pistol.
-    if ((up === '1' || up === '2') && hud.offer.pick(Number(up) - 1)) return;
-
     // While the build bar is open the top row picks what to place (1 wall to 8 missile
     // battery, then 9 bait pit and 0 catapult pit); otherwise the numbers are the medkit and the weapons.
     if (hud.buildCard) {

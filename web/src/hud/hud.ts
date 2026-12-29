@@ -20,7 +20,7 @@ import { wordmarkURL } from './splash';
 import { ChatBox } from './chatbox';
 import { Cover } from './cover';
 import { FirstRun, firstRunSeen } from './firstrun';
-import { BladePick, WeaponOffer } from './pick';
+import { BladePick } from './pick';
 import { record, recordKey, type Record } from './report';
 import { helpHTML } from './help';
 import { linkBadge } from './link';
@@ -365,7 +365,6 @@ export class Hud {
     this.over = el('div', 'over hidden', root);
     this.firstRun = new FirstRun(root, () => this.toggleHelp());
     this.pick = new BladePick(root, ctl);
-    this.offer = new WeaponOffer(root, ctl);
     this.tip = el('div', 'tip panel hidden', root);
     this.cover = new Cover(el('div', 'cover', root), markURL);
     this.statsEl = el('div', 'stats panel hidden', root);
@@ -541,7 +540,6 @@ export class Hud {
   }
   firstRun: FirstRun;
   pick: BladePick;
-  offer: WeaponOffer;
   // The first steps, on a first game on this machine (or always, with force).
   showFirstRun(force = false): void { if (force || !firstRunSeen()) this.firstRun.open(); }
 
@@ -756,7 +754,6 @@ export class Hud {
     this.updateMode();
     this.armory.update();
     this.pick.update(wd, me ?? undefined);
-    this.offer.update(wd, me ?? undefined);
     if (this.tipFor && this.tipEl && now - this.lastSec > 250) { this.placeTip(this.tipEl); this.lastSec = now; }
     const tick = now - this.lastBoard > 500;
     if (tick) this.lastBoard = now;
