@@ -59,9 +59,13 @@ type PlayerView struct {
 	Look                                       uint32  // see game.dealLook
 	TauntLines                                 uint16  // the lines their taunts shout, a bit a line (game.TauntLines)
 	Sprinting, Winded, Goggles, Shielded       bool
-	Aboard                                     bool // got aboard the evac Huey
-	Picking                                    bool // a blades game's survivor yet to pick their blade
-	Stunned, Held, Airborne                    bool // stunned; in a creep's hands; thrown
+	Aboard                                     bool    // got aboard the evac Huey
+	Picking                                    bool    // a blades game's survivor yet to pick their blade
+	DeeperSite                                 uint16  // the site that may be searched deeper + 1, 0 none
+	DeeperLeft                                 float32 // seconds left to start on it
+	Deepening                                  bool    // searching deeper now
+	Wounds                                     uint8   // from going down (game/wounds.go)
+	Stunned, Held, Airborne                    bool    // stunned; in a creep's hands; thrown
 	Cur                                        game.WeaponKind
 	Ammo                                       uint16
 	ReloadFrac                                 float32 // 1 just started, 0 done
@@ -184,6 +188,14 @@ type Replica struct {
 	Guns     []GunView // weapons on the ground
 	Evac     EvacView  // the evac Huey, once called
 	Seen     game.Seen // the ground the team has found, at night; nil otherwise
+
+	// Once the game is over, its closest calls (game.Closest): the generator's lowest in
+	// percent in a wave held, and that wave, 0, 0 for none; then who got whom up with how many
+	// seconds to spare, LateLeft 0 for none.
+	ClosePct       uint8
+	CloseWave      int
+	LateBy, LateOf uint8
+	LateLeft       float32
 
 	Alive  bitset
 	CX, CY [game.MaxCreeps]float32 // current position
@@ -546,6 +558,11 @@ func (r *Replica) header(d *dec) {
 	r.FixWait = float32(d.u16()) / 10
 	r.CoreWait = float32(d.u16()) / 10
 	r.Carpet = d.u8() != 0
+	r.ClosePct, r.CloseWave, r.LateBy, r.LateOf, r.LateLeft = 0, 0, 0, 0, 0
+	if r.Phase == game.PhaseOver {
+		r.ClosePct, r.CloseWave = d.u8(), int(d.u16())
+		r.LateBy, r.LateOf, r.LateLeft = d.u8(), d.u8(), float32(d.u8())/10
+	}
 	nsv := d.uv()
 	if nsv > 4096 {
 		d.err = fmt.Errorf("%d loot sites", nsv)
@@ -708,6 +725,11 @@ func (p *PlayerView) group(d *dec, g int) {
 		for g := range p.Gear {
 			p.Gear[g] = d.u8()
 		}
+		p.Wounds = d.u8()
+	case pgFinds:
+		p.DeeperSite = d.u16()
+		p.DeeperLeft = float32(d.u8()) / 10
+		p.Deepening = d.u8() != 0
 	}
 }
 

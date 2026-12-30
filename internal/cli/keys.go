@@ -40,6 +40,7 @@ var GameKeys = []GameKey{
 	{"fighting", "J hold", "taunt with the line you point at on the wheel"},
 
 	{"using", "E", "revive, pick up, search, repair, shop or board"},
+	{"using", "E after a search", "search deeper: loud, and often nothing"},
 	{"using", "G hold", "drop the weapon in hand for a teammate"},
 	{"using", "C", "armory: weapons, gear, abilities"},
 

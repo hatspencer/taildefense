@@ -336,7 +336,7 @@ func (w *World) blowPump(i int) {
 		}
 		dx, dy := p.X-x, p.Y-y
 		if dd := dx*dx + dy*dy; dd < pumpBlast*pumpBlast {
-			w.hurtPlayer(p, pumpHurt*(1-.5*sqrt32(dd)/pumpBlast))
+			w.hurtPlayer(p, pumpHurt*(1-.5*sqrt32(dd)/pumpBlast), "a blast of fuel")
 			p.slow(blastSlow)
 		}
 	}

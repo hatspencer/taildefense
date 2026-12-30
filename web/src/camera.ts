@@ -29,6 +29,18 @@ const CLOSE_DIST = 3;
 export const FIGURE_PX = 40;
 const FIGURE_VIEW = 1.75 * Math.cos(TILT * Math.PI / 180) + 0.12;
 
+// Screen shake (what threatens the player: blasts, a slam, the generator hit hard),
+// trauma-style: an event adds trauma 0..1, the picture moves by SHAKE_PX scene pixels times
+// trauma squared, and trauma drains in SHAKE_DECAY seconds from full. Each tier can push it no
+// higher than its own ceiling, so a run of medium ones never adds up to a large one. A move
+// of whole scene pixels, never a turn: the picture stays readable and the pixel grid holds.
+export const enum Shake { Medium = 0, Large = 1 }
+const SHAKE_KICK = [0.6, 0.85], SHAKE_CEIL = [0.7, 0.9];
+const SHAKE_PX = 5, SHAKE_DECAY = 0.45;
+// An event the player is not caught in counts this much, and fades out with its distance from the
+// view's middle: whole within SHAKE_NEAR tiles, nothing past SHAKE_NEAR + SHAKE_FADE.
+const SHAKE_OTHER = 0.7, SHAKE_NEAR = 4, SHAKE_FADE = 26;
+
 // The view: camera-controls orbiting a ground point with the tilt locked. Middle drag and
 // Alt+wheel turn it, the wheel dollies. Left and right buttons stay free for the game.
 // The target follows the hero until the player looks elsewhere (the arrows, the minimap);
@@ -50,6 +62,11 @@ export class CameraRig {
   private hit = new THREE.Vector3();
   private t = new THREE.Vector3();
   private pending = { x: 0, z: 0 };
+  // Screen shake: off with the setting (main.ts, td.shake).
+  shakeOn = true;
+  private trauma = 0;
+  private shaken = new THREE.Vector3();
+  private axis = new THREE.Vector3();
 
   constructor(public cam: THREE.PerspectiveCamera, dom: HTMLElement) {
     cam.fov = FOV;
@@ -194,6 +211,45 @@ export class CameraRig {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     this.pending.x += dx * c - dy * s;
     this.pending.z += -dx * s - dy * c;
+  }
+
+  // An event worth a shake of this tier at (x, z); own: the player is caught in it, and feels
+  // it whole wherever the view is.
+  shake(tier: Shake, x: number, z: number, own = false): void {
+    if (!this.shakeOn) return;
+    let k = 1;
+    if (!own) {
+      const d = Math.hypot(x - this.tx, z - this.tz);
+      k = SHAKE_OTHER * Math.min(1, Math.max(0, 1 - (d - SHAKE_NEAR) / SHAKE_FADE));
+    }
+    if (k <= 0) return;
+    this.trauma = Math.max(this.trauma, Math.min(SHAKE_CEIL[tier], this.trauma + SHAKE_KICK[tier] * k));
+  }
+
+  // Moves the rendered camera by the shake, rows the scene's height in its pixels. Called
+  // after the frame's picking and before it is drawn; unshake puts the camera back, so aim,
+  // the minimap and the next frame's picking never see it.
+  beginShake(dt: number, rows: number): void {
+    this.trauma = Math.max(0, this.trauma - dt / SHAKE_DECAY);
+    if (!this.shakeOn || this.trauma <= 0) return;
+    const t = performance.now() / 1000, a = SHAKE_PX * this.trauma * this.trauma;
+    // Two unrelated sums of sines: a tremble, not a regular wobble.
+    const ox = Math.round(a * (Math.sin(t * 53.1) + Math.sin(t * 31.7 + 1.3)) / 2);
+    const oy = Math.round(a * (Math.sin(t * 47.3 + 2.1) + Math.sin(t * 27.9 + 0.4)) / 2);
+    if (!ox && !oy) return;
+    const px = 2 * Math.tan(FOV / 2 * Math.PI / 180) * this.controls.distance / Math.max(1, rows);
+    const e = this.cam.matrixWorld;
+    this.shaken.setFromMatrixColumn(e, 0).multiplyScalar(ox * px);
+    this.shaken.add(this.axis.setFromMatrixColumn(e, 1).multiplyScalar(oy * px));
+    this.cam.position.add(this.shaken);
+    this.cam.updateMatrixWorld();
+  }
+
+  endShake(): void {
+    if (!this.shaken.lengthSq()) return;
+    this.cam.position.sub(this.shaken);
+    this.cam.updateMatrixWorld();
+    this.shaken.set(0, 0, 0);
   }
 
   update(dt: number): void {

@@ -148,7 +148,7 @@ func TestFlaresOutlastBeingDownAndEndWithTheGame(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.HP = 1
-	w.hurtPlayer(p, 1e9)
+	w.hurtPlayer(p, 1e9, "")
 	if p.Alive || p.Flares != 2 {
 		t.Fatalf("alive %v with %d flares", p.Alive, p.Flares)
 	}

@@ -500,7 +500,7 @@ func (w *World) bleed(i int32, amt float32, p *Player) {
 	w.Blasts = append(w.Blasts, Blast{x, y, 1, BlastBleed})
 	if p.evo(WKatana) == 1 {
 		// Crimson Fang drinks it, and spatters it onto what stands near.
-		p.HP = min(p.MaxHP, p.HP+p.MaxHP*fangHeal)
+		p.heal(p.MaxHP * fangHeal)
 		near := w.near[:0]
 		w.grid.each(x, y, fangReach, func(j int32) bool {
 			if o := &w.Creeps[j]; j != i && o.HP > 0 && !w.hidden(o) && (o.X-x)*(o.X-x)+(o.Y-y)*(o.Y-y) <= fangReach*fangReach {
@@ -683,7 +683,7 @@ func (w *World) scrap(p *Player, hits []int32) {
 	for _, i := range hits {
 		if c := &w.Creeps[i]; c.HP <= 0 && c.LastHit == int8(p.ID) {
 			p.Gold += int32(float32(Creeps[c.Kind].Bounty) * mult * scrapPay)
-			p.HP = min(p.MaxHP, p.HP+p.MaxHP*scrapHeal)
+			p.heal(p.MaxHP * scrapHeal)
 		}
 	}
 }

@@ -132,7 +132,7 @@ func TestWorldsplitterSlamsTheGround(t *testing.T) {
 		t.Fatal("Worldsplitter is not raised, or its wielder can be stopped")
 	}
 	hp := p.HP
-	w.hurtPlayer(p, 50)
+	w.hurtPlayer(p, 50, "")
 	if p.HP != hp {
 		t.Error("hurt while raising Worldsplitter")
 	}

@@ -257,13 +257,14 @@ type Site struct {
 	Yaw      float32  // a wreck's heading, radians from +x towards +y (wreck.go)
 	Ruin     RuinKind // a house's shape, which the page builds its walls to suit (ruins.go)
 
-	fuse   float32 // a fuel pump hit: seconds until it goes up, 0 while it stands (station.go)
-	Hands  uint8   // a looted shrine: how many opened its altar together, 0 for one alone (altar.go)
-	team   bool    // a shrine whose guards are a team's (settleShrines)
-	dealt  uint8   // guards put down, to tell whether any has fallen
-	refill int     // a looted shrine: the wave at whose start its altar and its dead come back (legend.go)
-	by     int8    // who set the pump off, -1 nobody
-	pulse  float32 // a lit fair's generator: seconds until the midway's next draw (bigsites.go)
+	fuse     float32 // a fuel pump hit: seconds until it goes up, 0 while it stands (station.go)
+	Hands    uint8   // a looted shrine: how many opened its altar together, 0 for one alone (altar.go)
+	team     bool    // a shrine whose guards are a team's (settleShrines)
+	dealt    uint8   // guards put down, to tell whether any has fallen
+	refill   int     // a looted shrine: the wave at whose start its altar and its dead come back (legend.go)
+	by       int8    // who set the pump off, -1 nobody
+	pulse    float32 // a lit fair's generator: seconds until the midway's next draw (bigsites.go)
+	deepened bool    // searched deeper since it was last filled (deeper.go)
 }
 
 // lootReach is how close to a site's spot a survivor must be to search it.
@@ -419,8 +420,8 @@ func (w *World) search(p *Player, si int) {
 		}
 	}
 	what := strings.Join(got, " and ")
-	if d.Heal && p.HP < p.MaxHP {
-		p.HP = p.MaxHP
+	if d.Heal && (p.HP < p.MaxHP || p.Wounds > 0) {
+		p.HP, p.Wounds = p.MaxHP, 0
 		what += ", and patched up with its kit"
 	}
 	if (d.Heal || d.Kit) && p.Medkits < p.MedkitMax() {
@@ -522,8 +523,8 @@ func (w *World) restock() int {
 	}
 	n := 0
 	for i := range w.Sites {
-		if k := w.Sites[i].Kind; w.Sites[i].Searched && k.Lootable() && k != SiteChurch && k != SiteShrine && k != SiteMast && k != SiteFairGen && w.rng.IntN(3) == 0 {
-			w.Sites[i].Searched, w.Sites[i].Sprung = false, 0
+		if k := w.Sites[i].Kind; w.Sites[i].Searched && k.Lootable() && k != SiteChurch && k != SiteShrine && k != SiteMast && k != SiteFairGen && w.rng.IntN(3) == 0 && !w.beingDeepened(i) {
+			w.Sites[i].Searched, w.Sites[i].Sprung, w.Sites[i].deepened = false, 0, false
 			if w.Sites[i].Guards == 0 {
 				w.spawnGuards(i)
 			}
@@ -718,7 +719,7 @@ func (w *World) giveGear(p *Player) (string, bool) {
 	p.Gear[g]++
 	if g == GearArmor {
 		p.MaxHP += 25
-		p.HP += 25
+		p.heal(25)
 	}
 	return fmt.Sprintf("%s (→ %d)", strings.ToLower(GearNames[g]), p.Gear[g]), true
 }

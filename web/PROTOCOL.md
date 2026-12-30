@@ -621,6 +621,12 @@ u16  fixWait          deciseconds until the team can use fixAll again, rounded u
                       Anyone's fixAll that rebuilds or repairs something starts it for everyone
 u16  coreWait         deciseconds until the generator can be repaired again, rounded up; 0 when it
                       can. Every hit on the generator starts it at 5 s again
+u8   closePct         the closest calls, for the field report. They are set only once the game is
+                      over. This is the generator's lowest in percent, 1..99, in a wave the team
+                      cleared; 0 for none
+u16  closeWave        the wave of closePct; 0 for none
+u8   lateBy, lateOf   the revive with the least time left: the ids of who revived whom
+u8   lateLeft         deciseconds that revive had left; 0 for none, and then the ids mean nothing
 
 u8   nPlayers
   u8   id
@@ -702,6 +708,12 @@ u8   nPlayers
                       The page sends no taunt then, but the host still takes one.
                       Every page walks only the lines that are set. 0x3FEE is the default.
                       Bits 14 and 15 are always clear
+  u16  deeperSite     1 + the site just searched that the survivor may search deeper (deeper); 0
+                      for none. Always 0 in a game with SECOND_LOOT off
+  u8   deeperLeft     deciseconds left to start it, out of DEEPER_WINDOW (4 s)
+  u8   deepening      1 while the survivor searches deeper: a search (order 7) that is loud
+  u8   wounds         wounds from going down, 0 to 3. Each keeps WOUND_SHARE (15%) of maxHp from
+                      the survivor until it is treated
   u16  downs, revives, built, searched, bosses    this game's tallies, capped at 65535
   u32  taken          damage taken
   u32  turret         damage their turrets dealt, part of damage
@@ -995,6 +1007,7 @@ The demo host acks numbered commands too. The page cannot send a command while i
 {"op": "payIn"}                              // put tiers.step gold into the generator's next tier
 {"op": "evolve",  "s": 7, "track": 1}        // evolve turret 7 into its branch 1 or 2 (structs[k].evolve)
 {"op": "evolveWeapon", "w": 7, "branch": 2}  // at the armory: evolve weapon 7 (any weapon carried) into its branch 1 or 2 (weapons[w].evolve), for weapons[w].evoCost; branch 3 on the greatsword (8) buys its Worldbreaker (weapons[8].breaker)
+{"op": "deeper", "site": 3}                   // right after its search, within deeperLeft: search site 3 again, loudly
 {"op": "pickBlade", "w": 7}                   // a blades game: the blade to start with, one of startBlades, once
 {"op": "overload"}                           // the generator's Overload, once a wave from tier tiers.overload
 {"op": "ready",   "on": true}                // ready for the next wave (all ready: starts in 3 s; wave 1 waits for it)

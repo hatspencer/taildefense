@@ -35,6 +35,7 @@ type Order struct {
 	Started bool       // OrderLoot: the search has begun (an ambush may have sprung)
 	knelt   uint32     // OrderLoot: the tick it began
 	told    bool       // OrderLoot: told that the altar takes two (altar.go)
+	Deeper  bool       // OrderLoot: searching deeper a site just searched (deeper.go)
 	Mate    int        // OrderRevive: player index
 	Gun     uint16     // OrderPickup: the weapon's id
 	Build   StructKind // OrderBuild
@@ -312,9 +313,11 @@ func (w *World) stepPlayers() {
 		}
 		if p.Heal > 0 {
 			regen += p.MaxHP * p.medkitHeal() / medkitTime
-			p.Heal = max(p.Heal-Dt, 0)
+			if p.Heal = max(p.Heal-Dt, 0); p.Heal == 0 {
+				w.treat(p)
+			}
 		}
-		p.HP = min(p.MaxHP, p.HP+regen*Dt)
+		p.heal(regen * Dt)
 		for i := range p.Abil {
 			if p.Abil[i].Cool > 0 {
 				p.Abil[i].Cool = max(p.Abil[i].Cool-Dt, 0)
@@ -569,6 +572,13 @@ func (w *World) act(p *Player, st Stats) int32 {
 		return -1
 	case OrderLoot:
 		s := &w.Sites[o.Site]
+		if o.Deeper {
+			if !w.actDeeper(p, o, walk) {
+				o.Kind = OrderIdle
+				p.Search = 0
+			}
+			return -1
+		}
 		if s.Searched && s.Kind == SiteChurch {
 			w.toast(p, 2, "someone rang the bell first")
 			o.Kind = OrderIdle
@@ -607,6 +617,7 @@ func (w *World) act(p *Player, st Stats) int32 {
 				o.Kind = OrderIdle
 				p.Search = 0
 				w.search(p, o.Site)
+				w.openDeeper(p, o.Site)
 			}
 			return -1
 		}

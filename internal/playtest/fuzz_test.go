@@ -634,6 +634,10 @@ func randomCommands(t *testing.T, seed uint64, carpet *carpetMet, arts *artsMet)
 					b.Siege, b.SiegeLeft = int16(w.Core), 10
 				}
 			}
+		case netplay.OpDeeper:
+			if p.DeeperSite > 0 && r.IntN(4) > 0 {
+				c.T = uint16(p.DeeperSite - 1)
+			}
 		case netplay.OpFixAll:
 			// Something knocked down first, most of the time, so there is a ghost to put back
 			// in the wave, a creep perhaps on its ground.

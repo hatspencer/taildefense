@@ -62,6 +62,9 @@ type Session struct {
 	broke error
 	// end is how the game ended, once it has: it never changes after.
 	end *ending
+	// Deeper counts the deeper searches begun, by command; Treated the wounds a medkit or a place
+	// treated. The soak checks the bots meet both.
+	Deeper, Treated int
 
 	rng     *rand.Rand      // the kit's nudges
 	stances []stance        // the armed survivors' weapon arts (swap)
@@ -140,6 +143,9 @@ func (s *Session) Do(pl uint8, c netplay.Cmd) error {
 	if err == nil && c.Op == netplay.OpFlare {
 		s.Flares++
 	}
+	if err == nil && c.Op == netplay.OpDeeper {
+		s.Deeper++
+	}
 	if s.Tally != nil && err == nil && c.Op == netplay.OpAbility {
 		t := &s.Tally[pl]
 		switch {
@@ -182,9 +188,18 @@ func (s *Session) Step() error {
 	held := s.coreHeld()
 	altar, team := s.W.Altar()
 	falls := s.falls()
+	var wounds [game.MaxPlayers]uint8
+	for i, p := range s.W.Players {
+		wounds[i] = p.Wounds
+	}
 	freed := s.holders()
 	s.W.Step()
 	s.Freed += freed()
+	for i, p := range s.W.Players {
+		if p.Wounds < wounds[i] {
+			s.Treated++
+		}
+	}
 	if wiped(s.W) && s.falls() == falls {
 		return fmt.Errorf("tick %d, wave %d: everyone down ended the game on a tick nobody went down", s.W.Tick, s.W.Wave)
 	}
@@ -294,6 +309,9 @@ func agree(w *game.World, r *netplay.Replica) error {
 	if r.Carpet != w.Carpet {
 		return fmt.Errorf("carpet bombing found %v, world %v", r.Carpet, w.Carpet)
 	}
+	if c := w.Closest; w.Phase == game.PhaseOver && (r.ClosePct != c.CorePct() || r.CloseWave != c.Wave || r.LateBy != c.By || r.LateOf != c.Of || r.LateLeft < c.Left-.001 || r.LateLeft > c.Left+.101) {
+		return fmt.Errorf("closest calls %d%% in wave %d, %d got %d up with %vs, world %+v", r.ClosePct, r.CloseWave, r.LateBy, r.LateOf, r.LateLeft, c)
+	}
 	if r.Evac.Stage != w.Evac.Stage || far(r.Evac.X, w.Evac.X) || far(r.Evac.Y, w.Evac.Y) {
 		return fmt.Errorf("evac %+v, world %+v", r.Evac, w.Evac)
 	}
@@ -354,6 +372,12 @@ func agreeKit(p *game.Player, v *netplay.PlayerView) error {
 		if v.Owned[k] != ws.Owned || (ws.Owned && v.Lv[k] != ws.Lv) {
 			return fmt.Errorf("weapon %d owned %v levels %v, world %v %v", k, v.Owned[k], v.Lv[k], ws.Owned, ws.Lv)
 		}
+	}
+	if v.Wounds != p.Wounds {
+		return fmt.Errorf("%d wounds, world %d", v.Wounds, p.Wounds)
+	}
+	if int(v.DeeperSite) != p.DeeperSite || v.Deepening != (p.Order.Kind == game.OrderLoot && p.Order.Deeper) {
+		return fmt.Errorf("deeper site %d, deepening %v, world %d %v", v.DeeperSite, v.Deepening, p.DeeperSite, p.Order.Deeper)
 	}
 	for a := range p.Abil {
 		if v.Abil[a].Lv != p.Abil[a].Lv {
